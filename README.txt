@@ -1,4 +1,4 @@
-OFICINA CAM 0.99.0
+OFICINA CAM 0.100.0
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.99.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0
+Arquivos da versão 0.100.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0
 
 MANUAIS ILUSTRADOS
 
@@ -17,10 +17,19 @@ Deutsch      https://app.oficinacam.com/manual-de.html
 Italiano     https://app.oficinacam.com/manual-it.html
 Français     https://app.oficinacam.com/manual-fr.html
 Türkçe       https://app.oficinacam.com/manual-tr.html
+Polski       https://app.oficinacam.com/manual-pl.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. Em russo, o manual abre em inglês. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.99.0
+NOVIDADES DA VERSÃO 0.100.0
+
+- No desktop, um cliente de IA autorizado via MCP v2 pode preparar um rascunho privado para a placa P01, com um bolsão e quatro furos. O motor CAM calcula os percursos. Confira a preparação, a simulação e o programa antes de liberar qualquer usinagem.
+- Em Configurações → Plugins, confira o autor e as permissões do pacote assinado no desktop ou na web. A autorização de um plugin é independente da autorização do cliente de IA.
+- No seletor da origem, aponte para a borda destacada de um furo no topo da peça. Confira o centro e clique para definir XY e manter Z. Revise a posição após mover ou atualizar a peça e recalcule os percursos.
+- A instalação inclui o manual em inglês. Na inicialização, após uma atualização ou ao trocar o idioma, o desktop confere a cópia local e baixa a edição correspondente quando necessário. Sem rede, usa uma cópia compatível ou o inglês. A tentativa é automática quando a conexão volta.
+- A interface e o manual ganharam a edição polonesa e correções de terminologia em turco.
+
+DESTAQUES ANTERIORES
 
 - No Chanfro 2D, selecione arestas ou cadeias na mesma altura Z. Clique na seta para inverter o lado de corte em uma aresta, inclusive em projetos com várias peças.
 - Escolha a montagem A paralela a X ou B paralela a Y para usinagem indexada e contínua nas máquinas e pós compatíveis. Confira a letra de saída no G-code.
@@ -226,18 +235,18 @@ Com Git e Node.js 24 instalados, execute em um terminal
 
 Abra http://127.0.0.1:4173 e use Ctrl+C para encerrar o servidor. Os módulos editáveis ficam em src/. O repositório já inclui o CAM Core compilado em WebAssembly. Se alterar o código Rust desse núcleo, consulte cam-core/README.md para recompilá-lo.
 
-Para gerar o HTML portátil e os sete manuais, execute na raiz após npm ci
+Para gerar o HTML portátil e os oito manuais, execute na raiz após npm ci
 
     npm run portable
     npm run manual
 
-Abra portable-output/Oficina-CAM.html. Para consultar o manual em português offline, abra portable-output/manual.html diretamente. Os outros idiomas usam manual-en.html, manual-es.html, manual-de.html, manual-it.html e manual-fr.html. O link Ajuda → Documentação da versão de navegador usa o endereço online.
+Abra portable-output/Oficina-CAM.html. Para consultar o manual em português offline, abra portable-output/manual.html diretamente. Os outros idiomas usam manual-en.html, manual-es.html, manual-de.html, manual-it.html, manual-fr.html, manual-tr.html e manual-pl.html. O link Ajuda → Documentação da versão de navegador usa o endereço online.
 
 Para testar e gerar a distribuição web completa
 
     npm test
     npm run build
 
-Use a pasta site/ inteira em um servidor. Ela inclui os sete manuais, os componentes CAD, OpenCV, os arquivos auxiliares e as licenças. Para o desktop, instale também Rust e os pré-requisitos do Tauri. Use npm run desktop:dev para desenvolvimento e npm run desktop:build para compilar os pacotes.
+Use a pasta site/ inteira em um servidor. Ela inclui os oito manuais, os componentes CAD, OpenCV, os arquivos auxiliares e as licenças. Para o desktop, instale também Rust e os pré-requisitos do Tauri. Use npm run desktop:dev para desenvolvimento e npm run desktop:build para compilar os pacotes.
 
 Consulte README.md na raiz para mais detalhes sobre compilação, testes, assinaturas e licenças. O código original e a documentação usam a licença MIT. Os componentes de terceiros mantêm suas próprias licenças.

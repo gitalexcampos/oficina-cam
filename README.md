@@ -31,13 +31,16 @@
   <a href="https://github.com/gitalexcampos/oficina-cam/issues">Issues</a>
 </p>
 
-## New in 0.99.0
+## New in 0.100.0
 
-- **[2D Chamfer](https://app.oficinacam.com/manual-en.html#contorno-externo-chanfro-lados).** Select individual edges or connected chains at the same Z height. Click an arrow to reverse the cutting side on a specific edge, even across multiple parts.
-- **[Rotary A or B](https://app.oficinacam.com/manual-en.html#quatro-orientacao).** Choose A parallel to X or B parallel to Y for indexed and continuous machining on compatible machines and posts. Set the NC output letter separately when the controller requires it.
-- **Turkish terminology.** Updated Scallop, Z-Level 3D Contour, part orientation and the 3B view button across the interface and manual. Thanks to Ramazan for the review.
+**Oficina CAM is now AI-ready.** A compatible, authorized [MCP client](GUIDE.md#mcp-server-for-ai-assistants-desktop-only) can inspect a project and prepare a private draft for a supported plate on desktop. The CAM engine calculates the paths. You review the setup, simulation and NC output.
 
-[Release notes](docs/releases/release-notes-0.99.0.md)
+- **[Installable plugins](GUIDE.md#installable-plugins).** Review a signed package and its permissions on desktop or web. Plugins and AI clients use shared application services with separate grants.
+- **[G54 at a hole center](https://app.oficinacam.com/manual-en.html#bloco-origem-clique).** Preview a highlighted rim and set XY while keeping your chosen Z reference.
+- **Offline help.** English ships with the desktop app. Other editions download automatically and stay available offline after verification.
+- **Languages.** Polish joins the interface and manual. Turkish machining terms and illustrations have been updated.
+
+[Release notes](docs/releases/release-notes-0.100.0.md)
 
 ## Features
 

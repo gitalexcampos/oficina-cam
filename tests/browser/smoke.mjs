@@ -15,6 +15,8 @@ for (const [script, ...args] of [
   ['boot-browser', app],
   ['manual-browser', site, evidence],
   ['language-browser', app],
+  ['turkish-browser', app],
+  ['origin-hole-browser', app],
   ['opencv-worker'],
   ['rotary-default-machine-browser', app, evidence],
   ['rotary-heights-browser', app, evidence],

@@ -21,7 +21,7 @@ Add a regression as `tests/auto/<domain>/<feature>.test.mjs`. Node discovers it 
 
 | Check | Commands | Prerequisites |
 | --- | --- | --- |
-| Web and seven manuals | `npm run build` | Installed npm dependencies |
+| Web and eight manuals | `npm run build` | Installed npm dependencies |
 | Portable HTML and manuals | `npm run portable` and `npm run manual` | Installed npm dependencies |
 | Portable regression tests | `npm run test:portable` | Current web and portable builds |
 | Browser smoke tests | `npm run desktop:prepare` then `npm run test:browser` | Current web and portable builds, Chromium and Playwright Core |
@@ -40,7 +40,9 @@ npm run desktop:prepare
 npm run test:browser
 ```
 
-Browser checks exercise startup, all seven manuals, language changes, the OpenCV worker, default rotary setup, safety limits and on-demand loading. Screenshots and other evidence belong in ignored output directories. Use the individual scripts under [tests/browser](tests/browser) for scenarios that need specific projects.
+Browser checks exercise startup, all eight manuals, language changes, the OpenCV worker, default rotary setup, safety limits and on-demand loading. Screenshots and other evidence belong in ignored output directories. Use the individual scripts under [tests/browser](tests/browser) for scenarios that need specific projects.
+
+If desktop help or the manual renderer changes, run `npm run desktop:prepare`, then `node scripts/build/build-desktop-manuals.mjs ../trial-manuals` and `node tests/browser/desktop-manual.cjs desktop-dist ../trial-manuals`. This offline browser test substitutes the transport. Check the native cache and upgrade separately.
 
 Before qualifying a combined desktop, web and portable candidate, run the [integration checklist and rollback drill](docs/development/integration-checklist.md).
 

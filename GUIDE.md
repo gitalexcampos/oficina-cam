@@ -1,8 +1,8 @@
-# Oficina CAM 0.99.0 project guide
+# Oficina CAM 0.100.0 project guide
 
 Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.99.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.100.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0)
 
 ## Illustrated manuals
 
@@ -10,7 +10,12 @@ Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 o
 
 Use **Help → Documentation** for the manual in the current interface language. Russian uses the English manual. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.99.0
+## What’s new in 0.100.0
+
+- [Desktop AI assistance](#mcp-server-for-ai-assistants-desktop-only) and [installable plugins](#installable-plugins) use shared project and operation services with independent permissions.
+- Set G54 XY from a circular hole while preserving Z. Desktop help downloads localized manuals automatically. The interface and manual now include Polish and revised Turkish terminology.
+
+### Earlier highlights
 
 - **[2D Chamfer](https://app.oficinacam.com/manual-en.html#contorno-externo-chanfro-lados).** Select individual edges or connected chains at the same Z height. Click an arrow to reverse the cutting side on a specific edge, even across multiple parts.
 - **[Rotary A or B](https://app.oficinacam.com/manual-en.html#quatro-orientacao).** Choose A parallel to X or B parallel to Y for indexed and continuous machining on compatible machines and posts. Set the NC output letter separately when the controller requires it.
@@ -28,7 +33,7 @@ Use **Help → Documentation** for the manual in the current interface language.
 - Choose Clearance Height or supported machine return methods. Native Estlcam adds optional M6 formats, auxiliary outputs and a pause for manual RPM adjustment.
 - Set lead-ins and lead-outs, finish pockets individually in 2D and 3D Roughing and inspect improved Scallop coverage and 3D Parallel transfers.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.99.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.100.0.md)
 
 ## Four-axis setup
 
@@ -60,7 +65,7 @@ The same job after **Inspect finish**. An oak preview shows the groove and the m
 
 Oficina CAM is free and open source under the [MIT license](LICENSE). There is no account, subscription, usage tracking or online license check. Models, image preparation, toolpaths, simulation and NC generation are processed on your computer.
 
-The web edition downloads application files, including the CAD and local-contrast components when requested. The portable HTML and installed desktop application can do CAM work offline. Desktop checks GitHub for updates. External links and the optional forms under **Help** use the network. You choose what to submit. Hosting, downloads, Tally forms and videos on the separate product site are subject to their providers’ policies.
+The web edition downloads application files, including the CAD and local-contrast components when requested. The portable HTML and installed desktop application can do CAM work offline. Desktop checks GitHub for updates and retrieves missing localized manuals from the official release. External links and the optional forms under **Help** use the network. You choose what to submit. Hosting, downloads, Tally forms and videos on the separate product site are subject to their providers’ policies.
 
 SolidCraft and the optional desktop MCP server communicate locally. An AI client may send information to its own provider. Review that client’s settings before sharing a project. SpaceMouse support uses the local 3DxWare driver.
 
@@ -81,6 +86,7 @@ A STEP project stores the original bytes and the transformation into the mesh co
 
 - Rotate about X, Y and Z. Set X and Y margins independently, plus top and bottom stock. A lower margin adds support below the model. Review any cut referenced to **Stock bottom**.
 - Pick the G54 origin at a corner, edge midpoint or center on the top or bottom of the stock. Check the XY reference, Z plane and positive X direction. Model bounds and custom coordinates are also available.
+- For a hole on the top face, point at its highlighted circular rim in the same picker. Check the center and axis preview, then click the rim. On touch, tap to preview and tap again to apply. Only XY changes. The picker uses STEP geometry when available and accepts a mesh only with a verified bore. Zoom in if rims overlap. Use custom XY if the opening cannot be verified. The saved coordinates do not follow later placement or model changes. Recheck the position and recalculate before export.
 - Under **Setup → Fixtures**, represent clamps, stops and supports with boxes and cylinders. Enter their actual position, size and clearance. A composite clamp may need several volumes. Set the cutter’s shank and free length, plus the holder dimensions in the machine profile. Recalculate after changing the assembly and run the path checks before exporting. A detected fixture collision blocks export.
 
 [Model import](https://app.oficinacam.com/manual-en.html#modelo) · [Stock and G54](https://app.oficinacam.com/manual-en.html#bloco-origem) · [Fixtures](https://app.oficinacam.com/manual-en.html#fixadores)
@@ -361,11 +367,17 @@ The project keeps its embedded mesh, so CAM continues working with SolidCraft cl
 
 When SolidCraft can export the chosen body as STEP, the desktop connection stores the original STEP alongside its corresponding mesh and makes the CAD geometry available to compatible operations. Mesh bodies and unavailable STEP exports use STL transfer. The import places minimum X/Y at zero and the top at Z0 before CAM orientation. The CAM setup defines G54 independently of global CAD translations. Review the setup and selections after changes to the model bounds. [Illustrated SolidCraft integration guide](https://app.oficinacam.com/manual-en.html#solidcraft-desktop)
 
+### Installable plugins
+
+Open **Settings → Plugins** on desktop or web. Choose the signed `.ofplugin` file, verify the publisher and review the requested access. A valid signature identifies the signing key. It does not certify machining safety. Install only packages you trust. A PCB workbench or a new machining operation can reuse the host’s tools and validation within its declared scope. Check the [qualification examples](docs/development/plugin-qualification.md) before testing with copies of real projects.
+
 ### MCP server for AI assistants (desktop only)
 
 Open **the settings gear → MCP · AI assistants** to connect a compatible local AI client. The server is **disabled by default**, with project changes separately disabled. Enable it and apply to serve MCP Streamable HTTP at `http://127.0.0.1:49731/mcp`; the local port is configurable. Every request requires the installation's Bearer key, including read-only queries. **Copy HTTP configuration** provides the endpoint and authentication for your client. The application must remain open, and a cloud-hosted MCP client cannot reach this loopback address.
 
 An assistant can inspect projects, setup, operations and libraries. With **Allow project changes** enabled, the exposed commands can create a project, import STL content, change setup and operations, organize the sequence and start calculation jobs. Calls identify the target `projectId`; mutations check its revision to avoid applying stale changes to another tab or a newer edit. Calculations return a job identifier for status/cancellation. See `tools/list` for the command schemas.
+
+A client that negotiates MCP v2 and has the required scope can work on a private draft. In the supported P01 example, review a single-body STEP, the stock, support and tools, then plan the pocket and four through holes. Inspect the calculated paths and simulation report before accepting a draft locally. Recalculation invalidates the previous report. The demo lacks complete physical evidence and remains blocked for NC release. An AI session cannot grant plugin access or approve a machine program.
 
 Review and export NC locally in Oficina CAM. The legacy `export_gcode` command always returns `NC_ACCESS_DENIED`, even with **Allow project changes** enabled. A `get_project` summary can target an inactive tab or setup with `projectId`, `setupId` and `expectedRevision`. For a full OFCAM copy, `export_project` requests separate, one-time approval in the desktop app. Check the requested tab and revision before the timer expires. The copy includes CAD and all setups. The server identifies the requester as an authenticated MCP client, so accept only requests you expect. With `read_artifact`, each chunk is checked against the current revision and session. Editing or closing the project revokes access. Projects containing custom post templates require local export because templates can contain NC commands. Reconfiguring MCP or rotating the key invalidates existing artifact IDs. MCP does not accept arbitrary filesystem paths or run CNC hardware.
 
@@ -392,7 +404,7 @@ Download an installer from [Releases](https://github.com/gitalexcampos/oficina-c
 
 Full filenames include the application name and version. Windows may require WebView2 on first installation. On macOS, open the DMG and copy the app to Applications. On Linux, install the DEB with your package manager or allow execution of the AppImage; the DEB declares WebKitGTK 4.1 dependencies.
 
-The installed app calculates paths and opens its bundled manual offline. Initial dependency installation and external links may require internet. Local data is stored separately from installed files. Transfer work using .ofcam projects and tool/preset/machine JSON backups; the desktop app does not automatically read private browser storage.
+The installed app calculates paths and includes the complete English manual offline. On startup, after an upgrade and when you switch languages, it checks the local copy against the size and SHA-256 pinned in the installed version. If needed, it downloads the selected edition in the background. Offline, it uses a compatible copy or English and retries when connectivity returns. A partial download never replaces a verified edition. To clear a cached edition, close the app and remove only its `manual-xx.html` file from the app’s local data `manuals` directory. The next launch retrieves it again if selected. Initial dependency installation and external links may require internet. Local data is stored separately from installed files. Transfer work using .ofcam projects and tool/preset/machine JSON backups; the desktop app does not automatically read private browser storage.
 
 Desktop packages use ad-hoc macOS signing without Apple notarization and have no commercial Windows signing certificate. Release `SHA256SUMS.txt` files allow installer integrity checks. The updater has its own signature verification; this is separate from operating-system code signing.
 
@@ -423,7 +435,7 @@ Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The server reads `src/`; re
 npm run build
 ```
 
-This generates `site/index.html`, seven illustrated manuals, the CAD loader, workers, OpenCV files, license notices and GitHub Pages configuration. Serve the **entire** `site/` directory. The web build loads some components separately. To host it under your own domain, review `site/CNAME` first.
+This generates `site/index.html`, eight illustrated manuals, the CAD loader, workers, OpenCV files, license notices and GitHub Pages configuration. Serve the **entire** `site/` directory. The web build loads some components separately. To host it under your own domain, review `site/CNAME` first.
 
 ### Build the portable app and offline manuals
 
@@ -434,7 +446,7 @@ npm run portable
 npm run manual
 ```
 
-Open `portable-output/Oficina-CAM.html` in a browser. The portable build embeds the CAM, CAD and image components. To read the English guide offline, open `portable-output/manual-en.html` directly. The other files are `manual.html` (Portuguese), `manual-es.html`, `manual-de.html`, `manual-it.html` and `manual-fr.html`. Each standalone manual embeds navigation, search, diagrams and screenshots. The browser’s **Help → Documentation** opens the online guide.
+Open `portable-output/Oficina-CAM.html` in a browser. The portable build embeds the CAM, CAD and image components. To read the English guide offline, open `portable-output/manual-en.html` directly. The other files are `manual.html` (Portuguese), `manual-es.html`, `manual-de.html`, `manual-it.html`, `manual-fr.html`, `manual-tr.html` and `manual-pl.html`. Each standalone manual embeds navigation, search, diagrams and screenshots. The browser’s **Help → Documentation** opens the online guide.
 
 The repository includes CAM Core compiled to WebAssembly. After editing the Rust sources in `cam-core/`, follow the [CAM Core build and test instructions](cam-core/README.md) and run `npm run build:cam-core` before rebuilding the app.
 
@@ -453,9 +465,9 @@ To generate installers locally:
 npm run desktop:build
 ```
 
-`scripts/build/build-desktop.mjs` copies public application assets and generated manuals into `desktop-dist/` and switches to the desktop bootstrap. `src-tauri/` contains the native window and file integration. Do not edit or commit generated `desktop-dist/` or `src-tauri/target/` content.
+`scripts/build/build-desktop.mjs` copies public application assets, the English manual, the reader and the versioned digest list into `desktop-dist/` and switches to the desktop bootstrap. `src-tauri/` contains the native window and file integration. Do not edit or commit generated `desktop-dist/` or `src-tauri/target/` content.
 
-For a desktop release, keep versions synchronized in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, together with their lockfiles. Use **Actions → Release desktop → Run workflow**, or a `v*` tag when deliberately publishing a release. The workflow tests the application and builds Windows x64, Linux x64 and both macOS architectures. A published version is not overwritten; fixes need a new release version. Ordinary web updates do not require this workflow.
+For a desktop release, keep versions synchronized in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, together with their lockfiles. For preflight, use **Installer comparison (no publication)** on the development branch. Never create a test release tag. For an authorized release, use **Actions → Release desktop → Run workflow** on the verified revision with the matching version tag and keep the draft until verification. The workflow tests the application and builds Windows x64, Linux x64 and both macOS architectures. A published version is not overwritten; fixes need a new release version. Ordinary web updates do not require this workflow.
 
 Signed updater artifacts require the GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the password used for that key). The matching public key is configured in `src-tauri/tauri.conf.json`. Keep the private key and password out of source, logs and release assets, and retain a secure backup: installed versions trust that public key for future updates. The release workflow publishes signed packages and `latest.json` for the official latest-release endpoint only after validation. See the [Tauri updater documentation](https://v2.tauri.app/plugin/updater/) for key generation and signing configuration. Operating-system signing/notarization is a separate process.
 
@@ -474,8 +486,8 @@ See the [architecture guide](docs/development/architecture.md) for module owners
 
 - `main` holds source, tests and documentation. The editable browser application is in `src/`, the shared CAM Core engine is in `cam-core/` and the native desktop shell is in `src-tauri/`.
 - `gh-pages` contains the generated web files. Web publishing and desktop releases are separate. The desktop pipeline is in `.github/workflows/release.yml`.
-- Edit localized chapters in `docs/manual/`. English, Spanish and Portuguese use `workflow.mjs`, `operations.mjs`, `tools.mjs` and `diagrams.mjs` in the `en/`, `es/` and `pt/` folders. German, French and Italian each use `edition.mjs` in their own folder. The Turkish edition combines its chapters, labels and diagrams in the tr/ folder. Keep chapter IDs and links aligned across editions.
-- `docs/manual/shared/news.mjs` holds the current release highlights. `docs/manual/shared/pictures.mjs` and `docs/manual/screenshots/` supply localized illustrations. See [the capture script](tests/browser/manual-screenshots.cjs) for regenerating the interface photos. Run `npm run manual` to check all seven manuals.
+- Edit localized chapters in `docs/manual/`. English, Spanish and Portuguese use `workflow.mjs`, `operations.mjs`, `tools.mjs` and `diagrams.mjs` in the `en/`, `es/` and `pt/` folders. German, French and Italian each use `edition.mjs` in their own folder. The Turkish and Polish editions keep chapter modules in `tr/` and `pl/`. Keep chapter IDs and links aligned across editions.
+- `docs/manual/shared/news.mjs` holds the current release highlights. `docs/manual/shared/pictures.mjs` and `docs/manual/screenshots/` supply localized illustrations. See [the capture script](tests/browser/manual-screenshots.cjs) for regenerating the interface photos. Run `npm run manual` to check all eight manuals.
 - Interface translations are in `src/i18n/i18n*.js`. Keep user-entered names, numeric values, internal operation identifiers and NC commands unchanged.
 
 When reporting a bug, include the operation, parameters, platform and steps to reproduce it. Only share models and projects you have permission to publish.

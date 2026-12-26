@@ -26,6 +26,8 @@ Keep `packages.json` for file hashes, manifest identities and publisher fingerpr
 
 ## Run the packages
 
+Keep the localized help cache outside the frozen application inventory. Switching help languages must not change installed plugin fingerprints, grants, the active project or any MCP session permissions. Verify the bundled help and digest list as part of the desktop build.
+
 Start each host in an empty disposable profile. In **Settings → Plugins**, review the signed version and scopes. Listing and installation must leave guest execution idle. Use each family alone, remove it, then reinstall the highest accepted release of each family together. The package files below are relative to the trial directory.
 
 | Family and files | Required observation | Deliberate failure |

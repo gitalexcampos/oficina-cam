@@ -2,35 +2,45 @@
 export const newsChapters={
  tr:{
  id:"novidades",title:"Yenilikler",
- summary:"Oficina CAM 0.99.0 · 2B Pah Kırma · A veya B döner ekseni",
- html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2B Pah Kırma</a></h2>
+ summary:"Oficina CAM 0.100.0 · G54 ve çevrimdışı kılavuzlar · MCP v2",
+ html:`<h2 id="novidades-origem"><a href="#bloco-origem-clique">G54 ve çevrimdışı kılavuzlar</a></h2>
+<p>Sıfır noktası seçicisinde vurgulanan dairesel kenara tıklayarak X ve Y sıfırını delik merkezine taşıyın. Değişmeyen Z değerini kontrol edin.</p>
+<p>Masaüstü uygulaması İngilizce kılavuzu içerir. Başlangıçta, güncellemeden sonra ve dil değiştiğinde yerel kopyayı denetler, gerekirse seçilen dildeki kılavuzu indirir. Çevrimdışıyken uyumlu bir kopyayı veya İngilizceyi kullanır ve bağlantı geri geldiğinde yeniden dener.</p>
+<p>Yetkili bir yapay zekâ istemcisi masaüstünde MCP v2 ile özel bir işlem taslağı hazırlayabilir. Takım yollarını CAM motoru hesaplar. Programı onaylamadan önce kurulumu ve simülasyonu denetleyin. Kurulabilir eklentilerin ayrı izinleri vardır.</p>
+<p><strong>0.99.0</strong></p>
+<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2B Pah Kırma</a></h2>
 <p>Aynı Z yüksekliğindeki kenarları veya zincirleri seçin. Tek bir parçadaki bir kenarın kesme tarafını değiştirmek için oka tıklayın.</p>
 <h2 id="novidades-rotativo"><a href="#quatro-orientacao">A veya B döner ekseni</a></h2>
 <p>X’e paralel A veya Y’ye paralel B eksenini seçin. İndeksli veya sürekli işlemeden önce çıkış harfini ve dönüş yönünü kontrol edin.</p>
 <p>Türkçe arayüz ve kılavuzda Sabit Tepe Yüksekliği, Sabit Z Kontur, Parça yönü ve 3B görünüm adları güncellendi.</p>
 <p><strong>0.98.0</strong></p>
 <h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
-<p>Projedeki tüm kurulumlar için tek bir birim seçin. Uzunluk alanına 1/4 in veya 6,35 mm yazın. G kodu çıkış birimini ayrıca seçin ve son işlemci ile tezgâhın bu birimi desteklediğini doğrulayın.</p>
+<p>Projedeki tüm kurulumlar için tek bir birim seçin. Uzunluk alanına 1/4 in veya 6,35 mm yazın. G kodu çıkış birimini ayrıca seçin ve post işlemci ile tezgâhın bu birimi desteklediğini doğrulayın.</p>
 <h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Sürekli rampa</a></h2>
 <p>5 mm derinlik için tur başına 0,5 mm, en fazla 2° açı ve bir finiş turu ayarlayın. Rampa ilerlemesini takıma göre seçin. Telafi edilmiş çevre yeterliyse takım geri çekilmeden 10 turda iner ve 11. turu sabit Z seviyesinde tamamlar. Kısa profillerde açı sınırı daha fazla tur gerektirebilir. Derinlik eşit dağıtılır.</p>
 <p><strong>Diğer özellikler</strong></p>
 <h2 id="novidades-arquivos">Takım değişimlerinde ayrı programlar oluşturun</h2>
 <p>Bir XYZ kurulumunda <a href="#gcode-por-ferramenta">takım başına bir dosya</a> seçiliyken <strong>T1 → T2 → T1</strong> sırası için 01, 02 ve 03 olarak numaralandırılmış üç ayrı program oluşturulur. Tarayıcı ve taşınabilir sürümde ZIP dosyasını çıkarın. Masaüstünde hedef klasörü seçin. Her dosyayı önizleyin ve numara sırasına uyun.</p>
 <h2 id="novidades-turco">Türkçe arayüz ve kılavuz</h2>
-<p>Başlangıç penceresinde veya üst çubukta <strong>Türkçe</strong> seçin. Tercihiniz kaydedilir. Bu kılavuzu <strong>Yardım → Kullanım kılavuzu</strong> ile açın. Türkçe arayüzde yerleşik son işlemcilerin <a href="#gcode-idioma">NC yorumları</a> İngilizce kalır.</p>
+<p>Başlangıç penceresinde veya üst çubukta <strong>Türkçe</strong> seçin. Tercihiniz kaydedilir. Bu kılavuzu <strong>Yardım → Kullanım kılavuzu</strong> ile açın. Türkçe arayüzde yerleşik post işlemcilerin <a href="#gcode-idioma">NC yorumları</a> İngilizce kalır.</p>
 <h2 id="novidades-calculo">Tezgâhınız için .cps kullanın</h2>
-<p>Güvenilir bir .cps dosyasını <a href="#pos-editor-cps">son işlemci kütüphanesine</a> aktarın. Düzenlenebilir profiller için .ofpost kullanın. İşin çıktısını almadan önce önizlemede bir doğruyu, bir yayı ve takım değişimini sınayın.</p>
+<p>Güvenilir bir .cps dosyasını <a href="#pos-editor-cps">post işlemci kütüphanesine</a> aktarın. Düzenlenebilir profiller için .ofpost kullanın. İşin çıktısını almadan önce önizlemede bir doğruyu, bir yayı ve takım değişimini sınayın.</p>
 <p>Estlcam, UCCNC, Mach3Mill ve GRBL için <a href="#pos-editor-cps-xyz">XYZ ayarlarını</a> inceleyin. Yalnızca desteklenen betik işlevleri çalışır. NC programını betik yazar. Oficina CAM çıktıyı değiştirmeden denetler.</p>
-<p>Varsa <a href="#pos-editor-retracoes">güvenli yükseklik</a> seçeneğini kullanın. Ham parça ve bağlama elemanları çevresinde takım tertibatı için yeterli boşluk olduğunu doğrulayın. <a href="#gcode-estlcam">Yerleşik Estlcam</a> için M6 biçimini ve isteğe bağlı çıkışları tezgâha göre ayarlayın.</p>
+<p>Varsa <a href="#pos-editor-retracoes">güvenli yükseklik</a> seçeneğini kullanın. Kütük ve bağlama elemanları çevresinde takım tertibatı için yeterli boşluk olduğunu doğrulayın. <a href="#gcode-estlcam">Yerleşik Estlcam</a> için M6 biçimini ve isteğe bağlı çıkışları tezgâha göre ayarlayın.</p>
 <h2 id="novidades-simulacao">Yaklaşmayı planlayın ve çıkışı inceleyin</h2>
 <p><a href="#operacoes-ligacoes">Bağlantılar</a> sekmesinde giriş ve çıkışları belirleyin. Birbirinden uzak ceplerde 2B veya 3B kaba işleme sırasında her bölgeyi ayrı ayrı bitirin. Kesmeden önce aktarmaları simülasyonda kontrol edin.</p>
-<p><a href="#furacao-escolher">Delik işlemleri</a> · <a href="#pos-operacoes">Yerleşik son işlemciler (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">3+1 için G54 Z0 ve A0 kontrolü</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Masaüstü sürümünü indirin · 0.99.0 ↗</a></p>`
+<p><a href="#furacao-escolher">Delik işlemleri</a> · <a href="#pos-operacoes">Yerleşik post işlemciler (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">3+1 için G54 Z0 ve A0 kontrolü</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0" target="_blank" rel="noopener noreferrer">Masaüstü sürümünü indirin · 0.100.0 ↗</a></p>`
 },
  pl:{
  id:"novidades",title:"Nowości",
- summary:"Oficina CAM 0.99.0 · Fazowanie 2D · Oś obrotowa A lub B",
- html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Fazowanie 2D</a></h2>
+ summary:"Oficina CAM 0.100.0 · G54 i instrukcje offline · MCP v2",
+ html:`<h2 id="novidades-origem"><a href="#bloco-origem-clique">G54 i instrukcje offline</a></h2>
+<p>W trybie wyboru punktu zerowego kliknij podświetloną krawędź kołową, aby ustawić X i Y w środku otworu. Sprawdź Z, które zachowuje swoją wartość.</p>
+<p>Wersja komputerowa zawiera angielską instrukcję. Przy uruchomieniu, po aktualizacji i po zmianie języka sprawdza kopię lokalną i w razie potrzeby pobiera właściwą wersję. Bez sieci korzysta ze zgodnej kopii lub z wersji angielskiej. Po odzyskaniu połączenia ponawia próbę.</p>
+<p>Upoważniony klient AI może przygotować prywatny szkic operacji za pomocą MCP v2 na komputerze. Silnik CAM oblicza ścieżki narzędzia. Przed zatwierdzeniem programu sprawdź ustawienia i symulację. Instalowane wtyczki mają osobne uprawnienia.</p>
+<p><strong>0.99.0</strong></p>
+<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Fazowanie 2D</a></h2>
 <p>Wybierz krawędzie lub łańcuchy na tej samej wysokości Z. Kliknij strzałkę, aby zmienić stronę skrawania jednej krawędzi w jednej części.</p>
 <h2 id="novidades-rotativo"><a href="#quatro-orientacao">Oś obrotowa A lub B</a></h2>
 <p>Wybierz oś A równoległą do X lub oś B równoległą do Y. Przed obróbką indeksowaną lub ciągłą sprawdź literę wyjściową i kierunek obrotu.</p>
@@ -52,12 +62,17 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Zaplanuj wejście i sprawdź wyjście</h2>
 <p>Na karcie <a href="#operacoes-ligacoes">Połączenia</a> ustaw wejścia i wyjścia. Przy odległych od siebie kieszeniach w obróbce zgrubnej 2D lub 3D kończ każdy obszar osobno. Przed skrawaniem sprawdź przejazdy w symulacji.</p>
 <p><a href="#furacao-escolher">Operacje na otworach</a> · <a href="#pos-operacoes">Wbudowane postprocesory (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Kontrola G54 Z0 i A0 dla 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Pobierz wersję na komputer · 0.99.0 ↗</a></p>`
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0" target="_blank" rel="noopener noreferrer">Pobierz wersję na komputer · 0.100.0 ↗</a></p>`
 },
  en:{
  id:"novidades",title:"What’s new",
- summary:"Oficina CAM 0.99.0 · 2D Chamfer · Rotary A or B",
- html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2D Chamfer</a></h2>
+ summary:"Oficina CAM 0.100.0 · G54 and offline manuals · MCP v2",
+ html:`<h2 id="novidades-origem"><a href="#bloco-origem-clique">G54 and offline manuals</a></h2>
+<p>In the origin picker, click the highlighted circular rim to set X and Y to the hole center. Check Z, which keeps its previous value.</p>
+<p>The desktop app includes the English manual. At startup, after updates and on language changes it checks the local copy and downloads the matching edition when needed. Offline, it uses a compatible copy or English and retries when the connection returns.</p>
+<p>An authorized AI client can use MCP v2 on desktop to prepare a private operation draft. The CAM engine calculates the toolpaths. Check the setup and simulation before releasing a program. Installable plugins have separate permissions.</p>
+<p><strong>0.99.0</strong></p>
+<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2D Chamfer</a></h2>
 <p>Select edges or connected chains at the same Z height. Click an arrow to flip the cutting side for one edge on one part.</p>
 <h2 id="novidades-rotativo"><a href="#quatro-orientacao">Rotary A or B</a></h2>
 <p>Choose A parallel to X or B parallel to Y. Check the output letter and rotation direction before indexed or continuous machining.</p>
@@ -79,13 +94,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Plan the approach and inspect the exit</h2>
 <p>Use <a href="#operacoes-ligacoes">Linking</a> to place lead-ins and lead-outs. For distant pockets, finish one region at a time in 2D or 3D Roughing. Check the transfers in the simulation before cutting.</p>
 <p><a href="#furacao-escolher">Hole operations</a> · <a href="#pos-operacoes">Native posts (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Check G54 Z0 and A0 for 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.99.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.100.0 ↗</a></p>
 `
 },
  pt:{
  id:"novidades",title:"Novidades",
- summary:"Oficina CAM 0.99.0 · Chanfro 2D · Eixo rotativo A ou B",
- html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chanfro 2D</a></h2>
+ summary:"Oficina CAM 0.100.0 · G54 e manuais offline · MCP v2",
+ html:`<h2 id="novidades-origem"><a href="#bloco-origem-clique">G54 e manuais offline</a></h2>
+<p>No seletor da origem, clique na borda circular destacada para usar o centro do furo em X e Y. Confira o Z, que permanece como estava.</p>
+<p>O desktop inclui o manual em inglês. Ao iniciar, atualizar ou trocar de idioma, o aplicativo verifica a cópia local e baixa a edição correspondente quando necessário. Sem conexão, usa uma cópia compatível ou o inglês e tenta novamente quando a rede volta.</p>
+<p>Um cliente de IA autorizado via MCP v2 no desktop pode preparar um rascunho privado de operações. O motor CAM calcula os percursos. Confira a preparação e a simulação antes de liberar o programa. Os plugins instaláveis têm permissões próprias.</p>
+<p><strong>0.99.0</strong></p>
+<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chanfro 2D</a></h2>
 <p>Selecione arestas ou cadeias na mesma altura Z. Clique na seta para inverter o lado de corte de uma aresta em uma peça.</p>
 <h2 id="novidades-rotativo"><a href="#quatro-orientacao">Eixo rotativo A ou B</a></h2>
 <p>Escolha A paralelo a X ou B paralelo a Y. Confira a letra de saída e o sentido de giro antes da usinagem indexada ou contínua.</p>
@@ -107,13 +127,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Planeje a entrada e confira a saída</h2>
 <p>Use a aba <a href="#operacoes-ligacoes">Ligações</a> para posicionar entradas e saídas. Para cavidades distantes, termine uma região de cada vez no Desbaste 2D ou 3D. Confira os deslocamentos na simulação antes de usinar.</p>
 <p><a href="#furacao-escolher">Operações de furos</a> · <a href="#pos-operacoes">Pós nativos (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Confira G54 Z0 e A0 em 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.99.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.100.0 ↗</a></p>
 `
 },
  es:{
  id:"novidades",title:"Novedades",
- summary:"Oficina CAM 0.99.0 · Chaflán 2D · Eje rotativo A o B",
- html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chaflán 2D</a></h2>
+ summary:"Oficina CAM 0.100.0 · G54 y manuales sin conexión · MCP v2",
+ html:`<h2 id="novidades-origem"><a href="#bloco-origem-clique">G54 y manuales sin conexión</a></h2>
+<p>En el selector de origen, pulse el borde circular resaltado para situar X e Y en el centro del agujero. Revise Z, que conserva su valor.</p>
+<p>La aplicación de escritorio incluye el manual en inglés. Al iniciar, actualizar o cambiar de idioma comprueba la copia local y descarga la edición necesaria. Sin conexión usa una copia compatible o el inglés y vuelve a intentarlo al recuperar la red.</p>
+<p>Un cliente de IA autorizado puede preparar un borrador privado de operaciones mediante MCP v2 en el escritorio. El motor CAM calcula las trayectorias. Compruebe la preparación y la simulación antes de autorizar el programa. Los complementos instalables tienen permisos propios.</p>
+<p><strong>0.99.0</strong></p>
+<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chaflán 2D</a></h2>
 <p>Seleccione aristas o cadenas a la misma altura Z. Pulse una flecha para invertir el lado de corte de una arista en una pieza.</p>
 <h2 id="novidades-rotativo"><a href="#quatro-orientacao">Eje rotativo A o B</a></h2>
 <p>Elija A paralelo a X o B paralelo a Y. Compruebe la letra de salida y el sentido de giro antes del mecanizado indexado o continuo.</p>
@@ -135,13 +160,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Planifica la entrada y comprueba la salida</h2>
 <p>Usa <a href="#operacoes-ligacoes">Enlaces</a> para ubicar entradas y salidas. En el desbaste 2D o 3D puedes terminar una cavidad antes de pasar a la siguiente. Comprueba los desplazamientos en la simulación.</p>
 <p><a href="#furacao-escolher">Operaciones de agujeros</a> · <a href="#pos-operacoes">Posprocesadores nativos (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Comprueba G54 Z0 y A0 en 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.99.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.100.0 ↗</a></p>
 `
 },
  fr:{
  id:"novidades",title:"Nouveautés",
- summary:"Oficina CAM 0.99.0 · Chanfrein 2D · Axe rotatif A ou B",
- html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chanfrein 2D</a></h2>
+ summary:"Oficina CAM 0.100.0 · G54 et manuels hors ligne · MCP v2",
+ html:`<h2 id="novidades-origem"><a href="#bloco-origem-clique">G54 et manuels hors ligne</a></h2>
+<p>Dans le sélecteur d’origine, cliquez sur le bord circulaire en surbrillance pour placer X et Y au centre du trou. Vérifiez Z, qui conserve sa valeur.</p>
+<p>L’application de bureau inclut le manuel anglais. Au démarrage, après une mise à jour et lors d’un changement de langue, elle vérifie la copie locale et télécharge si besoin l’édition correspondante. Hors ligne, elle utilise une copie compatible ou la version anglaise et réessaie au retour de la connexion.</p>
+<p>Un client d’IA autorisé peut préparer un brouillon privé des opérations via MCP v2 sur ordinateur. Le moteur FAO calcule les trajectoires. Vérifiez le montage et la simulation avant de valider le programme. Les extensions installables ont des autorisations distinctes.</p>
+<p><strong>0.99.0</strong></p>
+<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chanfrein 2D</a></h2>
 <p>Sélectionnez des arêtes ou des chaînes à la même hauteur Z. Cliquez sur la flèche pour inverser le côté de coupe d’une arête sur une seule pièce.</p>
 <h2 id="novidades-rotativo"><a href="#quatro-orientacao">Axe rotatif A ou B</a></h2>
 <p>Choisissez A parallèle à X ou B parallèle à Y. Vérifiez la lettre de sortie et le sens de rotation avant l’usinage indexé ou continu.</p>
@@ -163,13 +193,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Préparer l’entrée et vérifier la sortie</h2>
 <p>Placez les entrées et sorties dans <a href="#operacoes-ligacoes">Liaisons</a>. En ébauche 2D ou 3D, terminez une poche avant de passer à la suivante si elles sont éloignées. Vérifiez les déplacements dans la simulation.</p>
 <p><a href="#furacao-escolher">Usinage des trous</a> · <a href="#pos-operacoes">Postprocesseurs natifs (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Vérifier G54 Z0 et A0 en 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.99.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.100.0 ↗</a></p>
 `
 },
  de:{
  id:"novidades",title:"Neuigkeiten",
- summary:"Oficina CAM 0.99.0 · 2D-Fase · Drehachse A oder B",
- html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2D-Fase</a></h2>
+ summary:"Oficina CAM 0.100.0 · G54 und Offline-Handbücher · MCP v2",
+ html:`<h2 id="novidades-origem"><a href="#bloco-origem-clique">G54 und Offline-Handbücher</a></h2>
+<p>Klicken Sie bei der Nullpunktauswahl auf den hervorgehobenen Kreisrand, um X und Y auf die Bohrungsmitte zu setzen. Prüfen Sie Z. Der bisherige Wert bleibt erhalten.</p>
+<p>Die Desktop-App enthält das englische Handbuch. Beim Start, nach Updates und beim Sprachwechsel prüft sie die lokale Kopie und lädt bei Bedarf die passende Ausgabe herunter. Offline verwendet sie eine kompatible Kopie oder die englische Ausgabe. Sobald wieder eine Verbindung besteht, versucht sie es erneut.</p>
+<p>Ein autorisierter KI-Client kann auf dem Desktop über MCP v2 einen privaten Arbeitsentwurf erstellen. Die CAM-Engine berechnet die Werkzeugwege. Prüfen Sie Einrichtung und Simulation vor der Programmfreigabe. Installierbare Plugins haben eigene Berechtigungen.</p>
+<p><strong>0.99.0</strong></p>
+<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2D-Fase</a></h2>
 <p>Wählen Sie Kanten oder Ketten auf gleicher Z-Höhe. Klicken Sie auf den Pfeil, um die Schnittseite einer einzelnen Kante am Werkstück zu wechseln.</p>
 <h2 id="novidades-rotativo"><a href="#quatro-orientacao">Drehachse A oder B</a></h2>
 <p>Wählen Sie A parallel zu X oder B parallel zu Y. Prüfen Sie vor der indexierten oder kontinuierlichen Bearbeitung den Achsbuchstaben und die Drehrichtung.</p>
@@ -191,13 +226,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Anfahrt planen und Abfahrt prüfen</h2>
 <p>Legen Sie unter <a href="#operacoes-ligacoes">Verbindungen</a> die Ein- und Austritte fest. Bei weit auseinanderliegenden Taschen können Sie beim 2D- und 3D-Schruppen jede Tasche einzeln fertigstellen. Prüfen Sie die Verfahrwege in der Simulation.</p>
 <p><a href="#furacao-escolher">Bohrungsbearbeitung</a> · <a href="#pos-operacoes">Native Postprozessoren (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">G54 Z0 und A0 bei 3+1 prüfen</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.99.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.100.0 ↗</a></p>
 `
 },
  it:{
  id:"novidades",title:"Novità",
- summary:"Oficina CAM 0.99.0 · Smusso 2D · Asse rotativo A o B",
- html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Smusso 2D</a></h2>
+ summary:"Oficina CAM 0.100.0 · G54 e manuali offline · MCP v2",
+ html:`<h2 id="novidades-origem"><a href="#bloco-origem-clique">G54 e manuali offline</a></h2>
+<p>Nel selettore dell’origine, fai clic sul bordo circolare evidenziato per impostare X e Y al centro del foro. Controlla Z, che conserva il valore precedente.</p>
+<p>L’app desktop include il manuale inglese. All’avvio, dopo un aggiornamento e al cambio di lingua controlla la copia locale e scarica la versione necessaria. Senza rete usa una copia compatibile o quella inglese e riprova al ripristino della connessione.</p>
+<p>Un client di IA autorizzato può preparare una bozza privata di operazioni tramite MCP v2 sul desktop. Il motore CAM calcola i percorsi. Controlla il piazzamento e la simulazione prima di approvare il programma. I plugin installabili hanno permessi indipendenti.</p>
+<p><strong>0.99.0</strong></p>
+<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Smusso 2D</a></h2>
 <p>Selezionare bordi o catene alla stessa quota Z. Fare clic sulla freccia per invertire il lato di taglio di un bordo su un singolo pezzo.</p>
 <h2 id="novidades-rotativo"><a href="#quatro-orientacao">Asse rotativo A o B</a></h2>
 <p>Scegliere A parallelo a X o B parallelo a Y. Verificare la lettera in uscita e il senso di rotazione prima della lavorazione indicizzata o continua.</p>
@@ -219,7 +259,7 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Pianificare l’ingresso e controllare l’uscita</h2>
 <p>Usa <a href="#operacoes-ligacoes">Collegamenti</a> per posizionare ingressi e uscite. Nella sgrossatura 2D o 3D puoi finire una tasca prima di passare alla successiva se sono distanti. Verifica gli spostamenti nella simulazione.</p>
 <p><a href="#furacao-escolher">Lavorazione dei fori</a> · <a href="#pos-operacoes">Postprocessor nativi (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Controlla G54 Z0 e A0 in 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.99.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.100.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.100.0 ↗</a></p>
 `
 }
 };

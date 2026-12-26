@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const dir=path.resolve(process.argv[2]||'site'),evidence=process.argv[3];
-const languages=['en','pt','es','fr','de','it','tr'];
+const languages=['en','pt','es','fr','de','it','tr','pl'];
 const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'+lang+'.html')).href;
 (async()=>{
  if(evidence)fs.mkdirSync(evidence,{recursive:true});
