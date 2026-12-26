@@ -1,8 +1,12 @@
 import {postProcessors} from '../postprocessors/post-processors.js';
 import {nativeOperationDescriptor,sharedOperationFields,validateOperationInput} from '../application/operation-registry.js';
 export function validateMCPInput(value,schema,label){
- const branch=schema.oneOf?.[Object.hasOwn(value??{},'contractVersion')?1:0]??schema;
- return validateOperationInput(value,branch,label);
+ if(!schema.oneOf)return validateOperationInput(value,schema,label);
+ const matches=schema.oneOf.filter(branch=>{
+  try{validateOperationInput(value,branch,label);return true;}catch{return false;}
+ });
+ if(matches.length!==1)throw Error('Invalid MCP arguments.');
+ return value;
 }
 // Public MCP contract. Internal CAM names are stable across interface languages.
 const number=(description,minimum=-1000000,maximum=1000000)=>({type:'number',minimum,maximum,description});
@@ -80,16 +84,20 @@ function input(name,description,required,optional={},readOnly=false){
  const legacy=MCP_TOOLS.find(t=>t.name===name);
  if(legacy){
   legacy.description+=' V2: '+description;
-  const properties={...legacy.inputSchema.properties,...spec.inputSchema.properties};
-  for(const key of Object.keys(spec.inputSchema.properties))if(Object.hasOwn(legacy.inputSchema.properties,key))
-   properties[key]={anyOf:[legacy.inputSchema.properties[key],spec.inputSchema.properties[key]]};
-  legacy.inputSchema={...object(properties),oneOf:[legacy.inputSchema,spec.inputSchema]};
+  const oneOf=[...(legacy.inputSchema.oneOf??[legacy.inputSchema]),spec.inputSchema];
+  const properties={};
+  for(const branch of oneOf)for(const [key,value] of Object.entries(branch.properties)){
+   const prior=properties[key];
+   if(!prior)properties[key]=value;
+   else properties[key]={anyOf:[...(prior.anyOf??[prior]),value]};
+  }
+  legacy.inputSchema={...object(properties),oneOf};
  }else{
   inputTools.add(name);
   MCP_TOOLS.push(spec);
  }
 }
-input('get_capabilities','Negotiate contract 2 for this authenticated session. Use the returned policyId for draft changes.',
+input('get_capabilities','Negotiate contract 2 for this authenticated session. Use the returned policyId for draft changes. Only listed candidates are available for private XYZ calculation.',
  {contractVersion,scope:choice('read','prepare')},{},true);
 input('get_project','Read selected fields of an exact project or draft revision. For drafts expectedRevision is draftRevision.',
  {...base,fields:{...array(choice('model','setup','stock','fixtures','resources','operations','pending'),7),minItems:1}},{draftId},true);
@@ -137,3 +145,19 @@ input('list_posts','List posts compatible with this incorporated P01 revision. U
 input('prepare_release','Check the incorporated Mach3 sequence locally. Use the committed revision and original draftId. Poll get_job for status and blockers. No NC access or remote approval.',
  {...planTarget,postId:choice('mach3'),reportId:id});
 input('discard_draft','Close this draft and cancel its pending job. The original project is preserved.',{...edit,baseRevision});
+
+// Candidate XYZ has its own closed variants. No widening of legacy writes,
+// P01 selections or the commit/simulation/release contracts.
+const candidate={...string(286),pattern:'^[a-z][a-z0-9-]{0,39}(?:\\.[a-z][a-z0-9-]{0,39}){1,5}:[a-z][a-z0-9-]{0,39}$'};
+const cuts=object({operation:candidate,selectionRef:id,parameters:object({
+ pitch:number('Lane pitch in mm',.01,50),depth:number('Cut depth in mm',.01,50)
+},['pitch','depth'])},['operation','selectionRef','parameters']);
+const candidateTarget={...edit,catalogVersion:id,planId,operationIds:{...array(operationId,1),minItems:1}};
+input('begin_draft','For an eligible desktop XYZ candidate, pin the current local drawing and catalog.',
+ {...base,policyId,intentId,candidate,catalogVersion:id});
+input('get_operation_schema','Read the qualified XYZ selection and limits for this candidate draft.',
+ {...draft,operation:candidate,catalogVersion:id},{},true);
+input('propose_plan','Propose one qualified XYZ operation using the host selection and metric parameters.',
+ {...edit,catalogVersion:id,operations:{...array(cuts,1),minItems:1}});
+input('apply_plan','Apply one validated XYZ candidate privately.',candidateTarget);
+input('calculate_operations','Calculate one applied XYZ candidate privately. No release or NC.',candidateTarget);

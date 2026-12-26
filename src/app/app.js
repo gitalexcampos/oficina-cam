@@ -4070,6 +4070,10 @@ function mcpPublishDraft({document:data,model:oriented,entries:calculated,newPro
 }
 function mcpApplicationPorts(){
  return {
+  xyzCandidate:{
+   read:()=>pluginProject.cuts.read(),context:()=>pluginProject.cuts.context(),
+   get engine(){return {resolveOrigin,simulationMotionSegments,validateFixtures,createFixtureCollisionQuery};}
+  },
   flushDraft:()=>flushProjectTab(),publishDraft:value=>mcpPublishDraft(value),
   releaseState:()=>localOutputState(),
   jobs:calculationJobs,activeProjectId:()=>activeProjectTabId,state:mcpProjectState,busy:mcpBusy,getLanguage,

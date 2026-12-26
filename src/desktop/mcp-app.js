@@ -235,7 +235,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
      inputs=await loading;
      ensure(context);
     }
-    const result=inputs.dispatch(name,structuredClone(args),context);
+    const result=await inputs.dispatch(name,structuredClone(args),context);
     ensure(context);
     return output(result);
    }

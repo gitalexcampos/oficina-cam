@@ -2,7 +2,7 @@ import {createReleaseHost} from './plate-release.js';
 import {createPlatePlanner} from './plate-plan.js';
 import {createPlateBudget,plateLimits} from './plate-comparison.js';
 import {createProjectDraft} from './project-draft.js';
-import {createInputJobs} from './input-jobs.js';
+import {createInputJobs,inputFailure} from './input-jobs.js';
 import {draftSummary,linkedIdentity,preparationPending,prepareChange,scopedProject} from './input-setup.js';
 import {inputFrame,resolveInputSelection} from './input-geometry.js';
 import {libraryPage,localCatalog,requireInput} from './input-resources.js';
@@ -189,7 +189,7 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   }
   authorize(c,context);
   requireInput(c.scope===(scope==='prepare'&&allowChanges?'prepare':'read'),'POLICY_DENIED');
-  return {contractVersion:2,edition:'desktop',scope:c.scope,policyId:c.policyId,expiresAt:c.expiresAt,
+  const capabilities={contractVersion:2,edition:'desktop',scope:c.scope,policyId:c.policyId,expiresAt:c.expiresAt,
    permissions:{read:true,draft:c.scope==='prepare',liveWrite:false,nc:false,physicalApproval:false},
    pilot:{id:'P01',releaseReview:c.scope==='prepare',releasePosts:['mach3'],localCommit:c.scope==='prepare',assistedRelease:false,order:['contours2d','drill'],regions:5,
     simulation:c.scope==='prepare',reportSections:['summary','operations','regions','contacts','checks'],
@@ -197,6 +197,12 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
    formats:{step:'single-body',stl:'diagnostic-mm-or-in'},operations:['contours2d','drill'],access:['+Z'],workOffsets:['G54'],
    checks:['body','scale','mesh','topology','stock','origin','support'],tasks:false,jobPolling:true,
    limits:{maxBytes:MODEL_MAX_BYTES,maxTriangles:250000,maxDrafts:2,maxIntents:128,maxJobs:32,jobTimeoutMs:120000,replayUntil:c.expiresAt}};
+  if(c.scope!=='prepare'||!ports.discoverXYZ)return {...capabilities,candidates:[]};
+  return ports.discoverXYZ(c).catch(()=>[]).then(offers=>{
+   authorize(c,context);
+   c.offers=offers.filter(offer=>offer.current());
+   return {...capabilities,candidates:c.offers.map(offer=>offer.description)};
+  });
  }
  function authorize(c,context){
   requireInput(c&&c.valid()&&c.session===context.session&&c.owner===context.owner&&c.generation===context.generation&&c.signal===context.signal&&
@@ -208,9 +214,28 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   if(name==='get_capabilities')return negotiate(args,context);
   const c=clients.get(context.owner);authorize(c,context);
   requireInput(safeId(args.projectId)&&safeId(args.setupId),'INVALID_ARGUMENT');
+  const draft=c.drafts.get(args.draftId);
+  const offer=name==='begin_draft'&&args.candidate?
+   c.offers?.find(o=>o.description.catalogVersion===args.catalogVersion&&o.description.operation===args.candidate):null;
+  const replayId=c.intents.get(args.intentId)?.candidateDraftId;
+  const candidate=draft?.candidate??c.drafts.get(replayId)?.candidate??offer;
+  if(candidate&&!['discard_draft','cancel_job'].includes(name)){
+   return candidate.refresh().then(()=>{
+    authorize(c,context);
+    if(name!=='get_job')requireInput(candidate.current(),'REVISION_CONFLICT');
+    return execute(c,name,args,context,offer);
+   });
+  }
+  return execute(c,name,args,context,offer);
+ }
+ function execute(c,name,args,context,offer){
   if(name==='get_project'&&!args.draftId)return structuredClone(scopedProject(ports,args,()=>c.valid()&&context.isCurrent?.()!==false));
   if(name==='get_job'){
    const job=c.jobs.get(args);
+   if(job.state==='succeeded'&&job.result?.candidate&&!c.drafts.get(args.draftId)?.candidate?.current()){
+    delete job.result;
+    return {...job,state:'stale',error:inputFailure({code:'REVISION_CONFLICT'},job.expectedRevision,job.draftId)};
+   }
    return c.releases.refresh(job);
   }
   if(name==='list_posts')return c.releases.list(args);
@@ -223,6 +248,7 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   if(prior){
    requireInput(prior.signature===signature,'INTENT_CONFLICT');
    if(prior.error)throw prior.error;
+   if(prior.candidateDraftId)requireInput(c.drafts.get(prior.candidateDraftId)?.candidate?.current(),'REVISION_CONFLICT');
    return structuredClone(prior.value);
   }
   if(name==='import_model')requireInput(args.format==='step'?args.unit===undefined:
@@ -236,13 +262,16 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
     c.releases.revoke(args.jobId);
    }else if(name==='begin_draft'){
     requireInput(c.drafts.size<2&&[...clients.values()].reduce((n,row)=>n+row.drafts.size,0)<4,'LIMIT_REACHED');
-    const d=begin(ports,c,args,uuid);
+    if(args.candidate)requireInput(offer&&c.offers.includes(offer),'POLICY_DENIED');
+    const d=offer?offer.begin(args):begin(ports,c,args,uuid);
+    if(d.candidate)entry.candidateDraftId=d.id;
     const {projectId,setupId}=args;
     d.matches=target=>target.projectId===projectId&&target.setupId===setupId;
     c.drafts.set(d.id,d);
     entry.value={...d.summary(),policyId:c.policyId,expiresAt:c.expiresAt};
    }else{
     requireInput(draft?.matches(args),'DRAFT_NOT_FOUND');
+    if(draft.candidate&&!['cancel_job','discard_draft'].includes(name))entry.candidateDraftId=draft.id;
     entry.value=name==='cancel_job'?c.jobs.cancel(args):draft.execute(name,args,context);
    }
    return structuredClone(entry.value);
@@ -252,6 +281,7 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   const c=clients.get(context.owner);authorize(c,context);
   const d=c.drafts.get(args.draftId);
   requireInput(c.scope==='prepare'&&args.policyId===c.policyId&&d?.matches(args),'POLICY_DENIED');
+  requireInput(!d.candidate,'POLICY_DENIED');
   return d.handoff(args.expectedRevision,consume);
  }
  return {dispatch,handoff,negotiated:context=>clients.get(context.owner)?.valid()===true};

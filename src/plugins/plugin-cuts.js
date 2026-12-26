@@ -44,6 +44,9 @@ function equivalent(a,b){
  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
  return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&equivalent(a[k],b[k]));
 }
+export function matchesCalculation(contract,calculation){
+ return equivalent(calculationIdentity(contract),calculation);
+}
 export function reviewRecipe(contract,values,view,axis,previous){
  const reference=axis?{mount:axis.mount,letter:axis.letter}:
   {thickness:view.size[2],edges:view.drawing.segments.map(({a,b})=>[...a,...b])};
@@ -148,7 +151,7 @@ function binding(s){
  return [s.identity,s.model,s.model?.dxf,s.model?.triangles,s.originalModel,s.originalModel?.triangles,s.book,captureSetup(s)];
 }
 function jobStamp({query,...job}){return JSON.stringify(job);}
-function currentJob(job,state){
+export function currentJob(job,state){
  const pin=prepared.get(job);
  guard(pin&&pin.query===job.query&&pin.job===jobStamp(job),'stale');
  if(state){

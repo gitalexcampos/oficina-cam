@@ -4,6 +4,7 @@ import {createInputDraftHost} from '../application/input-draft.js';
 import {inputFailure} from '../application/input-jobs.js';
 import {importCADInWorker} from '../importers/model-import.js';
 import {getLanguage} from '../i18n/i18n.js';
+import {desktopXYZQualifications} from './mcp-xyz-policy.js';
 
 const labels={
  pt:['Escolha o modelo para este rascunho MCP. O cliente poderá receber medidas e resumos.','Perfil local opcional (JSON)','Conferi as medidas, o apoio, as ferramentas e os parâmetros deste perfil para esta peça.','Cancelar','Usar no rascunho'],
@@ -91,7 +92,14 @@ export async function runInputWorker(task,input,signal,phase){
 }
 
 export function createDesktopInputHost(ports,options){
+ const qualifications=ports.xyzCandidate?.qualifications??desktopXYZQualifications;
+ async function discoverXYZ(client){
+  if(!ports.xyzCandidate||!qualifications().length)return [];
+  const {discoverCandidates}=await import('./mcp-xyz.js');
+  return discoverCandidates(ports,qualifications,client,options.uuid);
+ }
  const host=createInputDraftHost({pickModel:args=>pickDraftModel(document,args),runInput:runInputWorker,
+  discoverXYZ,
   calculateDraft:(input,signal)=>runWorker('./worker.js',input,signal),
   reviewDraft:(review,signal)=>reviewDraft(document,review,signal),
   reviewRelease:(review,signal)=>reviewRelease(document,review,signal),recordRelease,pickRelease,

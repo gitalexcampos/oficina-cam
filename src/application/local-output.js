@@ -83,7 +83,7 @@ function snapshot(s,selection,observed){
 }
 // A known span can disprove fit even when the machine position of the work
 // offset is unknown. Passing this necessary condition never proves placement.
-function inspectTravel(program,options){
+export function inspectTravel(program,options){
  const ref=options.machine?.retractReference;
  if(!ref||program.rotaryNC)return;
  const origin=program.origin??resolveOrigin(program.modelSize,program.p);

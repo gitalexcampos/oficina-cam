@@ -427,7 +427,7 @@
     },
     {
       "name": "get_operation_schema",
-      "description": "Get supported parameters, units and defaults for a strategy. Existing strategy types cannot be changed. V2: Inspect the native selection contract and approved presets for a feature in the qualified STEP pilot.",
+      "description": "Get supported parameters, units and defaults for a strategy. Existing strategy types cannot be changed. V2: Inspect the native selection contract and approved presets for a feature in the qualified STEP pilot. V2: Read the qualified XYZ selection and limits for this candidate draft.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -450,35 +450,88 @@
                   "contours2d",
                   "drill"
                 ]
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 286,
+                "pattern": "^[a-z][a-z0-9-]{0,39}(?:\\.[a-z][a-z0-9-]{0,39}){1,5}:[a-z][a-z0-9-]{0,39}$"
               }
             ]
           },
           "contractVersion": {
-            "type": "integer",
-            "minimum": 2,
-            "maximum": 2
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              }
+            ]
           },
           "projectId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "Exact project ID from list_projects. Mutations target the active project only."
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              }
+            ]
           },
           "setupId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            ]
           },
           "expectedRevision": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              }
+            ]
           },
           "draftId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "featureId": {
             "type": "string",
@@ -491,9 +544,18 @@
             "maxLength": 80
           },
           "catalogVersion": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           }
         },
         "required": [],
@@ -581,6 +643,59 @@
               "operation",
               "featureId",
               "toolId",
+              "catalogVersion"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "operation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 286,
+                "pattern": "^[a-z][a-z0-9-]{0,39}(?:\\.[a-z][a-z0-9-]{0,39}){1,5}:[a-z][a-z0-9-]{0,39}$"
+              },
+              "catalogVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "operation",
               "catalogVersion"
             ],
             "additionalProperties": false
@@ -2241,12 +2356,18 @@
     },
     {
       "name": "calculate_operations",
-      "description": "Start an asynchronous CAM calculation, returning jobId. Omit operationId to recalculate the entire sequence. Poll get_job. Never executes on a CNC. V2: Calculate the applied draft in order. Poll get_job with the submission revision. No NC output.",
+      "description": "Start an asynchronous CAM calculation, returning jobId. Omit operationId to recalculate the entire sequence. Poll get_job. Never executes on a CNC. V2: Calculate the applied draft in order. Poll get_job with the submission revision. No NC output. V2: Calculate one applied XYZ candidate privately. No release or NC.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "projectId": {
             "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
               {
                 "type": "string",
                 "minLength": 1,
@@ -2274,6 +2395,12 @@
                 "minimum": 0,
                 "maximum": 9007199254740991,
                 "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
               }
             ]
           },
@@ -2283,45 +2410,119 @@
             "maximum": 9007199254740991
           },
           "contractVersion": {
-            "type": "integer",
-            "minimum": 2,
-            "maximum": 2
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              }
+            ]
           },
           "setupId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            ]
           },
           "draftId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "policyId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "intentId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "planId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
+          },
+          "operationIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "maxItems": 2,
+                "uniqueItems": true,
+                "minItems": 2
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "maxItems": 1,
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            ]
+          },
+          "catalogVersion": {
             "type": "string",
             "minLength": 1,
             "maxLength": 80
-          },
-          "operationIds": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "maxItems": 2,
-            "uniqueItems": true,
-            "minItems": 2
           }
         },
         "required": [],
@@ -2419,6 +2620,82 @@
               "draftId",
               "policyId",
               "intentId",
+              "planId",
+              "operationIds"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "catalogVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "planId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "operationIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "maxItems": 1,
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "policyId",
+              "intentId",
+              "catalogVersion",
               "planId",
               "operationIds"
             ],
@@ -2951,7 +3228,7 @@
     },
     {
       "name": "get_capabilities",
-      "description": "Negotiate contract 2 for this authenticated session. Use the returned policyId for draft changes.",
+      "description": "Negotiate contract 2 for this authenticated session. Use the returned policyId for draft changes. Only listed candidates are available for private XYZ calculation.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2983,55 +3260,225 @@
     },
     {
       "name": "begin_draft",
-      "description": "Start a private draft from an exact live base. newProject starts empty without creating a tab.",
+      "description": "Start a private draft from an exact live base. newProject starts empty without creating a tab. V2: For an eligible desktop XYZ candidate, pin the current local drawing and catalog.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "contractVersion": {
-            "type": "integer",
-            "minimum": 2,
-            "maximum": 2
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              }
+            ]
           },
           "projectId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "Exact project ID from list_projects. Mutations target the active project only."
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              }
+            ]
           },
           "setupId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            ]
           },
           "expectedRevision": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              }
+            ]
           },
           "policyId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "intentId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "newProject": {
             "type": "boolean"
+          },
+          "candidate": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 286,
+            "pattern": "^[a-z][a-z0-9-]{0,39}(?:\\.[a-z][a-z0-9-]{0,39}){1,5}:[a-z][a-z0-9-]{0,39}$"
+          },
+          "catalogVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           }
         },
-        "required": [
-          "contractVersion",
-          "projectId",
-          "setupId",
-          "expectedRevision",
-          "policyId",
-          "intentId"
-        ],
-        "additionalProperties": false
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "newProject": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "policyId",
+              "intentId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "candidate": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 286,
+                "pattern": "^[a-z][a-z0-9-]{0,39}(?:\\.[a-z][a-z0-9-]{0,39}){1,5}:[a-z][a-z0-9-]{0,39}$"
+              },
+              "catalogVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "policyId",
+              "intentId",
+              "candidate",
+              "catalogVersion"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
@@ -3555,111 +4002,445 @@
     },
     {
       "name": "propose_plan",
-      "description": "Propose one native CAD pocket followed by four through holes in one drilling operation. Use only current selection references.",
+      "description": "Propose one native CAD pocket followed by four through holes in one drilling operation. Use only current selection references. V2: Propose one qualified XYZ operation using the host selection and metric parameters.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "contractVersion": {
-            "type": "integer",
-            "minimum": 2,
-            "maximum": 2
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              }
+            ]
           },
           "projectId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "Exact project ID from list_projects. Mutations target the active project only."
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              }
+            ]
           },
           "setupId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            ]
           },
           "expectedRevision": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              }
+            ]
           },
           "draftId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "policyId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "intentId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "catalogVersion": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "operations": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "operation": {
-                  "type": "string",
-                  "enum": [
-                    "contours2d",
-                    "drill"
-                  ]
-                },
-                "selectionRefs": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "type": "string",
+                      "enum": [
+                        "contours2d",
+                        "drill"
+                      ]
+                    },
+                    "selectionRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "maxItems": 4,
+                      "uniqueItems": true,
+                      "minItems": 1
+                    },
+                    "toolId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "presetId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
                   },
-                  "maxItems": 4,
-                  "uniqueItems": true,
-                  "minItems": 1
+                  "required": [
+                    "operation",
+                    "selectionRefs",
+                    "toolId",
+                    "presetId"
+                  ],
+                  "additionalProperties": false
                 },
-                "toolId": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 80
-                },
-                "presetId": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 80
-                }
+                "maxItems": 2,
+                "uniqueItems": true,
+                "minItems": 2
               },
-              "required": [
-                "operation",
-                "selectionRefs",
-                "toolId",
-                "presetId"
-              ],
-              "additionalProperties": false
-            },
-            "maxItems": 2,
-            "uniqueItems": true,
-            "minItems": 2
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 286,
+                      "pattern": "^[a-z][a-z0-9-]{0,39}(?:\\.[a-z][a-z0-9-]{0,39}){1,5}:[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "selectionRef": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "pitch": {
+                          "type": "number",
+                          "minimum": 0.01,
+                          "maximum": 50,
+                          "description": "Lane pitch in mm"
+                        },
+                        "depth": {
+                          "type": "number",
+                          "minimum": 0.01,
+                          "maximum": 50,
+                          "description": "Cut depth in mm"
+                        }
+                      },
+                      "required": [
+                        "pitch",
+                        "depth"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "operation",
+                    "selectionRef",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 1,
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            ]
           }
         },
-        "required": [
-          "contractVersion",
-          "projectId",
-          "setupId",
-          "expectedRevision",
-          "draftId",
-          "policyId",
-          "intentId",
-          "catalogVersion",
-          "operations"
-        ],
-        "additionalProperties": false
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "catalogVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "type": "string",
+                      "enum": [
+                        "contours2d",
+                        "drill"
+                      ]
+                    },
+                    "selectionRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "maxItems": 4,
+                      "uniqueItems": true,
+                      "minItems": 1
+                    },
+                    "toolId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "presetId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "operation",
+                    "selectionRefs",
+                    "toolId",
+                    "presetId"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 2,
+                "uniqueItems": true,
+                "minItems": 2
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "policyId",
+              "intentId",
+              "catalogVersion",
+              "operations"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "catalogVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 286,
+                      "pattern": "^[a-z][a-z0-9-]{0,39}(?:\\.[a-z][a-z0-9-]{0,39}){1,5}:[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "selectionRef": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "pitch": {
+                          "type": "number",
+                          "minimum": 0.01,
+                          "maximum": 50,
+                          "description": "Lane pitch in mm"
+                        },
+                        "depth": {
+                          "type": "number",
+                          "minimum": 0.01,
+                          "maximum": 50,
+                          "description": "Cut depth in mm"
+                        }
+                      },
+                      "required": [
+                        "pitch",
+                        "depth"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "operation",
+                    "selectionRef",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 1,
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "policyId",
+              "intentId",
+              "catalogVersion",
+              "operations"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
@@ -3726,76 +4507,308 @@
     },
     {
       "name": "apply_plan",
-      "description": "Apply the exact validated operationIds in order to the private draft. Use the returned draftRevision.",
+      "description": "Apply the exact validated operationIds in order to the private draft. Use the returned draftRevision. V2: Apply one validated XYZ candidate privately.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "contractVersion": {
-            "type": "integer",
-            "minimum": 2,
-            "maximum": 2
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              }
+            ]
           },
           "projectId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "Exact project ID from list_projects. Mutations target the active project only."
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              }
+            ]
           },
           "setupId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            ]
           },
           "expectedRevision": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              }
+            ]
           },
           "draftId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "policyId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "intentId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
           },
           "planId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
+          },
+          "operationIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "maxItems": 2,
+                "uniqueItems": true,
+                "minItems": 2
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "maxItems": 1,
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            ]
+          },
+          "catalogVersion": {
             "type": "string",
             "minLength": 1,
             "maxLength": 80
-          },
-          "operationIds": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "maxItems": 2,
-            "uniqueItems": true,
-            "minItems": 2
           }
         },
-        "required": [
-          "contractVersion",
-          "projectId",
-          "setupId",
-          "expectedRevision",
-          "draftId",
-          "policyId",
-          "intentId",
-          "planId",
-          "operationIds"
-        ],
-        "additionalProperties": false
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "planId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "operationIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "maxItems": 2,
+                "uniqueItems": true,
+                "minItems": 2
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "policyId",
+              "intentId",
+              "planId",
+              "operationIds"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "catalogVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "planId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "operationIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "maxItems": 1,
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "policyId",
+              "intentId",
+              "catalogVersion",
+              "planId",
+              "operationIds"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": false,

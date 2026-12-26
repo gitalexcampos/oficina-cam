@@ -67,6 +67,7 @@ export function validateOperationInput(value,schema,label='arguments'){
  if(kind==='number'&&(!Number.isFinite(value)||value<(schema.minimum??-Infinity)||value>(schema.maximum??Infinity)))throw Error(label+': number outside allowed range.');
  if(kind==='string'&&(value.length<(schema.minLength??0)||value.length>(schema.maxLength??Infinity)||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)))throw Error(label+': invalid string.');
  if(schema.enum&&!schema.enum.includes(value))throw Error(label+': unsupported value.');
+ if(schema.pattern&&!new RegExp(schema.pattern).test(value))throw Error(label+': invalid format.');
  if(kind==='object'){
   const prototype=Object.getPrototypeOf(value);if(prototype!==Object.prototype&&prototype!==null)throw Error(label+': expected plain object.');
   for(const key of schema.required??[])if(!Object.hasOwn(value,key))throw Error(label+': missing '+key+'.');

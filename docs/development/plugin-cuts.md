@@ -1,6 +1,17 @@
 # External XYZ operations
 
-The desktop and HTTPS editions support one local operation family, `orthogonal-raster/1`. Its output is a complete proposal of compensated flat-mill centre lines in model millimetres. The host owns selection, motion, collision checks, simulation and manual NC review. Guest code cannot open a file, call a post, change the project, approve output or address a machine. The portable build and MCP do not offer this operation.
+The desktop and HTTPS editions support one local operation family, `orthogonal-raster/1`. Its output is a complete proposal of compensated flat-mill centre lines in model millimetres. The host owns selection, motion, collision checks, simulation and manual NC review. Guest code cannot open a file, call a post, change the project, approve output or address a machine. The portable build and shipping MCP configuration do not offer this operation.
+
+## X1 desktop candidate only
+
+Keep the [host policy](../../src/desktop/mcp-xyz-policy.js) empty in distributed builds pending X2 and qualification. In a disposable desktop candidate, return up to eight reviewed records with `{calculation, generation, signal, cutter}`. Pin the complete `calculationIdentity` of the independently reviewed signed contract, including entry and helper hashes, plus the exact active catalog generation. Supply a stable host-owned `AbortSignal` per approval and abort it on withdrawal. Pin only the eight numeric fields of `cutterFields` from the reviewed setup. Do not generate approvals from installed packages or project, guest or client data. The [desktop adapter](../../src/desktop/mcp-xyz.js) checks the editor registry, live lease and physical setup again before using a pin.
+
+Use the isolated DXF example below in an active, unassisted tab without saved operations, inherited stock or pending edits. A contract 2 session with project changes enabled requests `get_capabilities` with scope `prepare`. Only eligible entries appear in `candidates`. Discovery runs no guest code. The STEP pilot and legacy strategies retain their own contracts.
+
+1. Send the listed `operation` as `candidate` and include `catalogVersion` in `begin_draft`. Use the exact project, setup and base revision. Keep the negotiated policy and a fresh intent per mutation.
+2. Read `get_operation_schema` with the draft tuple, `operation` and `catalogVersion`. Pass `propose_plan` that catalog version and one row in `operations` containing `operation`, the returned `selectionRef` and `parameters` with explicit metric `pitch` and `depth`. The host resolves both loops, the cutter, feeds, origin and machine.
+3. Call `validate_plan`, then `apply_plan` and `calculate_operations` with the returned plan ID, single operation ID in `operationIds`, catalog version and current draft revision. Poll `get_job` at the submission revision. A successful result reports the path count and an opaque ID. No path coordinates, stock, project edits, commit, post, NC, physical approval or rotary execution are available from this draft.
+4. Run `node --test tests/auto/mcp/xyz-candidate.test.mjs` with the Rust target below. Change the signed helper while a worker runs. Expect stale work, discard it and repeat discovery with a fresh approval and plan. Compare the complete accepted result and every motion against the local editor. Verify that revocation invalidates polling and replay, blocks dependent output and leaves independent native drilling usable. These checks establish software behavior only. They do not qualify a real tool, material or machine.
 
 ## Reproduce the reference
 
