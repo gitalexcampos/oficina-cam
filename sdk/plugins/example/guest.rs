@@ -63,7 +63,22 @@ pub extern "C" fn distances(ptr: u32, len: u32) -> u32 {
     0
 }
 
-#[cfg(not(planner))]
+#[cfg(board)]
+#[no_mangle]
+pub extern "C" fn rectangle(ptr: u32, len: u32) -> u32 {
+    if len != 20 || ptr != alloc(len) { return 1; }
+    unsafe {
+        let width = (ptr as *const u8).add(4).cast::<f64>().read_unaligned();
+        let height = (ptr as *const u8).add(12).cast::<f64>().read_unaligned();
+        if width <= 0.0 || height <= 0.0 { return 1; }
+        BLOCK[0] = 1;
+        (result_ptr() as *mut u8).add(4).cast::<f64>().write_unaligned(2.0 * (width + height));
+        LENGTH = 12;
+    }
+    0
+}
+
+#[cfg(not(any(planner, board)))]
 #[no_mangle]
 pub extern "C" fn trace(ptr: u32, len: u32) -> u32 {
     if len < 52 || ptr != alloc(len) || ptr == 0 { return 1; }

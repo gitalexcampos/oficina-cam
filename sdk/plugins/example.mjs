@@ -1,15 +1,12 @@
 import {generateKeyPairSync} from 'node:crypto';
 import {copyFileSync,lstatSync,mkdirSync,readdirSync,writeFileSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
+import {compileRust} from './compile.mjs';
 import {join} from 'node:path';
 import {pack} from './package.mjs';
 
 const source=join(import.meta.dirname,'example');
 export function compile(dir,name,...cfg){
- execFileSync('rustc',['--target','wasm32-unknown-unknown','--crate-type','cdylib',
-  '-C','opt-level=s','-C','panic=abort','-C','strip=symbols',
-  '-C','link-arg=-zstack-size=65536','-C','link-arg=--max-memory=262144',
-  ...cfg.flatMap(v=>['--cfg',v]),join(source,'guest.rs'),'-o',join(dir,name+'.wasm')]);
+ compileRust(join(source,'guest.rs'),join(dir,name+'.wasm'),{cfg});
 }
 export function example(probes=false){
  const files=['js.js','inspect.js','hybrid.js','board.wasm','planner.wasm'];

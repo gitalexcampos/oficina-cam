@@ -14,5 +14,11 @@ function run({input}){
  if(a.part!==b.part||!Array.isArray(a.traces)||a.traces.length!==2||
     !Array.isArray(b.holes)||b.holes.length!==4||new Set(b.holes.map(h=>h[2])).size!==2)throw Error();
  const {unit,origin,axes,outline,traces,thickness}=a;
+ if(wasm.hasFunction('caliper.rectangle')){
+  if(wasm.hasFunction('caliper.distances'))throw Error();
+  const perimeter=wasm.call('caliper.rectangle',{unit,values:outline[2]}).values[0];
+  const measured=outline.slice(1).reduce((sum,[x,y],i)=>sum+Math.abs(x-outline[i][0])+Math.abs(y-outline[i][1]),0);
+  if(Math.abs(perimeter-measured)>1e-8)throw Error();
+ }
  return {kind:'message',text:JSON.stringify({unit,origin,axes,thickness,outline,traces,holes:b.holes})};
 }

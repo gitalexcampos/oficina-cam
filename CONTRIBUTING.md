@@ -24,6 +24,7 @@ Add a regression as `tests/auto/<domain>/<feature>.test.mjs`. Node discovers it 
 | Portable regression tests | `npm run test:portable` | Current web and portable builds |
 | Browser smoke tests | `npm run desktop:prepare` then `npm run test:browser` | Current web and portable builds, Chromium and Playwright Core |
 | CAM Core (Rust) | `npm run test:rust` | Rust toolchain |
+| Plugin SDK | `npm run test:plugins`, then [frozen qualification](docs/development/plugin-qualification.md) | Install Rust 1.94.0 and `wasm32-unknown-unknown` to include every guest |
 | Desktop backend | `npm run test:tauri` | Rust and [Tauri prerequisites](GUIDE.md#build-the-desktop-application), local loopback for integration tests |
 
 Browser tests are optional for a normal checkout. Use a local Chromium-based browser. The following PowerShell example installs the test driver without changing the dependency manifest or lockfile. Adjust the browser path to your system.

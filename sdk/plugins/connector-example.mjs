@@ -1,7 +1,7 @@
 // Offline authorship only. Both packages share one disposable publisher.
 import {generateKeyPairSync} from 'node:crypto';
 import {copyFileSync,lstatSync,mkdirSync,readdirSync,writeFileSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
+import {compileRust} from './compile.mjs';
 import {join} from 'node:path';
 import {pack} from './package.mjs';
 
@@ -29,10 +29,10 @@ export function connectorManifest(key,client){
   contributions:{ribbon,modules,operations:[],importers:[],workbenches:[]}};
 }
 
-export async function connectors(dir,client){
+export async function connectors(dir,client,privateKey=generateKeyPairSync('ec',{namedCurve:'P-256'}).privateKey){
  try{mkdirSync(dir);}catch(error){if(error.code!=='EEXIST')throw error;}
  if(!lstatSync(dir).isDirectory()||readdirSync(dir).length)throw Error('Use a new or empty directory');
- const {privateKey}=generateKeyPairSync('ec',{namedCurve:'P-256'}),reports=[];
+ const reports=[];
  for(const key of ['plain','blocks']){
   const data=connectorManifest(key,client),root=join(dir,key);
   mkdirSync(root);
@@ -41,9 +41,7 @@ export async function connectors(dir,client){
   if(key==='blocks'){
    const file=join(root,'blocks.rs');
    copyFileSync(join(import.meta.dirname,'example','blocks.rs'),file);
-   execFileSync('rustc',['--target','wasm32-unknown-unknown','--crate-type','cdylib',
-    '-C','opt-level=s','-C','panic=abort','-C','strip=symbols',
-    '-C','link-arg=-zstack-size=65536','-C','link-arg=--max-memory=393216',file,'-o',join(root,'blocks.wasm')]);
+   compileRust(file,join(root,'blocks.wasm'),{pages:6});
   }
   const path=join(root,'manifest.json');
   writeFileSync(path,JSON.stringify(data,null,2));

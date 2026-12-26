@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process';
+import {compileRust} from './compile.mjs';
 import {generateKeyPairSync} from 'node:crypto';
 import {copyFileSync,lstatSync,mkdirSync,readdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -33,10 +33,10 @@ export function regionDXF(){
  }
  return [...data,'0','ENDSEC','0','EOF',''].join('\n');
 }
-export async function buildCrosshatch(dir){
+export async function buildCrosshatch(dir,privateKey=generateKeyPairSync('ec',{namedCurve:'P-256'}).privateKey){
  try{mkdirSync(dir);}catch(error){if(error.code!=='EEXIST')throw error;}
  if(!lstatSync(dir).isDirectory()||readdirSync(dir).length)throw Error('Use a new or empty directory');
- const {privateKey}=generateKeyPairSync('ec',{namedCurve:'P-256'}),releases=[];
+ const releases=[];
  writeFileSync(join(dir,'region.dxf'),regionDXF());
  for(const variant of ['js','wasm','hybrid']){
   const folder=join(dir,variant),manifest=crosshatchManifest(variant),path=join(folder,'manifest.json');
@@ -45,9 +45,7 @@ export async function buildCrosshatch(dir){
   if(variant!=='js'){
    const rust=join(folder,'raster.rs');
    copyFileSync(join(import.meta.dirname,'example','raster.rs'),rust);
-   execFileSync('rustc',['--target','wasm32-unknown-unknown','--crate-type','cdylib','-C','opt-level=s',
-    '-C','panic=abort','-C','strip=symbols','-C','link-arg=-zstack-size=65536','-C','link-arg=--max-memory=262144',
-    ...(variant==='wasm'?['--cfg','planner']:[]),rust,'-o',join(folder,'raster.wasm')]);
+   compileRust(rust,join(folder,'raster.wasm'),{cfg:variant==='wasm'?['planner']:[]});
   }
   writeFileSync(path,JSON.stringify(manifest,null,2));
   const release=await pack(path,privateKey);

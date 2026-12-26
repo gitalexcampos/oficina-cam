@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process';
+import {compileRust} from './compile.mjs';
 import {generateKeyPairSync} from 'node:crypto';
 import {copyFileSync,lstatSync,mkdirSync,readdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -34,10 +34,10 @@ export function rotaryManifest(kind,variant){
   sdk:{min:1,max:1},editions:['web','desktop'],dependencies:[],capabilities,files,actions,
   contributions:{workbenches:[],ribbon,importers:[],operations,modules}};
 }
-export async function buildRotary(dir){
+export async function buildRotary(dir,privateKey=generateKeyPairSync('ec',{namedCurve:'P-256'}).privateKey){
  try{mkdirSync(dir);}catch(error){if(error.code!=='EEXIST')throw error;}
  if(!lstatSync(dir).isDirectory()||readdirSync(dir).length)throw Error('Use a new or empty directory');
- const {privateKey}=generateKeyPairSync('ec',{namedCurve:'P-256'}),releases=[];
+ const releases=[];
  for(const kind of ['indexed','cylinder'])for(const variant of ['js','wasm','hybrid']){
   const name=kind+'-'+variant,folder=join(dir,name),path=join(folder,'manifest.json');
   const manifest=rotaryManifest(kind,variant);
@@ -47,9 +47,7 @@ export async function buildRotary(dir){
   if(variant!=='js'){
    const rust=join(folder,'pattern.rs');
    copyFileSync(join(import.meta.dirname,'example','rotary.rs'),rust);
-   execFileSync('rustc',['--target','wasm32-unknown-unknown','--crate-type','cdylib','-C','opt-level=s',
-    '-C','panic=abort','-C','strip=symbols','-C','link-arg=-zstack-size=65536','-C','link-arg=--max-memory=262144',
-    ...(variant==='wasm'?['--cfg','planner']:[]),rust,'-o',join(folder,'pattern.wasm')]);
+   compileRust(rust,join(folder,'pattern.wasm'),{cfg:variant==='wasm'?['planner']:[]});
   }
   writeFileSync(path,JSON.stringify(manifest,null,2));
   const release=await pack(path,privateKey);

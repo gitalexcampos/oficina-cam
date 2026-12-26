@@ -1,5 +1,7 @@
 # Plugin SDK candidate 1
 
+For a full rehearsal, [qualify the six reference families together](plugin-qualification.md). Freeze both builds before authoring the packages. Use one run for the entire trial so that every installation and signed update has the same publisher key. Individual example commands below generate separate disposable keys.
+
 HTTPS and desktop execute the same signed [package](plugin-installation.md) inside the [isolated runtime](plugin-isolation.md). The portable HTML excludes plugins. The message runner accepts scope-free messages and **inert candidate paths**. A candidate is untrusted data. It has no authority to modify a document or stock, run a machine, claim safety or produce NC. The [external XYZ adapter](plugin-cuts.md) adds a signed operation family, geometric checks and local review for one bounded raster strategy. See [menus and workbenches](plugin-ui.md) for signed message commands and form examples. See [project connectors](plugin-connectors.md) for the separately authorized object protocol, binary helper and offline examples.
 
 See [Oficina PCB](plugin-vectors.md) for a signed file-pair importer, temporary highlights and native XYZ editor proposals.
@@ -93,7 +95,7 @@ These ABIs are independent of each other and of CAM Core. Compile ordinary local
 | Signed function ID | `(i32,i32) -> i32` | Input offset and length in bytes. Zero means success. |
 | `result_ptr`, `result_len` | each `() -> i32` | Positive offset and positive byte length of the complete response. |
 
-The host checks linear memory before input copy and reacquires the current buffer after exports that may grow it. The output may reuse the input buffer. No release export is needed. The host discards the instance after each call. See the [Rust guest](../../sdk/plugins/example/guest.rs) and the exact linker flags in the example builder.
+The host checks linear memory before input copy and reacquires the current buffer after exports that may grow it. The output may reuse the input buffer. No release export is needed. The host discards the instance after each call. See the [Rust guest](../../sdk/plugins/example/guest.rs) and the [shared compiler flags](../../sdk/plugins/compile.mjs).
 
 All numbers are little-endian. Counts are unsigned 32-bit integers. Each scalar coordinate or measurement is a finite IEEE 754 binary64 number in millimetres. No padding, extra dimensions or trailing bytes are allowed.
 
