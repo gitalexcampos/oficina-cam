@@ -36,7 +36,7 @@ import {initSpaceMouseAutoConnect} from '../ui/spacemouse-auto.js';
 import {initStartupUI} from './startup.js';
 import {setupProgramLines,setupOffsetLines,cpsSetupLines} from '../postprocessors/setup-program.js';
 import {setupStockSeed} from '../projects/configuration-stock.js';
-import {updatedSetupBook,configurationWorkMessage,setupOutputJobs,setupHistory,markSetupResult,invalidateStockSessions} from '../projects/configuration-work.js';
+import {updatedSetupBook,configurationWorkMessage,setupOutputJobs,setupHistory,projectStockStamp,markSetupResult,invalidateStockSessions} from '../projects/configuration-work.js';
 import {initConfigurationMachining} from '../ui/configuration-machining.js';
 import {initConfigurationTree} from '../ui/configuration-tree.js';
 import {createConfigurationBook,hasNamedConfigurations,configurationDocument,configurationRows,changeConfiguration,configurationSession} from '../projects/project-configurations.js';
@@ -711,7 +711,7 @@ $('generate').onclick=()=>{
   activeWorker=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=activeWorker;
   calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)status('O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.','busy',{});},120000);
   activeWorker.onmessage=({data})=>{if(current!==version||!attempt.current()||worker!==activeWorker)return;if(data?.progress){status(data.progress.message??'Calculando…','busy',data.progress);return;}if(data?.error){fail(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error);return;}
-   try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');if((typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish)&&!checkRotaryCalculation(data,activeWorker,model,p,context))return;finish();result=history?markSetupResult(data.result,history):data.result;if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('export').disabled=$('code').disabled=false;
+   try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');if((typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish)&&!checkRotaryCalculation(data,activeWorker,model,p,context))return;finish();result=history||data.result.restStock?markSetupResult(data.result,history,entries,editingId):data.result;if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('export').disabled=$('code').disabled=false;
     const adaptive=result.adaptive2d,floorNote=Number.isFinite(adaptive?.floorZ)?'Profundidade limitada pelo fundo plano da cavidade.':'';
     if(result.limits?.enabled){const l=result.limits,oz=result.origin.position[2],bottom=adaptive?.effectiveBottom??l.bottom;$('limits-result').hidden=false;$('limits-result').textContent='Faixa de corte · G54 Z'+(bottom-oz).toFixed(3)+' → Z'+(l.top-oz).toFixed(3)+' mm'+(floorNote?' · '+floorNote:'')+(l.assumesClearedAbove?' · Excesso acima do limite superior considerado já removido.':'');}
     const entryNote=adaptive?.entryMode==='stock-edge'?'Entrada pela borda do bloco em cada camada. ':adaptive?.smallerEntry?'A hélice foi ajustada à largura da cavidade. ':adaptive?.relocatedEntry?'Entrada em hélice reposicionada dentro da cavidade. ':'';
@@ -1231,7 +1231,11 @@ function saveOperation(options={}){try{
  if(typeof assembly!=='undefined'&&assembly&&!parameters.assemblyIds?.length)throw Error(assemblyText('pickParts'));
   if(!result&&parameters.rotaryFinish)cylTrace.surface.validate(parameters);
   if(!result)validate(parameters,model);
- const entry={id:editingId??nextOperationId,name:$('operation-name').value.trim()||operationNames[parameters.operation],toolNumber:Number($('tool-number').value),selected:previous?.selected!==false,parameters,needsAreaReview:draftNeedsAreaReview,result:result?snapshotOperationResult(result):null};
+ // Editing loads a detached metadata copy but shares immutable path rows.
+ // A label edit must not make that copy look like a new cutter sweep.
+ const unchanged=result&&previous?.result&&result.paths.length===previous.result.paths.length&&
+  result.paths.every((path,i)=>path===previous.result.paths[i])&&JSON.stringify(result.p)===JSON.stringify(previous.result.p);
+ const entry={id:editingId??nextOperationId,name:$('operation-name').value.trim()||operationNames[parameters.operation],toolNumber:Number($('tool-number').value),selected:previous?.selected!==false,parameters:unchanged?previous.parameters:parameters,needsAreaReview:draftNeedsAreaReview,result:unchanged?previous.result:result?snapshotOperationResult(result):null};
  const added=[entry];
  if(typeof rotary!=='undefined'&&rotary&&editingId===null&&rotaryUI.multi()){
   const batch=rotaryUI.batchRows({...entry,result});
@@ -1239,7 +1243,7 @@ function saveOperation(options={}){try{
   for(const row of batch.slice(1))added.push({...row,parameters:structuredClone(row.parameters),result:snapshotOperationResult(row.result)});
  }
  const next=editingId===null?entries.concat(added):entries.map(e=>e.id===editingId?entry:e);
- const updated=invalidateMachiningDependencies(next,entries,previous?[entry.id]:[]);checkOperationMetadata(updated);if(editingId===null)nextOperationId+=added.length;entries=updated;resetDraft();selectedOperationId=entry.id;draftPending=false;markProjectChanged();$('showpath').checked=true;renderProgram();if(programReady())showProgram();draw();status('Operação salva. '+(entry.result?'Use Simular selecionadas para conferir.':'Use Recalcular operações abaixo da árvore para gerar o percurso.'),'success');return true;
+ const updated=invalidateMachiningDependencies(next,entries,previous&&!unchanged?[entry.id]:[]);checkOperationMetadata(updated);if(editingId===null)nextOperationId+=added.length;entries=updated;resetDraft();selectedOperationId=entry.id;draftPending=false;markProjectChanged();$('showpath').checked=true;renderProgram();if(programReady())showProgram();draw();status('Operação salva. '+(entry.result?'Use Simular selecionadas para conferir.':'Use Recalcular operações abaixo da árvore para gerar o percurso.'),'success');return true;
  }catch(e){status(e.message,'error');return false;}}
 function confirmOperationLeave(resume){
  const dialog=$('operation-confirm'),editing=editingId!==null;
@@ -3536,6 +3540,15 @@ function mcpProjectState(id,requestedSetup){
  const pending=draft=>!!(draft?.editingDirty||draft?.pending||draft?.rotationPending);
  const common={id,setupId,activeSetupId,identity:book??tab,setups:book?.items,workOffset:row?.workOffset??'G54',
   projectPending:book?.items.some(item=>pending(item.state?.draft))};
+ if(book){
+  const live=id===activeProjectTabId,activeEntries=live?entries:tab.snapshot.entries;
+  const activeDocument=live?{originalModel,source:projectSource,rotation:appliedRotation,setup:captureSharedSetup(),
+   fixtures:fixtureManager?.getFixtures()??[],machine:selectedMachine}:tab.snapshot.document;
+  common.stockStamp=projectStockStamp(book,row,activeEntries,activeDocument);
+  if(row.stockFrom)common.stockHistory=()=>setupHistory(book,{
+   document:live?captureProjectState(true):tab.snapshot.document,entries:activeEntries
+  },row);
+ }
  if(setupId!==activeSetupId){
   const live=id===activeProjectTabId,saved=tab.snapshot,doc=loadConfigurationState(row.state,{externalTransfer:true});
   const model=row.session?.model??rotateModel(doc.originalModel,doc.rotation);
@@ -3610,6 +3623,10 @@ function mcpCalculate(operationId,control){
   // The editor and recovery see exactly one revision. Preserve independent
   // previews and editor inputs. No UI reset, mesh swap or manual invalidation.
   control.publish(impact,()=>{
+   const current=state(projectId,s.setupId);
+   if(current.identity!==s.identity||current.documentGeneration!==s.documentGeneration||current.revision!==s.revision||
+      current.stockStamp!==s.stockStamp||current.entries!==s.entries)throw Object.assign(Error('Project changed.'),{code:'REVISION_CONFLICT'});
+   if(current.setups)invalidateStockSessions(current.identity,next);
    entries=next;result=preview;version++;projectDirty=true;
    return ++projectRevision;
   });
@@ -3787,7 +3804,6 @@ async function outputSetups(ids,preview){
 function syncConfigurationTree(){
  const book=activeProjectTab()?.configurationBook;
  if(!book)return;
- if(!projectRestoring&&!projectTabsBusy)invalidateStockSessions(book,entries);
  const items=configurationRows(book,entries,translateText('Configuração 1'),{
   source:projectSource,assembly,rotary,workbench:camWorkspace?.currentWorkbench?.(),draft:{editingDirty,rotationPending}
  });
@@ -4168,7 +4184,7 @@ function calculateProjectOperation(p,run){
     const rotaryJob=typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish;
     if(!rotaryJob||checkRotaryCalculation(data,active,jobModel,p,context,sequence.find(e=>e.id===run.currentId))){
      attempt.result(run.currentId,data.result,data.kernel);
-     finish(null,history?markSetupResult(data.result,history):data.result);
+     finish(null,history||data.result.restStock?markSetupResult(data.result,history,sequence,run.currentId):data.result);
     }
    }catch(e){finish(e);}
    };
@@ -4183,9 +4199,10 @@ async function recalculateProgram(operationId=null){
  const targets=entries.filter(e=>operationId===null||e.id===operationId).map(e=>e.id);if(!targets.length)return;
  // Saved-operation recalculation must not discard an independent draft or paths
  // belonging to other entries. Shared setup changes use setupChanged instead.
- leaveGeometrySelection();setZeroPicking(false);clearSimulation();version++;markProjectChanged();
+ leaveGeometrySelection();setZeroPicking(false);clearSimulation();version++;
  const setup=captureSharedSetup(),targetSet=new Set(targets);
  entries=invalidateMachiningDependencies(entries.map(e=>targetSet.has(e.id)?{...e,parameters:typeof rotary!=='undefined'&&rotary?operationParameters(e):updateSetupParameters(operationParameters(e),setup),result:null,staleReason:'Recálculo pendente'}:e),entries,targets);
+ markProjectChanged();
  if(targetSet.has(editingId)||usesMachiningDependencies(readParameters()))result=null;
  if(typeof rotary!=='undefined'&&rotary)rotaryUI.resetCheck();
   if(typeof cylTrace!=='undefined')cylTrace?.clear();
@@ -4791,6 +4808,8 @@ async function requestSTL(updating,{input=null,beforeImport}={}){
 }
 function markProjectChanged(){
  if(projectRestoring)return;projectDirty=true;projectRevision++;
+ const book=typeof activeProjectTab==='function'&&activeProjectTab()?.configurationBook;
+ if(book)invalidateStockSessions(book,entries);
  if(projectAutosaveEnabled)projectAutosave?.markDirty();
  if(typeof syncProjectTabs==='function')syncProjectTabs();
 }

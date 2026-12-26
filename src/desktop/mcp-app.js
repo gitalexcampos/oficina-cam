@@ -6,6 +6,7 @@ import {setupOffsetLines} from '../postprocessors/setup-program.js';
 import {resolveOutputUnit} from '../ui/units.js';
 import {createProgram,programGcodeLines,operationNames,invalidateMachiningDependencies} from '../postprocessors/program.js';
 import {validateOperationParameters} from '../projects/project.js';
+import {checkStockSequence,assistedStockHistory} from '../projects/configuration-work.js';
 import {createProjectAccess,describeProject,projectLabel} from '../application/project-access.js';
 import {defaultToolForOperation} from '../tools/tool-library.js';
 import {presetProposal} from '../tools/preset-library.js';
@@ -204,7 +205,13 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   }
   if(name==='add_operation'||name==='update_operation'){
    const previous=name==='update_operation'?s.entries.find(entry=>entry.id===args.operationId):null;if(name==='update_operation')mcpAssert(previous,'OPERATION_NOT_FOUND','Unknown operationId.');
-   mcpAssert(previous||s.entries.length<20,'OPERATION_LIMIT','The project already contains20operations.');const candidate=operationCandidate(s,args,previous,context),next=previous?s.entries.map(entry=>entry.id===previous.id?candidate:entry):[...s.entries,candidate];ensure(context);ports.commitOperations(invalidateMachiningDependencies(next,s.entries,previous?[previous.id]:[]),()=>current(context));return {...describeMCPProject(state(s.id)),operationId:candidate.id};
+   mcpAssert(previous||s.entries.length<20,'OPERATION_LIMIT','The project already contains20operations.');
+   const metadataOnly=previous&&!args.toolId&&!args.presetMaterial&&!Object.keys(args.parameters??{}).length;
+   if(metadataOnly)mcpAssert(!previous.needsAreaReview,'GEOMETRY_REVIEW_REQUIRED','Review and confirm the changed model selection in the interface.');
+   const candidate=metadataOnly?{...previous,name:args.name?.trim()||previous.name,toolNumber:args.toolNumber??previous.toolNumber}:operationCandidate(s,args,previous,context);
+   const next=previous?s.entries.map(entry=>entry.id===previous.id?candidate:entry):[...s.entries,candidate];
+   ensure(context);ports.commitOperations(metadataOnly?next:invalidateMachiningDependencies(next,s.entries,previous?[previous.id]:[]),()=>current(context));
+   return {...describeMCPProject(state(s.id)),operationId:candidate.id};
   }
   if(name==='remove_operation'){mcpAssert(s.entries.some(entry=>entry.id===args.operationId),'OPERATION_NOT_FOUND','Unknown operationId.');ports.commitOperations(invalidateMachiningDependencies(s.entries.filter(entry=>entry.id!==args.operationId),s.entries),()=>current(context));return describeMCPProject(state(s.id));}
   if(name==='reorder_operations'){mcpAssert(args.operationIds.length===s.entries.length&&args.operationIds.every(id=>s.entries.some(entry=>entry.id===id)),'INVALID_ARGUMENT','Supply every operation ID exactly once.');ports.commitOperations(invalidateMachiningDependencies(args.operationIds.map(id=>s.entries.find(entry=>entry.id===id)),s.entries),()=>current(context));return describeMCPProject(state(s.id));}
@@ -218,13 +225,17 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
     // while the native transport was acknowledging the job ID.
     const fresh=checkTarget({projectId:s.id,expectedRevision:s.revision});
     mcpAssert(fresh.identity===s.identity&&fresh.documentGeneration===s.documentGeneration&&fresh.setupId===s.setupId&&
-     fresh.originalModel===s.originalModel&&fresh.model===s.model&&fresh.entries===s.entries,'REVISION_CONFLICT','Refresh the project.');
+     fresh.originalModel===s.originalModel&&fresh.model===s.model&&fresh.entries===s.entries&&fresh.stockStamp===s.stockStamp,'REVISION_CONFLICT','Refresh the project.');
     idle();
     return ports.calculate(operationId,control);
    });
   }
   if(name==='set_view'){ports.setView(args.view);return describeMCPProject(state(s.id));}
-  if(name==='show_simulation'){createProgram(chosenEntries(s,{}));ports.simulation(true,args.play===true);return describeMCPProject(state(s.id));}
+  if(name==='show_simulation'){
+   const chosen=chosenEntries(s,{});
+   checkStockSequence(s.entries,assistedStockHistory(s),chosen);
+   createProgram(chosen);ports.simulation(true,args.play===true);return describeMCPProject(state(s.id));
+  }
   if(name==='close_simulation'){ports.simulation(false);return describeMCPProject(state(s.id));}
   throw failure('UNKNOWN_TOOL','Unknown MCP tool.');
  }

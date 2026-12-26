@@ -1,5 +1,6 @@
 import {createProjectDraft} from '../../../src/application/project-draft.js';
-import {validate} from '../../../src/cam/engine.js';
+import {projectStockStamp,invalidateStockSessions,setupHistory,markSetupResult} from '../../../src/projects/configuration-work.js';
+import {validate,resolveOrigin} from '../../../src/cam/engine.js';
 import {prepareMachiningContext,usesMachiningDependencies} from '../../../src/postprocessors/program.js';
 import {calculationNotice,createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
@@ -38,6 +39,7 @@ function harness(){
  const saved={projectRevision:17,model:other,nextOperationId:8,entries:savedEntries,simulationPanelOpen:false,sim:null,document:{name:'Other project',modelName:'other.stl',originalModel:other,setup:{...setup,marginX:2},rotation:[0,0,0],machine,source:{key:'other-source',name:'other.stl'},draft:{editingDirty:false,pending:false,rotationPending:false}}};
  const workers=[];
  const c={calculationNotice,calculationJobs:createCalculationJobs(),createProjectDraft,validate,prepareMachiningContext,usesMachiningDependencies,
+  projectStockStamp,invalidateStockSessions,setupHistory,markSetupResult,
   projectSessionVersion:1,currentSetupHistory:()=>null,readParameters:()=>base,updateRecalculationProgress(){},setTimeout,clearTimeout,
   Worker:class{
    constructor(){workers.push(this);}
@@ -214,7 +216,7 @@ function calculationHarness(){
  const context={session:{},generation:5,allowChanges:true,isCurrent:()=>true};
  const call=async(name,args,ctx=context)=>(await api.call(name,args,ctx)).structuredContent;
  c.entries=[1,2].map(id=>({id,name:'PRIVATEDETAIL #'+id,parameters:{...base,feed:id*500},toolNumber:id,
-  selected:id===2,result:{paths:[[[0,0,-id],[1,1,-id]]],p:{...base}}}));
+  selected:id===2,result:{paths:[[[0,0,-id],[1,1,-id]]],p:{...base,feed:id*500}}}));
  const prior=c.entries;
  const start=(operationId,ctx=context)=>call('calculate_operations',{projectId:'active',expectedRevision:c.projectRevision,...(operationId?{operationId}:{})},ctx);
  const check=(job,ctx=context)=>call('get_job',{jobId:job.jobId},ctx);
@@ -341,6 +343,33 @@ for(const mode of ['ack','timeout','reject','disable','rotate','destroy']){
  const kept=c.originalModel,revision=c.projectRevision;assert.throws(()=>c.mcpImportModel(geometry(14),'expired.stl',184,true,()=>false),/expir/);assert.equal(c.originalModel,kept);assert.equal(c.projectRevision,revision);
 }
 
+// Run the actual host publication with inactive consumer setups. An observer
+// failure must not leave stale results available to the next tab switch.
+{
+ const h=calculationHarness(),{c}=h;
+ const jobFor=(id,entries)=>{
+  for(const entry of entries)Object.assign(entry.result,{origin:resolveOrigin(c.model.size,entry.parameters),modelSize:c.model.size});
+  return {id,entries,document:{originalModel:c.originalModel,rotation:[0,0,0],setup:h.setup,machine:c.selectedMachine,
+   fixtures:[],draft:{},postProcessor:'mach3',operations:entries.map(({result,...op})=>op)}};
+ };
+ const [a,b,third,fourth]=['A','B','C','D'].map((id,i)=>jobFor(id,i?[structuredClone(c.entries[0])]:c.entries));
+ const book=c.projectTabs[0].configurationBook={activeId:'A',stockScope:{},items:[{id:'A'},
+  {id:'B',stockFrom:'A',session:b,state:b.document},{id:'C',stockFrom:'B',session:third,state:third.document},
+  {id:'D',session:fourth,state:fourth.document}]};
+ for(const row of book.items.slice(1,3))markSetupResult(row.session.entries[0].result,setupHistory(book,a,row));
+ const prior=c.entries[0].result,independent=fourth.entries[0].result;
+ const rename={projectId:'active',operationId:1,expectedRevision:3,name:'Renamed'};
+ assert.equal((await h.call('update_operation',rename)).operations[0].name,'Renamed');assert.equal(c.entries[0].result,prior);
+ assert.equal((await h.call('update_operation',{...rename,expectedRevision:4,toolNumber:0})).error.code,'INVALID_ARGUMENT');
+ c.entries[0].needsAreaReview=true;
+ assert.equal((await h.call('update_operation',{...rename,expectedRevision:4})).error.code,'GEOMETRY_REVIEW_REQUIRED');
+ c.entries[0].needsAreaReview=false;
+ const job=await h.start(1);c.syncProjectTabs=()=>{throw Error('observer failed');};
+ await h.done();
+ assert.equal((await h.check(job)).state,'completed');
+ assert.equal(book.items[1].session,undefined);assert.equal(book.items[2].session,undefined);
+ assert.equal(book.items[3].session.entries[0].result,independent);
+}
 // Downstream stock depends on every previous physical operation regardless of
 // checkbox visibility. Reorder/removal invalidates, selection alone does not.
 {

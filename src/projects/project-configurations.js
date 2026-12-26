@@ -7,14 +7,17 @@ import {linkConfigurationCopy,detachConfiguration,trimConfigurationLinks} from '
 // The active setup lives in the existing CAM workspace. Only inactive setups
 // hold a session, kept separate from the editable inputs written to disk.
 export function createConfigurationBook(data){
+ // One opaque identity per open project. Even the same file opened twice
+ // must not inherit calculated stock from another tab or an earlier load.
+ const stockScope={};
  if(data?.configurations){
   const activeId=data.activeConfigurationId;
-  return {activeId,items:data.configurations.map(({id,name,state,cadLinks,workOffset,stockFrom})=>({
+  return {stockScope,activeId,items:data.configurations.map(({id,name,state,cadLinks,workOffset,stockFrom})=>({
    id,name,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),...(cadLinks?{cadLinks}:{}),...(id===activeId?{}:{state})
   }))};
  }
  const activeId=crypto.randomUUID();
- return {activeId,items:[{id:activeId,name:null}]};
+ return {stockScope,activeId,items:[{id:activeId,name:null}]};
 }
 
 export function hasNamedConfigurations(book){
@@ -103,7 +106,7 @@ export function changeConfiguration(book,{action,id,name,selection},current,temp
   const detached=detachConfiguration(live?{...source,state:current.document,session:current}:source);
   const {state,session,...row}=detached;
   items[index]=live?row:detached;
-  return {next:{activeId,items:trimConfigurationLinks(items)},...(live?{state,session}:{})};
+  return {next:{...book,activeId,items:trimConfigurationLinks(items)},...(live?{state,session}:{})};
  }else if(adding){
   const linked=action==='duplicateLinked';
   const state=action==='new'?copyConfigurationDocument(template.document):copyInputs(id===activeId?current.document:source.state,action==='emptyCopy',linked);
@@ -128,7 +131,7 @@ export function changeConfiguration(book,{action,id,name,selection},current,temp
   items.splice(to,0,...items.splice(index,1));
  }else throw invalid();
  checkSetupOrder(items);
- const next={activeId,items:action==='delete'?trimConfigurationLinks(items):items};
+ const next={...book,activeId,items:action==='delete'?trimConfigurationLinks(items):items};
  if(activeId===book.activeId)return {next};
  const prior=next.items.find(item=>item.id===book.activeId);
  if(prior){

@@ -158,6 +158,17 @@ function harness(){
  assert.equal(c.entries[0].parameters.parallelAngle,45,'editing another operation never overwrites the saved angle');
 }
 
+// A label edit shares the accepted sweep even though the editor copied metadata.
+{
+ const {context:c}=harness();
+ assert.equal(c.saveOperation(),true);
+ const before=c.entries[0];
+ c.editOperation(before.id);c.$('operation-name').value='Renamed';c.editingDirty=true;
+ assert.equal(c.saveOperation(),true);
+ assert.equal(c.entries[0].name,'Renamed');
+ assert.equal(c.entries[0].result,before.result);assert.equal(c.entries[0].parameters,before.parameters);
+}
+
 // The edit action opens the panel only after the saved operation is loaded.
 {
  const {context:c}=harness(),opened=[];

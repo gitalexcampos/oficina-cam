@@ -83,7 +83,9 @@ test('full batches clear dependency warnings and source-only recalculation leave
   assert.equal(draft.summary(proposal).operations.at(-1).previousHeightFrom,2);
   const key=await draft.calculate(proposal,single?1:null,async({id,p})=>{
    if(id===3)assert.equal(p.contourPreviousZ,-2);
-   return {paths:[[[0,0,-2],[1,1,-2]]],origin:{position:[0,0,0]},p};
+   return {paths:[[[0,0,-2],[1,1,-2]]],origin:{position:[0,0,0]},p,...(id===2?{
+    restStock:{nx:1,ny:1,h:.2,heights:new Float64Array([-2])},restMachining:{sourceOperationIds:[1]}
+   }:{})};
   });
   draft.apply(key);
   for(const entry of src.entries.slice(1)){
@@ -93,5 +95,31 @@ test('full batches clear dependency warnings and source-only recalculation leave
     assert.ok(entry.result);assert.equal(entry.staleReason,null);assert.equal(entry.needsAreaReview,false);
    }
   }
+ }
+});
+
+test('label-only proposals share host results and an in-place input edit cannot pass an old draft fence',()=>{
+ const {src,draft,ticket,prior}=harness();
+ const rename={...prior[0],parameters:structuredClone(prior[0].parameters),result:null,name:'Rename',selected:false};
+ const key=draft.propose(ticket,[rename,2,3]);
+ draft.apply(key);
+ assert.equal(src.entries[0].name,'Rename');assert.equal(src.entries[0].selected,false);
+ assert.equal(src.entries[0].result,prior[0].result);assert.equal(src.entries[0].parameters,prior[0].parameters);
+ const h=harness(),later=h.draft.propose(h.ticket,[1,2]);
+ h.src.entries[0].parameters.depth=2;
+ assert.throws(()=>h.draft.apply(later),{code:'REVISION_CONFLICT'});
+ delete h.src.entries[0].parameters.depth;
+ assert.throws(()=>h.draft.apply(later),{code:'REVISION_CONFLICT'});
+ assert.equal(h.commits(),0);
+});
+
+test('assisted calculation cannot assume an initial REST cut or accept only a path without stock evidence',async()=>{
+ for(const isolated of [true,false]){
+  const {draft,ticket,prior,commits}=harness();
+  const rest={...prior[1],result:null,parameters:{operation:'adaptive3d',restMachining:true}};
+  const key=draft.propose(ticket,isolated?[rest]:[1,rest]);
+  let calls=0;
+  await assert.rejects(draft.calculate(key,2,async({p})=>{calls++;return {...path(),p};}),{code:'stockMissing'});
+  assert.equal(calls,isolated?0:1);assert.equal(commits(),0);
  }
 });

@@ -98,11 +98,13 @@ export function createProjectAccess(ports,{caller,action,grant}={}){
    'REVISION_CONFLICT','Copy the current project revision and selected setup.');
   requireAccess(!s.pendingEdits&&!s.projectPending,'APP_BUSY','Finish pending setup edits.');
   const identity=identityOf(s.identity),model=identityOf(s.originalModel),name=projectLabel(s.name);
+  const {stockStamp,documentGeneration}=s;
   const valid=await request('project.read',target,name);
   function recheck(){
    requireGrant(valid);
    const current=resolve(target);
-   requireAccess(identityOf(current.identity)===identity&&identityOf(current.originalModel)===model&&(!current.activeSetupId||current.activeSetupId===setupId),
+   requireAccess(identityOf(current.identity)===identity&&identityOf(current.originalModel)===model&&current.stockStamp===stockStamp&&
+    current.documentGeneration===documentGeneration&&(!current.activeSetupId||current.activeSetupId===setupId),
     'REVISION_CONFLICT','Project was replaced. Request a new copy.');
    requireAccess(!current.pendingEdits&&!current.projectPending,'APP_BUSY','Finish pending setup edits.');
   }

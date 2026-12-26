@@ -1,5 +1,6 @@
 import {invalidateMachiningDependencies,usesMachiningDependencies,usesPreviousPlanarHeight,withPreviousPlanarHeight} from '../postprocessors/program.js';
 import {updateSetupParameters} from '../projects/setup-update.js';
+import {assistedStockHistory,checkStockSequence,markSetupResult,operationStockStamp} from '../projects/configuration-work.js';
 import {fabricationStamp} from './selection-service.js';
 
 function requireDraft(condition,code='REVISION_CONFLICT'){
@@ -28,7 +29,7 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
  function stamp(s){
   return JSON.stringify([s.documentGeneration,s.modelRevision,s.catalogGeneration,s.policyId,s.activeSetupId,s.workOffset,
    s.setup,s.rotation,s.model.orientation,s.model.size,s.geometryRevision,s.machine,s.fixtures,s.postProcessor,s.source?.key,
-   s.source?.step?.translationMM,s.stockStamp,fabricationStamp(s.fabrication)]);
+   s.source?.step?.translationMM,s.stockStamp,fabricationStamp(s.fabrication),operationStockStamp(s.entries)]);
  }
  function check(ticket){
   requireDraft(!closed&&ticket?.draftId===draftId&&ticket.draftRevision===draftRevision&&ticket.projectId===projectId&&
@@ -71,6 +72,9 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
    if(row===id){requireDraft(saved.has(id),'OPERATION_NOT_FOUND');return saved.get(id);}
    requireDraft(typeof row.name==='string'&&Number.isSafeInteger(row.toolNumber)&&row.toolNumber>0&&
     row.parameters&&typeof row.parameters==='object'&&!Array.isArray(row.parameters)&&!row.result&&!saved.get(id)?.needsAreaReview,'INVALID_PROPOSAL');
+   const prior=saved.get(id);
+   if(prior&&!row.needsAreaReview&&JSON.stringify(prior.parameters)===JSON.stringify(row.parameters))
+    return {...prior,name:row.name,toolNumber:row.toolNumber,selected:row.selected!==false};
    changed.push(id);
    return {id,name:row.name,toolNumber:row.toolNumber,selected:row.selected!==false,
     parameters:structuredClone(row.parameters),result:null,needsAreaReview:!!row.needsAreaReview};
@@ -82,6 +86,7 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
  async function calculate(key,operationId,execute){
   const s=check(key);
   requireDraft(!calculating,'APP_BUSY');
+  const history=assistedStockHistory(s);
   const targets=entries.filter(e=>operationId==null||e.id===operationId).map(e=>e.id);
   requireDraft(targets.length,'OPERATION_NOT_FOUND');
   const working=invalidateMachiningDependencies(entries.map(e=>{
@@ -95,12 +100,19 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
    for(const [i,id] of targets.entries()){
     check(key);
     const index=working.findIndex(e=>e.id===id),entry=working[index];
+    if(usesMachiningDependencies(entry.parameters)){
+     const prior=working.slice(0,index);
+     checkStockSequence(prior,history);
+     requireDraft(prior.length||history?.previous.length||!entry.parameters.restMachining,'stockMissing');
+    }
     const p=withPreviousPlanarHeight(structuredClone(entry.parameters),working,id);
     const result=await execute({id,p,entries:working,index:i,total:targets.length});
     check(key);
     requireDraft(Array.isArray(result?.paths)&&result.paths.length&&result.paths.every(row=>
      Array.isArray(row)&&row.length&&row.every(point=>Number.isFinite(point?.[0])&&Number.isFinite(point[1])&&Number.isFinite(point[2]))),'CALCULATION_FAILED');
+    markSetupResult(result,history,working,id);
     working[index]={...entry,result,staleReason:null,needsAreaReview:false};
+    checkStockSequence(working.slice(0,index+1),history,working.slice(0,index+1).filter(e=>e.result));
    }
    entries=working;
    draftRevision++;
@@ -116,7 +128,8 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
   requireDraft(!calculating&&draftRevision>0,'DRAFT_CONFLICT');
   const impact=summary(key);
   const next=entries;
-  check(key);
+  const s=check(key);
+  checkStockSequence(next,assistedStockHistory(s),next.filter(e=>e.result));
   authorized();
   close();
   // The host publishes synchronously, after all preparation and before any

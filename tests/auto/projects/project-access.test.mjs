@@ -48,7 +48,8 @@ test('A read grant cannot follow a replaced tab, model, setup, revision or revok
  allowed=false;
  assert.throws(copy.recheck,{code:'PROJECT_ACCESS_DENIED'});
  allowed=true;
- for(const [key,value] of [['identity',{}],['originalModel',structuredClone(h.state.originalModel)],['setupId','new'],['revision',4],['pendingEdits',true]]){
+ for(const [key,value] of [['identity',{}],['originalModel',structuredClone(h.state.originalModel)],['setupId','new'],['revision',4],
+  ['stockStamp','new upstream result'],['documentGeneration',2],['pendingEdits',true]]){
   const before=h.state[key];h.state[key]=value;assert.throws(copy.recheck);h.state[key]=before;
  }
  await assert.rejects(reader.copy({...target,expectedRevision:0}),{code:'REVISION_CONFLICT'});
