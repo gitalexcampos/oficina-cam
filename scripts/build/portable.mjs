@@ -89,7 +89,7 @@ app=scopedModule('calculation-jobs.js')+'\n'+scopedModule('operation-registry.js
 app=scopedModule('rotary-loader.js',[['__ROTARY_REVISION__',rotaryRevision]])+'\n'+app;
 const timeEstimate=runtimeSource('time-estimate.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const pathDisplay=previewModules+'\n'+scopedModule('path-preparation.js')+'\n'+scopedModule('path-renderer.js');
-const workspace=runtimeSource('workspace.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
+const workspace=scopedModule('camera-redraw.js')+'\n'+scopedModule('recalculation-navigation.js')+'\n'+runtimeSource('workspace.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const feedPerToothModule=runtimeSource('feed-per-tooth.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const library=['drill-cycles-ui.js','tapping-ui.js','thread-tool.js','hole-milling-ui.js','screw-seat-ui.js','chamfer-ui.js','chamfer-picking.js','chamfer-selection.js','form-dxf.js','form-assembly.js','form-preview.js','form-3d-ui.js','form-editor.js'].map(name=>scopedModule(name)).join('\n')+'\n'+runtimeSource('tool-library.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const appSettingsModules=['app-settings.js','app-settings-ui.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');

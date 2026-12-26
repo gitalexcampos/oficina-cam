@@ -6,7 +6,7 @@ import {SCREW_SIZES} from '../cam/2d/screw-standards.js';
 import {validateThreadSelection} from '../cam/2d/thread-standards.js';
 import {projectUnitSettings} from '../ui/units.js';
 import {shareConfigurationModel,configurationCADSources} from './configuration-model.js';
-import {compressProjectText,decompressProjectText,projectTextChecksum,PROJECT_COMPRESSION_CODEC} from './project-compression.js';
+import {compressProjectText,decompressProjectText,projectTextFits,projectTextChecksum,PROJECT_COMPRESSION_CODEC} from './project-compression.js';
 import {validateAdaptive3DMotion,validatePlanarStrategy} from '../cam/adaptive/adaptive-3d-motion.js';
 import {vcarveRegions} from '../cam/2d/vector-vcarve.js';
 import {validatePhoto} from '../images/photo-vcarve.js';
@@ -304,8 +304,10 @@ function projectEncodeModel(model){
  const size=projectModelGeometry(model),count=model.triangles.length,buffer=new ArrayBuffer(count*72),view=new DataView(buffer);let offset=0;
  for(const triangle of model.triangles)for(const value of triangle){view.setFloat64(offset,value,true);offset+=8;}
  const bytes=new Uint8Array(buffer),chunks=[];
- for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
- return {encoding:'triangles-f64le-base64',triangleCount:count,size,data:btoa(chunks.join('')),...projectCADFaceMetadata(model,count)};
+ // Avoid expanding every byte into JS arguments on each autosave. The
+ // standard padded base64 and little-endian file contract stay identical.
+ if(typeof bytes.toBase64!=='function')for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+ return {encoding:'triangles-f64le-base64',triangleCount:count,size,data:typeof bytes.toBase64==='function'?bytes.toBase64():btoa(chunks.join('')),...projectCADFaceMetadata(model,count)};
 }
 function projectDecodeModel(input){
  if(projectMeshReaders.has(input))return projectReadSharedMesh(input);
@@ -1405,7 +1407,7 @@ export function serializeProject(input){
  // values and cannot override the destination when imported separately.
  if(input.units!==undefined)envelope.units=projectUnitSettings(input.units);
  const raw=JSON.stringify(envelope);
- if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
+ if(!projectTextFits(raw,PROJECT_MAX_BYTES))throw Error('Projeto maior que 64 MB.');return raw;
 }
 export function parseProject(raw,{lazyConfigurations=false,externalTransfer=false}={}){
  const bytes=typeof raw==='string'&&raw.length<=PROJECT_MAX_BYTES?projectByteLength(raw):Infinity;

@@ -14,6 +14,11 @@ function checksum(bytes){
  for(let i=0;i<bytes.length;i++)crc=(crc>>>8)^crcTable[(crc^bytes[i])&255];
  return (~crc)>>>0;
 }
+// Each UTF-16 code unit needs at most three UTF-8 bytes (four per pair).
+// Allocate the encoded copy only when that bound cannot decide the limit.
+export function projectTextFits(text,limit){
+ return text.length<=limit&&(3*text.length<=limit||new TextEncoder().encode(text).byteLength<=limit);
+}
 function utf8(text){
  if(typeof text!=='string'||text.length>maxExpanded||/[\uD800-\uDFFF]/u.test(text))throw invalid();
  const bytes=new TextEncoder().encode(text);

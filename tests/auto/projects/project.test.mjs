@@ -11,6 +11,26 @@ const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4
 const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]],[[2,2],[2,2.5],[2.5,2.5],[2.5,2]]],bounds:{min:[1,1],max:[5,5]},clippedToModelBounds:true};
 const state={name:'Peça com cavidades',modelName:'Peça.stl',originalModel:model,rotation:[20,-15,30],setup:{marginX:1,marginY:2,bottomMargin:0,top:0,originRef:'stock',originPoint:4,originZ:'stock-top',originAxis:'y-'},source:{key:'stl-123abc',name:'Peça.stl',size:1024,lastModified:1731000000000},draft:{parameters:{...base,pathControl:'exact',meshTolerance:null,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Acabamento atual',toolNumber:2,editingId:20,editingDirty:true,pending:true,needsAreaReview:true,rotationInputs:[90,null,15],rotationPending:true},operations:[{id:10,name:'Desbaste',toolNumber:1,selected:false,parameters:{...base,operation:'rough',tool:'flat',areaMode:'faces',areaFaces:[0]},result:{paths:[[[0,0,0],[2,2,-1]]]}},{id:20,name:'Acabamento',toolNumber:2,selected:true,parameters:{...base,pathControl:'exact',areaMode:'cavity',areaCavities:[cavity]},needsAreaReview:true}],tools:defaultLibraryTools(),view:{yaw:-.4,pitch:.8,zoom:1.5,panX:2,panY:3,showPath:true,showLimits:false,simulationQuality:'finish',simulationView:'stock',simulationSpeed:50,lighting:'raking',lightAngle:315,contrast:60,showTool:false}};
 const raw=serializeProject(state),saved=JSON.parse(raw),opened=parseProject(raw);
+// A normal single-setup autosave should produce the exact same project on
+// browsers with and without the typed-array base64 method. Cross chunk boundaries.
+{
+ const dense={...state,originalModel:{...model,triangles:Array.from({length:1152},(_,i)=>model.triangles[i%2])}};
+ const descriptor=Object.getOwnPropertyDescriptor(Uint8Array.prototype,'toBase64');
+ let calls=0;
+ try{
+  Object.defineProperty(Uint8Array.prototype,'toBase64',{configurable:true,value(){
+   calls++;return descriptor?.value?descriptor.value.call(this):Buffer.from(this).toString('base64');
+  }});
+  const accelerated=serializeProject(dense);assert.equal(calls,1);
+  delete Uint8Array.prototype.toBase64;
+  assert.equal(serializeProject(dense),accelerated);
+  assert.deepEqual(parseProject(accelerated).originalModel.triangles,dense.originalModel.triangles);
+ }finally{
+  if(descriptor)Object.defineProperty(Uint8Array.prototype,'toBase64',descriptor);
+  else delete Uint8Array.prototype.toBase64;
+ }
+}
+
 for(const simulationMaterial of ['default','wood','walnut','oak','pine','ipe','peroba','mdf','plywood','aluminum','graphite','steel']){
  const materialProject=parseProject(serializeProject({...state,view:{...state.view,simulationMaterial}}));
  assert.equal(materialProject.view.simulationMaterial,simulationMaterial,'appearance survives a portable project round-trip');

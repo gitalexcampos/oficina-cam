@@ -88,6 +88,38 @@ const checkbox=(context,id)=>rowFor(context,id).children.find(child=>child.type=
 const info=(context,id)=>rowFor(context,id).children.find(child=>child.className==='operation-node');
 function toggle(context,id,selected){const input=checkbox(context,id);assert.ok(input,'each saved operation has a selection checkbox');input.checked=selected;input.onchange();}
 
+// Pending rows can survive unrelated edits. Exercise the incremental DOM
+// branch, including the closures for index-based move and ID-based removal.
+{
+ const {context:view}=harness(functions);
+ const list=view.$('program-list');
+ list.replaceChild=(next,old)=>{const index=list.children.indexOf(old);assert.ok(index>=0);list.children[index]=next;};
+ Object.defineProperty(list,'lastElementChild',{get(){return {remove:()=>list.children.pop()};}});
+ view.result=null;view.selectedOperationId=null;
+ view.entries=[1,2,3].map(id=>({...view.entries[0],id,name:'Pending '+id,result:null}));
+ view.renderProgram();
+ const firstRow=rowFor(view,1),lastRow=rowFor(view,3);
+ const buttons=id=>rowFor(view,id).children.at(-1).children;
+ assert.ok(buttons(3)[1].disabled);
+ view.entries.push({...view.entries[0],id:4,name:'Pending 4'});
+ view.renderProgram();
+ assert.equal(rowFor(view,1),firstRow);
+ assert.notEqual(rowFor(view,3),lastRow);
+ assert.equal(buttons(3)[1].disabled,false);
+ buttons(3)[1].click();assert.deepEqual(ids(view.entries),[1,2,4,3]);
+ buttons(3)[0].click();assert.deepEqual(ids(view.entries),[1,2,3,4]);
+ assert.equal(rowFor(view,1),firstRow);
+ toggle(view,1,false);assert.equal(checkbox(view,1).checked,false);
+ view.entries[1].toolNumber=2;view.renderProgram();
+ assert.match(info(view,3).children[1].textContent,/pausa para troca/);
+ view.recalculationRun={currentId:3};view.renderProgram();
+ assert.equal(rowFor(view,3).dataset.state,'calculating');
+ assert.ok(buttons(3).every(button=>button.disabled));
+ view.recalculationRun=null;view.renderProgram();buttons(3)[3].click();
+ assert.deepEqual(ids(view.entries),[1,2,4]);assert.equal(list.children.length,3);
+ assert.equal(checkbox(view,1).checked,false);assert.ok(view.$('export-program').disabled);
+}
+
 // Exercise the real viewport gate. Changing selection, hiding paths and
 // entering playback must release the optional layer without affecting NC.
 {

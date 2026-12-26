@@ -21,6 +21,15 @@ for (const html of [web, portable]) {
  assert.doesNotMatch(html, /<link rel="stylesheet" href=/);
  assert.ok(html.includes('<script type="text/plain" id="vector-worker-source">'));
  assert.ok(html.indexOf('<script>') > html.indexOf('<body'));
+ // ESM imports are flattened in both builds. Parse-only tests cannot detect
+ // a missing binding that throws before the startup dialog can be reached.
+ const script=html.slice(html.indexOf('<script>'));
+ for(const [name,use] of [['createCameraRedraw','const cameraRedraw=createCameraRedraw('],['recalculationNavigation','const navigation=recalculationNavigation(']]){
+  const start=script.indexOf('const {'+name+'}=(()=>{'),end=script.indexOf('})();',start);
+  assert.ok(start>=0&&end>start&&end<script.indexOf(use),name+' must load before startup');
+  assert.equal(vm.runInNewContext(script.slice(start,end+5)+'\ntypeof '+name),'function');
+ }
+
 }
 
 assert.match(read(site,'cps-worker.js'),/installCpsApi/);

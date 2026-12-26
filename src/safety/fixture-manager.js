@@ -87,7 +87,7 @@ export function createFixtureManager({getStock,getOrigin,getTarget,getTargetIden
   invalidate,check,isBusy:()=>!!checking,isResultCurrent:value=>fixtureResultMatches(value,fixtures),describeAvoidance:fixturePlanningWarning,assertExport:async target=>{if(!fixtureResultMatches(target,fixtures))throw Error(text('stale'));const next=await check(target);assertFixtureClearance(next);return next;},
   acceptResult(value){if(value?.fixtureFingerprint===JSON.stringify(fixtures)&&value.fixtureReport)publish(value.fixtureReport);},
   refresh(){if(report&&reportIdentity!==getTargetIdentity?.()){report=null;reportIdentity=null;ui.setReport(null);}ui.refresh();syncBadge();},
-  setActive(value){active=!!value;if(!active){if(gesture)pointerUp(0,0,gesture.id,{cancel:true});placing=null;ui.setPlacement(false,{notify:false});}onDraw?.();},
+  setActive(value){const changed=active!==!!value;active=!!value;if(!active){if(gesture)pointerUp(0,0,gesture.id,{cancel:true});placing=null;ui.setPlacement(false,{notify:false});}if(changed)onDraw?.();},
   fit,framingPoints:()=>framing,
   draw(ctx,projection){project=projection;drawFixtureOverlays(ctx,fixtures,projection,{selectedId:ui.getSelected(),report,editable:active});},
   pointerDown,pointerMove,pointerUp,cancelPlacement(){placing=null;ui.setPlacement(false,{notify:false});},

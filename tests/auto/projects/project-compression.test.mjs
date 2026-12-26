@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {crc32} from 'node:zlib';
-import {compressProjectText,decompressProjectText,PROJECT_COMPRESSION_CODEC,projectTextChecksum} from '../../../src/projects/project-compression.js';
+import {compressProjectText,decompressProjectText,PROJECT_COMPRESSION_CODEC,projectTextFits,projectTextChecksum} from '../../../src/projects/project-compression.js';
+
+test('Project size limits count UTF-8 bytes across the fast bound and exact checks',()=>{
+ for(const text of ['','a','ç','€','⚙️','𐍈','aç€𐍈','\ud800','\udfff']){
+  for(let limit=0;limit<=3*text.length+1;limit++)assert.equal(projectTextFits(text,limit),Buffer.byteLength(text)<=limit);
+ }
+});
 
 const invalid=/Dados compactados do projeto inválidos/;
 const base64=data=>Buffer.from(data).toString('base64');

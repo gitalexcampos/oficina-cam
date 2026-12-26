@@ -18,7 +18,7 @@ export function createDesktopBridge(host){
   catch(error){
    const failure=desktopFailure(error);
    // Other controllers translate their original diagnostics on each render.
-   if(['pick_open','pick_save','read_file','write_file','read_app_data','write_app_data','open_external'].includes(command)){
+   if(['pick_open','pick_save','read_file','write_file','read_app_data','write_app_data','write_recovery_chunk','open_external'].includes(command)){
     const message=fileMessage(failure.message);
     if(message!==failure.message)throw Object.assign(new Error(message,{cause:failure}),{name:failure.name});
    }
@@ -108,6 +108,34 @@ export function createDesktopBridge(host){
   return value?{...value,projectHandle:value.projectHandle?.path?handle(value.projectHandle):null,sourceHandle:value.sourceHandle?.path?handle(value.sourceHandle):null}:null;
  });}
  function listRecoveries(){return recoveryTask(async()=>{const index=await loadRecoveryIndex();return index.slots.slice().sort((a,b)=>b.savedAt-a.savedAt);});}
+ // Older shells return null. Only use a negotiated binary protocol: serializing
+ // typed arrays through a JSON bridge would expand every byte to a number.
+ let rawRecovery=false;
+ async function ready(){rawRecovery=(await invoke('desktop_ready'))==='recovery-chunks-v1';}
+ async function writeRecoveryChunks(bytes){
+  // WebView2 reads a request body on the UI thread. Limit each turn, and
+  // wait for acknowledgement before sending another chunk to the same slot.
+  const size=512*1024;
+  let id=0;
+  async function send(offset,total,chunk){
+   const packet=new Uint8Array(12+chunk.length),header=new DataView(packet.buffer);
+   header.setUint32(0,id,true);header.setUint32(4,offset,true);header.setUint32(8,total,true);
+   packet.set(chunk,12);
+   // Never expand a typed array in Tauri's JSON-only postMessage fallback.
+   packet.toJSON=()=>{rawRecovery=false;return null;};
+   return invoke('write_recovery_chunk',packet);
+  }
+  try{
+   for(let offset=0;offset<bytes.length;offset+=size){
+    const next=await send(offset,bytes.length,bytes.subarray(offset,offset+size));
+    if(!Number.isInteger(next)||next<1||next>0xffffffff||id&&next!==id)throw Object.assign(Error(fileMessage('Cópia de recuperação inválida.')),{name:'DataError'});
+    id=next;
+   }
+  }catch(error){
+   if(id&&rawRecovery)await send(0,0,new Uint8Array()).catch(()=>{});
+   throw error;
+  }
+ }
  function saveRecovery(value){
   if(!value)return removeRecovery();
   const slot=recoverySlot(value.slotId??'legacy'),snapshot={...value,projectHandle:record(value.projectHandle),sourceHandle:record(value.sourceHandle)};
@@ -115,7 +143,11 @@ export function createDesktopBridge(host){
    const index=await loadRecoveryIndex(),metadata={slotId:slot,name:snapshot.name,savedAt:snapshot.savedAt},next={version:1,latest:slot,slots:[...index.slots.filter(item=>item.slotId!==slot),metadata]};
    // Commit the independent snapshot first. If indexing fails, existing slots
    // and the old latest pointer remain intact; retry can repair the index.
-   await invoke('write_app_data',{key:recoveryKey(slot),value:snapshot});
+   if(rawRecovery&&slot!=='legacy'&&!snapshot.projectHandle&&!snapshot.sourceHandle&&
+      typeof snapshot.raw==='string'&&snapshot.raw.length>=1024*1024&&snapshot.raw.isWellFormed?.()&&
+      typeof snapshot.name==='string'&&snapshot.name.length<=160&&Number.isSafeInteger(snapshot.savedAt)&&snapshot.savedAt>=0){
+    await writeRecoveryChunks(new TextEncoder().encode(JSON.stringify(metadata)+'\n'+snapshot.raw));
+   }else await invoke('write_app_data',{key:recoveryKey(slot),value:snapshot});
    await invoke('write_app_data',{key:'recovery-index',value:next});return value;
   });
  }
@@ -142,7 +174,7 @@ export function createDesktopBridge(host){
    initialized=true;
   })();return initializing;
  }
- return {initialize,storage,setFileMessageTranslator:translate=>{fileMessage=translate;},flush,pick,handle,record,remember,recall,readRecovery,listRecoveries,saveRecovery,reportError:announce,removeRecovery,setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
+ return {initialize,storage,setFileMessageTranslator:translate=>{fileMessage=translate;},flush,pick,handle,record,remember,recall,readRecovery,listRecoveries,saveRecovery,reportError:announce,removeRecovery,setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready,openExternal:url=>invoke('open_external',{url}),
   saveBatch,takeProjectLaunches:()=>invoke('take_project_launches'),
   onProjectLaunch:callback=>host.__TAURI__.event.listen('desktop-project-launch',callback),
   isUpdating:()=>updating,

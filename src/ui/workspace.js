@@ -1,3 +1,4 @@
+import {recalculationNavigation} from './recalculation-navigation.js';
 import {translateText} from '../i18n/i18n.js';
 
 // One XY cutting plane, its filled contour passes and a flat-end cutter.
@@ -159,13 +160,19 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
  const recalcProgress=make('div','recalc-progress','<progress id="recalc-progress-bar" max="100" value="0" aria-labelledby="recalc-progress-label"></progress><p id="recalc-progress-label" role="status" aria-live="polite">Nenhum recálculo em andamento.</p>');recalcProgress.id='recalc-progress';recalcProgress.hidden=true;tree.querySelector('#tree-operations').append(recalc);
  const recalcDialog=make('dialog','recalc-dialog','<h2 id="recalc-dialog-title">Recalculando percursos</h2><p id="recalc-dialog-count" class="recalc-dialog-count"></p><div class="recalc-dialog-actions"><button id="recalc-dialog-close" type="button">Fechar</button></div>');recalcDialog.id='recalc-dialog';recalcDialog.setAttribute('aria-labelledby','recalc-dialog-title');recalcDialog.setAttribute('aria-describedby','recalc-progress-label');recalcDialog.setAttribute('aria-modal','true');document.body.append(recalcDialog);
  const recalcActions=recalcDialog.querySelector('.recalc-dialog-actions'),recalcClose=$('recalc-dialog-close');recalcDialog.insertBefore(recalcProgress,recalcActions);let recalcState=null,recalcReturnFocus=null;
+ const navigation=recalculationNavigation(recalcDialog,()=>{
+  closeContextMenu();activeGrouping?.(false);$('project-cancel')?.focus({preventScroll:true});
+ });
  function closeRecalculationProgress({force=false}={}){
   if(recalcState==='running'&&!force)return false;
   if(recalcDialog.open){if(typeof recalcDialog.close==='function')recalcDialog.close();else recalcDialog.removeAttribute('open');const anchor=recalcReturnFocus;recalcReturnFocus=null;const target=anchor&&anchor.isConnected!==false&&!anchor.disabled&&!anchor.hidden&&anchor.getClientRects?.().length!==0?anchor:$('tree-model');target?.focus?.({preventScroll:true});}
   return true;
  }
- function syncRecalculationProgress(progress){
+ function syncRecalculationProgress(progress,{navigate=false}={}){
   const previous=recalcState;recalcState=progress?.state??null;
+  if(previous==='running'&&recalcState!=='running'){
+   navigation.stop();closeContextMenu();activeGrouping?.(false);
+  }
   // The existing cancellation control is created after the workspace. Moving
   // it here retains its worker cancellation handler and leaves only one button.
   const cancel=$('project-cancel');if(cancel){if(cancel.parentElement!==recalcActions)recalcActions.prepend(cancel);cancel.hidden=recalcState!=='running';}
@@ -174,7 +181,12 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
   $('recalc-dialog-title').textContent=({running:'Recalculando percursos',done:'Percursos atualizados',error:'Recálculo incompleto',cancelled:'Recálculo cancelado'})[recalcState]??'Recálculo de percursos';
   $('recalc-dialog-count').textContent=progress.completed+' de '+progress.total+(progress.total===1?' operação processada':' operações processadas');
   if(recalcState==='running'&&previous!=='running'){
-   recalcReturnFocus=document.activeElement;if(!recalcDialog.open){if(typeof recalcDialog.showModal==='function')recalcDialog.showModal();else recalcDialog.setAttribute('open','');}
+   recalcReturnFocus=document.activeElement;
+   if(recalcDialog.open)recalcDialog.close();
+   if(!navigate||!navigation.start()){
+    recalcDialog.setAttribute?.('aria-modal','true');
+    if(typeof recalcDialog.showModal==='function')recalcDialog.showModal();else recalcDialog.setAttribute('open','');
+   }
    (cancel??recalcClose).focus({preventScroll:true});
   }else if(previous==='running'&&recalcDialog.open)recalcClose.focus({preventScroll:true});
  }

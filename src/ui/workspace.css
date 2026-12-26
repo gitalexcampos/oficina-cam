@@ -58,6 +58,11 @@
 .recalc-progress p{font-size:10px;line-height:1.5;color:#c9e1ee;overflow-wrap:anywhere;margin:7px 0 0}
 .recalc-dialog{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:26px;border:1px solid #7896b1;border-radius:10px;background:#303d4d;color:#e2edf8;box-shadow:0 18px 70px #0008}
 .recalc-dialog::backdrop{background:#111a27b3}
+.recalc-dialog[aria-modal=false]{inset:auto 14px 40px auto;margin:0;z-index:85;width:min(330px,calc(100vw - 28px));padding:14px;max-height:calc(100dvh - 60px)}
+.recalc-dialog[aria-modal=false] h2{font-size:15px;margin-bottom:4px}
+.recalc-dialog[aria-modal=false] .recalc-dialog-count,.recalc-dialog[aria-modal=false] .recalc-progress p{font-size:12px;line-height:1.4}
+.recalc-dialog[aria-modal=false] .recalc-progress,.recalc-dialog[aria-modal=false] .recalc-progress p,.recalc-dialog[aria-modal=false] .recalc-dialog-actions{margin-top:8px}
+.recalc-dialog[aria-modal=false] .recalc-progress progress{height:10px}
 .recalc-dialog h2{margin:0 0 12px;font-size:20px;line-height:1.35;color:#e2f3ff}.recalc-dialog-count{margin:0;color:#c4d9ea;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
 .recalc-dialog .recalc-progress{margin-top:20px}.recalc-dialog .recalc-progress progress{height:20px}.recalc-dialog .recalc-progress p{margin-top:16px;font-size:14px;line-height:1.6;max-height:40dvh;overflow:auto;white-space:pre-line}
 .recalc-dialog[data-state=done]{border-color:#8bc9a7}.recalc-dialog[data-state=error]{border-color:#e6b082}.recalc-dialog[data-state=error] .recalc-progress p{color:#ffdab8}
