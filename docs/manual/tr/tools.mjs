@@ -44,6 +44,8 @@ export const toolChapters = [
 {{diagram:ferramentas}}
 <h2 id="ferramentas-cadastrar">Takım ekleyin</h2>
 <p>Kütüphaneyi açın. Yeni bir kayıt veya kopya oluşturun. Adı, tipi ve kullanılmayan T numarasını seçin. Ölçüleri kaydedin. İşlemde uyumlu takımı seçip uygulayın. Önceden eklenen işlemlerin değerlerini ayrıca kontrol edin.</p>
+<p><strong>Delik Delme</strong> işleminde düz uçlu parmak frezeyi seçin. <strong>2B Kontur</strong> işleminde bu frezeyle <strong>Her katmanda dikey dalma</strong> seçeneğini kullanın. Oturum boyunca hesaplama, yeniden hesaplama, önizleme ve dışa aktarmada bu seçim için yeniden onay istenmez. Aynı T numarasını kullanan başka işlemler olsa bile seçim yalnızca bu işlem ve freze için geçerlidir.</p>
+<p>Dosyayı yeniden açtığınızda, işlemi kopyaladığınızda veya yapay zekâdan ya da bir eklentiden yeni bir öneri aldığınızda <strong>Pasolar → Kütüphaneden seç</strong> bölümünde frezeyi kontrol edin ve <strong>Takımı uygula</strong> düğmesine tıklayın. Eksenel ilerlemeyi doğrulayın. Programı onaylamadan önce operatör frezenin merkezden kesmeye ve dik dalmaya uygunluğunu ve parçanın sağlam bağlandığını kontrol etmelidir.</p>
 <h2 id="ferramentas-campos">Geometri</h2>
 <table><thead><tr><th>Ölçü</th><th>Anlamı</th></tr></thead><tbody>
 <tr><td>Çap</td><td>Etkin kesme çapı. Küresel uçta çap = 2 × R.</td></tr>

@@ -122,7 +122,7 @@ For imported vectors, use **Trace** for open strokes or closed paths at a chosen
 
 **[Vertical plunge per layer](https://app.oficinacam.com/manual-en.html#contorno-externo-passadas).** In **2D Contour → Passes → Depth passes**, select this mode for a closed profile on a single XYZ part. Start at the stock top, set maximum stepdown, leave additional width at zero and disable lead-ins and lead-outs. Each layer starts with a plunge at the same XY point followed by one lap, with no extra leveling lap. Older projects keep their saved mode.
 
-Use a center-cutting flat end mill rated by the manufacturer for vertical plunging. After choosing the mode, enter the feed under **Tool → Plunge** or reapply the library tool and check its value. Verify reach to the bottom and clearance between the plunge and any tabs. Secure the workpiece and cutout until the cut ends. A loose cutout remains hazardous. Manually confirm the cutter, axial feed and workholding for every calculation, recalculation, NC preview and export.
+Use a center-cutting flat end mill rated by the manufacturer for vertical plunging. After choosing the mode, enter the feed under **Tool → Plunge** or reapply the library tool and check its value. Verify reach to the bottom and clearance between the plunge and any tabs. Secure the workpiece and cutout until the cut ends. A loose cutout remains hazardous. See how to [reapply the cutter](#tool-library) when you reopen the file.
 
 In **2D Contour → Geometry → [Select lines](https://app.oficinacam.com/manual-en.html#contorno-externo-linhas)**, use a flat, corner radius or tapered flat end mill. Choose **Left of arrow** or **Right of arrow**. Click a selected line’s white arrow to switch sides for that line without reversing the ramp. Click the arrow again to restore the side. While selecting, click the line away from the arrow to remove it.
 
@@ -234,6 +234,10 @@ The initial library contains five tool geometries. Review the saved tool and mea
 
 The starter set includes 30°, 60° and 90° V-bits and Ø3, Ø5, Ø6 and Ø8 mm drills. For tool reach and collision checks, enter the shank diameter, stickout and machine holder dimensions. The project keeps a copy of each operation’s cutter data.
 
+**Choosing a cutter for vertical plunges.** In **Drilling**, choose the flat end mill for the operation. In **2D Contour**, select **Vertical plunge per layer** with that cutter. The editor keeps your choice for that operation and cutter throughout the session. Calculations, recalculations, previews and exports require no further confirmation of this choice. A shared T number does not carry that choice to another operation.
+
+After reopening a file, copying an operation or receiving a new AI or plugin proposal, select the cutter under **Passes → Choose from library** and click **Apply tool**. Verify the axial feed. Before releasing the program, the operator must check the physical cutter’s center-cutting and plunge capability and secure the workpiece and any cutout.
+
 ### Presets and cutting data
 
 In tool and preset editors, changing feed per tooth updates feed and vice versa. Editing RPM or flute count preserves feed per tooth. Editing cutting speed Vc changes RPM and feed. Editing diameter updates Vc. The effective cutting diameter of a tapered tool depends on contact depth.
@@ -246,7 +250,7 @@ Bore and thread milling use analytic STEP, DXF and SVG circles or manual XY cent
 
 Verify that the manufacturer permits center cutting and vertical plunging at the selected Z feed. A name such as “corn teeth” does not establish either capability. Check the library’s **Plunge** value or enter the **Drilling feed** explicitly. Check flute length, reach, bottom clearance, fixtures and chip evacuation.
 
-The operator must confirm the cutter and axial feed separately for every calculation, recalculation, new NC preview and export. Approval is never saved in the project. Automated jobs cannot run this operation.
+Secure the workpiece. When reopening a file, [reapply the cutter in the operation](#tool-library) and check the Z feed.
 
 **Drilling with a drill bit.** Drilling presets provide feed, RPM and an optional maximum peck depth. **Heights** shows the calculated drill point length and uses the final depth measured at the tip. One operation shares a drill, hole top and tip depth across selected centers. Full-retract peck drilling returns above the opening between pecks and moves between centers at safe Z. Simulation and Mach3, GRBL and LinuxCNC exports use the same explicit G0/G1 moves.
 
