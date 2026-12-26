@@ -1,3 +1,4 @@
+import {reviewDraft} from './mcp-plan-review.js';
 import {createInputDraftHost} from '../application/input-draft.js';
 import {inputFailure} from '../application/input-jobs.js';
 import {importCADInWorker} from '../importers/model-import.js';
@@ -58,24 +59,35 @@ export function pickDraftModel(doc,{format,unit,draftId,projectId,linked,signal}
  });
 }
 
-export function runInputWorker(task,input,signal){
+function runWorker(url,message,signal){
  return new Promise((resolve,reject)=>{
   signal.throwIfAborted();
-  const worker=new Worker('./input-worker.js',{type:'module'});
+  const worker=new Worker(url,{type:'module'});
   function finish(error,result){
    signal.removeEventListener('abort',abort);worker.terminate();
    if(error)reject(error);else resolve(result);
   }
   function abort(){finish(Error('Cancelled'));}
   signal.addEventListener('abort',abort,{once:true});
-  worker.onmessage=({data})=>data.result?finish(null,data.result):finish(Object.assign(Error(),{code:data.code,field:data.field}));
+  worker.onmessage=({data})=>{
+   if(data.progress)return;
+   if(data.result)finish(null,data);
+   else finish(Object.assign(Error(),{code:data.code??'CALCULATION_FAILED',field:data.field}));
+  };
   worker.onerror=worker.onmessageerror=()=>finish(Error('Input worker failed'));
-  try{worker.postMessage({task,input});}catch(error){finish(error);}
+  try{worker.postMessage(message);}catch(error){finish(error);}
  });
+}
+
+export async function runInputWorker(task,input,signal){
+ const {result}=await runWorker('./input-worker.js',{task,input},signal);
+ return result;
 }
 
 export function createDesktopInputHost(ports,options){
  const host=createInputDraftHost({pickModel:args=>pickDraftModel(document,args),runInput:runInputWorker,
+  calculateDraft:(input,signal)=>runWorker('./worker.js',input,signal),
+  reviewDraft:(review,signal)=>reviewDraft(document,review,signal),
   importCAD:(buffer,signal)=>importCADInWorker(buffer,'step',document,undefined,signal),...ports},options);
  return {...host,failure:inputFailure};
 }

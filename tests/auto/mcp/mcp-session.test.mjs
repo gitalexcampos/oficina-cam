@@ -28,7 +28,7 @@ function appFunction(name){
  }
  throw Error('Cannot isolate '+name);
 }
-const names=['calculateProjectOperation','cancelProgramRecalculation','mcpProjectState','mcpBusy','mcpSyncEditor','mcpCommitOperations','mcpCommitSetup','mcpImportModel','mcpCalculate','mcpApplicationPorts','sameSTLGeometry','replaceProjectModel','projectTabCanLeave','flushProjectTab','activateProjectTab','newProjectTab'];
+const names=['calculateProjectOperation','cancelProgramRecalculation','mcpProjectState','mcpBusy','mcpSyncEditor','mcpCommitOperations','mcpCommitSetup','mcpImportModel','mcpCalculate','mcpPublishDraft','mcpApplicationPorts','sameSTLGeometry','replaceProjectModel','projectTabCanLeave','flushProjectTab','activateProjectTab','newProjectTab'];
 const geometry=width=>normalize([[0,0,0,width,0,0,0,10,0],[0,0,-2,0,10,-2,width,0,-2]]);
 const base={operation:'parallel',tool:'ball',diameter:4,flute:12,flutes:2,reach:40,step:.5,resolution:.5,feed:1800,plunge:300,rpm:15000,safe:5,depth:2,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.05,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+',originX:0,originY:0,originZValue:0,areaMode:'stock',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,adaptiveLoad:1,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:2,faceExtension:0,facePattern:'zigzag'};
 function harness(){
@@ -81,6 +81,44 @@ function harness(){
 }
 const count=(h,name)=>h.events.filter(event=>event[0]===name).length;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
+
+// Exercise the real final synchronous transaction, including failure after
+// capturing the replacement snapshot in the same tab.
+for(const newProject of [false,true])for(const fail of ['serialize','observer',null]){
+ const h=harness(),{c,ports}=h;
+ const original=c.projectTabs[0],other=c.projectTabs[1],book={activeId:'base-setup'};
+ original.configurationBook=book;
+ const snapshot={document:{name:'Original'},entries:c.entries,revision:c.projectRevision};
+ original.snapshot=snapshot;
+ Object.assign(c,{
+  projectTabHasWork:()=>false,activeProjectTab:()=>original,projectIOVersion:1,projectRecovery:null,
+  resetProjectPersistence(){c.projectRevision=0;},refreshProjectRecoveries(){},
+  applyProjectState(data){h.$('project-name').value=data.name;c.entries=[];},
+  serializeProject(document){if(fail==='serialize')throw Error('Late failure');return JSON.stringify(document);},
+  restoreProjectTabState(saved){
+   assert.equal(saved,snapshot);c.entries=saved.entries;c.projectRevision=saved.revision;
+   h.$('project-name').value=saved.document.name;
+  },
+  syncProjectTabs(){if(fail==='observer')throw Error('Observer failed');}
+ });
+ const entries=[{id:1,toolNumber:1,result:{paths:[]}}];
+ const apply=()=>ports.publishDraft({newProject,guard:()=>assert.equal(c.activeProjectTabId,'active'),
+  document:{name:'P01'},model:geometry(80),entries,baseRevision:3});
+ if(fail==='serialize'){
+  assert.throws(apply,{code:'COMMIT_FAILED'});
+  assert.equal(c.activeProjectTabId,'active');assert.equal(c.entries,snapshot.entries);assert.equal(c.projectRevision,3);
+  assert.equal(original.snapshot,snapshot);assert.equal(h.$('project-name').value,'Original');
+  assert.equal(c.projectTabs.length,2);assert.equal(count(h,'dirty'),0);
+ }else{
+  const receipt=apply();
+  assert.equal(receipt.revision,newProject?1:4);assert.equal(receipt.projectId,c.activeProjectTabId);
+  assert.equal(receipt.warning,fail?'REFRESH_OR_AUTOSAVE_FAILED':undefined);
+  assert.equal(count(h,'dirty'),1);assert.equal(c.entries,entries);assert.equal(c.projectTabs.length,newProject?3:2);
+  if(newProject)assert.equal(original.snapshot,snapshot);
+ }
+ assert.equal(c.projectTabsBusy,false);assert.equal(original.configurationBook,book);
+ assert.equal(c.projectTabs[1],other);assert.equal(other.snapshot,h.saved);
+}
 
 // Read every tab's own model/source/setup, not the currently displayed mesh.
 {

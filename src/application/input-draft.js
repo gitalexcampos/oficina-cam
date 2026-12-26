@@ -1,3 +1,4 @@
+import {createPlatePlanner} from './plate-plan.js';
 import {createProjectDraft} from './project-draft.js';
 import {createInputJobs} from './input-jobs.js';
 import {draftSummary,linkedIdentity,preparationPending,prepareChange,scopedProject} from './input-setup.js';
@@ -42,6 +43,8 @@ function begin(ports,client,args,uuid){
  requireInput(!base.rotary&&!base.assembly&&!base.model.dxf&&!base.model.assemblyParts&&!base.stockHistory,'UNSUPPORTED_SETUP');
  const fence=createProjectDraft({state:ports.state,uuid},args,client);
  const id=fence.ticket.draftId;
+ let closed=false;
+ function close(){closed=true;client.drafts.delete(id);fence.discard(fence.ticket);}
  const state={id:projectId,setupId,activeSetupId:setupId,revision:0,identity:{},rotation:[0,0,0],workOffset:'G54',
   metadata:null,fixtureRevision:0,fixtures:[],entries:[],frame:null};
  if(!newProject){
@@ -54,8 +57,9 @@ function begin(ports,client,args,uuid){
    metadata:{modelId:uuid(),sourceKind:base.source.solidcraft||base.source.solidcraftOrigin?'solidcraft':receivedKind,
     receivedKind,linked:linkedIdentity(base.source),alerts:['LOCAL_PROFILE_REQUIRED']}});
  }
+ const baseEntries=state.entries.length;
  function check(revision){
-  requireInput(client.valid(),'REQUEST_EXPIRED');
+  requireInput(!closed&&client.valid(),'REQUEST_EXPIRED');
   requireInput(state.revision===revision,'REVISION_CONFLICT');
   fence.summary(fence.ticket);
   requireInput(ports.activeProjectId?ports.activeProjectId()===projectId:base.active,'REVISION_CONFLICT');
@@ -66,11 +70,13 @@ function begin(ports,client,args,uuid){
   }
  }
  check(0);
+ const planner=createPlatePlanner({state,base,newProject,baseRevision,client,ports,uuid,check,close});
  function change(patch,name,expectedRevision){
   const entries=state.entries.map(row=>({...row,result:null,needsAreaReview:row.needsAreaReview||name==='import_model'||
    name==='update_setup'&&!sameRotation(state.rotation,patch.rotation)}));
   check(expectedRevision);
-  Object.assign(state,patch,{entries,revision:expectedRevision+1,analysis:null});
+  planner.reset();
+  Object.assign(state,patch,{entries:baseEntries?entries:[],revision:expectedRevision+1,analysis:null});
   return {...draftSummary({state,id,baseRevision},['pending',...({
    import_model:['model','setup'],set_resources:['resources'],update_setup:['stock','setup'],set_fixtures:['fixtures']
   })[name]]),invalidated:entries.map(row=>row.id)};
@@ -105,13 +111,22 @@ function begin(ports,client,args,uuid){
      status:analysis.needsInput?'review':'identified',blockers:analysis.pending,measuredResidualMm:null,alternatives:[]};
    });
    check(revision);
+   planner.reset();
+   if(!baseEntries)state.entries=[];
    state.analysis=analysis;
    return {draftRevision:revision,modelId:metadata.modelId,pending:analysis.pending,count:analysis.features.length};
   });
  }
  function execute(name,args,context){
   const {expectedRevision:revision}=args;
+  if(name==='discard_draft'){
+   requireInput(revision===state.revision&&args.baseRevision===baseRevision,'REVISION_CONFLICT');
+   client.jobs.discard(id);close();
+   return {draftId:id,draftRevision:revision,discarded:true};
+  }
   check(revision);
+  if(['get_operation_schema','propose_plan','validate_plan','apply_plan','calculate_operations','commit_draft'].includes(name))
+   return planner.execute(name,args,context);
   if(name==='get_project')return draftSummary({state,id,baseRevision},args.fields);
   if(name==='get_libraries')return libraryPage(state.catalog,args);
   if(name==='list_features'){
@@ -129,7 +144,10 @@ function begin(ports,client,args,uuid){
     (base.source.step?'step':'stl')===args.format:args.bodyId===undefined||args.format==='step'&&/^#\d+$/.test(args.bodyId),'UNSUPPORTED_BODY');
    return client.jobs.start(args,context,()=>check(revision),(signal,phase)=>importInput(ports,base,args,uuid(),signal,phase),value=>imported(value,revision));
   }
-  if(name==='analyze_geometry')return analyze(args,context);
+  if(name==='analyze_geometry'){
+   requireInput(baseEntries||!state.entries.length,'INVALID_SEQUENCE');
+   return analyze(args,context);
+  }
   return change(prepareChange(state,name,args),name,revision);
  }
  // Trusted, synchronous consumer only. Neither source data nor a resolver
@@ -169,6 +187,7 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   requireInput(c.scope===(scope==='prepare'&&allowChanges?'prepare':'read'),'POLICY_DENIED');
   return {contractVersion:2,edition:'desktop',scope:c.scope,policyId:c.policyId,expiresAt:c.expiresAt,
    permissions:{read:true,draft:c.scope==='prepare',liveWrite:false,nc:false,physicalApproval:false},
+   pilot:{id:'P01',localCommit:c.scope==='prepare',assistedRelease:false,order:['contours2d','drill'],regions:5},
    formats:{step:'single-body',stl:'diagnostic-mm-or-in'},operations:['contours2d','drill'],access:['+Z'],workOffsets:['G54'],
    checks:['body','scale','mesh','topology','stock','origin','support'],tasks:false,jobPolling:true,
    limits:{maxBytes:MODEL_MAX_BYTES,maxTriangles:250000,maxDrafts:2,maxIntents:128,maxJobs:32,jobTimeoutMs:120000,replayUntil:c.expiresAt}};
@@ -186,7 +205,7 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   if(name==='get_project'&&!args.draftId)return structuredClone(scopedProject(ports,args,()=>c.valid()&&context.isCurrent?.()!==false));
   if(name==='get_job')return c.jobs.get(args);
   const draft=c.drafts.get(args.draftId);
-  if(['get_project','list_features','get_libraries'].includes(name)){
+  if(['get_project','list_features','get_libraries','get_operation_schema','validate_plan'].includes(name)){
    requireInput(draft?.matches(args),'DRAFT_NOT_FOUND');return structuredClone(draft.execute(name,args,context));
   }
   requireInput(c.scope==='prepare'&&args.policyId===c.policyId&&safeId(args.intentId),'POLICY_DENIED');

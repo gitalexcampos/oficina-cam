@@ -1,6 +1,10 @@
 import {requireInput} from './input-resources.js';
 
 const fields={
+ INVALID_SELECTION:'selectionRefs',UNSUPPORTED_GEOMETRY:'modelId',UNSUPPORTED_BASE:'projectId',INVALID_SEQUENCE:'operations',
+ PLAN_NOT_FOUND:'planId',VALIDATION_REQUIRED:'planId',APPLICATION_REQUIRED:'planId',CALCULATION_REQUIRED:'planId',
+ CALCULATION_FAILED:'jobId',COMMIT_FAILED:'draftId',COMMIT_DECLINED:'draftId',TOOL_MISMATCH:'toolId',PRESET_REQUIRED:'presetId',
+ INCOMPLETE_BREAKTHROUGH:'presetId',SUPPORT_REQUIRED:'fixtures',UNREACHABLE_POCKET:'selectionRefs',
  REVISION_CONFLICT:'expectedRevision',REQUEST_EXPIRED:'policyId',POLICY_DENIED:'policyId',INTENT_CONFLICT:'intentId',
  DRAFT_NOT_FOUND:'draftId',UNSUPPORTED_BODY:'bodyId',UNSUPPORTED_TOPOLOGY:'model',RESOURCE_MISMATCH:'resources',
  RESOURCES_REQUIRED:'resources',LOCAL_PROFILE_REQUIRED:'catalogVersion',FIXTURE_INCOMPLETE:'fixtures',MESH_REVIEW_REQUIRED:'model',MODEL_REQUIRED:'modelId',
@@ -95,5 +99,8 @@ export function createInputJobs({jobs,uuid,now,signal,expiresAt}){
   }catch(error){stop();throw error;}
   return structuredClone(info);
  }
- return {get,cancel,start};
+ function discard(draftId){
+  for(const record of records.values())if(record.info.draftId===draftId)record.cancel?.();
+ }
+ return {get,cancel,start,discard};
 }

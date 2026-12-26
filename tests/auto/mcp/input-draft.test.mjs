@@ -8,7 +8,11 @@ import {createInputDraftHost} from '../../../src/application/input-draft.js';
 import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {importedGeometry,inspectGeometry} from '../../../src/application/input-geometry.js';
 import {defaultProjectMachine} from '../../../src/machines/machine-profile.js';
-import {plateProject} from '../../helpers/cam-reference.mjs';
+import {generate} from '../../../src/cam/engine.js';
+import {createProgram} from '../../../src/postprocessors/program.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {calculateReference,postReference,plateProject} from '../../helpers/cam-reference.mjs';
 import profile from '../../fixtures/p01-resources.json' with {type:'json'};
 
 const plate=await plateProject(),occt=await initializeOCCT();
@@ -37,9 +41,9 @@ function harness(options={}){
   return response.structuredContent;
  };
  const ok=async(...args)=>{const value=await call(...args);assert.ok(!value.error||value.jobId,JSON.stringify(value.error));return value;};
- async function begin(){
+ async function begin(newProject=true){
   const capability=await ok('get_capabilities',negotiate);
-  const first={...base,policyId:capability.policyId,intentId:'start',newProject:true};
+  const first={...base,policyId:capability.policyId,intentId:'start',newProject};
   const d=await ok('begin_draft',first);
   assert.deepEqual(await ok('begin_draft',first),d);
   const read=(expectedRevision,extra={})=>({...base,draftId:d.draftId,expectedRevision,...extra});
@@ -312,4 +316,168 @@ test('SolidCraft fallback is STL evidence even if the previous project was STEP'
  const {model}=await h.ok('get_project',read(1,{fields:['model']}));
  assert.deepEqual([model.sourceKind,model.receivedKind,model.sourceRevision],['solidcraft','stl',43]);
  assert.equal(model.sourceToModel,null);
+});
+
+async function pilot(options={},newProject=true){
+ const reviews=[],commits=[];
+ const h=harness({
+  calculateDraft:({model,p,context})=>({result:generate(model,p,()=>{},context)}),
+  reviewDraft:value=>{reviews.push(value);return true;},flushDraft:()=>true,
+  publishDraft:value=>{value.guard();commits.push(value);return {projectId:value.newProject?'P8':'P7',setupId:'S1',revision:value.newProject?1:32};},
+  ...options
+ });
+ const {call,ok}=h;
+ const {edit,read,job}=await h.begin(newProject);
+ const {modelId}=(await job(0,await ok('import_model',edit(0,'load',importing)))).result.model;
+ const {catalogVersion}=await ok('get_libraries',read(1,{kind:'tools'}));
+ await ok('set_resources',edit(1,'tools',{...bind,catalogVersion}));
+ await ok('update_setup',edit(2,'setup',setup));
+ await ok('set_fixtures',edit(3,'fixtures',{fixtures:[],frame:'model'}));
+ await job(4,await ok('analyze_geometry',edit(4,'analysis',{modelId,access:'+Z'})));
+ const {items}=await ok('list_features',read(4,{modelId}));
+ const operations=profile.presets.map(({operation,toolId,id:presetId})=>({operation,toolId,presetId,
+  selectionRefs:items.filter(f=>f.strategy===operation).map(f=>f.selectionRef)}));
+ const proposal=edit(4,'proposal',{operations,catalogVersion});
+ async function apply(){
+  const {planId,operationIds}=await ok('propose_plan',proposal);
+  const target={planId,operationIds};
+  const apply=edit(4,'apply',target);
+  const checked=await ok('validate_plan',read(4,{planId}));
+  assert.equal(checked.valid,true);
+  const result=await ok('apply_plan',apply);
+  assert.equal(result.draftRevision,5);
+  assert.deepEqual(await ok('apply_plan',apply),result);
+  return {planId,calc:edit(5,'calculate',target),commit:edit(5,'commit',{planId,baseRevision:31})};
+ }
+ return {...h,call,ok,read,edit,job,apply,items,reviews,commits,proposal};
+}
+
+test('P01 native plan, local acceptance, deterministic simulation, Mach3 and editable OFCAM reopen',async()=>{
+ const h=await pilot(),{ok,proposal,items,job,read,commits,reviews}=h;
+ for(const {operation,toolId} of proposal.operations){
+  const featureId=items.find(f=>f.strategy===operation).featureId;
+  const schema=await ok('get_operation_schema',read(4,{operation,toolId,featureId,catalogVersion:proposal.catalogVersion}));
+  assert.equal(schema.selectionCount,operation==='drill'?4:1);
+ }
+ const {calc,commit}=await h.apply();
+ assert.equal((await h.call('commit_draft',{...commit,intentId:'tooSoon'})).error.code,'CALCULATION_REQUIRED');
+ const work=await job(5,await ok('calculate_operations',calc));
+ assert.equal(work.state,'succeeded',JSON.stringify(work.error));
+ assert.equal(work.result.operations.length,2);
+ assert.ok(work.result.operations.every(row=>row.toolpathId&&row.pathsCount>0));
+ assert.deepEqual(h.current.entries,[]);
+ const ticket=await ok('commit_draft',commit);
+ const result=await job(5,ticket);
+ assert.equal(result.state,'succeeded',JSON.stringify(result.error));
+ assert.equal(result.result.projectId,'P8');assert.equal(result.result.nc,false);
+ assert.deepEqual(await ok('commit_draft',commit),ticket);
+ assert.equal(commits.length,1);assert.equal(reviews.length,1);assert.ok(reviews[0].risks.includes('NO_NC_RELEASE'));
+ const actual=createProgram(commits[0].entries);
+ const reference=calculateReference({model:plate.originalModel,operations:plate.operations});
+ assert.deepEqual(actual.paths,reference.paths);
+ assert.equal(postReference(actual),postReference(reference));
+ const motions=program=>Array.from(simulationMotionSegments(program),({a,b,kind,feed,operationIndex})=>[a,b,kind,feed,operationIndex]);
+ assert.deepEqual(motions(actual),motions(reference));
+ const reopened=parseProject(serializeProject(commits[0].document));
+ assert.ok(reopened.operations.every(entry=>!entry.result));
+ assert.deepEqual(reopened.operations.map(e=>e.parameters),plate.operations.map(e=>e.parameters));
+ assert.equal(postReference(calculateReference({model:reopened.originalModel,operations:reopened.operations})),postReference(reference));
+ assert.equal((await h.call('get_project',read(5,{fields:['operations']}))).error.code,'DRAFT_NOT_FOUND');
+});
+
+test('A plan requires all five current native selections, correct order and exact resources',async()=>{
+ const {proposal,call,ok,edit,read}=await pilot();
+ const [pocket,drill]=proposal.operations;
+ const variants=[
+  [{catalogVersion:'old'},'RESOURCE_MISMATCH'],
+  [{operations:[drill,pocket]},'INVALID_SEQUENCE'],
+  [{operations:[pocket,{...drill,selectionRefs:drill.selectionRefs.slice(1)}]},'INVALID_SELECTION'],
+  [{operations:[pocket,{...drill,selectionRefs:[...drill.selectionRefs.slice(1),...pocket.selectionRefs]}]},'INVALID_SELECTION'],
+  [{operations:[pocket,{...drill,selectionRefs:[...drill.selectionRefs.slice(1),'forged']}]},'INVALID_SELECTION'],
+  [{operations:[pocket,{...drill,presetId:pocket.presetId}]},'PRESET_REQUIRED'],
+  [{operations:[{...pocket,toolId:drill.toolId},drill]},'TOOL_MISMATCH'],
+  [{operations:[{...pocket,parameters:{depth:50}},drill]},'INVALID_ARGUMENT'],
+  [{operations:[{...pocket,cadPocket:{}},drill]},'INVALID_ARGUMENT'],
+  [{operations:[pocket,{...drill,selectionRefs:drill.selectionRefs.map(()=>drill.selectionRefs[0])}]},'INVALID_ARGUMENT']
+ ];
+ for(const [i,[extra,code]] of variants.entries()){
+  const reply=await call('propose_plan',{...proposal,intentId:'bad'+i,...extra});
+  assert.equal(reply.error.code,code);
+ }
+ const {planId,operationIds}=await ok('propose_plan',proposal);
+ const apply=edit(4,'apply',{planId,operationIds});
+ assert.equal((await call('apply_plan',apply)).error.code,'VALIDATION_REQUIRED');
+ await ok('validate_plan',read(4,{planId}));
+ assert.equal((await call('apply_plan',{...apply,intentId:'badOrder',operationIds:operationIds.toReversed()})).error.code,'INVALID_SEQUENCE');
+ await ok('propose_plan',{...proposal,intentId:'replace'});
+ assert.equal((await call('apply_plan',{...apply,intentId:'oldPlan'})).error.code,'PLAN_NOT_FOUND');
+ assert.deepEqual((await ok('get_project',read(4,{fields:['operations']}))).operations,[]);
+});
+
+test('Local denial, caller-forged consent, late changes and failed flush never publish. Explicit discard is replayable',async()=>{
+ for(const mode of ['deny','stale','failed','discard','busy']){
+  const gate=Promise.withResolvers(),seen=Promise.withResolvers();
+  const h=await pilot({reviewDraft:(review,signal)=>{seen.resolve(signal);return gate.promise;},
+   flushDraft:()=>{if(mode==='stale')h.machine.maxFeed--;return mode!=='failed';}});
+  const {commit,calc}=await h.apply(),{ok,job,call,edit,read}=h;
+  assert.equal((await job(5,await ok('calculate_operations',calc))).state,'succeeded');
+  for(const key of ['approved','accept','path','send','reviewDraft'])
+   assert.equal((await call('commit_draft',{...commit,[key]:true})).error.code,'INVALID_ARGUMENT');
+  assert.equal((await call('commit_draft',{...commit,intentId:'bad',baseRevision:32})).error.code,'REVISION_CONFLICT');
+  const ticket=await ok('commit_draft',commit),signal=await seen.promise;
+  assert.deepEqual(await ok('commit_draft',commit),ticket);
+  const discard=edit(5,'discard',{baseRevision:31});
+  if(mode==='discard')await ok('discard_draft',discard);
+  if(mode==='busy')h.current.pendingEdits=true;
+  gate.resolve(mode!=='deny');
+  const result=await job(5,ticket);
+  assert.equal(result.state,mode==='discard'?'cancelled':['stale','busy'].includes(mode)?'stale':'failed');
+  if(mode==='deny')assert.equal(result.error.code,'COMMIT_DECLINED');
+  assert.ok(signal.aborted);
+  assert.deepEqual(h.commits,[]);assert.deepEqual(h.current.entries,[]);
+  if(mode==='busy')assert.ok(h.current.pendingEdits);
+  if(mode==='deny')assert.ok((await ok('get_project',read(5,{fields:['operations']}))).operations.every(row=>row.calculated));
+  assert.ok((await ok('discard_draft',discard)).discarded);
+  assert.equal((await call('get_project',read(5,{fields:['operations']}))).error.code,'DRAFT_NOT_FOUND');
+ }
+});
+
+test('Second worker failure, edit, preemption or negative ACK discards the entire calculated batch',async()=>{
+ for(const mode of ['failure','edit','manual','nack']){
+  const jobs=createCalculationJobs(),ready=Promise.withResolvers(),gate=Promise.withResolvers();
+  let calls=0,ack;
+  const h=await pilot({jobs,calculateDraft:async({model,p,context},signal)=>{
+   const result=generate(model,p,()=>{},context);
+   if(++calls===2){ready.resolve(signal);await gate.promise;if(mode==='failure')result.p.feed++;}
+   return {result};
+  }});
+  const {calc}=await h.apply(),{ok,job,edit,read}=h;
+  const ticket=await ok('calculate_operations',calc,{...h.context,onAcknowledgement:fn=>{ack=fn;}});
+  assert.equal(calls,0);ack(mode!=='nack');
+  if(mode!=='nack'){
+   const signal=await ready.promise;
+   if(mode==='manual'){jobs.beginWorker().stop();assert.ok(signal.aborted);}
+   if(mode==='edit')await ok('set_fixtures',edit(5,'revise',{fixtures:[],frame:'model'}));
+   gate.resolve();
+  }
+  const info=await job(5,ticket);
+  assert.equal(info.state,mode==='failure'?'failed':mode==='edit'?'stale':'cancelled');
+  assert.ok(!(await ok('get_project',read(mode==='edit'?6:5,{fields:['operations']}))).operations.some(row=>row.calculated));
+  assert.equal(h.current.revision,31);
+ }
+});
+
+test('Only a clean empty XYZ target supports in-place incorporation. Negotiated sessions cannot export or send',async()=>{
+ const h=await pilot({},false),{ok,call,job}=h;
+ h.current.hasWork=true;
+ assert.equal((await call('propose_plan',{...h.proposal,intentId:'busy'})).error.code,'UNSUPPORTED_BASE');
+ h.current.hasWork=false;
+ const {calc,commit}=await h.apply();
+ assert.equal((await job(5,await ok('calculate_operations',calc))).state,'succeeded');
+ const value=await job(5,await ok('commit_draft',commit));
+ assert.equal(value.result.projectId,'P7');assert.equal(value.result.revision,32);
+ assert.equal(h.commits[0].newProject,false);
+ assert.equal((await call('export_project',{projectId:'P7'})).error.code,'POLICY_DENIED');
+ assert.equal((await call('export_gcode',{projectId:'P7'})).error.code,'NC_ACCESS_DENIED');
+ for(const name of ['prepare_release','approve_release','send_to_cnc'])assert.equal((await call(name,{})).error.code,'UNKNOWN_TOOL');
 });

@@ -113,3 +113,19 @@ input('get_job','Read an owned job. Use the submission revision for job requests
  {...draft,jobId:id},{},true);
 input('cancel_job','Cancel an owned job by submission revision. The transport request and job lifetimes are independent.',
  {...edit,jobId:id});
+
+const pilotOperation=choice('contours2d','drill'),planId=id,baseRevision=expectedRevision;
+const selected=object({operation:pilotOperation,selectionRefs:{...array(id,4),minItems:1},toolId:id,presetId:id},
+ ['operation','selectionRefs','toolId','presetId']);
+const planTarget={...edit,planId,operationIds:{...array(operationId,2),minItems:2}};
+input('get_operation_schema','Inspect the native selection contract and approved presets for a feature in the qualified STEP pilot.',
+ {...draft,operation:pilotOperation,featureId:id,toolId:id,catalogVersion:id},{},true);
+input('propose_plan','Propose one native CAD pocket followed by four through holes in one drilling operation. Use only current selection references.',
+ {...edit,catalogVersion:id,operations:{...array(selected,2),minItems:2}});
+input('validate_plan','Check the proposal against the current setup, native selections, tooling and support. Review all remaining risks.',
+ {...draft,planId},{},true);
+input('apply_plan','Apply the exact validated operationIds in order to the private draft. Use the returned draftRevision.',planTarget);
+input('calculate_operations','Calculate the applied draft in order. Poll get_job with the submission revision. No NC output.',planTarget);
+input('commit_draft','Request local review of the calculated draft. Only local acceptance creates or updates a project. Poll get_job.',
+ {...edit,planId,baseRevision});
+input('discard_draft','Close this draft and cancel its pending job. The original project is preserved.',{...edit,baseRevision});

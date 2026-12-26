@@ -476,7 +476,8 @@ fn handle_request(request: Request, core: &Core, generation: u64, dispatch: &Dis
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
             if !args.is_object() { return rpc_error(id, -32602, "Expected an arguments object"); }
             let versioned = args.get("contractVersion").is_some() || args.get("draftId").is_some()
-                || matches!(name, "get_capabilities"|"begin_draft"|"import_model"|"set_resources"|"set_fixtures"|"analyze_geometry"|"list_features");
+                || matches!(name, "get_capabilities"|"begin_draft"|"import_model"|"set_resources"|"set_fixtures"|"analyze_geometry"|"list_features"
+                    |"propose_plan"|"validate_plan"|"apply_plan"|"commit_draft"|"discard_draft");
             if versioned && request.client.is_none_or(|c| c.expires_at <= now()) {
                 return rpc_error(id, -32602, "Initialize and supply Mcp-Session-Id");
             }

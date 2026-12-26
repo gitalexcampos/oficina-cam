@@ -3558,7 +3558,7 @@ function mcpProjectState(id,requestedSetup){
    setup:doc.setup,rotation:doc.rotation,machine:doc.machine,postProcessor:doc.postProcessor,fixtures:doc.fixtures,
    source:doc.source,pendingEdits:pending(doc.draft),simulation:null};
  }
- if(id===activeProjectTabId)return {...common,documentGeneration:projectSessionVersion,modelRevision:version,units:typeof unitUI!=='undefined'?unitUI?.snapshot():undefined,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,postProcessor:selectedPostProcessor,fixtures:fixtureManager?.getFixtures()??[],source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
+ if(id===activeProjectTabId)return {...common,hasWork:typeof projectTabHasWork==='function'&&projectTabHasWork(),workbench:camWorkspace?.currentWorkbench?.(),documentGeneration:projectSessionVersion,modelRevision:version,units:typeof unitUI!=='undefined'?unitUI?.snapshot():undefined,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,postProcessor:selectedPostProcessor,fixtures:fixtureManager?.getFixtures()??[],source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
  const saved=tab.snapshot,doc=saved.document;
  return {...common,units:doc.units,active:false,revision:saved.projectRevision,name:doc.name,modelName:doc.modelName,model:saved.model,originalModel:doc.originalModel,entries:saved.entries,setup:doc.setup,rotation:doc.rotation,machine:doc.machine,postProcessor:doc.postProcessor??'mach3',fixtures:doc.fixtures??[],source:doc.source,defaults:projectDefaultParameters,nextOperationId:saved.nextOperationId,pendingEdits:doc.draft.editingDirty||doc.draft.pending||doc.draft.rotationPending,simulation:{open:saved.simulationPanelOpen,playing:false,time:saved.sim?.time??0}};
 }
@@ -3687,8 +3687,51 @@ function mcpCalculate(operationId,control){
  }
  return {completion:calculate(),cancel};
 }
+// The async consent and previous tab flush have both completed. No await is
+// permitted between the final guard and the single native tab transaction.
+function mcpPublishDraft({document:data,model:oriented,entries:calculated,newProject,baseRevision,guard}){
+ checkOperationMetadata(calculated);
+ if(!projectTabCanLeave()||projectTabsBusy||!newProject&&projectTabHasWork())throw Object.assign(Error(),{code:'APP_BUSY'});
+ const target=newProject?createProjectTabRecord():activeProjectTab();
+ const previous=storeActiveProjectTab();
+ const {snapshot:rollback,configurationBook}=previous;
+ guard();
+ projectTabsBusy=true;
+ try{
+  if(newProject){projectTabs.push(target);activeProjectTabId=target.id;}
+  resetProjectPersistence();
+  projectIOVersion++;projectRecovery=null;
+  applyProjectState(data,oriented);
+  entries=calculated;result=entries[0].result;
+  projectRevision=newProject?1:baseRevision+1;
+  projectDirty=true;projectAutosaveEnabled=true;
+  getDesktop()?.getSolidCraftController?.()?.restoreBinding?.(null);
+  toolReachUI?.restoreSession?.(null);
+  camWorkspace?.close({force:true});
+  renderProgram();draw();
+  const snapshot=captureProjectTabState();
+  serializeProject(snapshot.document);
+  target.snapshot=snapshot;
+ }catch(error){
+  if(newProject)projectTabs=projectTabs.filter(tab=>tab!==target);
+  activeProjectTabId=previous.id;
+  previous.configurationBook=configurationBook;
+  restoreProjectTabState(rollback);
+  throw Object.assign(Error(),{code:'COMMIT_FAILED'});
+ }finally{projectTabsBusy=false;}
+ // Observer failures must never turn a published revision into a failed
+ // transaction or cause a client retry to insert another project.
+ const receipt={projectId:target.id,setupId:target.configurationBook?.activeId??target.id,revision:projectRevision};
+ const notify=action=>{try{action();}catch{receipt.warning='REFRESH_OR_AUTOSAVE_FAILED';}};
+ notify(syncProjectTabs);
+ notify(()=>projectAutosave?.markDirty());
+ notify(()=>void refreshProjectRecoveries());
+ if(receipt.warning)notify(()=>projectMessage(calculationNotice(receipt.warning,getLanguage()),'warning'));
+ return receipt;
+}
 function mcpApplicationPorts(){
  return {
+  flushDraft:()=>flushProjectTab(),publishDraft:value=>mcpPublishDraft(value),
   jobs:calculationJobs,activeProjectId:()=>activeProjectTabId,state:mcpProjectState,busy:mcpBusy,getLanguage,
   projects:()=>projectTabs.map(tab=>{const s=mcpProjectState(tab.id);return {projectId:s.id,revision:s.revision,name:s.name,active:s.active,operations:s.entries.length,pendingEdits:s.pendingEdits};}),
   libraries:()=>({tools:readToolLibrary(appStorage()),presets:readPresetLibrary(appStorage()),machines:readMachineLibrary(appStorage())}),
