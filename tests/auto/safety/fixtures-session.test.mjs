@@ -159,10 +159,15 @@ for(const button of ['export','code']){
  const tab={};
  Object.assign(c,{stageLocalOutput,unitUI:null,toolFilesPanel:null,showCpsReport:()=>{},activeProjectTab:()=>tab,rotary:null,
   projectTabsBusy:false,projectTabNavigationBusy:()=>false,activeWorkOffset:()=>'G54',captureSharedSetup:()=>({}),currentSetupHistory:()=>null});
- vm.runInContext(['localOutputState','selectedEntries','fixtureTargetIdentity','postExportOptions'].map(appFunction).join('\n'),c);
+ vm.runInContext(['assertManualOutput','localOutputState','selectedEntries','fixtureTargetIdentity','postExportOptions'].map(appFunction).join('\n'),c);
  c.exportTarget=()=>null;c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);await gate.promise;};
  c.saveDownload=async(blob,name)=>{calls.push(['download',await blob.text(),name]);return true;};
  vm.runInContext(appFunction('checkedOutputTarget')+'\n'+appStatement("$('"+button+"').onclick="),c);
+ tab.configurationBook={assisted:true};
+ await h.$(button).onclick();
+ assert.deepEqual(calls,[]);assert.equal(h.$('modal').open,undefined);
+ assert.match(h.events.at(-1)[1],/prepare_release/);
+ delete tab.configurationBook;
  const click=h.$(button).onclick();await Promise.resolve();
  assert.deepEqual(calls,[['check',target]]);assert.equal(h.$('modal').open,undefined);
  gate.reject(Error('Fixador: conflito confirmado'));await click;

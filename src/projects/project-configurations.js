@@ -10,14 +10,15 @@ export function createConfigurationBook(data){
  // One opaque identity per open project. Even the same file opened twice
  // must not inherit calculated stock from another tab or an earlier load.
  const stockScope={};
+ const restriction=data?.assisted?{assisted:true}:{};
  if(data?.configurations){
   const activeId=data.activeConfigurationId;
-  return {stockScope,activeId,items:data.configurations.map(({id,name,state,cadLinks,workOffset,stockFrom})=>({
+  return {...restriction,stockScope,activeId,items:data.configurations.map(({id,name,state,cadLinks,workOffset,stockFrom})=>({
    id,name,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),...(cadLinks?{cadLinks}:{}),...(id===activeId?{}:{state})
   }))};
  }
  const activeId=crypto.randomUUID();
- return {stockScope,activeId,items:[{id:activeId,name:null}]};
+ return {...restriction,stockScope,activeId,items:[{id:activeId,name:null}]};
 }
 
 export function hasNamedConfigurations(book){
@@ -26,6 +27,7 @@ export function hasNamedConfigurations(book){
 
 export function configurationDocument(book,current){
  // Keep the old format for projects that never opt in.
+ if(book?.assisted)current={...current,assisted:true};
  if(!hasNamedConfigurations(book))return current;
  return {...current,activeConfigurationId:book.activeId,configurations:book.items.map(({id,name,state,cadLinks,workOffset,stockFrom})=>({
   id,name,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),...(cadLinks?{cadLinks}:{}),state:id===book.activeId?current:state
@@ -132,6 +134,7 @@ export function changeConfiguration(book,{action,id,name,selection},current,temp
  }else throw invalid();
  checkSetupOrder(items);
  const next={...book,activeId,items:action==='delete'?trimConfigurationLinks(items):items};
+ if(items.some(item=>item.state?.assisted))next.assisted=true;
  if(activeId===book.activeId)return {next};
  const prior=next.items.find(item=>item.id===book.activeId);
  if(prior){

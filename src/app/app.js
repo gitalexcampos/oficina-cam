@@ -773,7 +773,12 @@ function setProjectPostProcessor(id,{dirty=true}={}){
  if(changed&&dirty&&typeof sim!=='undefined'&&sim?.result?.motionPost)prepareSimulation(sim.result);
 }
 $('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);renderProgram();}catch(error){renderPostProcessorUI(document,selectedPostProcessor);unitUI?.renderOutput();status(error.message,'error');}};
+function assertManualOutput(){
+ if(activeProjectTab()?.configurationBook?.assisted)
+  throw Object.assign(Error('MCP · P01 · NC 🔒 · prepare_release'),{code:'NC_ACCESS_DENIED'});
+}
 function exportLines(r,options=postExportOptions()){
+ assertManualOutput();
  return localOutputLines(r,{...options,machine:selectedMachine,workOffset:activeWorkOffset(),
   toolNumber:Number($('tool-number')?.value),operationName:$('operation-name')?.value||r.p?.operation});
 }
@@ -787,12 +792,12 @@ function postExportOptions(){
   massoCycles:selectedPostProcessor==='masso'&&$('post-masso-cycles')?.checked===true,
   coolant:$('post-coolant')?.value??'off',ddcsArcs:$('post-ddcs-arcs')?.checked===true};
 }
-function previewCode(r,lines){let text='';for(const chunk of ncTextChunks(lines??exportLines(r))){text+=chunk;if(text.length>180000)return {text:text.slice(0,180000),limited:true};}return {text,limited:false};}
+function previewCode(r,lines){assertManualOutput();let text='';for(const chunk of ncTextChunks(lines??exportLines(r))){text+=chunk;if(text.length>180000)return {text:text.slice(0,180000),limited:true};}return {text,limited:false};}
 function localOutputState(){
  const tab=activeProjectTab(),book=tab?.configurationBook,setup={};
  // Reading the full draft clones potentially large selections and tool profiles.
  for(const id of setupIds)setup[id]=id==='flip-origin-axes'?$(id)?.checked:$(id)?.value;
- return {id:activeProjectTabId,identity:book??tab,setupId:book?.activeId??activeProjectTabId,
+ return {id:activeProjectTabId,identity:book??tab,assisted:!!book?.assisted,setupId:book?.activeId??activeProjectTabId,
   activeSetupId:book?.activeId??activeProjectTabId,setups:book?.items,book,revision:projectRevision,
   documentGeneration:projectSessionVersion,modelRevision:version,model,originalModel,source:projectSource,
   rotation:appliedRotation,setup,
@@ -806,6 +811,7 @@ function localOutputState(){
 }
 // Preview and download share the complete staged iterator, including late errors.
 async function checkedOutputTarget(preview,setupIds){
+ assertManualOutput();
  unitUI?.check();
  showCpsReport(document,null,getLanguage());
  toolFilesPanel?.message();
@@ -3616,7 +3622,7 @@ function mcpProjectState(id,requestedSetup){
  const row=book?.items.find(item=>item.id===setupId);
  if(book?!row:setupId!==id)throw Object.assign(Error('Unknown setup. Refresh the project.'),{code:'SETUP_NOT_FOUND'});
  const pending=draft=>!!(draft?.editingDirty||draft?.pending||draft?.rotationPending);
- const common={id,setupId,activeSetupId,identity:book??tab,setups:book?.items,workOffset:row?.workOffset??'G54',
+ const common={id,setupId,activeSetupId,assisted:!!book?.assisted,identity:book??tab,setups:book?.items,workOffset:row?.workOffset??'G54',
   projectPending:book?.items.some(item=>pending(item.state?.draft))};
  if(book){
   const live=id===activeProjectTabId,activeEntries=live?entries:tab.snapshot.entries;
@@ -3777,6 +3783,9 @@ function mcpPublishDraft({document:data,model:oriented,entries:calculated,newPro
  projectTabsBusy=true;
  try{
   if(newProject){projectTabs.push(target);activeProjectTabId=target.id;}
+  // Keep the setup book identity of a successful in-place incorporation.
+  // Until serialization succeeds the old book remains available for rollback.
+  target.configurationBook={...target.configurationBook,assisted:true};
   resetProjectPersistence();
   projectIOVersion++;projectRecovery=null;
   applyProjectState(data,oriented);
@@ -3789,6 +3798,10 @@ function mcpPublishDraft({document:data,model:oriented,entries:calculated,newPro
   renderProgram();draw();
   const snapshot=captureProjectTabState();
   serializeProject(snapshot.document);
+  if(!newProject&&configurationBook){
+   configurationBook.assisted=true;
+   target.configurationBook=configurationBook;
+  }
   target.snapshot=snapshot;
  }catch(error){
   if(newProject)projectTabs=projectTabs.filter(tab=>tab!==target);
@@ -3810,6 +3823,7 @@ function mcpPublishDraft({document:data,model:oriented,entries:calculated,newPro
 function mcpApplicationPorts(){
  return {
   flushDraft:()=>flushProjectTab(),publishDraft:value=>mcpPublishDraft(value),
+  releaseState:()=>localOutputState(),
   jobs:calculationJobs,activeProjectId:()=>activeProjectTabId,state:mcpProjectState,busy:mcpBusy,getLanguage,
   projects:()=>projectTabs.map(tab=>{const s=mcpProjectState(tab.id);return {projectId:s.id,revision:s.revision,name:s.name,active:s.active,operations:s.entries.length,pendingEdits:s.pendingEdits};}),
   libraries:()=>({tools:readToolLibrary(appStorage()),presets:readPresetLibrary(appStorage()),machines:readMachineLibrary(appStorage())}),
@@ -4213,6 +4227,7 @@ function captureProjectState(singleConfiguration=false){
  const draft=captureProjectDraft(),p=draft.parameters;
  const continuous=typeof camWorkspace!=='undefined'&&camWorkspace?.currentWorkbench?.()==='continuous';
  const state={...(continuous?{workbench:'continuous',...(rotaryStock?{rotaryStock:{...rotaryStock}}:{})}:{}),...(typeof rotary!=='undefined'&&rotary?{rotary:rotary.config}:{}),...(typeof assembly!=='undefined'&&assembly?{assembly}:{}),fixtures:fixtureManager?.getFixtures()??[],postProcessor:selectedPostProcessor,machine:{...structuredClone(selectedMachine),holderDiameter:selectedMachine.holderDiameter??null,holderLength:selectedMachine.holderLength??null},name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),originalModel,rotation:appliedRotation.slice(),setup:Object.fromEntries(setupIds.filter(id=>id!=='flip-origin-axes').map(id=>[id,p[id]])),draft,operations:entries.map(e=>({id:e.id,name:e.name,toolNumber:e.toolNumber,selected:e.selected!==false,parameters:structuredClone(operationParameters(e)),needsAreaReview:!!e.needsAreaReview})),tools:collectProjectTools(),source:projectSource,view:{yaw,pitch,roll,zoom,panX,panY,showPath:$('showpath').checked,showLimits:$('showlimits').checked,simulationQuality:$('sim-quality').value,simulationMaterial:$('sim-material').value||'default',simulationView:$('sim-view').value,simulationSpeed:Number($('sim-speed').value),lighting:$('sim-lighting').value,lightAngle:Number($('sim-light-angle').value),contrast:Number($('sim-contrast').value),showTool:$('sim-show-tool').checked}};
+ if(typeof activeProjectTab==='function'&&activeProjectTab()?.configurationBook?.assisted)state.assisted=true;
  if(!singleConfiguration&&typeof unitUI!=='undefined'&&unitUI)state.units=unitUI.snapshot();
  return singleConfiguration||typeof configurationDocument!=='function'?state:configurationDocument(activeProjectTab()?.configurationBook,state);
 }

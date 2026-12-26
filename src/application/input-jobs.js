@@ -1,6 +1,7 @@
 import {requireInput} from './input-resources.js';
 
 const fields={
+ RELEASE_UNAVAILABLE:'planId',RELEASE_FAILED:'jobId',
  REPORT_NOT_FOUND:'reportId',TOOLPATH_MISMATCH:'toolpathIds',SIMULATION_FAILED:'jobId',SIMULATION_LIMIT:'jobId',
  INVALID_SELECTION:'selectionRefs',UNSUPPORTED_GEOMETRY:'modelId',UNSUPPORTED_BASE:'projectId',INVALID_SEQUENCE:'operations',
  PLAN_NOT_FOUND:'planId',VALIDATION_REQUIRED:'planId',APPLICATION_REQUIRED:'planId',CALCULATION_REQUIRED:'planId',

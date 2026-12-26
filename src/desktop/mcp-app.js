@@ -160,7 +160,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   if(name==='read_artifact'){
    pruneArtifacts();const item=artifacts.get(args.artifactId);mcpAssert(item&&item.owner===(context.owner??context.session),'ARTIFACT_NOT_FOUND','Artifact expired, was evicted or belongs to another application session. Export again.');
    mcpAssert(item.kind==='ofcam'&&item.mimeType==='application/json','NC_ACCESS_DENIED',ncDenied);
-   try{item.recheck();}catch{artifacts.delete(args.artifactId);throw failure('ARTIFACT_NOT_FOUND','Request a new project copy.');}
+   try{item.recheck();mcpAssert(!state(item.projectId).assisted,'ARTIFACT_NOT_FOUND');}catch{artifacts.delete(args.artifactId);throw failure('ARTIFACT_NOT_FOUND','Request a new project copy.');}
    const start=args.offset??0;let end=Math.min(item.bytes.length,start+(args.length??32768));mcpAssert(start<=item.bytes.length&&(start===item.bytes.length||(item.bytes[start]&0xc0)!==0x80),'INVALID_OFFSET','Use the nextOffset returned by the previous read.');
    while(end<item.bytes.length&&(item.bytes[end]&0xc0)===0x80)end--;return {artifactId:item.artifactId,kind:item.kind,projectId:item.projectId,revision:item.revision,name:item.name,mimeType:item.mimeType,byteLength:item.bytes.length,offset:start,nextOffset:end,eof:end===item.bytes.length,text:new TextDecoder('utf-8',{fatal:true}).decode(item.bytes.subarray(start,end))};
   }
@@ -247,6 +247,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    if(inputs?.negotiated(context)&&name!=='get_status')
     return {...output({error:inputError('POLICY_DENIED')}),isError:true};
    validateMCPInput(args,tool.inputSchema);
+   if(args.projectId&&ports.state(args.projectId)?.assisted)throw failure('NC_ACCESS_DENIED',ncDenied);
    if(name==='export_project'||name==='read_artifact')bindArtifacts(context);
    if(!tool.annotations.readOnlyHint){mcpAssert(context.allowChanges===true,'READ_ONLY','Enable Allow project changes in desktop MCP settings.');mcpAssert(!mutating,'APP_BUSY','Another MCP change is in progress.');mutating=true;acquired=true;}
    const value=await execute(name,args,context);ensure(context);return value?.content?value:output(value);

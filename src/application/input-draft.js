@@ -1,3 +1,4 @@
+import {createReleaseHost} from './plate-release.js';
 import {createPlatePlanner} from './plate-plan.js';
 import {createProjectDraft} from './project-draft.js';
 import {createInputJobs} from './input-jobs.js';
@@ -181,13 +182,14 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
    const timer=setTimeout(close,expiresAt-now());timer.unref?.();signal.addEventListener('abort',close,{once:true});
    c={session,owner,generation,signal,policyId:uuid(),expiresAt,allowChanges,scope:scope==='prepare'&&allowChanges?'prepare':'read',
     valid,close,intents:new Map(),drafts:new Map(),jobs:createInputJobs({jobs,uuid,now,signal:life.signal,expiresAt})};
+   c.releases=createReleaseHost(ports,c,{uuid,now,signal:life.signal});
    clients.set(owner,c);
   }
   authorize(c,context);
   requireInput(c.scope===(scope==='prepare'&&allowChanges?'prepare':'read'),'POLICY_DENIED');
   return {contractVersion:2,edition:'desktop',scope:c.scope,policyId:c.policyId,expiresAt:c.expiresAt,
    permissions:{read:true,draft:c.scope==='prepare',liveWrite:false,nc:false,physicalApproval:false},
-   pilot:{id:'P01',localCommit:c.scope==='prepare',assistedRelease:false,order:['contours2d','drill'],regions:5,
+   pilot:{id:'P01',releaseReview:c.scope==='prepare',releasePosts:['mach3'],localCommit:c.scope==='prepare',assistedRelease:false,order:['contours2d','drill'],regions:5,
     simulation:c.scope==='prepare',reportSections:['summary','operations','regions','contacts','checks']},
    formats:{step:'single-body',stl:'diagnostic-mm-or-in'},operations:['contours2d','drill'],access:['+Z'],workOffsets:['G54'],
    checks:['body','scale','mesh','topology','stock','origin','support'],tasks:false,jobPolling:true,
@@ -204,7 +206,11 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   const c=clients.get(context.owner);authorize(c,context);
   requireInput(safeId(args.projectId)&&safeId(args.setupId),'INVALID_ARGUMENT');
   if(name==='get_project'&&!args.draftId)return structuredClone(scopedProject(ports,args,()=>c.valid()&&context.isCurrent?.()!==false));
-  if(name==='get_job')return c.jobs.get(args);
+  if(name==='get_job'){
+   const job=c.jobs.get(args);
+   return c.releases.refresh(job);
+  }
+  if(name==='list_posts')return c.releases.list(args);
   const draft=c.drafts.get(args.draftId);
   if(['get_project','list_features','get_libraries','get_operation_schema','validate_plan','get_report'].includes(name)){
    requireInput(draft?.matches(args),'DRAFT_NOT_FOUND');return structuredClone(draft.execute(name,args,context));
@@ -221,7 +227,11 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   requireInput(c.intents.size<128,'LIMIT_REACHED');
   const entry={signature};c.intents.set(args.intentId,entry);
   try{
-   if(name==='begin_draft'){
+   if(name==='prepare_release')entry.value=c.releases.prepare(args,context);
+   else if(name==='cancel_job'&&c.releases.owns(args.jobId)){
+    entry.value=c.jobs.cancel(args);
+    c.releases.revoke(args.jobId);
+   }else if(name==='begin_draft'){
     requireInput(c.drafts.size<2&&[...clients.values()].reduce((n,row)=>n+row.drafts.size,0)<4,'LIMIT_REACHED');
     const d=begin(ports,c,args,uuid);
     const {projectId,setupId}=args;

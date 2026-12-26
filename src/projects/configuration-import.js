@@ -9,6 +9,7 @@ export function readConfigurationImport(raw,defaultName){
  const items=rows.map(({id,name,state,cadLinks,workOffset,stockFrom})=>{
   name=name.replace(/[\u0000-\u001f\u007f]/g,' ').trim()||defaultName;
   state=project.configurations?loadConfigurationState(state):copyConfigurationDocument(state);
+  if(project.assisted)state={...state,assisted:true};
   return {id,name,state,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),count:state.operations.length,...(cadLinks?{cadLinks}:{})};
  });
  return {items};

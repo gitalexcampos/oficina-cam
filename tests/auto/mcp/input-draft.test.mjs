@@ -11,6 +11,10 @@ import {defaultProjectMachine} from '../../../src/machines/machine-profile.js';
 import {generate} from '../../../src/cam/engine.js';
 import {createProgram} from '../../../src/postprocessors/program.js';
 import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {verifyLocalPlate} from '../../../src/application/plate-output.js';
+import {stageLocalOutput,localOutputReference} from '../../../src/application/local-output.js';
+import {readConfigurationImport} from '../../../src/projects/configuration-import.js';
+import {configurationDocument,createConfigurationBook,changeConfiguration} from '../../../src/projects/project-configurations.js';
 import {simulatePlate} from '../../../src/simulation/plate-report.js';
 import {parseProject,serializeProject} from '../../../src/projects/project.js';
 import {calculateReference,postReference,plateProject} from '../../helpers/cam-reference.mjs';
@@ -553,5 +557,99 @@ test('Only a clean empty XYZ target supports in-place incorporation. Negotiated 
  assert.equal(h.commits[0].newProject,false);
  assert.equal((await call('export_project',{projectId:'P7'})).error.code,'POLICY_DENIED');
  assert.equal((await call('export_gcode',{projectId:'P7'})).error.code,'NC_ACCESS_DENIED');
- for(const name of ['prepare_release','approve_release','send_to_cnc'])assert.equal((await call(name,{})).error.code,'UNKNOWN_TOOL');
+ assert.equal((await call('prepare_release',{})).error.code,'INVALID_ARGUMENT');
+ for(const name of ['approve_release','send_to_cnc'])assert.equal((await call(name,{})).error.code,'UNKNOWN_TOOL');
+});
+
+test('Only the incorporating owner may request a checked P01 review. The live pilot cannot save or downgrade',async()=>{
+ let live,attempt=0,local,mode='real';
+ const pending=Promise.withResolvers(),started=Promise.withResolvers();
+ const records=[],phases=[],visible=Promise.withResolvers();
+ const h=await calculatedPilot({
+  publishDraft({guard,model,document,entries}){
+   guard();
+   live={...document,id:'P8',setupId:'S2',activeSetupId:'S2',revision:1,identity:{},model,entries,
+    workOffset:'G54',setups:[{id:'S2'}],options:{language:'en'},units:{display:'mm',output:'project'}};
+   return {projectId:live.id,setupId:live.setupId,revision:live.revision};
+  },
+  releaseState:()=>live,
+  runInput:async(task,input,signal,phase)=>{
+   if(task==='import')return importedGeometry(input);
+   if(task==='simulate')return simulatePlate(input);
+   if(task!=='release')return inspectGeometry(input);
+   attempt++;
+   assert.equal(input.source.step,true);
+   assert.ok(!input.model.triangles&&!input.live&&!input.signal);
+   if(mode==='delayed'){started.resolve(signal);return pending.promise;}
+   if(mode==='bad')return {complete:true,report:{matched:false,issues:[{line:5,operationId:1,code:'secret.nc'}]}};
+   return verifyLocalPlate(()=>input,(name,n)=>{phase(name,n,5);phases.push(name);});
+  },
+  reviewRelease:(details,signal)=>{local={details,signal};visible.resolve();return new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null)));},
+  recordRelease:row=>records.push(row),
+  pickRelease:()=>assert.fail('incomplete physical evidence')
+ });
+ const {request,ok,job,call,read,edit,planId}=h;
+ const {reportId}=(await job(5,await ok('simulate_plan',request))).result;
+ const commit=edit(5,'commit',{planId,baseRevision:31});
+ const committed=(await job(5,await ok('commit_draft',commit))).result;
+ const target={...read(committed.revision),projectId:committed.projectId,setupId:committed.setupId};
+ const posts={...target,planId};
+ assert.deepEqual((await ok('list_posts',posts)).items.map(p=>p.postId),['mach3']);
+ assert.equal((await call('list_posts',{...posts,expectedRevision:2})).error.code,'REVISION_CONFLICT');
+ const other={...h.context,owner:4};
+ await ok('get_capabilities',negotiate,other);
+ assert.equal((await call('list_posts',posts,other)).error.code,'RELEASE_UNAVAILABLE');
+ const args={...posts,policyId:commit.policyId,intentId:'release',reportId,postId:'mach3',operationIds:[1,2]};
+ for(const extra of [{postId:'linuxcnc'},{program:'M30'},{approved:true},{options:{}},{path:'out'},{token:'t'},{operationIds:[1]}])
+  assert.equal((await call('prepare_release',{...args,...extra})).error.code,'INVALID_ARGUMENT');
+ for(const [intentId,extra] of [['INVALID_SEQUENCE',{operationIds:[2,1]}],['REPORT_NOT_FOUND',{reportId:'old'}]])
+  assert.equal((await call('prepare_release',{...args,intentId,...extra})).error.code,intentId);
+ const ticket=await ok('prepare_release',args);
+ assert.deepEqual(await ok('prepare_release',args),ticket);
+ const poll=jobId=>ok('get_job',{...target,jobId});
+ assert.equal((await call('get_job',{...target,jobId:ticket.jobId},other)).error.code,'JOB_NOT_FOUND');
+ let info;
+ for(let i=0;i<100;i++){
+  info=await poll(ticket.jobId);
+  if(!['queued','running'].includes(info.state))break;
+  await new Promise(resolve=>setTimeout(resolve,2));
+ }
+ assert.equal(info.state,'succeeded',JSON.stringify(info.error));
+ assert.equal(info.result.status,'blocked');
+ assert.ok(info.result.releaseId&&info.result.blockers.includes('MACHINE_ZERO')&&info.result.findings.some(f=>f.code==='FINAL_RETURN'));
+ assert.equal(info.result.nc,false);
+ assert.deepEqual(phases,['checking_motion','posting','replaying','checking_replay']);
+ assert.equal(attempt,1);
+ await visible.promise;
+ assert.equal(local.details.blocked,true);
+ assert.match(local.details.program,/M30/);
+ assert.doesNotMatch(JSON.stringify(info),/sha256|G21|G90|program|assemblyId|secret|\.tap/i);
+ const raw=serializeProject(live),reopened=parseProject(raw);
+ assert.ok(reopened.assisted);
+ assert.doesNotMatch(raw,/releaseId|sha256|policyId|approved|M30/);
+ const book=createConfigurationBook(reopened);
+ assert.ok(book.assisted);
+ const clone=changeConfiguration(book,{action:'duplicate',id:book.activeId,name:'copy'},{document:reopened},null,'A');
+ const multi=serializeProject(configurationDocument(clone.next,clone.state));
+ const imported=readConfigurationImport(multi,'A');
+ assert.ok(imported.items.every(i=>i.state.assisted));
+ for(const options of [{},{preview:true},{setupIds:['S2']},{mode:'manual'}])
+  await assert.rejects(stageLocalOutput(()=>live,options),{code:'NC_ACCESS_DENIED'});
+ assert.throws(()=>localOutputReference(live,{},50000),{code:'NC_ACCESS_DENIED'});
+ mode='bad';
+ const bad=await ok('prepare_release',{...args,intentId:'bad'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal((await poll(bad.jobId)).state,'failed');
+ mode='delayed';
+ const late=await ok('prepare_release',{...args,intentId:'delay'});
+ const abort=await started.promise;
+ await ok('cancel_job',{...target,jobId:late.jobId,policyId:commit.policyId,intentId:'cancel'});
+ assert.equal(abort.aborted,true);
+ pending.resolve({text:'secret',complete:true});
+ assert.equal((await poll(late.jobId)).state,'cancelled');
+ live.options.outputUnit='in';
+ assert.equal((await poll(ticket.jobId)).result.status,'revoked');
+ assert.ok(local.signal.aborted);
+ assert.equal(records.at(-1).status,'revoked');
+ assert.equal((await call('prepare_release',{...args,intentId:'new'})).error.code,'REVISION_CONFLICT');
 });

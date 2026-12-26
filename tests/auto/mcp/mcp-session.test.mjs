@@ -117,6 +117,8 @@ for(const newProject of [false,true])for(const fail of ['serialize','observer',n
   if(newProject)assert.equal(original.snapshot,snapshot);
  }
  assert.equal(c.projectTabsBusy,false);assert.equal(original.configurationBook,book);
+ assert.equal(!!book.assisted,!newProject&&fail!=='serialize');
+ if(fail!=='serialize')assert.equal(c.projectTabs.find(t=>t.id===c.activeProjectTabId).configurationBook.assisted,true);
  assert.equal(c.projectTabs[1],other);assert.equal(other.snapshot,h.saved);
 }
 

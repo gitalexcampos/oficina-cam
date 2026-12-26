@@ -4055,6 +4055,155 @@
       }
     },
     {
+      "name": "list_posts",
+      "description": "List posts compatible with this incorporated P01 revision. Use the project and setup returned by commit_draft and the originating draftId.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "planId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "prepare_release",
+      "description": "Check the incorporated Mach3 sequence locally. Use the committed revision and original draftId. Poll get_job for status and blockers. No NC access or remote approval.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "operationIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "maxItems": 2,
+            "uniqueItems": true,
+            "minItems": 2
+          },
+          "postId": {
+            "type": "string",
+            "enum": [
+              "mach3"
+            ]
+          },
+          "reportId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "policyId",
+          "intentId",
+          "planId",
+          "operationIds",
+          "postId",
+          "reportId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "discard_draft",
       "description": "Close this draft and cancel its pending job. The original project is preserved.",
       "inputSchema": {

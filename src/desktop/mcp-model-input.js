@@ -1,3 +1,4 @@
+import {reviewRelease,recordRelease,pickRelease} from './mcp-release-review.js';
 import {reviewDraft} from './mcp-plan-review.js';
 import {createInputDraftHost} from '../application/input-draft.js';
 import {inputFailure} from '../application/input-jobs.js';
@@ -59,7 +60,7 @@ export function pickDraftModel(doc,{format,unit,draftId,projectId,linked,signal}
  });
 }
 
-function runWorker(url,message,signal){
+function runWorker(url,message,signal,phase){
  return new Promise((resolve,reject)=>{
   signal.throwIfAborted();
   const worker=new Worker(url,{type:'module'});
@@ -70,7 +71,12 @@ function runWorker(url,message,signal){
   function abort(){finish(Error('Cancelled'));}
   signal.addEventListener('abort',abort,{once:true});
   worker.onmessage=({data})=>{
-   if(data.progress)return;
+   if(data.progress){
+    if(phase&&['checking_motion','posting','replaying','checking_replay'].includes(data.progress)){
+     try{phase(data.progress,data.completed,5);}catch(error){finish(error);}
+    }
+    return;
+   }
    if(data.result)finish(null,data);
    else finish(Object.assign(Error(),{code:data.code??'CALCULATION_FAILED',field:data.field}));
   };
@@ -79,8 +85,8 @@ function runWorker(url,message,signal){
  });
 }
 
-export async function runInputWorker(task,input,signal){
- const {result}=await runWorker('./input-worker.js',{task,input},signal);
+export async function runInputWorker(task,input,signal,phase){
+ const {result}=await runWorker('./input-worker.js',{task,input},signal,phase);
  return result;
 }
 
@@ -88,6 +94,7 @@ export function createDesktopInputHost(ports,options){
  const host=createInputDraftHost({pickModel:args=>pickDraftModel(document,args),runInput:runInputWorker,
   calculateDraft:(input,signal)=>runWorker('./worker.js',input,signal),
   reviewDraft:(review,signal)=>reviewDraft(document,review,signal),
+  reviewRelease:(review,signal)=>reviewRelease(document,review,signal),recordRelease,pickRelease,
   importCAD:(buffer,signal)=>importCADInWorker(buffer,'step',document,undefined,signal),...ports},options);
  return {...host,failure:inputFailure};
 }

@@ -83,7 +83,7 @@ function documentFor(state,base,newProject){
  const operations=state.entries.map(({id,name,selected,toolNumber,parameters})=>({id,name,selected,toolNumber,parameters}));
  // A copied CAD body never inherits automatic external updates.
  const embedded=source.solidcraft?{...source,solidcraft:{...source.solidcraft,automatic:false}}:source;
- const data={name:newProject?'P01':base.name||'P01',modelName:source.name,originalModel,source:embedded,setup,rotation,
+ const data={assisted:true,name:newProject?'P01':base.name||'P01',modelName:source.name,originalModel,source:embedded,setup,rotation,
   machine,postProcessor,fixtures,operations,draft:{...operations[0],editingId:operations[0].id,editingDirty:false,pending:false},tools:[]};
  serializeProject(data);
  return data;
@@ -232,6 +232,9 @@ export function createPlatePlanner({state,base,newProject,baseRevision,client,po
   },document=>{
    revalidate(p,revision);
    const result=ports.publishDraft({document,model:state.model,entries:state.entries,newProject,baseRevision,guard});
+   // Failure to associate the live revision must never roll back a
+   // successful incorporation or unlock NC.
+   try{client.releases.bind(result,args,state,p,document);}catch{/* No release without a binding. */}
    close();
    return {projectId:result.projectId,setupId:result.setupId,revision:result.revision,planId:p.id,nc:false,
     ...(result.warning?{warning:'REFRESH_OR_AUTOSAVE_FAILED'}:{})};

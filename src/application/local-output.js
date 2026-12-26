@@ -60,12 +60,15 @@ function observe(s,post){
  const rows=s.setups??[{id:setupId,workOffset:s.workOffset}];
  const entries=s.entries.length||!s.result?s.entries:[{result:s.result,toolNumber:s.toolNumber,name:s.operationName}];
  const setups=rows.map(row=>row.id===setupId?setupRequest(row,s,entries):setupRequest(row,row.state,row.session?.entries??[]));
- return {projectId:s.id,owner:identity(s.identity),setupId,activeSetupId:active,revision:s.revision,
+ return {projectId:s.id,assisted:!!s.assisted,owner:identity(s.identity),setupId,activeSetupId:active,revision:s.revision,
   documentGeneration:s.documentGeneration,modelRevision:s.modelRevision,geometryRevision:s.geometryRevision,
   model:identity(s.model),mesh:identity(s.model?.triangles),orientation:s.model?.orientation,size:s.model?.size,
   pending:!!s.pendingEdits,busy:!!s.busy,rotary:s.rotary,stockStamp:s.stockStamp,units:s.units,
   post:{id:post.id,version:post.profile?.version??post.version??s.appVersion??null,profile:post.profile},
   workOffset:s.workOffset,toolNumber:s.toolNumber,operationName:s.operationName,uiLanguage:s.uiLanguage,options:s.options,setups};
+}
+export function localOutputStamp(state){
+ return JSON.stringify(observe(state,getPostProcessor(state.postProcessor)));
 }
 function snapshot(s,selection,observed){
  const {operationIds,setupIds}=selection,{setups,setupId,post}=observed;
@@ -98,8 +101,9 @@ function inspectTravel(program,options){
   }
  }
 }
-function outputPlan(read,selection,rotaryTarget){
+function outputPlan(read,selection,rotaryTarget,review=false){
  const s=read();
+ requireOutput(review||!s.assisted,'NC_ACCESS_DENIED','MCP · P01 · NC 🔒 · prepare_release');
  requireOutput(!s.pendingEdits&&!s.busy,'APP_BUSY','Save or discard pending project edits before exporting.');
  requireOutput((selection.projectId===undefined||selection.projectId===s.id)&&(selection.setupId===undefined||selection.setupId===(s.setupId??s.id)),
   'OUTPUT_CHANGED','O projeto mudou durante a troca de configuração. Tente novamente.');
@@ -210,7 +214,7 @@ export function localReviewPlan(read){
   const current=read();
   state??=current;
   return current;
- },{});
+ },{},undefined,true);
  verifyOutput(plan,inspectFixtures(plan));
  plan.check();
  return {...plan,state};

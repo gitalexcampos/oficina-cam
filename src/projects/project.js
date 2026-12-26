@@ -1401,10 +1401,14 @@ function projectFileData(input,packing=false){
  }
  return {format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})};
 }
+// Legacy readers must reject assisted files instead of silently opening
+// them for unrestricted manual output. Never serialize a review or a grant.
+const assistedFormat='oficina-cam-assisted-v2';
 export function serializeProject(input){
  const envelope=projectHasConfigurations(input)?projectWriteConfigurations(input):projectFileData(input);
  // Only the document owns the units. Embedded setups always contain metric
  // values and cannot override the destination when imported separately.
+ if(input.assisted||input.configurations?.some(row=>row.state.assisted))envelope.format=assistedFormat;
  if(input.units!==undefined)envelope.units=projectUnitSettings(input.units);
  const raw=JSON.stringify(envelope);
  if(!projectTextFits(raw,PROJECT_MAX_BYTES))throw Error('Projeto maior que 64 MB.');return raw;
@@ -1416,6 +1420,7 @@ export function parseProject(raw,{lazyConfigurations=false,externalTransfer=fals
  projectObject(data,'Arquivo de projeto');
  if(externalTransfer)checkTransferredPost(data);
  const units=data.units===undefined?{}:{units:projectUnitSettings(data.units)};
+ if(data.format===assistedFormat){data.format=PROJECT_FORMAT;units.assisted=true;}
  if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return {...projectReadConfigurations(data,lazyConfigurations,externalTransfer?bytes:undefined),...units};
  if(projectHasConfigurations(data))throw Error('Formato ou versão de projeto não reconhecido.');
  return {...projectReadData(data),...units};

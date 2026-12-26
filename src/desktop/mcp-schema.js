@@ -132,4 +132,8 @@ input('get_report','Read a current P01 simulation section. Use zero-based offset
  {...draft,planId,reportId:id,section:choice('summary','operations','regions','contacts','checks')},page,true);
 input('commit_draft','Request local review of the calculated draft. Only local acceptance creates or updates a project. Poll get_job.',
  {...edit,planId,baseRevision});
+input('list_posts','List posts compatible with this incorporated P01 revision. Use the project and setup returned by commit_draft and the originating draftId.',
+ {...draft,planId},{},true);
+input('prepare_release','Check the incorporated Mach3 sequence locally. Use the committed revision and original draftId. Poll get_job for status and blockers. No NC access or remote approval.',
+ {...planTarget,postId:choice('mach3'),reportId:id});
 input('discard_draft','Close this draft and cancel its pending job. The original project is preserved.',{...edit,baseRevision});

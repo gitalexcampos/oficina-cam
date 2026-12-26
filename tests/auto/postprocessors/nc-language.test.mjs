@@ -141,8 +141,13 @@ for(const post of postProcessors){
 const app=readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const controls={'post-english-field':{},'post-english':{},'post-english-note':{},'post-manual-pause':{checked:true}};
 const $=id=>controls[id],document={getElementById:$};
-const context={getLanguage,localOutputLines,selectedMachine:machine,activeWorkOffset:()=>'G54',ncTextChunks,selectedPostProcessor:'mach3',$};
-vm.runInNewContext(app.slice(app.indexOf('function exportLines('),app.indexOf('async function checkedOutputTarget(')),context);
+const tab={};
+const context={getLanguage,activeProjectTab:()=>tab,localOutputLines,selectedMachine:machine,activeWorkOffset:()=>'G54',ncTextChunks,selectedPostProcessor:'mach3',$};
+vm.runInNewContext(app.slice(app.indexOf('function assertManualOutput('),app.indexOf('async function checkedOutputTarget(')),context);
+tab.configurationBook={assisted:true};
+assert.throws(()=>context.exportLines(result),{code:'NC_ACCESS_DENIED'});
+assert.throws(()=>context.previewCode(result,['test']),{code:'NC_ACCESS_DENIED'});
+delete tab.configurationBook;
 const rotaryNC=createCylindricalProgram(continuous,machine,kit,engine,'pt','mach3');
 const before=getLanguage();
 const render=language=>renderPostLanguageUI(document,language),unsubscribe=subscribeLanguage(render);

@@ -93,15 +93,17 @@ function findings(replay,audit,state,plan){
 // The immutable string is the exact UTF-8 ASCII payload. This is the sole
 // materialization point for future local review. Never accept text, options,
 // a renderer or verification flags from a client. No approval is implied.
-function stagePlateOutput(read){
+function stagePlateOutput(read,phase=()=>{}){
  const plan=localReviewPlan(read),{state,target,options,check}=plan;
  reviewSettings(state);
  requireReview(options.outputUnit==='mm'&&options.workOffset==='G54'&&plan.post.id==='mach3','POST_OPTIONS');
  const program=checkedPlateProgram(target.operations);
  checkPlateProfile(program,options.machine,options.language);
  const input={machine:options.machine,fixtures:options.fixtures,support:state.fabrication?.support,tools:state.fabrication?.tools};
+ phase('checking_motion',1);
  const original=measurePlateMotion(program,input,simulationMotionSegments(program,input.machine));
  check();
+ phase('posting',2);
  let size=0;
  const chunks=[];
  for(const chunk of ncTextChunks(localOutputLines(target,options))){
@@ -110,8 +112,10 @@ function stagePlateOutput(read){
   chunks.push(chunk);
  }
  const text=chunks.join('');
+ phase('replaying',3);
  const replay=verifyPlateMach3(text,program,input.machine,options.language);
  function* emitted(){yield* replay.segments;return replay.timing;}
+ phase('checking_replay',4);
  const audit=measurePlateMotion(program,input,emitted());
  requireReview(audit.summary[0].examinedSegments===original.summary[0].examinedSegments&&
   audit.summary[0].contactCount===original.summary[0].contactCount&&
@@ -119,17 +123,23 @@ function stagePlateOutput(read){
    Math.abs(audit.summary[0][key]-original.summary[0][key])<1e-6),'POST_SAFETY');
  const report=findings(replay,audit,state,plan);
  check();
- return {text,check,report};
+ return {text,check,report,complete:original.complete===true&&audit.complete===true&&!report.issues.length};
 }
 
-// Internal entry point only. No MCP dispatcher, artifact or download path.
-export function inspectPlateOutput(read){
- const blocked={status:'blocked',complete:false,assistedRelease:false,nc:false};
- try{return {...blocked,...stagePlateOutput(read).report};}
- catch(error){
+// Keep the payload inside the worker / local review boundary. Even a
+// matched replay remains blocked unless every physical check is complete.
+export function verifyLocalPlate(read,phase){
+ try{
+  const {text,report,complete}=stagePlateOutput(read,phase);
+  return {text,report,complete};
+ }catch(error){
   const code=failed.has(error?.code)?error.code:'POST_FAILED';
   const operationId=error?.operationId===2||error?.operationIndex===1?2:1;
   const line=Number.isSafeInteger(error?.line)&&error.line>0?error.line:1;
-  return {...blocked,matched:false,issues:[{code,operationId,line}]};
+  return {complete:false,report:{matched:false,issues:[{code,operationId,line}]}};
  }
+}
+
+export function inspectPlateOutput(read){
+ return {status:'blocked',complete:false,assistedRelease:false,nc:false,...verifyLocalPlate(read).report};
 }
