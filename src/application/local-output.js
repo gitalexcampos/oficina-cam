@@ -1,5 +1,5 @@
 import {gcodeLines,ncTextChunks,resolveOrigin,toWork} from '../cam/engine.js';
-import {plungeReview,batchPlungeReview} from './plunge-review.js';
+import {PlungeChoices,plungeReview} from './plunge-review.js';
 import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {withNcBatch} from '../postprocessors/nc-kernel.js';
 import {getPostProcessor} from '../postprocessors/post-processors.js';
@@ -119,7 +119,16 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate,manualPlu
   'OUTPUT_CHANGED','O projeto mudou durante a troca de configuração. Tente novamente.');
  const post=getPostProcessor(selection.postProcessor??s.postProcessor??'mach3');
  const observed=observe(s,post),key=JSON.stringify(observed),request=snapshot(s,selection,observed);
- const isCurrent=()=>{try{return JSON.stringify(observe(read(),post.custom?getPostProcessor(post.id):post))===key;}catch{return false;}};
+ const plunges=[];
+ const sessionFor=(state,id)=>id===observed.setupId?state.plungeChoices:
+  (state.setups??state.book?.items)?.find(row=>row.id===id)?.session?.plungeChoices;
+ const isCurrent=()=>{
+  try{
+   const current=read();
+   return JSON.stringify(observe(current,post.custom?getPostProcessor(post.id):post))===key&&
+    plunges.every(({setupId,choices,p,toolNumber,id})=>sessionFor(current,setupId)===choices&&PlungeChoices.reviewed(choices,p,toolNumber,id));
+  }catch{return false;}
+ };
  const check=()=>requireOutput(isCurrent(),'OUTPUT_CHANGED','O projeto mudou durante a troca de configuração. Tente novamente.');
  const {options}=request,checks=[];
  const record=(control,status,reason,details)=>checks.push({control,status,reason,...details});
@@ -157,10 +166,18 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate,manualPlu
   const programs=jobs?.map(job=>job.program)??[target];
   const operations=programs.flatMap(p=>p.operations??[{result:p,toolNumber:s.toolNumber}]);
   const results=operations.map(e=>e.result);
-  const plunges=operations.filter(e=>plungeReview(e.result.p)).map(({result,toolNumber})=>({p:result.p,toolNumber}));
-  if(plunges.length){
-   requireOutput(manualPlunges&&!candidate&&!review&&!s.rotary&&!s.assembly&&!target?.rotaryNC,'NC_ACCESS_DENIED',batchPlungeReview(plunges).error);
-   for(const {p} of plunges)plungeReview(p).validate(p);
+  // Combined output follows book order, including inactive setups. Their
+  // operation IDs and T numbers may be identical, but their choices are not.
+  for(const [index,program] of programs.entries()){
+   const setupId=request.sequence[index].setupId,choices=sessionFor(s,setupId);
+   for(const entry of program.operations??[{result:program,toolNumber:s.toolNumber}]){
+    const p=entry.result.p,rule=plungeReview(p);
+    if(!rule)continue;
+    requireOutput(manualPlunges&&!candidate&&!review&&!s.rotary&&!s.assembly&&!target?.rotaryNC&&
+     PlungeChoices.reviewed(choices,p,entry.toolNumber,entry.id),'NC_ACCESS_DENIED',rule.error);
+    rule.validate(p);
+    plunges.push({setupId,choices,p,toolNumber:entry.toolNumber,id:entry.id});
+   }
   }
   // Never route a transient external operation through a saved, multi-setup,
   // automated or unverified output path. The adapter owns the full replay.
@@ -193,7 +210,7 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate,manualPlu
   record('stockClearance','incomplete','full removal and rapid sweep not established');
   record('travel','incomplete','machine position of the work offset and initial position unverified');
   record('dialect','incomplete','final controller motion not qualified');
-  return {target,jobs,options,post,report,check,isCurrent,record,plunges};
+  return {target,jobs,options,post,report,check,isCurrent,record,hasPlunges:plunges.length>0};
  }catch(error){
   record(error.code==='TRAVEL_EXCEEDED'?'travel':'plan','failed',error.code??error.message,{axis:error.axis,operationIndex:error.operationIndex});
   error.outputReport=report;
@@ -275,8 +292,8 @@ export function localOutputReference(state,selection,limit){
   return {text:chunks.join(''),post,report,fixtureCheck,operationIds:target.operations.map(e=>e.id),outputUnit:options.outputUnit};
  }catch(error){outputFailure(plan,error);}
 }
-export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false,assertFixtures,confirmRotary,confirmPlunges,mode='manual',candidate}={}){
- const plan=outputPlan(read,{setupIds:setupIds?.slice()},rotaryTarget,false,candidate,mode==='manual'&&typeof confirmPlunges==='function');
+export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false,assertFixtures,confirmRotary,mode='manual',candidate}={}){
+ const plan=outputPlan(read,{setupIds:setupIds?.slice()},rotaryTarget,false,candidate,mode==='manual');
  const {jobs,options,post,report,check,isCurrent}=plan;
  const r=plan.target;
  try{
@@ -293,14 +310,7 @@ export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false
    if(!await confirmRotary?.(r.rotaryNC))return;
    check();
   }
-  let authority=candidate?reviewedProjection:undefined;
-  if(plan.plunges.length){
-   // Only the native editor supplies a synchronous, trusted prompt. Never
-   // infer approval from a request flag, project parameter or earlier output.
-   if(confirmPlunges(plan.plunges)!==true)return;
-   check();
-   authority=reviewedPlunges;
-  }
+  const authority=candidate?reviewedProjection:plan.hasPlunges?reviewedPlunges:undefined;
   const batch=r?.operations&&!r.rotaryNC&&toolFilePrograms(r,post,options);
   function generate(program){
    if(!post.profile?.cps)return {lines:jobs?setupProgramLines(jobs,options):localOutputLines(program,options,undefined,authority)};

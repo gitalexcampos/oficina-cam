@@ -125,8 +125,8 @@ test('vertical intent survives OFCAM without consent or stale motion',()=>{
  assert.doesNotMatch(text,/verticalProfileAuthorized|flatDrillAuthorized|verticalProfileProof/);
  assert.equal(saved.profilePassMode,'vertical');
  assert.equal(saved.profileRampAngle,undefined);
- assert.throws(()=>generate(dxf,p),/confirmação manual/);
- assert.throws(()=>generate(dxf,saved,undefined,{flatDrillAuthorized:true}),/confirmação manual/);
+ assert.throws(()=>generate(dxf,p),/Para descer na vertical, escolha/);
+ assert.throws(()=>generate(dxf,saved,undefined,{flatDrillAuthorized:true}),/Para descer na vertical, escolha/);
  const result=plan(p,dxf);
  assert.equal(Object.hasOwn(result.p,'verticalProfileAuthorized'),false);
  assert.equal(Object.hasOwn(result.p,'flatDrillAuthorized'),false);

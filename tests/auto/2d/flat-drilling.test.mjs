@@ -73,8 +73,8 @@ test('a project preserves the cutter and axial intent without granting permissio
  assert.equal(p.plunge,127);
  assert.equal(p.drillAngle,180);
  assert.equal(requiresToolChange(...opened.operations),false);
- assert.throws(()=>generate(opened.originalModel,p),/confirmação manual/);
- assert.throws(()=>generate(model,parameters,undefined,{flatDrillAuthorized:1}),/confirmação manual/);
+ assert.throws(()=>generate(opened.originalModel,p),/Para furar com fresa plana, escolha/);
+ assert.throws(()=>generate(model,parameters,undefined,{flatDrillAuthorized:1}),/Para furar com fresa plana, escolha/);
  assert.equal(Object.hasOwn(plan(parameters).p,'flatDrillAuthorized'),false);
  for(const patch of [{plunge:null},{feed:1200},{drillCycle:'dwell'},{drillAngle:118},{drillHoles:[{...center(8),radius:3}]}])
   assert.throws(()=>validateOperationParameters({...p,...patch},4));

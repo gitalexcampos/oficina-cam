@@ -3,6 +3,7 @@ import {stockBottom} from '../../geometry/stock.js';
 export {drillPointLength,validateDrillGeometry};
 
 export const DRILL_MAX_HOLES=1000;
+export const flatDrillChoiceError='Para furar com fresa plana, escolha a ferramenta nesta operação ou reaplique a fresa da biblioteca.';
 export function isFlatDrill(p){return p?.operation==='drill'&&p.tool==='flat';}
 // Project data can describe a flat plunge but never authorizes it. Keep the
 // actual cutter identity so a program can reuse the contour's physical tool.

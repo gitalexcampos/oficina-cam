@@ -11,7 +11,7 @@ import {syncToolPresets,readPresetLibrary,presetProposal,serializePresetLibrary,
 // Application errors must stay beside the initiating control; no panel changes
 // or edits are synthesized by this harness when the application rejects a tool.
 function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed,getOperation,getDrillKind,allowFlatDrilling,allowDovetail,allowSpecialMill}={}){
- const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],notifications=[],refreshNotifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
+ const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],events=[],notifications=[],refreshNotifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
  function element(tag='div'){
   const e={tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},value:'',textContent:'',hidden:false,disabled:false,
    setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name]??null;},
@@ -28,9 +28,9 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  globalThis.document={createElement:element,getElementById:id=>nodes.get(id)??null};
  globalThis.window={localStorage:storage,addEventListener:(type,fn)=>listeners.set(type,fn)};
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value;}};
- const ui=initToolLibrary({getOperation,getDrillKind,allowFlatDrilling,allowDovetail,allowSpecialMill,getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
+ const ui=initToolLibrary({getOperation,getDrillKind,allowFlatDrilling,allowDovetail,allowSpecialMill,getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool,event){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);events.push(event);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
  const choose=id=>{nodes.get('operation-library-select').value=id;nodes.get('operation-library-select').onchange();};
- return {nodes,data,storage,first,ui,section,applications,choose,notifications,refreshNotifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
+ return {nodes,data,storage,first,ui,section,applications,events,choose,notifications,refreshNotifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
 }
 
 {
@@ -464,7 +464,55 @@ console.log('PASS: chamfer library selection, V-bits, mounted tapered flat and o
  h.nodes.get('library-from-operation').click();
  assert.equal(h.nodes.get('library-plunge').value,'85');
  assert.equal(h.nodes.get('library-feed').value,'','copying a drilling snapshot must not invent a lateral feed');
+ delete h.first.plunge;h.nodes.get('library-from-operation').click();
+ assert.equal(h.nodes.get('library-plunge').value,'','a missing axial rate must not inherit an example');
 }
+
+{
+ let operation='drill',allowed=true;
+ const h=harness({getOperation:()=>operation,allowFlatDrilling:()=>allowed}),n=h.nodes;
+ const flat={...defaultLibraryTools()[0],id:'manual-flat',toolNumber:88,feed:1200,plunge:70};
+ h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([flat]));
+ const tool=n.get('tool'),pick=n.get('operation-plunge-note'),manager=n.get('library-plunge-note');
+ const manual={dataset:{},hidden:true},mode={value:'multiple'};
+ n.set('tool-plunge-note',manual);n.set('profilePassMode',mode);
+ tool.value='drill';h.ui.refresh();
+ assert.ok(pick.hidden&&manager.hidden&&manual.hidden);
+ h.choose(flat.id);
+ assert.equal(pick.hidden,false);assert.match(pick.textContent,/operador.*corte ao centro.*mergulho axial.*fixar a peça.*avanço de furação/);
+ assert.ok(manual.hidden&&manager.hidden);
+ assert.match(n.get('operation-library-use').getAttribute('aria-describedby'),/operation-plunge-note/);
+ n.get('library-list').value=flat.id;n.get('library-list').onchange();
+ assert.equal(manager.hidden,false);assert.equal(manager.textContent,pick.textContent);
+ h.ui.refreshPicker();assert.deepEqual(h.applications,[],'browsing either list or refreshing is never a choice');
+ for(const id of ['operation-library-use','library-use']){
+  const button=n.get(id);
+  for(const isTrusted of [false,true]){
+   const event={type:'click',isTrusted,currentTarget:button};
+   button.onclick(event);
+   assert.equal(h.events.at(-1),event,'preserve the real event including untrusted status for the host');
+   assert.equal(h.applications.at(-1).plunge,70);assert.equal(h.applications.at(-1).feed,1200);
+   assert.equal(Object.hasOwn(h.applications.at(-1),'isTrusted'),false);
+  }
+ }
+ h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([{...flat,plunge:210}]));
+ for(const id of ['operation-library-use','library-use'])n.get(id).onclick({type:'click',isTrusted:true});
+ assert.match(n.get('operation-library-message').textContent,/cadastro mudou/);
+ assert.match(n.get('library-message').textContent,/cadastro mudou/);
+ assert.equal(h.applications.length,4,'a tool changed since display cannot be chosen by ID alone');
+ tool.value='flat';h.choose('');h.ui.updatePlungeNotice();
+ assert.equal(manual.hidden,false);assert.equal(manual.textContent,pick.textContent);
+ allowed=false;h.ui.refreshPicker();assert.ok(pick.hidden&&manager.hidden&&manual.hidden);
+ operation='profile2d';h.ui.updatePlungeNotice();assert.ok(pick.hidden&&manager.hidden&&manual.hidden);
+ mode.value='vertical';h.ui.updatePlungeNotice();
+ for(const note of [pick,manager,manual]){
+  assert.equal(note.hidden,false);assert.match(note.textContent,/operador.*corte ao centro.*mergulho axial.*peça e o miolo.*avanço de mergulho/);
+ }
+ operation='parallel';h.ui.updatePlungeNotice();
+ assert.ok(pick.hidden&&manager.hidden&&manual.hidden);
+ assert.equal(h.applications.length,4,'changing views and restoring controls cannot reapply a tool');
+}
+console.log('PASS: axial notices follow the tool, picker, operation and setup. Both apply buttons preserve the original click event.');
 
 {
  let kind='center';

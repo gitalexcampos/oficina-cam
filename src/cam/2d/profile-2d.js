@@ -58,6 +58,7 @@ export function cadProfileParameters(profiles){
 export function isVerticalProfile(p){
  return p?.operation==='profile2d'&&p.profilePassMode==='vertical';
 }
+export const verticalProfileChoiceError='Para descer na vertical, escolha esse modo com a fresa plana ou reaplique a fresa da biblioteca.';
 export const verticalProfileError='A descida vertical exige um perfil fechado, fresa de topo plana e uma peça XYZ, sem largura adicional nem entradas e saídas.';
 const verticalClearanceError='Não há espaço livre para a descida vertical. Confira as guias e a folga da fresa.';
 export const verticalDepthError='A descida vertical exige o topo do bloco e alcance suficiente até o fundo do corte.';

@@ -97,6 +97,8 @@
 .cad-app .material-presets-compact .material-preset-message[hidden]{display:none}
 .cad-app .operation-library-compact{margin:12px 0 8px;padding:10px;border-radius:5px;display:grid;gap:8px}
 .cad-app .operation-library-compact>label{margin:0;font-size:10px}
+.cad-app .hint.plunge-notice{font-size:11px;line-height:1.5;color:#d0deec;overflow-wrap:anywhere}
+.cad-app .operation-library-compact .plunge-notice{margin:0}
 .cad-app .operation-library-compact #operation-library-select{margin:5px 0 0;padding:7px 8px;min-width:0}
 .cad-app .operation-library-compact .library-actions{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .cad-app .operation-library-compact .library-actions button{min-width:0;width:100%;margin:0;padding:7px 5px;font-size:10px;line-height:1.3}

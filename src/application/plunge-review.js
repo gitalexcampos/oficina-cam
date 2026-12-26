@@ -1,25 +1,81 @@
-import {isFlatDrill,validateFlatDrillIntent} from '../cam/2d/drilling.js';
-import {isVerticalProfile,validateVerticalProfileIntent} from '../cam/2d/profile-2d.js';
+import {flatDrillChoiceError,isFlatDrill,validateFlatDrillIntent} from '../cam/2d/drilling.js';
+import {isVerticalProfile,validateVerticalProfileIntent,verticalProfileChoiceError} from '../cam/2d/profile-2d.js';
 
-// The host chooses the worker permission from the operation. A recipe or a
-// saved parameter can never select the permission or stand in for a review.
+// Only the host maps operation intent to a worker permission. Parameters and
+// project files contain neither that permission nor the operator's choice.
 const drill=Object.freeze({
- key:'flatDrillAuthorized',label:'Furação',validate:p=>validateFlatDrillIntent(p),
- question:'Furação com fresa de topo plana. Confirma que cada fresa física corta no centro, permite mergulho vertical e suporta o avanço axial indicado?',
- error:'A furação com fresa de topo plana exige confirmação manual da ferramenta e do avanço axial.'
+ key:'flatDrillAuthorized',validate:p=>validateFlatDrillIntent(p),error:flatDrillChoiceError
 });
 const profile=Object.freeze({
- key:'verticalProfileAuthorized',label:'Contorno 2D',validate:p=>validateVerticalProfileIntent(p),
- question:'Descida vertical no Contorno 2D. Confirma que cada fresa física listada corta no centro, permite mergulho vertical e suporta o avanço axial indicado, e que a peça e o miolo ficarão presos até o fim do corte?',
- error:'A descida vertical no Contorno 2D exige confirmação manual da ferramenta, do avanço axial e da fixação da peça e do miolo.'
+ key:'verticalProfileAuthorized',validate:p=>validateVerticalProfileIntent(p),error:verticalProfileChoiceError
 });
-
 export function plungeReview(p){
- if(!p)return null;
  return isFlatDrill(p)?drill:isVerticalProfile(p)?profile:null;
 }
-// A single prompt covers all affected tools. In a mixed batch the profile
-// question also requires the operator to keep both pieces secured.
-export function batchPlungeReview(rows){
- return rows.some(({p})=>isVerticalProfile(p))?profile:drill;
+
+// Compare the actual cutter even when two library records reuse the same T.
+// Feed, depth, workholding and clearance are validated afresh on every run.
+function cutter(p,toolNumber){
+ return {operation:p.operation,tool:p.tool,library:p.libraryToolId||'',toolNumber,
+  diameter:p.diameter,flute:p.flute,flutes:p.flutes??2,reach:p.reach??null,shankDiameter:p.shankDiameter??null};
+}
+function same(a,b){
+ return !!a&&Object.keys(b).every(key=>Object.is(a[key],b[key]));
+}
+function trusted(event){
+ return event instanceof Event&&event.isTrusted===true;
+}
+
+// One instance per live setup. Private fields survive in-memory navigation,
+// never JSON or structuredClone. The detached editor cannot change a saved
+// operation's choice until its update actually commits.
+export class PlungeChoices{
+ #saved=new Map();
+ #draft=null;
+ #manual=false;
+ edit(id){
+  this.#manual=false;
+  this.#draft=this.#saved.get(id)??null;
+ }
+ select(event,p,toolNumber){
+  this.edit();
+  if(!trusted(event)||!plungeReview(p)||p.tool!=='flat')return;
+  const id=event.currentTarget?.id??event.target?.id;
+  if(event.type==='click'?!['library-use','operation-library-use'].includes(id):
+     event.type!=='input'||id!=='tool'&&!(id==='profilePassMode'&&isVerticalProfile(p)))return;
+  this.#draft=cutter(p,toolNumber);
+  // Direct selection of a custom flat drill clears its dimensions. Let the
+  // operator complete that cutter one field at a time until first use.
+  this.#manual=!p.libraryToolId&&event.type==='input'&&!(p.diameter>0&&p.flute>0);
+ }
+ change(event,p,toolNumber){
+  if(!this.#draft)return;
+  const next=cutter(p,toolNumber);
+  if(same(this.#draft,next))return;
+  const id=event.target.id,key=id==='tool-number'?'toolNumber':id;
+  if(this.#manual&&trusted(event)&&plungeReview(p)&&same({...this.#draft,[key]:next[key]},next))this.#draft=next;
+  else this.edit();
+ }
+ save({id,parameters,toolNumber}){
+  if(this.matches(parameters,toolNumber))this.#saved.set(id,this.#draft);
+  else this.#saved.delete(id);
+ }
+ retain(entries){
+  const current=new Set(entries.filter(e=>this.matches(e.parameters??e.result?.p,e.toolNumber,e.id)).map(e=>e.id));
+  for(const id of this.#saved.keys())if(!current.has(id))this.#saved.delete(id);
+ }
+ matches(p,toolNumber,id){
+  return PlungeChoices.reviewed(this,p,toolNumber,id);
+ }
+ authorize(p,toolNumber,id){
+  const review=plungeReview(p);
+  review.validate(p);
+  if(!this.matches(p,toolNumber,id))throw Error(review.error);
+  if(id===undefined)this.#manual=false;
+ }
+ static reviewed(session,p,toolNumber,id){
+  if(!session||typeof session!=='object'||!(#saved in session)||!plungeReview(p))return false;
+  const choice=id===undefined?session.#draft:session.#saved.get(id);
+  return same(choice,cutter(p,toolNumber));
+ }
 }

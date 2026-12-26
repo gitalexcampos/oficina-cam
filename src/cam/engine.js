@@ -30,10 +30,10 @@ import {generateHoleMilling,validateHoleMilling} from './2d/hole-milling.js';
 import {validateThreadSelection} from './2d/thread-standards.js';
 import {drillDwellBlock} from '../postprocessors/drill-dwell.js';
 import {massoDrillingLines} from '../postprocessors/masso-cycles.js';
-import {generateDrilling,isFlatDrill,validateDrilling,needsDrillPilot} from './2d/drilling.js';
+import {generateDrilling,isFlatDrill,flatDrillChoiceError,validateDrilling,needsDrillPilot} from './2d/drilling.js';
 import {futureDrillCaps} from './2d/future-drill-caps.js';
 import {generateContours2D,buildOutsideContourArea,cadPocketParameters,cadPocketTarget,dxfPocketParameters,generateLayeredContours2D} from './2d/contours-2d.js';
-import {generateProfile2D,validateProfile2D,isVerticalProfile,verticalProfileError,verticalDepthError,certifyVerticalProfile,assertVerticalProfileMotion} from './2d/profile-2d.js';
+import {generateProfile2D,validateProfile2D,isVerticalProfile,verticalProfileChoiceError,verticalProfileError,verticalDepthError,certifyVerticalProfile,assertVerticalProfileMotion} from './2d/profile-2d.js';
 import {generateAdaptive3D,validateAdaptive3D} from './adaptive/adaptive-3d.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from './adaptive/adaptive-geometry.js';
 import {generateToleranceSurface,createSurfaceOracle} from './3d/surface-resolution.js';
@@ -1410,12 +1410,12 @@ export function generate(model,p,progress,jobContext={},surfaceSort){
  }
  if(isVerticalProfile(p)){
   if(jobContext?.verticalProfileAuthorized!==true||!Object.hasOwn(jobContext,'verticalProfileAuthorized'))
-   throw Error('A descida vertical no Contorno 2D exige confirmação manual da ferramenta, do avanço axial e da fixação da peça e do miolo.');
+   throw Error(verticalProfileChoiceError);
   if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p.assemblyIds!==undefined)throw Error(verticalProfileError);
  }
  if(isFlatDrill(p)){
   if(jobContext?.flatDrillAuthorized!==true||!Object.hasOwn(jobContext,'flatDrillAuthorized'))
-   throw Error('A furação com fresa de topo plana exige confirmação manual da ferramenta e do avanço axial.');
+   throw Error(flatDrillChoiceError);
   if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p.assemblyIds!==undefined)
    throw Error('Use uma fresa reta de ponta plana em furação simples ou por etapas, em uma única peça XYZ.');
  }
