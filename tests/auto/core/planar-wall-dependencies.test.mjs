@@ -7,7 +7,8 @@ const size=[4,3,4];
 const base={operation:'rough',tool:'flat',diameter:.4,flute:10,flutes:2,reach:20,resolution:.5,step:.25,feed:1200,plunge:300,rpm:15000,safe:5,depth:1,allowance:0,marginX:0,marginY:0,bottomMargin:0,top:0,direction:'x',originAxis:'x+',originRef:'stock',originPoint:0,originZ:'stock-top'};
 const result=(p=base,y=.5,z=-3)=>({p:{...p},origin:resolveOrigin(size,p),modelSize:size,orientation:[0,0,0],paths:[[[.25,y,z],[3.75,y,z]]],limits:{stockTop:0,top:0,bottom:-4}});
 const entry=(id,p=base,y=.5)=>({id,name:'Operação '+id,toolNumber:1,selected:true,parameters:{...p},result:result(p,y)});
-const a=entry('A',base,.25),b=entry('B',base,1.25),fixed=entry('C',{...base,operation:'contours2d',contourHeight:'lower'},2.25),after=entry('D',{...base,operation:'contours2d',contourHeight:'surface'},2.25),chain=[a,b,fixed,after];
+const a=entry('A',base,.25),b=entry('B',base,1.25),fixed=entry('C',{...base,operation:'contours2d',contourHeight:'lower'},2.25),after=entry('D',{...base,operation:'contours2d',contourHeight:'surface'},2.25);
+const previous=entry('E',{...base,operation:'contours2d',contourHeight:'previous'}),finishes=[previous,fixed,after],chain=[a,b,...finishes];
 
 for(const contourHeight of ['previous','surface','lower']){
  const p={...base,operation:'contours2d',contourHeight};
@@ -25,6 +26,13 @@ for(const contourHeight of ['previous','surface','lower']){
 assert.deepEqual(prepareMachiningContext(base,[{...a,result:null}]),{},'ordinary independent operations retain the prior behavior');
 
 const snapshot=structuredClone(chain);
+function assertStaleFinishes(changed){
+ for(const {id} of finishes){
+  const row=changed.find(e=>e.id===id);
+  assert.equal(row.result,null,'stock changes invalidate every later planar finish, including explicit heights');
+  assert.equal(row.staleReason,'Estoque das paredes alterado. Recalcule o acabamento.');
+ }
+}
 for(const patch of [
  {result:null},
  {result:result(base,.5,-2)},
@@ -33,15 +41,17 @@ for(const patch of [
  {parameters:{...base,areaMode:'faces',areaFaces:[1]}},
  {needsAreaReview:true},
 ]){
- const changed=invalidateMachiningDependencies([{...a,...patch},b,fixed,after],chain);
+ const changed=invalidateMachiningDependencies([{...a,...patch},b,...finishes],chain);
  assert.equal(changed[1].result,b.result,'an independent intervening operation stays calculated');
- for(const index of [2,3]){assert.equal(changed[index].result,null,'stock changes invalidate all later planar finishes, including explicit heights');assert.match(changed[index].staleReason,/paredes/);}
+ assertStaleFinishes(changed);
 }
-for(const next of [[b,a,fixed,after],[b,fixed,after],[a,entry('inserted'),b,fixed,after]]){
- const changed=invalidateMachiningDependencies(next,chain);
- for(const id of ['C','D'])assert.equal(changed.find(e=>e.id===id).result,null,'reorder/removal/insertion changes the material history');
+const inserted=entry('inserted',previous.parameters);
+for(const prefix of [[b,a],[b],[entry('replacement'),b],[a,entry('new'),b],[a,inserted,b]]){
+ const changed=invalidateMachiningDependencies([...prefix,...finishes],chain);
+ for(const [index,row] of prefix.entries())assert.equal(changed[index],row,'independent and newly calculated operations keep their results');
+ assertStaleFinishes(changed);
 }
-assert.equal(invalidateMachiningDependencies(chain,chain,['A'])[2].result,null);
+assertStaleFinishes(invalidateMachiningDependencies(chain,chain,['A']));
 const presentation=invalidateMachiningDependencies(chain.map(e=>({...e,name:'Novo nome',selected:false})),chain);
 assert.deepEqual(presentation.map(e=>e.result),chain.map(e=>e.result),'renaming and visibility do not alter stock');
 assert.deepEqual(chain,snapshot,'dependency checks leave the original project immutable');

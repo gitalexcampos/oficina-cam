@@ -102,9 +102,6 @@ export function invalidateMachiningDependencies(next,previous,changedIds=[]){
    if(usesMachiningDependencies(parameters(entry))){
     const oldBefore=previous.slice(0,savedIndex);
     if(oldBefore.length!==index||done.some((before,i)=>before.id!==oldBefore[i]?.id||changedEntry(before,oldBefore[i])))reason=usesPlanarWallStock(parameters(entry))?'Estoque das paredes alterado. Recalcule o acabamento.':'Estoque das operações anteriores alterado. Recalcule o desbaste restante.';
-   }else if(usesPreviousPlanarHeight(parameters(entry))){
-    const before=done[index-1],oldBefore=previous[savedIndex-1];
-    if((before?.id??null)!==(oldBefore?.id??null)||before&&changedEntry(before,oldBefore))reason='Altura da operação anterior alterada. Recalcule o acabamento.';
    }
   }
   if(reason){changed.add(entry.id);done.push({...entry,result:null,staleReason:reason});}else done.push(entry);
