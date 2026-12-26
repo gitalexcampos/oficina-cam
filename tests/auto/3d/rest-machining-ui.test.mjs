@@ -5,21 +5,13 @@ import {defaultMachineProfile,validateMachineProfile,isBuiltInMachineName} from 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,appSource as source,appParameterIds,strategyBinding,controlBinding} from '../../helpers/app-source.mjs';
 import * as program from '../../../src/postprocessors/program.js';
 import {resolveOrigin} from '../../../src/cam/engine.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 
 // Exercise actual application handlers and dependency helpers. Geometry is a
 // small deterministic predecessor snapshot; workers and DOM are controlled.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 function element(){return {get value(){return this._value??'';},set value(v){this._value=String(v);},hidden:false,checked:false,disabled:false,style:{},dataset:{},textContent:'',classList:{toggle(){}},listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},dispatch(type){this.listeners[type]?.();},scrollIntoView(){},click(){if(!this.disabled)this.onclick?.();}};}
 const base={operation:'adaptive3d',restMachining:false,direction:'x',tool:'flat',diameter:4,flute:15,flutes:2,reach:40,depth:2,step:1,feed:1800,plunge:300,rpm:15000,areaMode:'stock',top:0,bottomMargin:0,marginX:0,marginY:0,originAxis:'x+',originRef:'stock',originPoint:0,originZ:'stock-top',originX:0,originY:0,originZValue:0};
 const model={size:[20,20,4],triangles:[]};
@@ -28,7 +20,7 @@ const entry=(id,name,parameters={},selected=true)=>({id,name,toolNumber:1,select
 function harness(){
  const nodes=new Map(),workers=[],messages=[],strategies=['parallel','face','rough','adaptive3d','contours2d','profile2d'].map(op=>({...element(),dataset:{op}}));
  const c={calculationJobs:createCalculationJobs(),fixtureManager:null,...program,operation:'adaptive3d',editingId:null,editingDirty:false,draftPending:false,projectDefaultParameters:{...base,restMachining:true},selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,recalculationProgress:null,entries:[],model,simulationPanelOpen:false,sim:null,selectedOperationId:null,
-  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),structuredClone,Set,selectedCavities,Promise,Error,
+  ids:appParameterIds(),structuredClone,Set,selectedCavities,Promise,Error,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{querySelectorAll(){return strategies;},querySelector(selector){return strategies.find(b=>selector.includes('"'+b.dataset.op+'"'));}},
   status(message,kind){messages.push({message,kind});},projectMessage(message,kind){messages.push({message,kind});},
@@ -39,8 +31,8 @@ function harness(){
  for(const id of c.ids)c.$(id).value=Object.hasOwn(base,id)?base[id]:0;
  Object.assign(c,{machineHolderResultMatches,selectedOperationsLabel,defaultMachineProfile,validateMachineProfile,isBuiltInMachineName,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
  vm.runInContext(['readParameters','captureProjectParameters','applyParameterInputs','resetDraft','applyMaterialPreset','calculateProjectOperation','moveOperation','removeOperation','setOperationSelected','describeSimulation'].map(appFunction).join('\n'),c);
- vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
- vm.runInContext(source.split('\n').find(line=>line.startsWith("$('restMachining').addEventListener")),c);
+ vm.runInContext(strategyBinding(),c);
+ vm.runInContext(controlBinding('restMachining','addEventListener'),c);
  const start=source.indexOf("$('generate').onclick=()=>{"),end=source.indexOf('\nfunction exportTarget()',start);assert.ok(start>=0&&end>start);vm.runInContext(source.slice(start,end),c);
  return {c,workers,messages,strategies};
 }

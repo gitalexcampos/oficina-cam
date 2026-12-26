@@ -5,24 +5,14 @@ import {createProgressRedraw} from '../../../src/ui/camera-redraw.js';
 import {test} from 'node:test';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,appSource as source} from '../../helpers/app-source.mjs';
 import {operationNames,withPreviousPlanarHeight,prepareMachiningContext} from '../../../src/postprocessors/program.js';
 import {Z_CONTOUR_PRECLEAR_MESSAGE} from '../../../src/cam/3d/z-contour.js';
 
 // Run the real single-operation and batch worker boundaries with a fake clock.
 // Expensive geometry is covered elsewhere; these tests protect a valid result
 // from being discarded solely because a slower computer needs over two minutes.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
- assert.ok(match,'app function exists: '+name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 const generateStart=source.indexOf("$('generate').onclick=()=>{"),generateEnd=source.indexOf('\nfunction exportTarget()',generateStart);
 assert.ok(generateStart>=0&&generateEnd>generateStart);
 const generateHandler=source.slice(generateStart,generateEnd);

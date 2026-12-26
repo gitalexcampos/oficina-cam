@@ -3,6 +3,7 @@ import {defaultMachineProfile,validateMachineProfile} from '../../../src/machine
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,appParameterIds,strategyBinding,controlBinding} from '../../helpers/app-source.mjs';
 import * as planarContext from '../../../src/postprocessors/program.js';
 import {generate,normalize,validate,gcodeLines} from '../../../src/cam/engine.js';
 import {createProgram,snapshotOperationResult,operationNames,toolSignature} from '../../../src/postprocessors/program.js';
@@ -13,15 +14,6 @@ import {defaultLibraryTools,defaultToolForOperation} from '../../../src/tools/to
 // Exercise the application's actual save, modal decision and strategy handlers.
 // The DOM and rendering/scheduling are doubles; geometry validation and saved
 // program metadata validation use the production implementations.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 const plain=value=>JSON.parse(JSON.stringify(value));
 const model=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:2,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
@@ -32,7 +24,7 @@ function harness(){
  const context={fixtureManager:null,model,entries:[],result:structuredClone(calculated),editingId:null,editingDirty:false,nextOperationId:1,selectedOperationId:null,draftPending:true,draftNeedsAreaReview:false,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
   projectDirty:false,projectRestoring:false,projectIOBusy:false,projectDefaultParameters:structuredClone(base),recalculationRun:null,worker:null,cavityWorker:null,rotationPending:false,calculationTimer:0,version:0,
-  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
+  ids:appParameterIds(),setupIds:['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ...planarContext,structuredClone,Math,Number,Array,Object,Set,Map,Error,console,validate,createProgram,snapshotOperationResult,operationNames,toolSignature,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{querySelectorAll(){return strategies;},querySelector(selector){return strategies.find(button=>selector.includes('"'+button.dataset.op+'"'));}},
@@ -55,9 +47,7 @@ function harness(){
  Object.assign(context,{machineHolderResultMatches,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);
  const functions=['readParameters','captureProjectParameters','captureSharedSetup','setupChanged','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyNewOperationTool','calculateSavedOperations','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
- const strategyLine=source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick="));assert.ok(strategyLine);
- const discardLine=source.split('\n').find(line=>line.startsWith("$('discard-edit').onclick="));assert.ok(discardLine);
- vm.runInContext(strategyLine+'\n'+discardLine,context);
+ vm.runInContext(strategyBinding()+'\n'+controlBinding('discard-edit','onclick'),context);
  let resumes=0;
  const leave=()=>context.beforePanelChange(null,{current:'operation',resume:()=>resumes++});
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};

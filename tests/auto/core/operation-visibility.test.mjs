@@ -10,6 +10,7 @@ import {flatFinishIcon} from '../../../src/ui/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,appParameterIds,controlBinding} from '../../helpers/app-source.mjs';
 import * as planarContext from '../../../src/postprocessors/program.js';
 import * as machiningTime from '../../../src/cam/time-estimate.js';
 import {generate,normalize} from '../../../src/cam/engine.js';
@@ -21,16 +22,6 @@ import {updateSetupParameters} from '../../../src/projects/setup-update.js';
 // Run the application's actual selection and drawing functions. Only the DOM,
 // Canvas and simulation scheduler are replaced; record which complete result
 // reaches the path renderer rather than asserting implementation text.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
- assert.ok(match,'app function exists: '+name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 const plain=value=>JSON.parse(JSON.stringify(value));
 function element(tag='div'){
  return {tagName:tag.toUpperCase(),value:'0',checked:false,disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},style:{},
@@ -53,7 +44,7 @@ function harness(names){
   yaw:0,pitch:.6,roll:0,zoom:1,panX:0,panY:0,W:500,H:400,orientationCube:null,faceProjection:null,cameraFrame:null,
   pathDisplayCache:new WeakMap(),pathRenderer:null,paintPathSegments,
   projectDefaultParameters:{...base,faceZ:0,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag'},
-  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
+  ids:appParameterIds(),setupIds:[],
   ...planarContext,...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,requiresToolChange,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{getElementById:id=>context.$(id),createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
@@ -184,7 +175,7 @@ assert.equal(c.$('sim-show-paths').checked,false);assert.deepEqual(h.draw(),[]);
 assert.equal(h.scene.stock,1);assert.equal(h.scene.model,0,'simulation renders removed stock instead of the original STL');
 assert.deepEqual(c.entries.map(entry=>entry.selected),[true,false]);
 c.simPlaying=false;c.sim.time=50;c.simTarget=50;assert.deepEqual(h.draw(),[],'paused simulation hides paths by default');
-vm.runInContext(source.split('\n').find(line=>line.startsWith("$('sim-material').onchange=")),c);
+vm.runInContext(controlBinding('sim-material','onchange'),c);
 const materialSimulation=c.sim,materialParameters=plain(c.entries.map(entry=>entry.parameters));
 const stockMenu=fs.readFileSync('src/index.html','utf8').match(/<select id="sim-material">([\s\S]*?)<\/select>/)[1];
 const stockOptions=[...stockMenu.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g)];

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,appSource as source,appParameterIds} from '../../helpers/app-source.mjs';
 import {curvedFace} from '../../../src/geometry/curved-faces.js';
 import {faceOutline} from '../../../src/cam/2d/area.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
@@ -10,15 +11,6 @@ import {normalize,generate} from '../../../src/cam/engine.js';
 // Run the actual application's picking, selection-mode, input and restore
 // handlers. Only DOM/rendering/scheduling are doubles; facet detection and CAM
 // containment below use the production geometry implementations.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 const plain=value=>JSON.parse(JSON.stringify(value));
 const triangleKey=t=>[t.slice(0,3),t.slice(3,6),t.slice(6,9)].map(p=>p.join(',')).sort().join('|');
 const triangles=[];
@@ -38,7 +30,7 @@ function harness(){
   faceProjection:([x,y,z])=>[20+10*x,120-10*y,z],pitch:Math.PI/2,yaw:0,version:0,worker:null,result:null,calculationTimer:0,
   entries:[],editingId:null,editingDirty:false,selectedOperationId:null,draftPending:false,projectDefaultParameters:structuredClone(base),projectRestoring:false,projectDirty:false,
   outlineModel:null,outlineKey:'',draftOutline:null,simulationOutlines:new WeakMap(),selectedCavities,faceOutline,curvedFace,
-  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
+  ids:appParameterIds(),setupIds:[],
   structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelector(){return strategy;}},

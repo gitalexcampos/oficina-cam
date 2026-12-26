@@ -2,8 +2,8 @@ import {translateText} from '../../../src/i18n/i18n.js';
 import {MODEL_MAX_BYTES,modelFileFormat} from '../../../src/importers/model-import.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,controlBinding} from '../../helpers/app-source.mjs';
 import {webcrypto} from 'node:crypto';
 import {normalize,parseSTL,rotateModel} from '../../../src/cam/engine.js';
 import * as persistence from '../../../src/projects/project-persistence.js';
@@ -11,16 +11,6 @@ import {serializeProject as encodePortableProject,parseProject as decodePortable
 
 // Execute the app's file/session handlers with controlled I/O. The geometry is
 // synthetic; these regressions never read or write a user's project files.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
- assert.ok(match,'app function exists: '+name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const namedError=(name,message=name)=>Object.assign(new Error(message),{name});
@@ -95,8 +85,8 @@ function harness(names){
  c.showSTLPicker=()=>{picks++;return Promise.resolve({file,handle});};
  c.rememberSTLHandle=async(key,value)=>{links.set(key,value);return true;};
  c.recallSTLHandle=async key=>links.get(key)??null;
- assert.match(source,/\$\('file'\)\.onclick=requestSTLInput/);
- c.$('file').onclick=c.requestSTLInput;
+ vm.runInContext(controlBinding('file','onclick'),c);
+ assert.equal(c.$('file').onclick,c.requestSTLInput);
  const pending=c.$('file').onclick({isTrusted:true,preventDefault(){prevented++;}});
  assert.equal(picks,1,'the linked picker starts within the original click activation');
  assert.equal(prevented,1,'the ordinary input chooser is suppressed when a linked picker is available');
@@ -112,7 +102,7 @@ function harness(names){
  assert.equal(c.requestSTLInput({isTrusted:true,preventDefault(){prevented++;}}),undefined);
  assert.equal(prevented,0,'unsupported browsers keep the normal file input');
  assert.equal(h.calls.some(call=>call[0]==='stlPicker'),false);
- c.canPickSTL=()=>true;c.$('file').onclick=c.requestSTLInput;
+ c.canPickSTL=()=>true;vm.runInContext(controlBinding('file','onclick'),c);
  let picks=0;c.showSTLPicker=async()=>{picks++;throw namedError('SecurityError');};
  await c.requestSTLInput({isTrusted:true,preventDefault(){prevented++;}});
  assert.equal(picks,1);assert.equal(c.$('file').clicks,1,'failed native picker falls back once, without recursively intercepting its programmatic click');

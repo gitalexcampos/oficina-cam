@@ -1,35 +1,26 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
+import {syncAppFunction as appFunction,appParameterIds,strategyBinding,controlBinding} from '../../helpers/app-source.mjs';
 import {resolveFacePasses,resolveMachiningLimits,resolveOrigin} from '../../../src/cam/engine.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 
 // Execute the operation editor callbacks; the geometry summary uses the real
 // planner so its pass count, depth and G54 values agree with exported paths.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)(function '+name+'\\()').exec(source);assert.ok(match,name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 function element(){return {value:'0',checked:false,disabled:false,hidden:false,textContent:'',style:{},dataset:{},options:[],listeners:{},classList:{toggle(){}},addEventListener(type,handler){this.listeners[type]=handler;},change(){this.listeners.change?.({target:this});},click(){if(!this.disabled)this.onclick?.();}};}
 const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
 const strategies=['parallel','rough','face','contours2d','adaptive3d','profile2d'].map(op=>({...element(),dataset:{op}}));
 const model={size:[40,30,10],triangles:[]};
 const base={operation:'face',libraryToolId:'tool-flat',tool:'flat',diameter:4,flute:15,flutes:2,reach:40,feed:1800,plunge:300,rpm:15000,step:1,depth:.5,top:2.5,safe:10,allowance:0,marginX:1,marginY:2,bottomMargin:0,faceZ:0,faceExtension:2,facePattern:'zigzag',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,faceMultiPass:false,areaMode:'stock',originRef:'stock',originPoint:4,originZ:'stock-top',originAxis:'x+',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0};
 const c={$,model,operation:'face',projectDefaultParameters:base,projectIOBusy:false,selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],pickingProfileTabs:false,pickingArea:false,editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:null,
- ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),selectedCavities,resolveFacePasses,resolveMachiningLimits,resolveOrigin,structuredClone,
+ ids:appParameterIds(),selectedCavities,resolveFacePasses,resolveMachiningLimits,resolveOrigin,structuredClone,
  document:{querySelectorAll:()=>strategies,querySelector:selector=>strategies.find(button=>selector.includes('"'+button.dataset.op+'"'))},
  status(){},applyNewOperationTool(){},invalidations:0,result:{paths:[[[0,0,0],[1,1,0]]]},invalidate(){c.invalidations++;c.result=null;c.updateFacePreview();}
 };
 for(const [key,value] of Object.entries(base))if(c.ids.includes(key))$(key).value=String(value);
 $('operation-library-select').options=[{value:'tool-flat'}];
 vm.createContext(c);vm.runInContext(['readParameters','captureProjectParameters','resetDraft','applyParameterInputs','currentLimits','currentOrigin','updateFacePreview'].map(appFunction).join('\n'),c);
-vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
-vm.runInContext(source.split('\n').find(line=>line.startsWith("$('faceMultiPass').addEventListener")),c);
+vm.runInContext(strategyBinding(),c);
+vm.runInContext(controlBinding('faceMultiPass','addEventListener'),c);
 c.updateFacePreview();
 assert.equal(c.readParameters().faceMultiPass,false);
 assert.equal($('face-extra-passes-field').hidden,true);assert.equal($('depthlabel').style.display,'none');

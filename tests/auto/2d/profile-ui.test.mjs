@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import {CAM_HELP} from '../../../src/ui/help-content.js';
 import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
 import vm from 'node:vm';
+import {syncAppFunction as appFunction,appSource as source,appParameterIds,strategyBinding} from '../../helpers/app-source.mjs';
 import {profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters} from '../../../src/cam/2d/profile-2d.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 import {resolveOrigin,resolveMachiningLimits,fromWork,toWork} from '../../../src/cam/engine.js';
@@ -12,15 +13,6 @@ import {drillKindForCycle,needsDrillPilot,validateDrillGeometry,suggestDrillingH
 
 // Run the real editor callbacks with lightweight DOM/rendering doubles. The
 // silhouette and snap coordinates come from the production geometry helper.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)(function '+name+'\\()').exec(source);assert.ok(match,name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 const plain=value=>JSON.parse(JSON.stringify(value));
 function element(){return {value:'0',addEventListener(){},get valueAsNumber(){return Number(this.value);},checked:false,disabled:false,hidden:false,textContent:'',style:{},dataset:{},children:[],attributes:{},options:[],classList:{toggle(){}},setAttribute(name,value){this.attributes[name]=value;},replaceChildren(){this.children=[];},append(...items){this.children.push(...items);},click(){if(!this.disabled)this.onclick?.();}};}
 const nodes=new Map(),messages=[],listeners=new Map();
@@ -29,7 +21,7 @@ const strategies=['parallel','rough','face','contours2d','adaptive2d','adaptive3
 const model={size:[40,30,6],triangles:[[0,0,0,40,0,0,40,30,0],[0,0,0,40,30,0,0,30,0],[0,0,-6,40,30,-6,40,0,-6],[0,0,-6,0,30,-6,40,30,-6]]};
 const base={operation:'profile2d',libraryToolId:'tool-flat',profilePassMode:'multiple',profileWidth:2,profileRampAngle:3,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'manual',profileTabSpacing:32,profileTabCount:4,tool:'flat',diameter:4,flute:15,flutes:2,reach:40,feed:1750,plunge:300,rpm:15000,step:1,depth:2,top:0,allowance:0,areaMode:'silhouette'};
 const c={$,model,projectSource:null,cadProfileSelections:[],cadFaceLoops:[],operation:'profile2d',profileTabPoints:[],pickingProfileTabs:false,profileSilhouetteCache:new WeakMap(),selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,cavityWorker:null,worker:null,projectIOBusy:false,editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:null,projectDefaultParameters:base,
- ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters,selectedCavities,structuredClone,Math,Number,Array,Object,Map,Set,WeakMap,
+ ids:appParameterIds(),profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters,selectedCavities,structuredClone,Math,Number,Array,Object,Map,Set,WeakMap,
  document:{createElement:element,querySelectorAll:()=>strategies,querySelector:selector=>strategies.find(button=>selector.includes('"'+button.dataset.op+'"')),addEventListener(type,handler){listeners.set(type,handler);}},
  faceProjection:([x,y,z])=>[x*10,y*10,z],pitch:Math.PI/2,yaw:0,roll:0,workAxisAngle:()=>0,
  status(message,kind){messages.push({message,kind});},clearSimulation(){},cancelCavityDetection(){},draw(){},setZeroPicking(value){c.pickingZero=value;},setAreaPicking(value){c.pickingArea=value;},applyNewOperationTool(){},
@@ -40,7 +32,7 @@ $('profileTabs').checked=true;$('operation-library-select').options=[{value:'too
 vm.createContext(c);
 const functions=['readParameters','captureProjectParameters','resetDraft','applyParameterInputs','profileGeometryLoops','facePickerMode','cadContourFacePrompt','updateProfileUI','setProfileTabPicking','profileNearestPoint','pickProfileTabAt','leaveGeometrySelection','drawProfileGeometry'];
 vm.runInContext(functions.map(appFunction).join('\n'),c);
-vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
+vm.runInContext(strategyBinding(),c);
 const bindingStart=source.indexOf("$('pick-silhouette').onclick="),bindingEnd=source.indexOf('function updateAreaUI(){',bindingStart);
 vm.runInContext(source.slice(bindingStart,bindingEnd),c);
 

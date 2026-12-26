@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,appParameterIds,strategyBinding} from '../../helpers/app-source.mjs';
 import {isSpecialMill} from '../../../src/tools/cutter.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 import {defaultLibraryTools,defaultToolForOperation,validateLibraryTool} from '../../../src/tools/tool-library.js';
@@ -8,21 +9,12 @@ import {CAM_HELP} from '../../../src/ui/help-content.js';
 
 // Execute the production form handlers. Only DOM/rendering and invalidation
 // side effects are doubled; no copied migration or parameter-reading logic.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 function element(){return {get value(){return this._value??'';},set value(v){this._value=String(v);},hidden:false,checked:false,disabled:false,style:{},dataset:{},classList:{toggle(){}},click(){if(!this.disabled)this.onclick?.();}};}
 const defaults={operation:'parallel',parallelAngle:0,direction:'x',tool:'ball',diameter:4,flute:15,flutes:2,reach:40,depth:2,step:.5,feed:1800,plunge:300,rpm:15000,areaMode:'stock'};
 function harness(extraStrategies=[]){
  const nodes=new Map(),strategies=['parallel','face','rough','adaptive3d','contours2d','profile2d',...extraStrategies].map(op=>({...element(),dataset:{op}}));
  const c={operation:'parallel',editingId:null,editingDirty:false,draftPending:false,projectDefaultParameters:defaults,selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,
-  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),structuredClone,Set,isSpecialMill,selectedCavities,validateLibraryTool,
+  ids:appParameterIds(),structuredClone,Set,isSpecialMill,selectedCavities,validateLibraryTool,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{querySelectorAll(){return strategies;},querySelector(selector){return strategies.find(b=>selector.includes('"'+b.dataset.op+'"'));}},
   toolLibrary:{getDefaultForOperation:op=>defaultToolForOperation(defaultLibraryTools(),op)},
@@ -31,7 +23,7 @@ function harness(extraStrategies=[]){
  for(const id of c.ids)c.$(id).value=Object.hasOwn(defaults,id)?defaults[id]:0;
  vm.createContext(c);
  vm.runInContext(['readParameters','captureProjectParameters','applyParameterInputs','resetDraft','applyMaterialPreset','applyNewOperationTool','applyLibraryTool','operationOptimizationText'].map(appFunction).join('\n'),c);
- vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
+ vm.runInContext(strategyBinding(),c);
  return {c,strategies};
 }
 const html=fs.readFileSync('src/index.html','utf8'),workspace=fs.readFileSync('src/ui/workspace.js','utf8');

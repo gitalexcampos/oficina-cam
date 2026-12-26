@@ -1,8 +1,8 @@
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,appParameterIds} from '../../helpers/app-source.mjs';
 import * as planarContext from '../../../src/postprocessors/program.js';
 import {normalize,generate,validate} from '../../../src/cam/engine.js';
 import {getMaterialPreset} from '../../../src/tools/material-presets.js';
@@ -14,15 +14,6 @@ import {CAM_HELP} from '../../../src/ui/help-content.js';
 
 // Run the real app callback and operation save lifecycle. Only browser/view
 // effects are doubled; parameter reading, invalidation and persistence are real.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 const plain=value=>JSON.parse(JSON.stringify(value));
 const model=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
 const base={parallelAngle:0,profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabs:false,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4,profileTabPoints:[],operation:'parallel',pathControl:'continuous',tool:'flat',libraryToolId:'flat-4',diameter:4,flute:15,flutes:2,reach:40,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,faceSelectionMode:'curved',faceAngle:20,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
@@ -33,7 +24,7 @@ function harness(operation='parallel',{editing=true}={}){
   editingId:editing?1:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:1,nextOperationId:3,result:savedResult,
   worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,projectIOBusy:false,projectRestoring:false,projectDefaultParameters:structuredClone(base),projectDirty:false,
   selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],pickingProfileTabs:false,pickingArea:false,pickingZero:false,calculationTimer:0,version:0,sim:{running:true},marks:0,
-  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
+  ids:appParameterIds(),
   ...planarContext,structuredClone,Math,Number,Array,Object,Set,Error,JSON,validate,createProgram,snapshotOperationResult,operationNames,
   window:{localStorage:{getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)}},
   $(id){if(!nodes.has(id))nodes.set(id,{get value(){return this._value??'';},set value(value){this._value=String(value);},hidden:false,disabled:false,textContent:'',checked:false});return nodes.get(id);},
