@@ -7,6 +7,19 @@ const sideError='Lado ou deslocamento da linha inválido.';
 const heightError='O limite inferior deve respeitar a altura de corte e a base do bloco.';
 const optionsError='Use linhas retas sem guias nem largura adicional, com o limite superior no topo do bloco.';
 
+// Only ordinary end mills use the arrow solely as a compensation reference.
+// A side-entry tool, form tool or Trace may depend on the actual starting end.
+export function reversibleProfileLine(p){
+ return p?.operation==='profile2d'&&['flat','bull','tapered-flat'].includes(p.tool);
+}
+
+export function matchesLineEndpoints(line,source,reversible){
+ const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===3&&b.length===3&&
+  [0,1,2].every(i=>Number.isFinite(a[i])&&a[i]===b[i]);
+ return !!source&&line.id===source.id&&(same(line.a,source.a)&&same(line.b,source.b)||
+  reversible&&same(line.a,source.b)&&same(line.b,source.a));
+}
+
 export function drawingContourLines(drawing){
  const lines=[];
  for(const [i,edge] of drawing.segments.entries()){
@@ -80,12 +93,16 @@ function touchesStock(edge,p,size,bottom){
 // source. Repeat the identity and endpoint checks at the worker boundary.
 export function verifiedProfileLines(model,p,job,bottom){
  const source=model.dxf?drawingContourLines(model.dxf):job?.profileLineSources;
- const index=new Map(source?.map(l=>[l.id,l]));
+ if(!Array.isArray(source))throw Error(stale);
+ const index=new Map(source.map(l=>[l?.id,l]));
+ if(index.size!==source.length)throw Error(stale);
  return p.profileLines.map(line=>{
   const match=index.get(line.id);
-  if(!match||!['a','b'].every(k=>line[k].every((v,i)=>v===match[k][i])))throw Error(stale);
+  if(!matchesLineEndpoints(line,match,reversibleProfileLine(p))||
+     [line,match].some(l=>l.arc!==undefined||l.points!==undefined))throw Error(stale);
   if(!isLateralForm(p)&&!touchesStock(line,p,model.size,bottom))throw Error(sideError);
-  return [line.a.slice(0,2),line.b.slice(0,2)];
+  // Keep ramp and cutting direction on the source, even if the arrow flipped.
+  return [match.a.slice(0,2),match.b.slice(0,2)];
  });
 }
 

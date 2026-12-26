@@ -3,7 +3,7 @@ import {formLateralShift} from '../cam/2d/form-lateral.js';
 import {isLateralForm} from '../tools/cutter.js';
 import {assemblyChamferSources} from '../assembly/assembly-chamfer.js';
 import {drawHangerEntry} from './slot-tool-ui.js';
-import {drawingContourLines,lineDisplacement} from '../cam/2d/profile-lines.js';
+import {drawingContourLines,lineDisplacement,matchesLineEndpoints,reversibleProfileLine} from '../cam/2d/profile-lines.js';
 import {modelContourLines,pickModelContourLine,resolveModelContourLine} from '../cam/2d/model-lines.js';
 
 const prompt='Clique em uma linha reta visível. As setas indicam o sentido de referência para o lado de corte.';
@@ -14,12 +14,21 @@ export function profileLineSources(view,options,lines){
  if(!lines?.length)throw Error('Selecione uma ou mais linhas retas no modelo.');
  if(view.assemblyParts&&options?.layout&&options.includeArcs)
   return assemblyChamferSources(options.layout,view,options.ids,lines);
+ const reversible=reversibleProfileLine(options)&&!options.includeArcs;
  const seen=new Map(view.dxf?drawingContourLines(view.dxf).map(l=>[l.id,l]):[]);
  return lines.map(line=>{
   const match=view.dxf?seen.get(line.id):resolveModelContourLine(view,line,options);
-  if(!match||!['a','b'].every(k=>line[k].every((v,i)=>v===match[k][i])))throw Error(stale);
+  if(!matchesLineEndpoints(line,match,reversible)||reversible&&(line.arc!==undefined||line.points!==undefined))throw Error(stale);
   return match;
  });
+}
+
+export function hitLineArrow(placed,x,y){
+ return placed.find(b=>Math.hypot(x-b.x,y-b.y)<=13)??null;
+}
+
+export function flipProfileArrow(selected,id){
+ return selected.map(edge=>edge.id===id?{...edge,a:edge.b,b:edge.a}:edge);
 }
 
 export function selectContourLine(view,options,project,x,y,selected){
@@ -90,11 +99,13 @@ export function syncProfileLineUI(available,active,required,picking,selected,tra
   $('area-message').textContent='Selecione arestas retas horizontais. O traço usa a projeção em XY e a profundidade a partir do topo do bloco.';
   return;
  }
- $('area-message').textContent=hanger?'A fresa entra pelo círculo, segue a seta e volta ao mesmo furo antes de subir.':prompt;
+ const flip=!center&&selected.length&&reversibleProfileLine({operation:'profile2d',tool:$('tool')?.value});
+ $('area-message').textContent=hanger?'A fresa entra pelo círculo, segue a seta e volta ao mesmo furo antes de subir.':flip?'Clique nas setas para inverter o lado de corte.':prompt;
 }
 
 export function drawContourLines(ctx,view,options,project,line,picking,selected,p,bottom){
  const lines=view.dxf?drawingContourLines(view.dxf):modelContourLines(view,options);
+ const placed=[],flip=reversibleProfileLine(p)&&['left','right'].includes(p.profileLineSide);
  const lateral=p.tool==='form'&&isLateralForm(p);
  const stroke=(edge,color,width)=>{
   if(!edge.arc)return line(edge.a,edge.b,color,width);
@@ -130,7 +141,9 @@ export function drawContourLines(ctx,view,options,project,line,picking,selected,
   if(arrows&&!arrows.has(edge.id))continue;
   const mid=edge.arc?Math.floor(edge.points.length/2):0;
   const A=project(mid?edge.points[mid-1]:a),B=project(mid?edge.points[mid]:b);
-  ctx.save();ctx.translate((A[0]+B[0])/2,(A[1]+B[1])/2);
+  const x=(A[0]+B[0])/2,y=(A[1]+B[1])/2;
+  if(flip&&!edge.arc&&!edge.points)placed.push({id:edge.id,x,y});
+  ctx.save();ctx.translate(x,y);
   ctx.rotate(Math.atan2(B[1]-A[1],B[0]-A[0])+(arrows?.get(edge.id)?Math.PI:0));
   ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-6);ctx.lineTo(-6,6);ctx.closePath();
   ctx.fillStyle='#fff';ctx.fill();ctx.restore();
@@ -141,4 +154,5 @@ export function drawContourLines(ctx,view,options,project,line,picking,selected,
   }catch{/* Invalid offsets are reported by the planner. */}
  }
  ctx.restore();
+ return placed;
 }

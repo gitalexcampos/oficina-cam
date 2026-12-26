@@ -91,7 +91,10 @@ export function planLeadChains(chains,p,origin,limits,planner){
   const edge=p.profileLines?.[i],sign=side==='right'?-1:1;
   const cross=q=>sign*((edge.b[0]-edge.a[0])*(q[1]-a[1])-(edge.b[1]-edge.a[1])*(q[0]-a[0]));
   const verify=(u,v)=>!edge||!side||side==='center'||Math.min(cross(u),cross(v))>=-1e-7;
-  const autoSide=(side==='right')!==!!choice.start?'right':'left';
+  // The compensation arrow can oppose the source independently of the
+  // user's lead direction. Compare it with the actual start of the pass.
+  const againstArrow=edge&&side&&side!=='center'?source[0]===edge.b[0]&&source[1]===edge.b[1]:!!choice.start;
+  const autoSide=(side==='right')!==againstArrow?'right':'left';
   const approach=leadTransition(p,head,true,autoSide,verify);
   if(approach)append(approach,false,approach.length-1,p.plunge);
   if(ramped){

@@ -9,7 +9,7 @@ import {initSlotToolUI,drawHangerEntries} from '../ui/slot-tool-ui.js';
 import {displayLength,setMeasureReadout,reportMillimeters} from '../ui/unit-display.js';
 import {initFormFinishUI} from '../ui/form-3d-ui.js';
 import {initDovetailJointUI} from '../ui/dovetail-joint-ui.js';
-import {profileLineSources,selectContourLine,readLineParameters,syncProfileLineUI,drawContourLines} from '../ui/profile-line-ui.js';
+import {flipProfileArrow,hitLineArrow,profileLineSources,selectContourLine,readLineParameters,syncProfileLineUI,drawContourLines} from '../ui/profile-line-ui.js';
 import {drawSimulationTool,syncDovetailSection} from '../simulation/simulation-tool-view.js';
 import {monitorSimulation} from '../safety/simulation-safety.js';
 import {simulationAlertStyle,updateSimulationAlert} from '../safety/simulation-alerts.js';
@@ -81,7 +81,7 @@ import {openFormEditor} from '../ui/form-editor.js';
 import {isLateralForm,isSpecialMill,isMillCompatible,cutterProfile,cutterLabel,validateTaper,validateDovetail,validateSlotTool,isSlotTool,isUndercutTool} from '../tools/cutter.js';
 import {createViewCube,projectViewDirection} from '../ui/view-cube.js';
 import {initLeadUI,pocketLeadLoops} from '../ui/lead-ui.js';
-import {leadGeometryKey} from '../cam/leads/options.js';
+import {leadGeometryKey,leadPositionRefs} from '../cam/leads/options.js';
 import {initWorkspace,flatFinishIcon} from '../ui/workspace.js';
 import {planarWallWarning} from '../cam/2d/planar-wall-warning.js';
 import {initContextHelp} from '../ui/help.js';
@@ -182,7 +182,7 @@ let vectorHighlight=null;
 let configurationTree=null,configurationMachining=null,projectTabUI=null,projectTabs=[],activeProjectTabId=null,projectTabsBusy=false,projectTabTemplate=null,recoveryListVersion=0;
 let draftNeedsAreaReview=false;
 let leadUI=null;
-let profileTabPoints=[],pickingProfileTabs=false,profileLines=[],slotToolUI=null,dovetailJointUI=null,formFinishUI=null;
+let profileTabPoints=[],pickingProfileTabs=false,profileLines=[],profileArrows=[],slotToolUI=null,dovetailJointUI=null,formFinishUI=null;
 const profileSilhouetteCache=new WeakMap();
 let materialPresetsUI=null,presetLibraryUI=null,toolReachUI=null;
 let startupUI=null,spaceMouse=null,spaceMouseCamera=null,cameraFrame=null;
@@ -732,7 +732,7 @@ $('generate').onclick=()=>{
    return;
   }
   const history=typeof currentSetupHistory==='function'?currentSetupHistory():null;
-  const context=p.rotaryFinish?surfaceContext(p,editingId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,editingId):prepareMachiningContext(p,history?[...history.previous,...entries]:entries,editingId)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(model,lineSourceOptions(p.operation,p.assemblyIds),p.profileLines)}:{})};
+  const context=p.rotaryFinish?surfaceContext(p,editingId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,editingId):prepareMachiningContext(p,history?[...history.previous,...entries]:entries,editingId)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(model,lineSourceOptions(p),p.profileLines)}:{})};
   if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)throw Error('Nenhuma face selecionada. Clique em Limitar por faces e escolha a região, ou use Silhueta da peça.');if(p.areaMode==='cavity'&&!p.areaCavities.length)throw Error('Nenhuma cavidade selecionada. Clique em Cavidade e depois dentro da abertura.');
   setAreaPicking(false);$('generate').disabled=$('program-recalculate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy',{});
   attempt=calculationJobs.beginWorker();
@@ -1699,7 +1699,7 @@ function drawProfileGeometry(project,line){
  if(operation==='chamfer'&&typeof chamferEditor!=='undefined'&&chamferEditor.paint(ctx,project,line,model,lineSourceOptions(),pickingArea,cadFaceLoops,!!result?.chamfer&&$('showpath').checked))return;
  if(['profile2d','chamfer','trace'].includes(operation)&&$('areaMode').value==='model-lines'){
   if(operation==='chamfer'&&result?.chamfer&&!pickingArea&&$('showpath').checked)return;
-  drawContourLines(ctx,model,lineSourceOptions(),project,line,pickingArea,profileLines,readParameters(),currentLimits()?.bottom);
+  profileArrows=drawContourLines(ctx,model,lineSourceOptions(),project,line,pickingArea,profileLines,readParameters(),currentLimits()?.bottom);
   return;
  }
  const geometry=profileGeometryLoops(),info=$('profile-silhouette-status'),z=Number($('top').value)||0;
@@ -2262,9 +2262,34 @@ function drawDrillHoles(project,line){
  }
 }
 
-function lineSourceOptions(op=operation,ids){
+function lineSourceOptions({operation:op=operation,assemblyIds:ids,tool=$('tool').value}={}){
  if(op==='chamfer'&&model.assemblyParts&&assembly)return {layout:assembly,ids:ids??assemblyTargets.read(),includeArcs:true};
- return {source:projectSource,original:originalModel,includeArcs:op==='chamfer'};
+ return {source:projectSource,original:originalModel,operation:op,tool,includeArcs:op==='chamfer'};
+}
+function profileArrowAt(x,y){
+ if(operation!=='profile2d'||$('areaMode').value!=='model-lines'||!profileArrows.length||
+    leadUI?.picking()||pickingProfileTabs)return null;
+ return hitLineArrow(profileArrows,x,y);
+}
+function invertProfileArrow(id){
+ try{
+  profileLineSources(model,lineSourceOptions(),profileLines);
+  const next=flipProfileArrow(profileLines,id);
+  // An arrow flip preserves the same vertices. Rebind only references
+  // belonging to this exact selection, never stale or pending-review picks.
+  const leads=leadUI?.read();
+  if(leads){
+   const key=lines=>leadGeometryKey({operation,areaMode:'model-lines',profileLines:lines});
+   const previous=key(profileLines),refs=leadPositionRefs(leads).filter(ref=>ref.id===previous);
+   if(refs.length){
+    const current=key(next);
+    for(const ref of refs)ref.id=current;
+    leadUI.restore(leads);
+   }
+  }
+  profileLines=next;
+  invalidate();
+ }catch(error){status(error.message,'error');}
 }
 function pickLineAt(x,y){
  try{
@@ -2593,6 +2618,7 @@ function setSimulationPanelOpen(open){
 }
 function draw({frameOnly=false}={}){
  if(typeof editorSuspended!=='undefined'&&editorSuspended)return;
+ if(!frameOnly)profileArrows=[];
  if(!frameOnly&&typeof cameraRedraw!=='undefined')cameraRedraw.presented();
  const preparation=typeof asyncPaths!=='undefined'&&asyncPaths;
  if(preparation&&!frameOnly){
@@ -3064,11 +3090,12 @@ canvas.onpointerdown=e=>{
  canvas.classList.add(drag.mode==='pan'?'is-panning':'is-rotating');canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove=e=>{
- if(!drag&&(operation==='chamfer'||canvas.dataset.chamferArrow)){
+ if(!drag&&(operation==='chamfer'||operation==='profile2d'||canvas.dataset.lineArrow)){
   const r=canvas.getBoundingClientRect();
-  const hover=operation==='chamfer'&&!simActive&&!simulationPanelOpen&&!pickingZero&&chamferEditor.hit(e.clientX-r.left,e.clientY-r.top);
-  if(hover){canvas.dataset.chamferArrow='1';canvas.style.cursor='pointer';}
-  else if(canvas.dataset.chamferArrow){delete canvas.dataset.chamferArrow;canvas.style.cursor='';}
+  const x=e.clientX-r.left,y=e.clientY-r.top;
+  const hover=!simActive&&!simulationPanelOpen&&!pickingZero&&(operation==='chamfer'?chamferEditor.hit(x,y):profileArrowAt(x,y));
+  if(hover){canvas.dataset.lineArrow='1';canvas.style.cursor='pointer';}
+  else if(canvas.dataset.lineArrow){delete canvas.dataset.lineArrow;canvas.style.cursor='';}
  }
  if(assemblyPointer?.id===e.pointerId){const r=canvas.getBoundingClientRect();assemblyUI.pointerMove(e.clientX-r.left,e.clientY-r.top,e.pointerId);return;}
  if(fixturePointer?.id===e.pointerId){const r=canvas.getBoundingClientRect();fixtureManager.pointerMove(e.clientX-r.left,e.clientY-r.top,e.pointerId);return;}
@@ -3092,6 +3119,10 @@ canvas.onpointerup=e=>{
  endViewDrag();if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
  if(recalculationRun)return;
  if(assembly&&arrangingAssembly()){const r=canvas.getBoundingClientRect();assemblyUI.pointerUp(e.clientX-r.left,e.clientY-r.top,e.pointerId,!select);return;}
+ if(select&&operation==='profile2d'&&!simActive&&!simulationPanelOpen&&!pickingZero&&!assemblyTargets?.picking()){
+  const r=canvas.getBoundingClientRect(),arrow=profileArrowAt(e.clientX-r.left,e.clientY-r.top);
+  if(arrow){invertProfileArrow(arrow.id);return;}
+ }
  if(select&&operation==='chamfer'&&!simActive&&!simulationPanelOpen&&!pickingZero&&!assemblyTargets?.picking()){
   const r=canvas.getBoundingClientRect();
   if(chamferEditor.click(e.clientX-r.left,e.clientY-r.top))return;
@@ -4560,7 +4591,7 @@ function calculateProjectOperation(p,run){
    }
    if(p.rotaryFinish)cylTrace.surface.validate(p);
    const history=typeof currentSetupHistory==='function'?currentSetupHistory():null;
-   const context=p.rotaryFinish?surfaceContext(p,run.currentId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,run.currentId):prepareMachiningContext(p,history?[...history.previous,...sequence]:sequence,run.currentId??null)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p,jobModel)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p,jobModel)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(jobModel,lineSourceOptions(p.operation,p.assemblyIds),p.profileLines)}:{})};validate(p,jobModel);if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces)?.length)throw Error('Selecione a região por faces novamente.');
+   const context=p.rotaryFinish?surfaceContext(p,run.currentId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,run.currentId):prepareMachiningContext(p,history?[...history.previous,...sequence]:sequence,run.currentId??null)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p,jobModel)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p,jobModel)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(jobModel,lineSourceOptions(p),p.profileLines)}:{})};validate(p,jobModel);if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces)?.length)throw Error('Selecione a região por faces novamente.');
    run.control?.checkInput(jobModel,context);
    attempt=calculationJobs.beginWorker(run.control);
    const create=()=>new Worker('./worker.js',{type:'module'});

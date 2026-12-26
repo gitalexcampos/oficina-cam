@@ -1,4 +1,5 @@
 import {profileLineSources} from '../ui/profile-line-ui.js';
+import {reversibleProfileLine} from '../cam/2d/profile-lines.js';
 import {stepParallelFacesForModel,stepPocketFloorsForModel,stepPocketFloorAt,stepHolesForModel,stepProfilesForModel,matchSTEPProfile} from '../importers/step-profiles.js';
 import {drillHoleFromProfile,detectedDrillProfile} from '../cam/2d/drilling.js';
 import {selectedCADProfiles,cadProfileParameters} from '../cam/2d/profile-2d.js';
@@ -56,7 +57,11 @@ export function remapConfigurationRegions(previousModel,previousOriginal,previou
   if(parameters.areaMode==='model-lines'){
    const before=parameters.profileLines??[];
    try{
-    const retained=profileLineSources(rotated,{source,original:m},before);
+    const {operation,tool}=parameters,reversible=reversibleProfileLine(parameters);
+    if(reversible)profileLineSources(previousModel,{source:previousSource,original:previousOriginal,operation,tool},before);
+    const current=profileLineSources(rotated,{source,original:m,operation,tool},before);
+    // Source lookups return canonical edges. Keep the exact, verified arrow order.
+    const retained=reversible?structuredClone(before):current;
     return {...region,parameters:{...region.parameters,profileLines:retained},needsAreaReview:false,keptCount:retained.length,lostCount:0};
    }catch{return region;}
   }

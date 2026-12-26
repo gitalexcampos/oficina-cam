@@ -1,4 +1,5 @@
 import {stepLinesForModel} from '../../importers/step-profiles.js';
+import {matchesLineEndpoints,reversibleProfileLine} from './profile-lines.js';
 
 // All coordinates are in the oriented model frame (before G54). Drawing and
 // picking must use the same projection as the rendered triangles.
@@ -83,6 +84,8 @@ export function modelContourLines(model,options={}){
 export function resolveModelContourLine(model,saved,options){
  if(!point(saved?.a)||!point(saved?.b)||!modelContourLines(model,options).length)return null;
  const line=cacheFor(options).get(model).byId.get(saved.id);
+ if(reversibleProfileLine(options)&&!options.includeArcs&&!line?.arc)
+  return saved.arc===undefined&&saved.points===undefined&&matchesLineEndpoints(saved,line,true)?line:null;
  const same=(a,b)=>a.every((n,i)=>Math.abs(n-b[i])<=epsilon);
  if(!line||!same(line.a,saved.a)||!same(line.b,saved.b))return null;
  if(!line.arc)return saved.arc===undefined&&saved.points===undefined?line:null;

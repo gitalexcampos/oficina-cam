@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import initializeOCCT from 'occt-import-js';
 import {rotateOperationRegions} from '../../../src/projects/setup-update.js';
+import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import {remapProjectRegions} from '../../../src/projects/project-regions.js';
 import {rotateModel,generate,gcode} from '../../../src/cam/engine.js';
 import {leadGeometryKey} from '../../../src/cam/leads/options.js';
@@ -74,6 +75,20 @@ const reopenedP=reopened.operations[0].parameters;
 assert.equal(reopenedP.profileLineSide,'left');
 assert.deepEqual(resolveModelContourLine(reopened.originalModel,reopenedP.profileLines[0],reopened),selected);
 assert.deepEqual(reopenedP.profileLines,reopened.draft.parameters.profileLines);
+{
+ const reversed={...selected,a:selected.b,b:selected.a},p={...lineParameters,profileLines:[reversed]};
+ const restored=parseProject(save(model,source,p)).operations[0].parameters;
+ assert.deepEqual(restored.profileLines,[reversed]);
+ const remap=(previous,next)=>remapConfigurationRegions(previous.model,previous.model,previous.source,next.model,next.model,next.source)(restored);
+ const original={model,source},kept=remap(original,read('closed-profile-hole.step'));
+ assert.equal(kept.needsAreaReview,false);
+ assert.deepEqual(kept.parameters.profileLines,[reversed]);
+ assert.deepEqual(profileLineSources(model,{source,operation:p.operation,tool:p.tool},kept.parameters.profileLines),[selected]);
+ for(const lost of [remap(original,rounded),remap(rounded,original)]){
+  assert.equal(lost.needsAreaReview,true);
+  assert.deepEqual(lost.parameters.profileLines,[]);
+ }
+}
 assert.ok(JSON.parse(stepProject).operationVersion,'older readers must reject line-based paths');
 const tampered=JSON.parse(stepProject);
 tampered.version=tampered.operationVersion;delete tampered.operationVersion;
@@ -133,6 +148,13 @@ const drawn=dxfStockModel(prepareDXFDrawing(readDXF(drawing),{unit:'mm',thicknes
 const pairs=drawingContourLines(drawn.dxf);
 const dxfProject=parseProject(save(drawn,null,{...lineParameters,profileLines:pairs}));
 assert.deepEqual(dxfProject.operations[0].parameters.profileLines,pairs);
+{
+ const edge=pairs[1],profileLines=[{...edge,a:edge.b,b:edge.a}];
+ const p={...trace,...lineParameters,profileLines,top:0,limitBottomRef:'stock-top',limitBottomOffset:-1,profileRampAngle:4};
+ assert.deepEqual(profileLineSources(drawn,p,profileLines),[edge]);
+ assert.deepEqual(generate(drawn,p).paths,generate(drawn,{...p,profileLines:[edge],profileLineSide:'right'}).paths);
+ assert.throws(()=>generate(drawn,{...p,profileLines:[{...profileLines[0],a:[79.99999999,30,0]}]}),/linha selecionada/);
+}
 const flat={id:'flat-1',name:'Flat',tool:'flat',toolNumber:1,diameter:4,flutes:2,flute:15,reach:30,feed:1000,plunge:180,rpm:15000,notes:''};
 const male={operation:'trace',areaMode:'dxf-profile',dxfProfileIds:[0],tool:'dovetail',jointType:'male',jointClearance:.05,jointFinishNumber:42,
  diameter:12,flute:8,reach:25,shankDiameter:8,neckLength:4,neckDiameter:6,dovetailAngle:14,

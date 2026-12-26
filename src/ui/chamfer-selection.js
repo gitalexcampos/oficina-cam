@@ -6,7 +6,7 @@ import {assemblyText} from '../assembly/assembly-i18n.js';
 import {assemblyChamferBindings} from '../assembly/assembly-chamfer.js';
 import {assemblyChamferJobs,checkChamferNeighbors} from '../assembly/assembly-machining.js';
 import {dxfPaths} from '../importers/dxf.js';
-import {profileLineSources} from './profile-line-ui.js';
+import {hitLineArrow,profileLineSources} from './profile-line-ui.js';
 import {translateText} from '../i18n/i18n.js';
 
 const field=id=>document.getElementById(id);
@@ -286,7 +286,7 @@ export function createChamferEditor({invalidate,redraw,startPicking}){
  const visible=()=>!field('chamfer-auto-fields').hidden&&field('chamfer-auto-fields').getClientRects().length>0;
  function hit(x,y){
   if(!placed.length||!visible())return null;
-  return placed.find(b=>Math.hypot(x-b.x,y-b.y)<=13)??null;
+  return hitLineArrow(placed,x,y);
  }
  function click(x,y){
   const arrow=hit(x,y);
