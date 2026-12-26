@@ -142,14 +142,18 @@ const plainArguments=value=>value&&typeof value==='object'&&!Array.isArray(value
 // HTTP request. Reconfiguration also fences adapters that yield before commit.
 export function createMCPController({status,configure,rotate,listen,claim,complete,call,confirmProjectCopy,onChange=()=>{},now=()=>Date.now()}){
  let state={native:null,busy:false,mode:'loading',error:null,notice:null,lastCall:null},started=false,destroyed=false,epoch=0,unlisten=null;
- const seen=new Set(),inflight=new Set();let session={};
+ const seen=new Set(),inflight=new Set();let session={},lifetime=new AbortController();
+ function revoke(){
+  epoch++;lifetime.abort();session={};lifetime=new AbortController();
+ }
  const snapshot=()=>({...state,native:state.native?{...state.native}:null,lastCall:state.lastCall?{...state.lastCall}:null});
  const publish=patch=>{if(!destroyed){state={...state,...patch};onChange(snapshot());}};
  const message=error=>String(error?.message??error).split(state.native?.token||'\u0000').join('[access key]');
  async function receive(request){
-  if(destroyed||!request||typeof request.requestId!=='string'||!request.requestId||request.requestId.length>160||seen.has(request.requestId)||!Number.isSafeInteger(request.expiresAt)||request.expiresAt<=now())return;
+  if(destroyed||state.mode==='saving'||!request||typeof request.requestId!=='string'||!request.requestId||request.requestId.length>160||seen.has(request.requestId)||!Number.isSafeInteger(request.expiresAt)||request.expiresAt<=now())return;
   const id=request.requestId,currentEpoch=epoch;seen.add(id);if(seen.size>512){for(const old of seen)if(!inflight.has(old)){seen.delete(old);if(seen.size<=256)break;}}inflight.add(id);
   const isCurrent=()=>!destroyed&&epoch===currentEpoch&&now()<request.expiresAt;
+  let acknowledge,accepted=false;
   try{
    if(!await claim(id)||!isCurrent())return;
    const valid=typeof request.name==='string'&&/^[a-zA-Z0-9_.-]{1,128}$/.test(request.name)&&plainArguments(request.arguments??{})&&typeof request.allowChanges==='boolean';
@@ -157,18 +161,27 @@ export function createMCPController({status,configure,rotate,listen,claim,comple
    publish({lastCall:{name:request.name,state:'pending'}});
    let result;
    try{
-    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,generation:request.generation,session,expiresAt:request.expiresAt,isCurrent,
+    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,generation:request.generation,session,signal:lifetime.signal,expiresAt:request.expiresAt,isCurrent,
+     onAcknowledgement:callback=>{acknowledge=callback;},
      confirmProjectCopy:request.name==='export_project'&&confirmProjectCopy?
       target=>confirmProjectCopy(target,{isCurrent,expiresAt:request.expiresAt}):undefined});
     if(!result||!Array.isArray(result.content))result=errorResult('The project returned an invalid MCP result.');
    }catch(error){result=errorResult(message(error));}
    if(!isCurrent())return;
    if(await complete(id,result)!==true)throw Error('The MCP request is no longer active.');
+   accepted=!result.isError&&epoch===currentEpoch&&!destroyed;
    publish({lastCall:{name:request.name,state:result.isError?'failed':'done'}});
   }catch(error){if(isCurrent())publish({error:message(error),lastCall:state.lastCall?.name===request.name?{name:request.name,state:'failed'}:state.lastCall});}
-  finally{inflight.delete(id);}
+  finally{inflight.delete(id);acknowledge?.(accepted);}
  }
- async function syncNative(){const value=mcpStatus(await status());if(!destroyed)publish({native:value});return value;}
+ async function syncNative(){
+  const value=mcpStatus(await status()),last=state.native;
+  if(!destroyed){
+   if(last&&['token','enabled','running','port','allowChanges'].some(key=>last[key]!==value[key]))revoke();
+   publish({native:value});
+  }
+  return value;
+ }
  async function start(){
   if(started||destroyed)return false;started=true;publish({busy:true,mode:'loading',error:null});
   try{
@@ -183,7 +196,7 @@ export function createMCPController({status,configure,rotate,listen,claim,comple
  }
  async function refresh(){if(state.busy||destroyed)return false;publish({busy:true,error:null,notice:null});try{await syncNative();return !destroyed;}catch(error){publish({error:message(error)});return false;}finally{publish({busy:false,mode:'ready'});}}
  async function change(action){
-  if(state.busy||destroyed)return false;epoch++;session={};publish({busy:true,mode:'saving',error:null,notice:null});
+  if(state.busy||destroyed)return false;revoke();publish({busy:true,mode:'saving',error:null,notice:null});
   try{const value=mcpStatus(await action());if(destroyed)return false;publish({native:value});return true;}
   catch(error){const detail=message(error);try{await syncNative();}catch{}publish({error:detail});return false;}
   finally{publish({busy:false,mode:'ready'});}
@@ -193,7 +206,7 @@ export function createMCPController({status,configure,rotate,listen,claim,comple
   return change(()=>configure({enabled:options.enabled,port:options.port,allowChanges:options.allowChanges}));
  }
  async function regenerate(){const done=await change(rotate);if(done)publish({notice:'rotated'});return done;}
- return {start,refresh,apply,regenerate,getState:snapshot,receive,notify:notice=>publish({notice,error:null}),report:error=>publish({error:message(error),notice:null}),destroy(){destroyed=true;epoch++;unlisten?.();}};
+ return {start,refresh,apply,regenerate,getState:snapshot,receive,notify:notice=>publish({notice,error:null}),report:error=>publish({error:message(error),notice:null}),destroy(){destroyed=true;revoke();unlisten?.();}};
 }
 
 const copyMessages={

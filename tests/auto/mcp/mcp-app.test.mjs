@@ -39,7 +39,19 @@ function harness(){
   commitSelection(ids){calls.push('selection');current().entries=current().entries.map(entry=>({...entry,selected:ids.includes(entry.id)}));bump();},
   commitSetup(change){calls.push('setup');Object.assign(current(),change);bump();},
   importModel(next,name,bytes,replacing){calls.push(['import',name,bytes,replacing]);Object.assign(current(),{model:next,originalModel:next,modelName:name,source:{name},rotation:[0,0,0]});bump();},
-  calculate(operationId){const done=deferred(),run={operationId,projectId:active,progressValue:{state:'running',done:0,total:current().entries.length},completion:done.promise,progress(){return this.progressValue;},cancel(){this.cancelled=true;this.progressValue={...this.progressValue,state:'cancelled'};done.resolve();},resolve(){this.progressValue={...this.progressValue,state:'done',done:this.progressValue.total};state(this.projectId).revision++;done.resolve();},reject:done.reject};runs.push(run);calls.push('calculate');return run;},
+  calculate(operationId,control){
+   const done=deferred(),s=current(),entry=s.entries[0];
+   const ticket={projectId:s.id,setupId:s.setupId,expectedRevision:s.revision,draftId:'proposal',draftRevision:0};
+   control.bind(ticket);
+   const run={operationId,report:control.report,completion:done.promise,
+    cancel(){this.cancelled=true;done.resolve();},
+    resolve(){
+     control.report(entry.id,1);control.record(entry.id,{});
+     control.publish({...ticket,draftRevision:1,operations:[{id:entry.id,calculated:true}]},()=>++s.revision);
+     done.resolve();
+    },reject:done.reject};
+   runs.push(run);calls.push('calculate');return run;
+  },
   projectDocument(id){
    calls.push('export');const s=state(id);
    return {...s,draft:{parameters:defaults,toolNumber:2},operations:s.entries,tools:[]};
@@ -410,12 +422,12 @@ for(const context of [readContext,writeContext]){
 {
  const h=harness();error(await h.call('calculate_operations',h.target()),'NO_OPERATIONS');await add(h);
  const job=success(await h.call('calculate_operations',h.target()));assert.equal(job.state,'running');assert.equal(h.runs.length,1);
- h.runs[0].progressValue.done=1;assert.equal(success(await h.call('get_job',{jobId:job.jobId},readContext)).progress.done,1);
+ h.runs[0].report(1,.4);assert.equal(success(await h.call('get_job',{jobId:job.jobId},readContext)).progress.operations[0].fraction,.4);
  h.runs[0].resolve();await Promise.resolve();const finished=success(await h.call('get_job',{jobId:job.jobId},readContext));assert.equal(finished.state,'completed');assert.equal(finished.revision,h.current().revision);
  const cancelled=success(await h.call('calculate_operations',{...h.target(),operationId:1}));error(await h.call('cancel_job',{jobId:cancelled.jobId},readContext),'READ_ONLY');
  success(await h.call('cancel_job',{jobId:cancelled.jobId}));await Promise.resolve();assert.equal(h.runs[1].cancelled,true);assert.equal(success(await h.call('get_job',{jobId:cancelled.jobId},readContext)).state,'cancelled');
  error(await h.call('cancel_job',{jobId:'manual-job'}),'JOB_NOT_FOUND');error(await h.call('get_job',{jobId:'manual-job'},readContext),'JOB_NOT_FOUND');
- const failed=success(await h.call('calculate_operations',h.target()));h.runs[2].reject(Error('Synthetic CAM failure'));await Promise.resolve();const failedInfo=success(await h.call('get_job',{jobId:failed.jobId},readContext));assert.equal(failedInfo.state,'failed');assert.match(failedInfo.error,/Synthetic CAM failure/);
+ const failed=success(await h.call('calculate_operations',h.target()));h.runs[2].reject(Error('Synthetic CAM failure'));await Promise.resolve();const failedInfo=success(await h.call('get_job',{jobId:failed.jobId},readContext));assert.equal(failedInfo.state,'failed');assert.equal(failedInfo.code,'CALCULATION_FAILED');assert.doesNotMatch(failedInfo.error,/Synthetic CAM failure/);
  const closed=success(await h.call('calculate_operations',h.target()));h.runs[3].resolve();h.states.delete('p1');await Promise.resolve();assert.equal(success(await h.call('get_job',{jobId:closed.jobId},readContext)).state,'completed','closing a completed tab cannot produce an unhandled job callback rejection');
 }
 console.log('MCP application: catalog, permissions, revisions, validation, atomic edits, tool/preset defaults, setup, OFCAM-only UTF-8 artifacts, NC denial, local Mach3/GRBL/LinuxCNC parity with immutable inactive-project overrides and async jobs passed.');

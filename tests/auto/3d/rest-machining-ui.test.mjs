@@ -1,3 +1,4 @@
+import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import {selectedOperationsLabel} from '../../../src/i18n/i18n.js';
 import {defaultMachineProfile,validateMachineProfile,isBuiltInMachineName} from '../../../src/machines/machine-profile.js';
@@ -26,7 +27,7 @@ const previousResult=(p=base)=>({p:{...p},modelSize:model.size,origin:resolveOri
 const entry=(id,name,parameters={},selected=true)=>({id,name,toolNumber:1,selected,parameters:{...base,...parameters},result:previousResult({...base,...parameters})});
 function harness(){
  const nodes=new Map(),workers=[],messages=[],strategies=['parallel','face','rough','adaptive3d','contours2d','profile2d'].map(op=>({...element(),dataset:{op}}));
- const c={fixtureManager:null,...program,operation:'adaptive3d',editingId:null,editingDirty:false,draftPending:false,projectDefaultParameters:{...base,restMachining:true},selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,recalculationProgress:null,entries:[],model,simulationPanelOpen:false,sim:null,selectedOperationId:null,
+ const c={calculationJobs:createCalculationJobs(),fixtureManager:null,...program,operation:'adaptive3d',editingId:null,editingDirty:false,draftPending:false,projectDefaultParameters:{...base,restMachining:true},selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,recalculationProgress:null,entries:[],model,simulationPanelOpen:false,sim:null,selectedOperationId:null,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),structuredClone,Set,selectedCavities,Promise,Error,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{querySelectorAll(){return strategies;},querySelector(selector){return strategies.find(b=>selector.includes('"'+b.dataset.op+'"'));}},

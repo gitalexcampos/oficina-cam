@@ -1,3 +1,7 @@
+import {createProjectDraft} from '../../../src/application/project-draft.js';
+import {validate} from '../../../src/cam/engine.js';
+import {prepareMachiningContext,usesMachiningDependencies} from '../../../src/postprocessors/program.js';
+import {calculationNotice,createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +11,7 @@ import {remapProjectRegions} from '../../../src/projects/project-regions.js';
 import {createMCPController} from '../../../src/desktop/mcp-desktop.js';
 import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
 import {loadConfigurationState} from '../../../src/projects/project.js';
-import {getLanguage} from '../../../src/i18n/i18n.js';
+import {getLanguage,INTERFACE_LANGUAGES} from '../../../src/i18n/i18n.js';
 import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {invalidateMachiningDependencies} from '../../../src/postprocessors/program.js';
@@ -23,7 +27,7 @@ function appFunction(name){
  }
  throw Error('Cannot isolate '+name);
 }
-const names=['mcpProjectState','mcpBusy','mcpSyncEditor','mcpCommitOperations','mcpCommitSetup','mcpImportModel','mcpCalculate','mcpApplicationPorts','sameSTLGeometry','replaceProjectModel','projectTabCanLeave','flushProjectTab','activateProjectTab','newProjectTab'];
+const names=['calculateProjectOperation','cancelProgramRecalculation','mcpProjectState','mcpBusy','mcpSyncEditor','mcpCommitOperations','mcpCommitSetup','mcpImportModel','mcpCalculate','mcpApplicationPorts','sameSTLGeometry','replaceProjectModel','projectTabCanLeave','flushProjectTab','activateProjectTab','newProjectTab'];
 const geometry=width=>normalize([[0,0,0,width,0,0,0,10,0],[0,0,-2,0,10,-2,width,0,-2]]);
 const base={operation:'parallel',tool:'ball',diameter:4,flute:12,flutes:2,reach:40,step:.5,resolution:.5,feed:1800,plunge:300,rpm:15000,safe:5,depth:2,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.05,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+',originX:0,originY:0,originZValue:0,areaMode:'stock',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,adaptiveLoad:1,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:2,faceExtension:0,facePattern:'zigzag'};
 function harness(){
@@ -32,7 +36,14 @@ function harness(){
  const setup=Object.fromEntries(['marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originAxis','originX','originY','originZValue'].map(key=>[key,base[key]]));
  const original=geometry(10),other=geometry(25),savedEntries=[{id:7,name:'Other finish',parameters:{...base},result:{paths:[[[1,1,-1],[2,1,-1]]]},selected:false}];
  const saved={projectRevision:17,model:other,nextOperationId:8,entries:savedEntries,simulationPanelOpen:false,sim:null,document:{name:'Other project',modelName:'other.stl',originalModel:other,setup:{...setup,marginX:2},rotation:[0,0,0],machine,source:{key:'other-source',name:'other.stl'},draft:{editingDirty:false,pending:false,rotationPending:false}}};
- const c={loadConfigurationState,unitUI:null,fixtureManager:null,$,structuredClone,console,Array,Object,Number,String,Math,Map,Set,WeakMap,Promise,Error,Date,crypto:{randomUUID:()=>`id-${++uid}`},
+ const workers=[];
+ const c={calculationNotice,calculationJobs:createCalculationJobs(),createProjectDraft,validate,prepareMachiningContext,usesMachiningDependencies,
+  projectSessionVersion:1,currentSetupHistory:()=>null,readParameters:()=>base,updateRecalculationProgress(){},setTimeout,clearTimeout,
+  Worker:class{
+   constructor(){workers.push(this);}
+   postMessage(message){this.request=structuredClone(message);}
+   terminate(){this.terminated=true;}
+  },loadConfigurationState,unitUI:null,fixtureManager:null,$,structuredClone,console,Array,Object,Number,String,Math,Map,Set,WeakMap,Promise,Error,Date,crypto:{randomUUID:()=>`id-${++uid}`},
   activeProjectTabId:'active',projectTabs:[{id:'active',inProgress:true,snapshot:null},{id:'other',inProgress:true,snapshot:saved}],projectRevision:3,projectDirty:false,projectDefaultParameters:structuredClone(base),projectTabsBusy:false,projectTabTemplate:{document:{name:'New',modelName:'demo',originalModel:original}},
   projectRestoring:false,projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,projectAutosaveEnabled:true,version:1,
   projectSource:{key:'original',name:'original.stl'},linkedSTLHandle:{nativePath:'private-original.stl'},originalModel:original,model:original,entries:[],nextOperationId:1,selectedMachine:machine,selectedPostProcessor:'mach3',appliedRotation:[0,0,0],
@@ -53,18 +64,18 @@ function harness(){
   setZeroPicking:value=>{c.pickingZero=value;},rotateModel,remapProjectRegions,
   captureProjectDraft:()=>({parameters:structuredClone(base),name:'Draft',toolNumber:2,editingId:null,editingDirty:false,pending:false,needsAreaReview:false}),
   setModel(next,name){c.model=c.originalModel=next;c.entries=[];c.updateModelLabels(name);events.push(['set-model']);},
-  projectAutosave:{flush:async()=>true},projectMessage:(message,kind)=>events.push(['message',message,kind]),syncProjectTabs(){},
+  projectAutosave:{flush:async()=>true,markDirty(){events.push(['dirty']);}},projectMessage:(message,kind)=>events.push(['message',message,kind]),syncProjectTabs(){},
   storeActiveProjectTab(){events.push(['store-tab',c.activeProjectTabId]);return c.projectTabs.find(tab=>tab.id===c.activeProjectTabId);},
   createProjectTabRecord:()=>({id:`new-${++uid}`,inProgress:false}),
   captureProjectTabState:()=>({document:{name:$('project-name').value}}),
   restoreProjectTabState(snapshot){events.push(['restore-tab',c.activeProjectTabId]);$('project-name').value=snapshot.document.name;},
   captureProjectState:()=>({name:$('project-name').value}),serializeProject:JSON.stringify,
   canvas:{toDataURL:()=> 'data:image/png;base64,AA=='},camWorkspace:{open(){c.sim={time:0};return true;},close(){c.simulationPanelOpen=false;}},
-  cancelProgramRecalculation(){events.push(['cancel-run',c.recalculationRun]);},
+
  };
  $('project-name').value='Active project';$('filename').textContent='original.stl';
  c.remapConfigurationRegions=remapConfigurationRegions;vm.createContext(c);vm.runInContext([...names,'currentModelName'].map(appFunction).join('\n'),c);
- return {c,$,events,tools,saved,setup,ports:c.mcpApplicationPorts()};
+ return {c,$,events,workers,tools,saved,setup,ports:c.mcpApplicationPorts()};
 }
 const count=(h,name)=>h.events.filter(event=>event[0]===name).length;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -189,12 +200,136 @@ for(const action of ['new','activate']){
  const h=harness(),{c}=h;let finish;c.projectAutosave.flush=()=>new Promise(resolve=>{finish=resolve;});const pending=h.ports.activate('other',()=>true);await tick();h.saved.projectRevision++;finish();assert.equal(await pending,false);assert.equal(c.activeProjectTabId,'active');assert.equal(count(h,'restore-tab'),0,'target revision changes invalidate a queued activation');
 }
 
-// A cancellation capability owns exactly one calculation, not any later run.
+for(const key of ['cancelled','failed','REFRESH_OR_AUTOSAVE_FAILED']){
+ const notices=INTERFACE_LANGUAGES.map(lang=>calculationNotice(key,lang));
+ assert.ok(notices.every(value=>typeof value==='string'&&value.length>20));
+ assert.equal(new Set(notices).size,INTERFACE_LANGUAGES.length);
+ assert.equal(calculationNotice(key,'unknown'),calculationNotice(key,'en'));
+}
+// Exercise the production project, calculation, progress and cancellation
+// ports together. A mock Worker is the only simulated execution boundary.
+function calculationHarness(){
+ const h=harness(),{c}=h;
+ const api=createMCPApplication(h.ports);
+ const context={session:{},generation:5,allowChanges:true,isCurrent:()=>true};
+ const call=async(name,args,ctx=context)=>(await api.call(name,args,ctx)).structuredContent;
+ c.entries=[1,2].map(id=>({id,name:'PRIVATEDETAIL #'+id,parameters:{...base,feed:id*500},toolNumber:id,
+  selected:id===2,result:{paths:[[[0,0,-id],[1,1,-id]]],p:{...base}}}));
+ const prior=c.entries;
+ const start=(operationId,ctx=context)=>call('calculate_operations',{projectId:'active',expectedRevision:c.projectRevision,...(operationId?{operationId}:{})},ctx);
+ const check=(job,ctx=context)=>call('get_job',{jobId:job.jobId},ctx);
+ const done=async(worker=h.workers.at(-1))=>{
+  const value={paths:[[[1,1,-1],[2,2,-1]]],p:worker.request.p};
+  worker.onmessage({data:{result:value,kernel:{available:true,version:1,calls:4,completed:4,fallback:'PRIVATEDETAIL'}}});
+  await tick();return value;
+ };
+ return {...h,api,context,call,start,check,done,prior};
+}
 {
- const h=harness(),{c}=h;let finish;c.recalculateProgram=id=>{c.recalculationRun={id};c.recalculationProgress={state:'running',completed:0};return new Promise(resolve=>{finish=resolve;});};
- const run=c.mcpCalculate(7),owned=c.recalculationRun;assert.equal(owned.id,7);run.cancel();assert.equal(count(h,'cancel-run'),1);assert.equal(h.events.find(e=>e[0]==='cancel-run')[1],owned);
- c.recalculationProgress={state:'complete',completed:1};finish();await run.completion;c.recalculationRun={id:8};c.recalculationProgress={state:'running',completed:0};run.cancel();assert.equal(count(h,'cancel-run'),1);assert.equal(run.progress().completed,1,'completed job retains its own progress snapshot');
- c.recalculateProgram=()=>Promise.resolve();c.recalculationRun=null;assert.throws(()=>c.mcpCalculate(),/could not start/);
+ const h=calculationHarness(),{c,workers,prior}=h;
+ const job=await h.start();
+ assert.equal(job.state,'running',JSON.stringify(job));
+ assert.equal(workers.length,1);
+ assert.equal(c.entries,prior);assert.equal(c.projectRevision,3);
+ await h.done();
+ assert.equal(workers.length,2);assert.equal(c.entries,prior);
+ workers[1].onmessage({data:{progress:{message:'PRIVATEDETAIL',fraction:.25,secret:'PRIVATEDETAIL'}}});
+ const info=await h.check(job);assert.equal(info.progress.completed,1);assert.equal(info.progress.operations[1].fraction,.25);
+ assert.doesNotMatch(JSON.stringify(info),/PRIVATEDETAIL/);
+ workers[1].onmessage({data:{error:'PRIVATEDETAIL worker error'}});await tick();
+ const failed=await h.check(job);
+ assert.equal(failed.state,'failed');assert.equal(failed.progress.operations[0].evidence.accepted,false);
+ assert.equal(c.recalculationProgress.message,calculationNotice('failed',getLanguage()));
+ assert.doesNotMatch(JSON.stringify(failed),/PRIVATEDETAIL/);
+ assert.equal(c.entries,prior);assert.equal(c.projectRevision,3);assert.equal(c.recalculationRun,null);
+ assert.equal(count(h,'dirty'),0);assert.equal(count(h,'clear-simulation'),0);
+ const again=await h.start(),first=await h.done();
+ assert.equal(c.entries,prior);
+ const second=await h.done();
+ assert.equal(c.entries[0].result,first);assert.equal(c.entries[1].result,second);
+ assert.equal(c.projectRevision,4);assert.equal(count(h,'dirty'),1);assert.equal(count(h,'clear-simulation'),1);
+ const completed=await h.check(again);
+ assert.equal(completed.state,'completed');assert.equal(completed.revision,4);
+ assert.equal(completed.progress.operations[0].evidence.executor,'js+wasm');
+ assert.equal(completed.progress.operations[0].evidence.accepted,true);
+ const target=await h.start(2);await h.done();
+ assert.equal((await h.check(target)).state,'completed');assert.equal(c.entries[0].result,first);
+ assert.equal(c.entries[0].selected,false);assert.equal(c.entries[0].parameters.feed,500);
+}
+for(const hook of ['autosave','render','simulation']){
+ const h=calculationHarness(),{c}=h;
+ const job=await h.start(1),fail=()=>{throw Error('PRIVATEDETAIL');};
+ if(hook==='autosave')c.projectAutosave.markDirty=fail;
+ if(hook==='render')c.renderProgram=fail;
+ if(hook==='simulation')c.clearSimulation=fail;
+ const value=await h.done();
+ const info=await h.check(job);
+ assert.equal(info.state,'completed');assert.equal(info.warning,'REFRESH_OR_AUTOSAVE_FAILED');
+ assert.equal(info.revision,4);assert.equal(c.projectDirty,true);assert.equal(c.entries[0].result,value);
+ assert.equal(c.recalculationRun,null);assert.equal(c.recalculationProgress.state,'done');
+ assert.equal(h.events.at(-1)[1],calculationNotice(info.warning,getLanguage()));
+ assert.equal(h.events.at(-1)[2],'warning');assert.doesNotMatch(JSON.stringify(info),/PRIVATEDETAIL/);
+}
+for(const mode of ['manual','remote','session','aba','tab','dirty','machine','model','opt-out']){
+ const h=calculationHarness(),{c,context,prior,workers}=h;
+ const abort=new AbortController();context.signal=abort.signal;
+ const job=await h.start();await h.done();
+ const late=workers[1],args={jobId:job.jobId};
+ for(const change of [{session:{}},{generation:6},{owner:{}}]){
+  const other={...context,...change};
+  for(const name of ['get_job','cancel_job'])assert.equal((await h.call(name,args,other)).error.code,'JOB_NOT_FOUND');
+ }
+ assert.equal(late.terminated,undefined);
+ if(mode==='manual'){c.getLanguage=()=>'tr';c.cancelProgramRecalculation();assert.equal(c.recalculationProgress.message,calculationNotice('cancelled','tr'));}
+ if(mode==='remote')assert.equal((await h.call('cancel_job',args)).state,'cancelled');
+ if(mode==='session')abort.abort();
+ if(mode==='aba')c.projectSessionVersion++;
+ if(mode==='tab')c.projectTabs.shift();
+ if(mode==='dirty')c.editingDirty=true;
+ if(mode==='machine')c.selectedMachine={...c.selectedMachine,holderDiameter:123};
+ if(mode==='model')c.originalModel=structuredClone(c.originalModel);
+ if(mode==='opt-out')context.allowChanges=false;
+ if(['manual','remote','session'].includes(mode))assert.equal(late.terminated,true);
+ const retry=['manual','remote'].includes(mode)?await h.start(1):null;
+ await h.done(late);
+ assert.equal(c.entries,prior,mode);assert.equal(count(h,'dirty'),0,mode);
+ if(mode==='dirty')assert.equal(c.editingDirty,true);
+ const info=await h.check(job);
+ if(mode==='session')assert.equal(info.error.code,'JOB_NOT_FOUND');
+ else assert.ok(['cancelled','failed'].includes(info.state),mode);
+ if(retry){
+  assert.equal((await h.check(retry)).state,'running');assert.equal(workers.at(-1).terminated,undefined);
+  await h.done();assert.equal((await h.check(retry)).state,'completed');
+ }
+}
+for(const mode of ['ack','timeout','reject','disable','rotate','destroy']){
+ const h=calculationHarness(),{api,workers,c,prior}=h;
+ let now=10,reply;
+ const native={enabled:true,running:true,allowChanges:true,port:49731,url:'http://127.0.0.1:49731/mcp',token:'test-key-123456789'};
+ const controller=createMCPController({now:()=>now,call:api.call,claim:async()=>true,
+  complete:async(id,result)=>{reply=result.structuredContent;return mode!=='reject';},
+  configure:async options=>({...native,...options,running:options.enabled}),rotate:async()=>native});
+ const request={requestId:'job',allowChanges:true,generation:3,expiresAt:20,name:'calculate_operations',arguments:{projectId:'active',expectedRevision:3}};
+ if(mode==='timeout'){
+  const pending=controller.receive(request);await Promise.resolve();now=20;await pending;
+ }else await controller.receive(request);
+ now=40;
+ if(mode==='timeout'||mode==='reject'){
+  assert.equal(workers.length,0);assert.equal(c.recalculationRun,null);
+ }else{
+  assert.equal(reply.state,'running');assert.equal(workers.length,1);
+  if(mode==='disable')await controller.apply({enabled:false,allowChanges:false,port:49731});
+  if(mode==='rotate')await controller.regenerate();
+  if(mode==='destroy')controller.destroy();
+  if(mode==='ack'){
+   await h.done();await h.done();
+   assert.equal(c.projectRevision,4,'native acceptance outlives the request lease');
+  }else{
+   assert.equal(workers[0].terminated,true);await h.done();
+   assert.equal(c.entries,prior);assert.equal(c.projectRevision,3);
+  }
+ }
+ controller.destroy();
 }
 
 // Identical STL updates change provenance without discarding valid paths. A

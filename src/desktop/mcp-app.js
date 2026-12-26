@@ -1,3 +1,4 @@
+import {createCalculationJobs} from '../application/calculation-jobs.js';
 import {applyCuttingParameters,resolveNativeOperation} from '../application/operation-resolution.js';
 import {MCP_TOOLS,MCP_STRATEGIES,MCP_SETUP_SCHEMA,mcpOperationSchema,validateMCPInput} from './mcp-schema.js';
 import {parseSTL,validate,rotateModel,resolveOrigin} from '../cam/engine.js';
@@ -73,7 +74,7 @@ const artifactErrors={
 // exact same validators and post-processor as manual programming.
 export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=>Date.now()}={}){
  let mutating=false,confirming=false,artifactGeneration=0,artifactSession,artifactPolicy;
- const jobs=new Map(),artifacts=new Map();
+ const jobs=ports.jobs??createCalculationJobs({uuid,now}),artifacts=new Map();
  function bindArtifacts({generation,session,allowChanges}){
   mcpAssert(session&&typeof session==='object'&&Number.isSafeInteger(generation)&&generation>0&&generation>=artifactGeneration,'REQUEST_EXPIRED','Refresh the MCP connection before requesting project artifacts.');
   if(generation!==artifactGeneration||session!==artifactSession||allowChanges!==artifactPolicy){
@@ -174,8 +175,8 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    const supportedDefaults=Object.fromEntries(Object.keys(parameters.properties).filter(key=>base.parameters[key]!==undefined).map(key=>[key,base.parameters[key]]));
    return {operation:args.operation,label:operationNames[args.operation],parameters,defaults:structuredClone(supportedDefaults),defaultToolId:base.parameters.libraryToolId||null,defaultToolNumber:base.toolNumber,notes:['Units are mm, mm/min, rpm, mm/tooth and Vc m/min.','Setup belongs to the project; use update_setup.','Existing operation strategy is immutable.']};
   }
-  if(name==='get_job'){const job=jobs.get(args.jobId);mcpAssert(job,'JOB_NOT_FOUND','Unknown or expired jobId.');const {run,...info}=job;return {...info,progress:job.state==='running'?structuredClone(run.progress()):info.progress};}
-  if(name==='cancel_job'){const job=jobs.get(args.jobId);mcpAssert(job,'JOB_NOT_FOUND','Unknown jobId.');ensure(context);if(job.state==='running'){job.run.cancel();job.state='cancelled';job.finishedAt=now();job.progress=structuredClone(job.run.progress());}return {jobId:job.jobId,state:job.state};}
+  if(name==='get_job')return jobs.get(args.jobId,context);
+  if(name==='cancel_job')return jobs.cancel(args.jobId,context);
   if(name==='read_artifact'){
    pruneArtifacts();const item=artifacts.get(args.artifactId);mcpAssert(item,'ARTIFACT_NOT_FOUND','Artifact expired, was evicted or belongs to another application session. Export again.');
    mcpAssert(item.kind==='ofcam'&&item.mimeType==='application/json','NC_ACCESS_DENIED',ncDenied);
@@ -210,9 +211,17 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   if(name==='select_operations'){mcpAssert(args.operationIds.every(id=>s.entries.some(entry=>entry.id===id)),'OPERATION_NOT_FOUND','Unknown operationId.');ports.commitSelection(args.operationIds);return describeMCPProject(state(s.id));}
   if(name==='calculate_operations'){
    mcpAssert(s.entries.length,'NO_OPERATIONS','Add an operation first.');if(args.operationId!==undefined)mcpAssert(s.entries.some(entry=>entry.id===args.operationId),'OPERATION_NOT_FOUND','Unknown operationId.');
-   while(jobs.size>=30){const expired=[...jobs].find(([,item])=>item.state!=='running');if(!expired)break;jobs.delete(expired[0]);}
-   const job={jobId:uuid(),projectId:s.id,revision:s.revision,state:'running',startedAt:now(),progress:null},run=ports.calculate(args.operationId);job.run=run;jobs.set(job.jobId,job);
-   Promise.resolve(run.completion).then(()=>{if(job.state!=='running')return;job.progress=structuredClone(run.progress());job.state=job.progress?.state==='cancelled'?'cancelled':job.progress?.state==='error'?'failed':'completed';job.finishedAt=now();job.revision=ports.state(job.projectId)?.revision??job.revision;},error=>{if(job.state!=='running')return;job.state='failed';job.error=String(error.message??error);job.finishedAt=now();});return {jobId:job.jobId,projectId:s.id,revision:state(s.id).revision,state:'running'};
+   mcpAssert(!s.pendingEdits&&!s.projectPending,'APP_BUSY','Finish pending edits first.');
+   const {operationId}=args;
+   return jobs.start(s,operationId,context,control=>{
+    // A local edit, replacement or second request may have won the race
+    // while the native transport was acknowledging the job ID.
+    const fresh=checkTarget({projectId:s.id,expectedRevision:s.revision});
+    mcpAssert(fresh.identity===s.identity&&fresh.documentGeneration===s.documentGeneration&&fresh.setupId===s.setupId&&
+     fresh.originalModel===s.originalModel&&fresh.model===s.model&&fresh.entries===s.entries,'REVISION_CONFLICT','Refresh the project.');
+    idle();
+    return ports.calculate(operationId,control);
+   });
   }
   if(name==='set_view'){ports.setView(args.view);return describeMCPProject(state(s.id));}
   if(name==='show_simulation'){createProgram(chosenEntries(s,{}));ports.simulation(true,args.play===true);return describeMCPProject(state(s.id));}

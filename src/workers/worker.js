@@ -1,9 +1,11 @@
+import {measureCamKernel} from '../cam/cam-kernel.js';
 import {analyzeToolReach} from '../safety/tool-reach-analysis.js';
 import {generate} from '../cam/engine.js';
 import {simulationTimingSummary} from '../simulation/simulation.js';
 import {detectCavity} from '../cam/3d/cavity.js';
 import {validateFixtures} from '../safety/fixtures.js';
 self.onmessage=({data})=>{try{const progress=value=>self.postMessage({progress:value});if(data.task==='analyze-reach')self.postMessage({reachAnalysis:analyzeToolReach(data.model,data.tool,data.options,progress)});else if(data.task==='select-cavity')self.postMessage({cavity:detectCavity(data.model,data.seed,progress)});else{
+ const kernel=data.measureKernel?measureCamKernel():null;
  const retry=data.rotaryRetry;
  const fixtures=validateFixtures(retry?.fixtures??data.fixtures??[]);
  const result=generate(data.model,data.p,progress,{...data.context,fixtures,rotaryRetry:!!retry,rotaryRange:retry});
@@ -29,5 +31,5 @@ self.onmessage=({data})=>{try{const progress=value=>self.postMessage({progress:v
    }
   }
   self.postMessage({plan,duration,short,shallow});
- }else self.postMessage({result});
-}}catch(e){self.postMessage({error:data.rotaryRetry?.failure??e.message});}};
+ }else self.postMessage(kernel?{result,kernel}:{result});
+}}catch(e){self.postMessage({error:data.rotaryRetry?.failure??e.message});}finally{if(data.measureKernel)measureCamKernel(false);}};

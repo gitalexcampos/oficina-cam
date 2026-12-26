@@ -1350,7 +1350,7 @@
     },
     {
       "name": "get_job",
-      "description": "Read an MCP calculation job and progress. Completion may include individual operation failures.",
+      "description": "Read progress for a job in this session. Only a completed job publishes the entire requested set.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1374,7 +1374,7 @@
     },
     {
       "name": "cancel_job",
-      "description": "Cancel an MCP-owned calculation. Completed operations remain; unfinished operations stay pending.",
+      "description": "Cancel a calculation in this session. No partial results are applied. Existing toolpaths are preserved.",
       "inputSchema": {
         "type": "object",
         "properties": {

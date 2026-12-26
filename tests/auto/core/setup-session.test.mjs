@@ -1,3 +1,4 @@
+import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import {setMeasureReadout} from '../../../src/ui/unit-display.js';
 import {MODEL_MAX_BYTES,modelFileFormat} from '../../../src/importers/model-import.js';
@@ -46,7 +47,7 @@ const oldResult=generate(original,base);
 const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min:[1,1],max:[5,5]}};
 function harness(){
  const nodes=new Map(),workers=[],messages=[],calls=[];
- const c={setMeasureReadout,fixtureManager:null,projectFileHandle:null,projectAutosaveEnabled:false,
+ const c={calculationJobs:createCalculationJobs(),setMeasureReadout,fixtureManager:null,projectFileHandle:null,projectAutosaveEnabled:false,
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:9,result:null,worker:null,cavityWorker:null,
   projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectRecovery:null,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:structuredClone(base),originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,

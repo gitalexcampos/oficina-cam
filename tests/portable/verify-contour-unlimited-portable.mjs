@@ -57,9 +57,9 @@ const calculateStart=script.indexOf("$('generate').onclick=()=>{"),calculateEnd=
 assert.ok(invalidate&&cancel&&calculateStart>=0&&calculateEnd>calculateStart);
 const calculate=script.slice(calculateStart,calculateEnd);
 // The packaged editor resolves XYZ facing before creating its worker. Include
-// both scoped modules and exercise that path with the frozen manual fixture.
-const modules=script.match(/^const \{[^}\n]*\b(?:nativeOperationDescriptor|resolveNativeOperation)\b[^}\n]*\}=\(\(\)=>\{[\s\S]*?^\}\)\(\);/gm);
-assert.equal(modules?.length,2);
+// all three scoped modules and exercise that path with the frozen manual fixture.
+const modules=script.match(/^const \{[^}\n]*\b(?:createCalculationJobs|nativeOperationDescriptor|resolveNativeOperation)\b[^}\n]*\}=\(\(\)=>\{[\s\S]*?^\}\)\(\);/gm);
+assert.equal(modules?.length,3);
 const face=manualFacing();
 for(const operation of ['adaptive3d','parallel','rough','face','contours2d']){
  const nodes=new Map(),timers=[],workers=[],messages=[];
@@ -74,7 +74,7 @@ for(const operation of ['adaptive3d','parallel','rough','face','contours2d']){
  };
  for(const name of ['cancelProgramRecalculation','markProjectChanged','cancelCavityDetection','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','updateAreaUI','renderProgram','draw','validate','setAreaPicking','prepareSimulation'])context[name]=()=>{};
  if(operation==='face')Object.assign(context,{model:face.model,structuredClone,validate});
- vm.runInNewContext([...modules,invalidate,cancel,calculate].join('\n'),context);
+ vm.runInNewContext([...modules,'const calculationJobs=createCalculationJobs();',invalidate,cancel,calculate].join('\n'),context);
  context.$('generate').onclick();
  assert.equal(workers.length,1);assert.equal(workers[0].messages[0].p.operation,operation);
  if(operation==='face'){

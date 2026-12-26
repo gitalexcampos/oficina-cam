@@ -1,3 +1,4 @@
+import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -29,7 +30,7 @@ function editor(values){
   if(!nodes.has(id))nodes.set(id,{value:String(values[id]??''),checked:values[id]===true,scrollIntoView(){}});
   return nodes.get(id);
  };
- const c={$,model,operation:'face',selectedFaces:new Set(values.areaFaces),cavitySelections:values.areaCavities,
+ const c={calculationJobs:createCalculationJobs(),$,model,operation:'face',selectedFaces:new Set(values.areaFaces),cavitySelections:values.areaCavities,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),resolveNativeOperation,
   operationNames,withPreviousPlanarHeight,prepareMachiningContext,selectedMachine:machine,fixtureManager:null,
   version:0,calculationTimer:0,worker:null,cavityWorker:null,projectIOBusy:false,draftNeedsAreaReview:false,rotationPending:false,

@@ -1,3 +1,4 @@
+import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,7 +27,7 @@ assert.ok(cancelHandler);
 function harness(meshMode='adaptive'){
  let now=0,nextTimer=0;
  const timers=new Map(),nodes=new Map(),workers=[],messages=[];
- const context={fixtureManager:null,
+ const context={calculationJobs:createCalculationJobs(),fixtureManager:null,
   operationNames,operation:'parallel',withPreviousPlanarHeight,prepareMachiningContext,entries:[],
   version:0,calculationTimer:0,worker:null,cavityWorker:null,result:null,recalculationRun:null,recalculationProgress:null,
   projectRestoring:false,projectDirty:false,projectIOBusy:false,draftNeedsAreaReview:false,projectDefaultParameters:{},draftPending:false,

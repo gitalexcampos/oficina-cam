@@ -66,3 +66,18 @@ test('the shared opt-out also bypasses an already cached relief instance',async(
   assert.deepEqual(blur(),reference);
  }
 });
+
+test('worker evidence separates unprobed, disabled, available, called and completed',async t=>{
+ const {camKernel,measureCamKernel}=await import('../../../src/cam/cam-kernel.js?telemetry');
+ const decode=t.mock.method(globalThis,'atob');
+ const idle=measureCamKernel();
+ assert.equal(idle.available,null);assert.equal(idle.fallback,null);assert.equal(decode.mock.callCount(),0);
+ process.env.OFICINA_CAM_CORE_JS='1';
+ const disabled=measureCamKernel();assert.equal(camKernel(),null);assert.equal(disabled.fallback,'disabled');
+ assert.equal(disabled.calls,0);delete process.env.OFICINA_CAM_CORE_JS;
+ const stats=measureCamKernel(),k=camKernel();
+ assert.equal(stats.available,true);assert.equal(stats.calls,0);
+ assert.ok(k.stock_init(2,0,0,20,12));assert.equal(stats.calls,1);assert.equal(stats.completed,1);
+ measureCamKernel(false);
+ camKernel().stock_init(2,0,0,20,12);assert.equal(stats.calls,1,'later unmeasured work cannot alter prior telemetry');
+});

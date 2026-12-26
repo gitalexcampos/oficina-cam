@@ -225,7 +225,7 @@ export const workflowChapters = [
 <li>Gerekiyorsa <code>activate_project</code> ile doğru sekmeye geçin. <code>get_project</code> yanıtındaki <code>revision</code> alanını kaydedin. Değişiklik yapmadan önce arayüzde bekleyen düzenlemeleri bitirin.</li>
 <li><code>get_operation_schema</code> ile birimleri ve desteklenen seçenekleri alın. Kütüphane verilerini <code>kind</code>, <code>offset</code> ve <code>limit</code> ile sayfa sayfa okuyabilirsiniz. Takım seçiminde çapı, tipi, numarayı ve kullanılabilir boyu kontrol edin.</li>
 <li>İzin verdiyseniz geçerli sürümü göndererek işlemi ekleyin. Değişiklikten sonra yeni sürümü tekrar okuyun. Sürüm reddedilirse önce kullanıcının yaptığı son değişiklikleri inceleyin. Rastgele bir sürüm numarasıyla yeniden denemeyin.</li>
-<li>Hesaplama kimliğini alın ve durumu <code>get_job</code> ile izleyin. <code>running</code> işlemin sürdüğünü gösterir. <code>failed</code> ve <code>cancelled</code> durumlarında eksik yolları denetleyin. <code>completed</code> yanıtı aldığınızda da her işlemin sonucunu ayrı ayrı kontrol edin.</li>
+<li>Hesaplama kimliğini alın ve durumu <code>get_job</code> ile izleyin. <code>running</code> işlemin sürdüğünü gösterir. <code>completed</code> durumunda tüm yollar birlikte uygulanır. Hesaplama başarısız olursa, proje değişirse veya görev iptal edilirse görev projeyi değiştirmez.</li>
 <li>Simülasyonu açıp geçişleri, kalan malzemeyi ve bağlama boşluğunu doğrulayın. İstemci tezgâhı çalıştırmaz ve iş milini başlatmaz. NC dosyasını denetleme sorumluluğu kullanıcıdadır.</li></ol>
 <p>Yüz seçiminde üçgen kimlikleri kullanılabilir. Cep seçimi önceden projede bulunmalıdır. Asistan geometriden keyfî bir cep zinciri türetmez. Karmaşık yüz ve sınır seçimlerini 3B görünüşte doğrulayın.</p>
 <h2 id="mcp-desktop-recursos">Komutlar</h2>
@@ -240,7 +240,7 @@ export const workflowChapters = [
 <tr><td><code>remove_operation</code></td><td>İşlemi siler ve bağımlı sonuçları geçersiz kılar.</td></tr>
 <tr><td><code>reorder_operations</code> / <code>select_operations</code></td><td>Sıralamada her kimlik bir kez yer alır. Seçim simülasyonu ve çıktıyı etkiler.</td></tr>
 <tr><td><code>calculate_operations</code></td><td>Tek işlem veya dizinin hesabını başlatır.</td></tr>
-<tr><td><code>get_job</code> / <code>cancel_job</code></td><td>İşi izler veya iptal eder. Tamamlanan yollar korunur.</td></tr>
+<tr><td><code>get_job</code> / <code>cancel_job</code></td><td><code>jobId</code> ile yalnızca işi başlatan oturumdan izleyin veya iptal edin. İptal için yazma izni gerekir. Önceki yollar korunur.</td></tr>
 <tr><td><code>export_gcode</code></td><td><code>NC_ACCESS_DENIED</code> hatası döndürür.</td></tr><tr><td><code>export_project</code></td><td>Her kopya için MCP istemcisini, projeyi ve revizyonu kontrol edip süre dolmadan uygulamada onaylayın. Kopya CAD verilerini ve tüm kurulumları içerir. Değişiklik izni kopyalamaya yetmez. Projeyi değiştirmek veya kapatmak erişimi sonlandırır. Özel son işlemci içeren projeleri uygulamadan dışa aktarın.</td></tr>
 <tr><td><code>read_artifact</code></td><td>Çıktı içeriğini sırasıyla okur.</td></tr>
 <tr><td><code>capture_view</code> / <code>set_view</code></td><td>Görünüşü PNG olarak alır veya kamerayı ayarlar. Parçanın yönü değişmez.</td></tr>

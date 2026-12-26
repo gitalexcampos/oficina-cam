@@ -1,3 +1,5 @@
+import {calculationNotice,createCalculationJobs} from '../application/calculation-jobs.js';
+import {createProjectDraft} from '../application/project-draft.js';
 import {resolveNativeOperation} from '../application/operation-resolution.js';
 import {initUnitControls} from '../ui/unit-controls.js';
 import {MM_PER_INCH} from '../ui/units.js';
@@ -149,6 +151,7 @@ let selectedMachine=defaultProjectMachine(),machineLibraryUI=null;
 let rotaryExample=null,rotaryStock=null;
 let entries=[],editingId=null,editingDirty=false,nextOperationId=1,selectedOperationId=null;
 let simulationPanelOpen=false,simulationViewBefore=null,draftPending=false,simulationTimeline=null;
+const calculationJobs=createCalculationJobs();
 let projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=false,projectIOBusy=false,projectIOVersion=0,recalculationRun=null;
 let projectFileHandle=null,projectAutosaveEnabled=false,projectRevision=0,projectSessionVersion=0,projectAutosave=null,projectWriteTail=Promise.resolve(),projectRecovery=null,projectSaveMessage='Salve o projeto para ativar a proteção automática.';
 let configurationTree=null,configurationMachining=null,projectTabUI=null,projectTabs=[],activeProjectTabId=null,projectTabsBusy=false,projectTabTemplate=null,recoveryListVersion=0;
@@ -647,8 +650,8 @@ for(const b of document.querySelectorAll('[data-op]'))b.onclick=event=>{if(editi
 $('generate').onclick=()=>{
  if(typeof leadUI!=='undefined')leadUI?.stop();
  if(cavityWorker){status('Aguarde a seleção da cavidade ou cancele a busca.','busy');return;}
- invalidate();const current=version;let activeWorker=null;
- const finish=()=>{clearTimeout(calculationTimer);calculationTimer=0;if(activeWorker)activeWorker.terminate();if(worker===activeWorker)worker=null;$('cancel-calc').hidden=true;$('generate').disabled=false;$('generate').textContent='Calcular percurso →';};
+ invalidate();const current=version;let activeWorker=null,attempt=null;
+ const finish=()=>{attempt?.stop();clearTimeout(calculationTimer);calculationTimer=0;if(activeWorker)activeWorker.terminate();if(worker===activeWorker)worker=null;$('cancel-calc').hidden=true;$('generate').disabled=false;$('generate').textContent='Calcular percurso →';};
  const fail=message=>{
   if(current!==version)return;
   finish();result=null;clearSimulation();$('export').disabled=$('code').disabled=true;
@@ -703,9 +706,10 @@ $('generate').onclick=()=>{
   const context=p.rotaryFinish?surfaceContext(p,editingId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,editingId):prepareMachiningContext(p,history?[...history.previous,...entries]:entries,editingId)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(model,lineSourceOptions(p.operation,p.assemblyIds),p.profileLines)}:{})};
   if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)throw Error('Nenhuma face selecionada. Clique em Limitar por faces e escolha a região, ou use Silhueta da peça.');if(p.areaMode==='cavity'&&!p.areaCavities.length)throw Error('Nenhuma cavidade selecionada. Clique em Cavidade e depois dentro da abertura.');
   setAreaPicking(false);$('generate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy',{});
+  attempt=calculationJobs.beginWorker();
   activeWorker=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=activeWorker;
   calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)status('O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.','busy',{});},120000);
-  activeWorker.onmessage=({data})=>{if(current!==version)return;if(data?.progress){status(data.progress.message??'Calculando…','busy',data.progress);return;}if(data?.error){fail(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error);return;}
+  activeWorker.onmessage=({data})=>{if(current!==version||!attempt.current()||worker!==activeWorker)return;if(data?.progress){status(data.progress.message??'Calculando…','busy',data.progress);return;}if(data?.error){fail(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error);return;}
    try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');if((typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish)&&!checkRotaryCalculation(data,activeWorker,model,p,context))return;finish();result=history?markSetupResult(data.result,history):data.result;if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('export').disabled=$('code').disabled=false;
     const adaptive=result.adaptive2d,floorNote=Number.isFinite(adaptive?.floorZ)?'Profundidade limitada pelo fundo plano da cavidade.':'';
     if(result.limits?.enabled){const l=result.limits,oz=result.origin.position[2],bottom=adaptive?.effectiveBottom??l.bottom;$('limits-result').hidden=false;$('limits-result').textContent='Faixa de corte · G54 Z'+(bottom-oz).toFixed(3)+' → Z'+(l.top-oz).toFixed(3)+' mm'+(floorNote?' · '+floorNote:'')+(l.assumesClearedAbove?' · Excesso acima do limite superior considerado já removido.':'');}
@@ -716,8 +720,8 @@ $('generate').onclick=()=>{
     else status('Percurso calculado: '+$('passes').textContent+' passes e '+$('points').textContent+' pontos. '+toleranceNote+entryNote+'Use Simular para conferir e adicione à sequência.','success');renderProgram();draw();
    }catch(error){fail(error.message);}
   };
-  activeWorker.onerror=event=>{event.preventDefault();fail(event.message||'Não foi possível iniciar o motor de cálculo. Abra a versão atual do site e tente novamente.');};
-  activeWorker.onmessageerror=()=>fail('Falha ao receber o percurso. Calcule novamente.');activeWorker.postMessage({model,p,context,fixtures:fixtureManager?.getFixtures()??[]});
+  activeWorker.onerror=event=>{event.preventDefault();if(!attempt.current())return;fail(event.message||'Não foi possível iniciar o motor de cálculo. Abra a versão atual do site e tente novamente.');};
+  activeWorker.onmessageerror=()=>attempt.current()&&fail('Falha ao receber o percurso. Calcule novamente.');activeWorker.postMessage({model,p,context,fixtures:fixtureManager?.getFixtures()??[]});
  }catch(error){fail(error.message||'Falha ao iniciar o cálculo.');}
 };
 function selectedEntries(){return entries.filter(entry=>entry.selected!==false);}
@@ -3540,14 +3544,14 @@ function mcpProjectState(id,requestedSetup){
    setup:doc.setup,rotation:doc.rotation,machine:doc.machine,postProcessor:doc.postProcessor,fixtures:doc.fixtures,
    source:doc.source,pendingEdits:pending(doc.draft),simulation:null};
  }
- if(id===activeProjectTabId)return {...common,units:typeof unitUI!=='undefined'?unitUI?.snapshot():undefined,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,postProcessor:selectedPostProcessor,fixtures:fixtureManager?.getFixtures()??[],source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
+ if(id===activeProjectTabId)return {...common,documentGeneration:projectSessionVersion,modelRevision:version,units:typeof unitUI!=='undefined'?unitUI?.snapshot():undefined,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,postProcessor:selectedPostProcessor,fixtures:fixtureManager?.getFixtures()??[],source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
  const saved=tab.snapshot,doc=saved.document;
  return {...common,units:doc.units,active:false,revision:saved.projectRevision,name:doc.name,modelName:doc.modelName,model:saved.model,originalModel:doc.originalModel,entries:saved.entries,setup:doc.setup,rotation:doc.rotation,machine:doc.machine,postProcessor:doc.postProcessor??'mach3',fixtures:doc.fixtures??[],source:doc.source,defaults:projectDefaultParameters,nextOperationId:saved.nextOperationId,pendingEdits:doc.draft.editingDirty||doc.draft.pending||doc.draft.rotationPending,simulation:{open:saved.simulationPanelOpen,playing:false,time:saved.sim?.time??0}};
 }
-function mcpBusy({simulation=false}={}){
+function mcpBusy({simulation=false,owned=null}={}){
  if(typeof rotary!=='undefined'&&rotary)return rotaryUI.tr('restricted');
  if(typeof assembly!=='undefined'&&assembly)return assemblyText('stage');
- if(projectTabsBusy||projectRestoring||projectIOBusy||worker||cavityWorker||recalculationRun||toolReachUI?.isBusy?.())return 'Finish or cancel the current calculation, file operation or tab change.';
+ if(projectTabsBusy||projectRestoring||projectIOBusy||worker||cavityWorker||recalculationRun&&recalculationRun!==owned||toolReachUI?.isBusy?.())return 'Finish or cancel the current calculation, file operation or tab change.';
  if(startupUI?.isOpen())return 'Choose a project in the startup dialog first.';
  if(editingDirty||draftPending||rotationPending||pickingArea||pickingZero||pickingProfileTabs||typeof leadUI!=='undefined'&&leadUI?.picking())return 'Save or discard pending operation edits, orientation or geometry selection in the interface.';
  if(toolLibrary.hasUnsavedChanges()||presetLibraryUI?.hasUnsavedChanges()||settingsBackupUI?.hasPendingImport())return 'Save or discard pending library/settings edits first.';
@@ -3589,16 +3593,85 @@ function mcpImportModel(next,name,size,replacing,isCurrent=()=>true){
  else {setModel(next,name);projectSource=source;markProjectChanged();}
  getDesktop()?.getSolidCraftController?.()?.restoreBinding?.(null);updateProjectUI();renderProgram();draw();
 }
-function mcpCalculate(operationId){
- const completion=recalculateProgram(operationId??null),ownedRun=recalculationRun;
- if(!ownedRun)throw Error('The calculation could not start. Check the project state.');
- let finished=null;
- const settled=completion.finally(()=>{finished=structuredClone(recalculationProgress);});
- return {completion:settled,progress:()=>finished??recalculationProgress,cancel:()=>{if(recalculationRun===ownedRun)cancelProgramRecalculation();}};
+function mcpCalculate(operationId,control){
+ const projectId=activeProjectTabId,s=mcpProjectState(projectId);
+ const run={control,cancelled:false,reject:null,currentId:null};
+ const total=operationId==null?s.entries.length:1;
+ const history=currentSetupHistory();
+ function state(id,setupId){
+  const current=mcpProjectState(id,setupId);
+  if(!current?.active||recalculationRun!==run||run.cancelled||mcpBusy({owned:run}))throw Object.assign(Error('Project changed.'),{code:'REVISION_CONFLICT'});
+  return current;
+ }
+ function publish(next,impact){
+  const editing=next.find(e=>e.id===editingId);
+  const preview=editing?editing.result:usesMachiningDependencies(readParameters())?null:result;
+  // The editor and recovery see exactly one revision. Preserve independent
+  // previews and editor inputs. No UI reset, mesh swap or manual invalidation.
+  control.publish(impact,()=>{
+   entries=next;result=preview;version++;projectDirty=true;
+   return ++projectRevision;
+  });
+ }
+ function finish(state,message){
+  if(recalculationRun!==run)return;
+  recalculationRun=null;
+  recalculationProgress={...recalculationProgress,state,message};
+  // Publication has already settled. Try each observer independently so a
+  // failed autosave or display update cannot turn success into a rollback.
+  let warning=false;
+  function notify(action){try{action();}catch{warning=true;}}
+  if(state==='done'){
+   recalculationProgress.completed=total;
+   if(projectAutosaveEnabled)notify(()=>projectAutosave?.markDirty());
+   notify(()=>clearSimulation());
+   notify(()=>syncProjectTabs());
+  }
+  notify(()=>{$('generate').disabled=false;$('cancel-calc').hidden=true;});
+  notify(()=>renderProgram());notify(()=>draw());
+  if(warning&&state==='done'){
+   control.warn();
+   message=calculationNotice('REFRESH_OR_AUTOSAVE_FAILED',getLanguage());
+   recalculationProgress.message=message;
+  }
+  notify(()=>projectMessage(message,state==='error'?'error':warning?'warning':state==='done'?'success':'info'));
+ }
+ function cancel(){
+  if(recalculationRun!==run)return;
+  run.cancelled=true;run.reject?.(Error('Cancelled'));
+  finish('cancelled',calculationNotice('cancelled',getLanguage()));
+ }
+ run.cancel=control.cancel;
+ recalculationRun=run;
+ recalculationProgress={state:'running',completed:0,total,label:'Preparando',message:''};
+ async function calculate(){
+  let draft,key;
+  try{
+   $('generate').disabled=true;renderProgram();
+   draft=createProjectDraft({state,publish},{projectId,setupId:s.setupId,expectedRevision:s.revision},control);
+   key=draft.ticket;control.bind(key);
+   key=await draft.calculate(key,operationId,async({id,p,entries:working,index})=>{
+    run.currentId=id;run.entries=working;
+    run.label='Recalculando '+(index+1)+'/'+total;
+    control.report(id,0);
+    recalculationProgress={state:'running',completed:index,total,label:run.label,message:''};
+    updateRecalculationProgress();projectMessage(run.label,'busy',{fraction:index/total});
+    return calculateProjectOperation(p,run);
+   });
+   if(currentSetupHistory()?.stamp!==history?.stamp)throw Object.assign(Error('Stock changed.'),{code:'REVISION_CONFLICT'});
+   draft.apply(key);
+  }catch(error){
+   if(draft)try{draft.discard(key);}catch{/* Already consumed. */}
+   finish('error',calculationNotice('failed',getLanguage()));
+   throw error;
+  }finally{run.entries=null;}
+  finish('done','Percursos atualizados. Confira a simulação antes de exportar.');
+ }
+ return {completion:calculate(),cancel};
 }
 function mcpApplicationPorts(){
  return {
-  activeProjectId:()=>activeProjectTabId,state:mcpProjectState,busy:mcpBusy,getLanguage,
+  jobs:calculationJobs,activeProjectId:()=>activeProjectTabId,state:mcpProjectState,busy:mcpBusy,getLanguage,
   projects:()=>projectTabs.map(tab=>{const s=mcpProjectState(tab.id);return {projectId:s.id,revision:s.revision,name:s.name,active:s.active,operations:s.entries.length,pendingEdits:s.pendingEdits};}),
   libraries:()=>({tools:readToolLibrary(appStorage()),presets:readPresetLibrary(appStorage()),machines:readMachineLibrary(appStorage())}),
   newProject:async(name,isCurrent)=>{const id=activeProjectTabId,revision=projectRevision,guard=()=>isCurrent()&&activeProjectTabId===id&&projectRevision===revision;const ok=await newProjectTab({isCurrent:guard});if(ok&&isCurrent()){$('project-name').value=name;markProjectChanged();}return ok;},
@@ -4047,7 +4120,7 @@ function updateProjectUI(){
  if(typeof syncProjectTabs==='function')syncProjectTabs();
 }
 function cancelProgramRecalculation(){
- const run=recalculationRun;if(!run)return;run.cancelled=true;recalculationRun=null;run.reject?.(Error('Recálculo cancelado. As operações pendentes continuam sem percurso.'));
+ const run=recalculationRun;if(!run)return;if(run.cancel)return run.cancel();run.cancelled=true;recalculationRun=null;run.reject?.(Error('Recálculo cancelado. As operações pendentes continuam sem percurso.'));
  if(recalculationProgress){
   recalculationProgress={...recalculationProgress,state:'cancelled',message:'Cancelado. Os percursos concluídos foram mantidos.'};
   status(recalculationProgress.message);
@@ -4064,31 +4137,41 @@ function updateRecalculationProgress(){
 }
 function calculateProjectOperation(p,run){
  return new Promise((resolve,reject)=>{
-  const generation=version;let active=null,timer=0,finished=false;
-  const finish=(error,value)=>{if(finished)return;finished=true;clearTimeout(timer);active?.terminate();if(worker===active)worker=null;run.reject=null;error?reject(error):resolve(value);};
+  const generation=version;let active=null,timer=0,finished=false,attempt=null;
+  const finish=(error,value)=>{if(finished)return;finished=true;attempt?.stop();clearTimeout(timer);active?.terminate();if(worker===active)worker=null;run.reject=null;error?reject(error):resolve(value);};
   run.reject=error=>finish(error);
   try{
    let jobModel=model;
+   const sequence=run.entries??entries;
    if(typeof rotary!=='undefined'&&rotary){
     const v=rotary.geometry.pose(p.rotaryAngle);p=rotary.geometry.parameters(p,v);jobModel=v.model;
    }
    if(p.rotaryFinish)cylTrace.surface.validate(p);
    const history=typeof currentSetupHistory==='function'?currentSetupHistory():null;
-   const context=p.rotaryFinish?surfaceContext(p,run.currentId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,run.currentId):prepareMachiningContext(p,history?[...history.previous,...entries]:entries,run.currentId??null)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p,jobModel)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p,jobModel)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(jobModel,lineSourceOptions(p.operation,p.assemblyIds),p.profileLines)}:{})};validate(p,jobModel);if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces)?.length)throw Error('Selecione a região por faces novamente.');active=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=active;
+   const context=p.rotaryFinish?surfaceContext(p,run.currentId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,run.currentId):prepareMachiningContext(p,history?[...history.previous,...sequence]:sequence,run.currentId??null)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p,jobModel)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p,jobModel)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(jobModel,lineSourceOptions(p.operation,p.assemblyIds),p.profileLines)}:{})};validate(p,jobModel);if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces)?.length)throw Error('Selecione a região por faces novamente.');
+   run.control?.checkInput(jobModel,context);
+   attempt=calculationJobs.beginWorker(run.control);
+   active=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=active;
    const report=(message,progress={})=>{
     if(run.report)return run.report(message,progress);
+    run.control?.report(run.currentId,progress.fraction);
     const batch=recalculationProgress;
     if(batch&&batch.message!==message){batch.message=message;updateRecalculationProgress();}
     const fraction=batch?.total?(batch.completed+(progress.fraction??0))/batch.total:progress.fraction;
     projectMessage(run.label+' · '+message,'busy',{fraction});
    };
    timer=setTimeout(()=>{if(!finished&&!run.cancelled&&generation===version)report('O cálculo continua em andamento. Você pode aguardar ou cancelar o recálculo.');},120000);
-   active.onmessage=({data})=>{if(finished||run.cancelled||generation!==version)return;if(data?.progress){report(data.progress.message??'Calculando…',data.progress);return;}if(data?.error)return finish(Error(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error));if(!data?.result?.paths?.length)return finish(Error('O cálculo não retornou um percurso válido.'));try{
+   active.onmessage=({data})=>{if(finished||run.cancelled)return;
+    if(generation!==version||!attempt.current())return finish(Object.assign(Error('Project changed.'),{code:'REVISION_CONFLICT'}));
+    if(data?.progress){report(data.progress.message??'Calculando…',data.progress);return;}if(data?.error)return finish(Error(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error));if(!data?.result?.paths?.length)return finish(Error('O cálculo não retornou um percurso válido.'));try{
     const rotaryJob=typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish;
-    if(!rotaryJob||checkRotaryCalculation(data,active,jobModel,p,context,entries.find(e=>e.id===run.currentId)))finish(null,history?markSetupResult(data.result,history):data.result);
+    if(!rotaryJob||checkRotaryCalculation(data,active,jobModel,p,context,sequence.find(e=>e.id===run.currentId))){
+     attempt.result(run.currentId,data.result,data.kernel);
+     finish(null,history?markSetupResult(data.result,history):data.result);
+    }
    }catch(e){finish(e);}
    };
-   active.onerror=event=>{event.preventDefault();finish(Error(event.message||'Falha no motor de cálculo.'));};active.onmessageerror=()=>finish(Error('Falha ao receber o percurso.'));active.postMessage({model:jobModel,p,context,fixtures:fixtureManager?.getFixtures()??[]});
+   active.onerror=event=>{event.preventDefault();finish(Error(event.message||'Falha no motor de cálculo.'));};active.onmessageerror=()=>finish(Error('Falha ao receber o percurso.'));active.postMessage({model:jobModel,p,context,...(run.control?{measureKernel:true}:{}),fixtures:fixtureManager?.getFixtures()??[]});
   }catch(error){finish(error);}
  });
 }
@@ -4952,7 +5035,7 @@ function initProjectControls(){
  const dxfPicker=$('pick-dxf-profile');
  if(dxfPicker)dxfPicker.onclick=()=>setAreaPicking(!pickingArea,'dxf-profile');
  projectDefaultParameters=captureProjectParameters();projectDefaultView=captureProjectState().view;
- const cancel=document.createElement('button');cancel.id='project-cancel';cancel.type='button';cancel.textContent='Cancelar recálculo';cancel.hidden=true;$('program-recalculate').after(cancel);cancel.onclick=()=>{cancelProgramRecalculation();$('generate').disabled=false;$('cancel-calc').hidden=true;renderProgram();draw();projectMessage('Recálculo cancelado. Os percursos concluídos foram mantidos; os demais continuam pendentes.');};
+ const cancel=document.createElement('button');cancel.id='project-cancel';cancel.type='button';cancel.textContent='Cancelar recálculo';cancel.hidden=true;$('program-recalculate').after(cancel);cancel.onclick=()=>{if(recalculationRun?.cancel)return cancelProgramRecalculation();cancelProgramRecalculation();$('generate').disabled=false;$('cancel-calc').hidden=true;renderProgram();draw();projectMessage('Recálculo cancelado. Os percursos concluídos foram mantidos; os demais continuam pendentes.');};
  const review=document.createElement('button');review.id='project-area-confirm';review.type='button';review.textContent='Confirmar região revisada';review.hidden=true;$('area-fields').append(review);
  review.onclick=()=>{const reviewLeads=typeof leadUI!=='undefined'&&leadUI?.reviewMessage?.();if(reviewLeads){status(reviewLeads,'error');return;}const p=readParameters();if((['drill','thread','bore','screwSeat','tap'].includes(p.operation)&&!p.drillHoles.length)||(p.operation==='profile2d'&&p.profileTabs&&p.profileTabPosition==='manual'&&!p.profileTabPoints.length)||(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)||(p.areaMode==='cavity'&&!selectedCavities(p).length)||(p.areaMode==='cad-pocket'&&!p.cadPocket)||(p.areaMode==='dxf-profile'&&!p.dxfProfileIds?.length)||(p.areaMode==='cad-profile'&&!selectedCADProfiles(p).length)){status(p.operation==='profile2d'&&p.profileTabs&&p.profileTabPosition==='manual'&&!p.profileTabPoints.length?'Selecione as guias manuais antes de confirmar.':'Selecione a região desejada antes de confirmar.','error');return;}draftNeedsAreaReview=false;invalidate();status('Região confirmada. Calcule e atualize a operação.','success');};
  $('project-save').onclick=()=>saveProjectFile();$('project-save-as').onclick=()=>saveProjectFile({saveAs:true});
