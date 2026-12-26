@@ -40,6 +40,8 @@ npm run test:browser
 
 Browser checks exercise startup, all six manuals, language changes, the OpenCV worker, default rotary setup, safety limits and on-demand loading. Screenshots and other evidence belong in ignored output directories. Use the individual scripts under [tests/browser](tests/browser) for scenarios that need specific projects.
 
+Before qualifying a combined desktop, web and portable candidate, run the [integration checklist and rollback drill](docs/development/integration-checklist.md).
+
 After editing Rust code in `cam-core/`, rebuild the embedded WebAssembly with `npm run build:cam-core` before running `npm run test:kernel` and the affected operation tests. See the [CAM Core notes](cam-core/README.md) for the toolchain, parity checks and benchmark methodology.
 
 ## Keep changes reproducible
