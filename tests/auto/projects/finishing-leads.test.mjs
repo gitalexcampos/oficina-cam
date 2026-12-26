@@ -288,7 +288,8 @@ test('Finishing · custom cutter profile is retained separately from lead shapes
  for(const operation of ops){
   const p=parameters(operation),reject=patch=>assert.throws(()=>validateOperationParameters({...p,...patch},model.triangles.length),
    {message:leadErrors.unsupported});
-  if(operation==='parallel')assert.throws(()=>validateOperationParameters({...p,tool:'drill'},model.triangles.length),/broca/);
+  if(operation==='parallel')assert.throws(()=>validateOperationParameters({...p,tool:'drill'},model.triangles.length),
+   {message:'Escolha uma ferramenta compatível com o ciclo de furação.'});
   else reject({tool:'flat'});
   const indexed={...project({...p,rotaryAngle:0,leads:undefined}),rotary,postProcessor:'mach3'};
   assert.equal(restore(indexed).operations[0].parameters.rotaryAngle,0);
