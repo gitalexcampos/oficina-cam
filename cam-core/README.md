@@ -259,6 +259,24 @@ Once calculation starts, errors are propagated instead of replacing state.
 Run `node tests/auto/3d/parallel-surface-parity.test.mjs` and `node tests/auto/3d/parallel-grid-parity.test.mjs`
 to compare contacts, margins, row certificates, budgets, envelopes and NC output.
 
+Fixed-resolution parallel finishing still samples one height per call by
+default. For a private in-process replay, import `parallelGridReplay` from
+`src/cam/3d/parallel-grid.js` and call
+`generate(model, p, undefined, {[parallelGridReplay]: {size: 1024}})`.
+The symbol key does not survive project serialization or worker messages.
+Only compatible Wasm grids use this option. Adaptive passes are unchanged.
+Each block reuses triangle scratch for ordered f64 XY pairs and then heights.
+An optional `signal` is checked at block boundaries. A synchronous worker
+cannot process queued messages mid-pass, so worker termination still applies.
+
+Run `node tests/auto/3d/parallel-grid-batch.test.mjs` for exchange and output
+parity. Run `node benchmarks/parallel-grid-benchmark.mjs` to compare scalar
+and 256, 1024 and 4096 pairs per block on a generated strip with long passes.
+Each mode runs in its own Node process with one cold and five warm generations.
+Peak RSS covers the process through generation. Separate runs measure block
+preparation, calculation, copy-out and Node worker termination. These timings
+do not measure interactive WebView latency or establish a default speedup.
+
 ## Multi-model layout
 
 Each distinct orientation exposes its projected triangles once. The assembly

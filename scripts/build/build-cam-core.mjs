@@ -33,7 +33,7 @@ if(WebAssembly.Module.imports(module).length||api.kernel_version()!==1||
    'rest_init','rest_tool','rest_sweep','rest_stats',
    'simulation_init','simulation_sweep',
    'parallel_start','parallel_append','parallel_finish','parallel_query','parallel_row',
-   'parallel_grid_init','parallel_grid_append','parallel_grid_cells','parallel_grid_tool','parallel_grid_height',
+   'parallel_grid_init','parallel_grid_append','parallel_grid_cells','parallel_grid_tool','parallel_grid_height','parallel_grid_heights',
    'hybrid_table_ptr','hybrid_turn','hybrid_preserved','nominal_init','nominal_add','nominal_witness',
    'wave_rank_ptr','wave_rank','passage_probes_ptr','stock_sweep_clear','stock_rectangle_clear','stock_link_clear'].every(k=>typeof api[k]==='function'))
  throw Error('Unexpected CAM Core ABI');
