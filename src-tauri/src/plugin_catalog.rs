@@ -24,7 +24,7 @@ fn read_bytes(root: &Path) -> Result<Option<Vec<u8>>, String> {
     Ok(Some(data))
 }
 
-fn read(root: &Path) -> Result<Option<Value>, String> {
+pub(super) fn read(root: &Path) -> Result<Option<Value>, String> {
     let Some(data) = read_bytes(root)? else { return Ok(None); };
     let catalog: Value = serde_json::from_slice(&data).map_err(|_| "storage")?;
     if !catalog.is_object() { return Err("storage".into()); }

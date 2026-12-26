@@ -147,13 +147,18 @@ export function openPluginSettings(root,{getLanguage,subscribeLanguage,pluginCon
    if(row.manifest)describe(item,row.manifest);else node(item,'h3',row.id);
    if(row.damaged)node(item,'strong',t('error'));
    node(item,'p',t(row.revoked?'revoked':row.active?'enabled':'disabled'));
-   for(const id of row.unavailable)node(item,'p',t('unavailable')+' · '+id);
+   for(const id of row.unavailable){
+    const needsVault=view.edition==='desktop'&&row.manifest?.actions.find(a=>a.id===id)?.connector?.client;
+    node(item,'p',t(needsVault?'noVault':'unavailable')+' · '+id);
+   }
    const buttons=node(item,'div');buttons.className='plugin-controls';
    if(!row.revoked){
     if(row.manifest){
      const toggle=row.enabled?'disable':'enable';
      if(!view.safe)button(buttons,t(toggle),toggle,()=>change(toggle,row.id));
      button(buttons,t('configure'),'configure',()=>ask('configure',row.id,row));
+     if(row.active&&row.manifest.actions.some(a=>a.connector))
+      button(buttons,t('revokeAccess'),'revokeAccess',()=>change('revokeAccess',row.id));
      button(buttons,t('update'),'update',()=>file.click());
     }
     if(row.previous)button(buttons,t('rollback')+' · '+row.previous.version,'rollback',()=>ask('rollback',row.id,row));

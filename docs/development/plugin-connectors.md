@@ -1,0 +1,67 @@
+# Signed project connectors
+
+This SDK 1 candidate transfers one project object per approval on HTTPS and Tauri desktop. It has no built-in provider, credentials or test server. The browser and desktop use the same signed file. The portable HTML keeps the local editor. Nothing synchronizes in the background.
+
+## Offline check
+
+Use Node.js 24 and an installed Rust compiler with `wasm32-unknown-unknown`. The example compiler uses no registry packages. Use an empty output directory, a disposable profile and test projects only.
+
+```sh
+node sdk/plugins/connector-example.mjs object-demo
+node sdk/plugins/package.mjs verify object-demo/plain.ofplugin
+node sdk/plugins/package.mjs verify object-demo/blocks.ofplugin
+node --test tests/auto/core/plugin-connectors.test.mjs tests/auto/projects/project-tabs-session.test.mjs
+cargo test --offline --locked --manifest-path src-tauri/Cargo.toml plugin_object
+```
+
+The [builder](../../sdk/plugins/connector-example.mjs) creates editable sources, two packages and two reports with the same disposable publisher fingerprint. Keep that fingerprint for the installation exercise. A later run creates a different key. Both reference origins use the reserved `.test` suffix. The automated [service fixture](../../tests/helpers/plugin-object-service.mjs) handles requests in memory, including native binary framing. The tests make no outbound request. Without Rust and its target the cross-edition example test skips. The remaining protocol tests still run.
+
+In **Settings → Plugins**, install both packages and compare the fingerprint through an independent channel. Expand the arrows on **Save** and **Open**. Inspecting a menu starts no action or sign-in. **Review access** binds the active tab, setup, document generation and revision to the installed release, command, account and object. **Allow once** requires an actual click or keyboard activation. Cancel the command to decline its complete scope set. The host checks the current selection and catalog again before each effect. **Revoke active access** changes the catalog generation and cancels outstanding leases across the profile. Packages remain installed. Every later transfer requires new consent. Clearing site data also loses receipt history.
+
+For end-to-end testing, use an isolated HTTPS test service with a trusted certificate or an intercepted browser test profile. Production desktop rejects loopback and private addresses. No production flag bypasses these checks. A new service can sign a source manifest with its own HTTPS origin and the object protocol below. No editor rebuild or CSP change is required. Without a reachable test service, transfers fail. The supplied names are public test account labels. Anyone with access to an unauthenticated service may be able to read or overwrite its data.
+
+## Signed actions and approvals
+
+A connector is a `message`-to-`message` action with a single approved HTTPS origin, `connector: {purpose, policy}`, and the scopes below. The optional `client` field inside `connector` is a public client ID. The policy names a separate scope-free JS message action at the same signed entry. Only the policy runs inside QuickJS. The [example](../../sdk/plugins/example/policy.js) checks an opaque per-command account reference, folder, name and purpose, then proposes a relative object name and a conflict rule. Only the confirmed object, `confirm-version` for save and `new-tab` for open are admissible. The host never interprets a guest URL, header, bearer token or method. A scoped entry cannot be dispatched via the message runner, an operation or MCP.
+
+| Scope | Host effect |
+| --- | --- |
+| `project.read` | Save only. Capture the chosen document's editable inputs and resolve all setups. Reject pending edits. Freeze a structured copy in a disposable worker and serialize the normal UTF-8 `.ofcam`. The source tab, file handle, dirty flag and recovery remain unchanged. |
+| `project.open` | Open only. Verify digest, UTF-8, version, dependencies, every setup and restored size with the external project reader. Embedded custom posts are refused. After a second confirmation, recheck the lease after the outgoing autosave flush and allocate a new tab even over a blank document. |
+| `network.https` | Both commands. Only the one declared and confirmed object. Save uses HEAD and conditional PUT. Open uses GET. No cookies, redirects, arbitrary requests or ambient credentials. |
+| `storage.private` | Both commands. Non-secret receipt metadata only. Each package has a dedicated profile-local Web Storage key, separated by action, purpose, origin, account and object. The cap is 64 rows and 32,768 ASCII characters per package. Outstanding writes cannot be evicted by other targets. A profile-wide Web Lock protects the read, transfer and receipt update. A busy or unsupported lock and quota failure before PUT block sending. |
+| `browser.external` | Authenticated web variant only. Reserve a popup during consent, detach its opener and navigate it to the approved authorization endpoint. Accept the response only from that exact window at the original application's registered HTTPS callback within 60 seconds. |
+| `credentials.secure` | Authenticated web variant only. Authorization code with PKCE S256, random attempt state and one use. An account-bound bearer stays in host memory through this command for at most 120 seconds. No refresh token, persistence, plugin secret or bundled client secret. Desktop has no system-vault adapter and leaves these optional actions unavailable. |
+
+For a private web test run `node sdk/plugins/connector-example.mjs private-demo public-client-id` in a different directory and profile. Register the sibling `plugin-return.html` as the exact redirect URI. The signed origin serves `/authorize` and `/token`. Authorization returns only `code` and `state` in the query. Token exchange sends a form POST with the verifier and redirect URI. It accepts a JSON object of at most 4 KiB with exactly `account`, `access_token`, positive integer `expires_in` and `token_type: "Bearer"`. A blocked popup, cross-origin isolation that severs the window reference, suspension, failed CORS, missing APIs or a service needing a confidential client prevents the command from finishing. No real service or persistent desktop credential store is qualified here.
+
+## Conditional object service
+
+The path is `/v1/{account}/{folder}/{name}.ofcam`. Each segment has 1–48 ASCII letters, digits, underscores or hyphens and begins with a letter or digit. Only canonical DNS origins on HTTPS port 443 are accepted. IP literals, local suffixes, user information, ports, fragments and paths in an origin are refused. The web edition uses CORS with omitted credentials and redirect errors. DNS resolution and private-network access remain subject to browser policy. The native broker also revalidates the signed manifest, publisher, command and generation before and after resolving DNS, rejects non-public answers, pins addresses and forbids proxies, redirect following and automatic application retries. It has no general URL or header interface. Both transports bound incoming data during reading. Native requests expire after 20 seconds, the host watchdog after 22 seconds and the command after three minutes.
+
+* Send and echo `X-Account` on every request and response. A HEAD for an absent object returns 404. GET and HEAD for existing objects return 200 with a strong `ETag` consisting of a quoted segment, `X-Request-ID` of 32 lowercase hex digits and `X-Content-SHA256` of 64 lowercase hex digits over the **uncompressed** project. GET carries the exact stored bytes. Use identity transfer encoding.
+* PUT sends `application/octet-stream`, request ID and digest. Atomically enforce `If-None-Match: *` for creation or `If-Match` with the explicitly approved current ETag for replacement. Return 200 or 201 with a new ETag and matching receipt. A changed predecessor returns 409 or 412. For CORS, permit these request headers, methods and the editor origin, and expose all four receipt headers.
+* The provider must bind each request ID to one account, destination and content, make retries idempotent and provide an authoritative HEAD. HTTP clients can replay PUT after losing a response. A 409 or 412 triggers HEAD. Matching request ID, digest and a changed ETag confirm a previous success. A different confirmed operation conflicts. An inaccessible or contradictory receipt leaves the write uncertain.
+* The host records a pending receipt before PUT. After interruption, choose the same command, account and destination. The next HEAD can confirm the earlier revision without uploading again. Only an unchanged predecessor and identical frozen content allow explicit retry with the same request ID. Otherwise inspect the service or save under another name. Canceling cannot withdraw a copy already received by a server. Remote confirmation never marks the local document saved.
+
+## Binary data and failure checks
+
+Plain transfers the UTF-8 bytes directly. Blocks uses the signed [Rust helper](../../sdk/plugins/example/blocks.rs) with the [helper/1 ABI](plugin-sdk.md). Save grants only `pack`, Open only `unpack`. The stream starts with ASCII `OFB1` and a little-endian u32 restored length. Each consecutive 65,536-byte block, including the shorter final block, has a u32 encoded length followed by flag 0 and literal bytes or flag 1 and nonzero (count, byte) pairs. The trusted worker independently verifies every block against its raw bytes. It rejects extra bytes, overflow, a digest mismatch or any restored project over 64 MiB, including internal compressed setup expansion. Wire size is capped at 65 MiB. There are at most 1,024 calls, 16 declared pages per instance and 16,384 cumulative pages. Each call uses a fresh instance. Only compiled code is reused. The separate worker watchdog is 15 seconds. QuickJS retains its own smaller step budgets. CAM Core is disabled for this worker.
+
+For W4 record the edition, OS, browser or WebView version, application revision, package identities, profile and observed requests. Repeat each case in a clean profile.
+
+1. Save and open one copy through each connector. Compare the restored digest byte for byte, including a UTF-8 document one byte below the ceiling. Check that no calculation worker starts, that the original tab keeps its dirty state and that a blank tab also survives.
+2. Decline each scope, block CORS and the popup, substitute a different state or callback, expire the attempt and change the account. Check for zero unauthorized writes, tabs or persisted credentials. Try the same command through the message supervisor.
+3. Change the revision or revoke access in another window during HEAD, the upload, the download and the final confirmation. Verify cancellation and absence of later effects. Repeat with a changed ETag, truncated body, malformed project, custom post, bad helper, excessive expansion and quota failure.
+4. Drop a successful PUT receipt, replay the same conditional PUT and return 412. Verify that HEAD confirms the existing object. Then block HEAD and verify the uncertain receipt survives reopening. Check a valid subsequent operation and the native file buttons.
+
+The automated tests exercise fixture transports and both signed examples. Actual browser, TLS, popup, performance and OS coverage must be recorded separately. These examples provide no commercial account service, background queue or synchronization.
+
+### W4 observations for the P5 development build
+
+Windows, isolated profiles, 0.99.0 based on 6d93993 plus P5. Edge 159 over HTTPS and Tauri debug with WebView2 159 used the same two packages signed after the builds were frozen. SHA-256 for plain was `704f28f69df73985bdc14bb7d85c85a8f1b0ebd173463f3733d347a6fa5b1d0b` and for blocks `ab5057877a550500c5d4fab72f07e03ce4cdc5dacf556d5ecb9f0de9b7e6f731`. These identify this run only. The test setup mapped specific .test names to a temporary TLS loopback service with a test certificate, including a test-only resolver and trust configuration in a disposable desktop build. Production DNS and address restrictions were tested separately in Rust.
+
+* Discovery made no service requests. Both transfers restored the same 120,105-byte project into new tabs, preserving local edits and installed assets. No CAM worker started. Both editions rejected a wrong account, digest, schema, redirect and excessive size.
+* After a lost receipt Edge sent two PUTs with the same ID and the desktop sent one. Each produced one durable write. Checking the remote receipt resolved both attempts. Revocation from another browser window during HEAD prevented the PUT. During GET it prevented opening the tab. During PUT the server was still able to commit once. Never report rollback after dispatch.
+* Edge additionally rejected blocked CORS, a blocked popup, a wrong account and a mismatched authorization state. The successful PKCE fixture left no persistent token. Authenticated desktop commands remain unavailable without a secure credential backend.
+* A separate worker algorithm test compared the web and desktop inputs against a second block decoder and the native project parser. Restored sizes included 7,696,369 bytes, 64 MiB minus one byte and exactly 64 MiB. The latter required 1,024 helper calls each way. One byte over the cap was rejected. These are data checks, not end-to-end latency measurements. Other operating systems, browsers and commercial services remain unqualified by this run.

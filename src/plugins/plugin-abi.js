@@ -136,6 +136,11 @@ function span(memory,ptr,size){
 }
 export function invokeGuest(compiled,fn,input,budget,maxPoints,record){
  const batch=copyBatch(fn.input,input),bytes=encode(fn.input,batch);
+ return decode(fn.output,invokeBinary(compiled,fn,bytes,budget,record),maxPoints);
+}
+// The connector worker charges its own bounded stream of binary blocks.
+// QuickJS keeps the smaller JSON step budgets above.
+export function invokeBinary(compiled,fn,bytes,budget,record){
  record.inputBytes=bytes.length;
  requirePlugin(bytes.length<=fn.maxInput&&bytes.length<=budget.transfer,'limit');
  budget.transfer-=bytes.length;
@@ -153,5 +158,5 @@ export function invokeGuest(compiled,fn,input,budget,maxPoints,record){
  requirePlugin(length<=fn.maxOutput&&length<=budget.transfer&&length<=budget.output,'limit');
  budget.transfer-=length;budget.output-=length;
  span(guest.memory,ptr,bytes.length);
- return decode(fn.output,span(guest.memory,out,length).slice(),maxPoints);
+ return span(guest.memory,out,length).slice();
 }

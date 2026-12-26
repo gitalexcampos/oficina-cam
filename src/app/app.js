@@ -3316,13 +3316,40 @@ function supportsRibbonOperation(op){
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Desbaste 2D</span>';
 fixtureManager=createFixtureManager({getStock:()=>({min:[-(Number($('marginX').value)||0),-(Number($('marginY').value)||0),-model.size[2]-(Number($('bottomMargin').value)||0)],max:[model.size[0]+(Number($('marginX').value)||0),model.size[1]+(Number($('marginY').value)||0),Number($('top').value)||0]}),getOrigin:currentOrigin,getTarget:exportTarget,getTargetIdentity:fixtureTargetIdentity,isBusy:()=>!!(projectIOBusy||worker||cavityWorker||recalculationRun||projectTabsBusy||simPlaying),onChange:fixturesChanged,onDraw:()=>draw(),onStatus:status,onOpen:()=>camWorkspace?.open('setup','fixtures'),onPlace:id=>{if(id){leaveGeometrySelection();setZeroPicking(false);$('topview').click();}}});
 document.querySelector('.viewport').append(fixtureManager.badge);
-function pluginContext(){
+function pluginContext(committing=false){
  const tab=activeProjectTab();
- if(!tab||projectTabsBusy||projectIOBusy)return null;
+ if(!tab||projectTabsBusy&&!committing||projectIOBusy)return null;
  return {tabId:tab.id,projectId:tab.id,setupId:tab.configurationBook?.activeId??tab.id,
   revision:projectRevision,authorization:'local:'+projectSessionVersion};
 }
-camWorkspace=initWorkspace({leadUI,pluginContext,onCylinderTrace:openTraceCylinder,onRotaryFinish:openRotaryFinish,isAssembly:()=>!!assembly,getModelActions:()=>assemblyUI?.modelActions()??[],fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>['contours2d','adaptive2d'].includes(operation)?operationNames.contours2d:editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,onWorkbenchChange:changeWorkbench,supportsOperation:supportsRibbonOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onEditRelief:editProjectRelief,onEditVectorization:editProjectVectorization,onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(assembly)draw();if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation'){leaveGeometrySelection();$('chamfer-callout').hidden=true;}setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab==='orientation'&&rotary)updateRotationUI();if(tab==='stock'&&rotary)rotaryUI.stockAccess();if(tab==='area'&&cylTrace?.preview()){cylTrace.resume();draw();}fixtureManager?.setActive(tab==='fixtures');if(tab!=='linking')leadUI?.stop();if(tab!=='area'){leaveGeometrySelection();cylTrace?.surface.regions.stop();}if(operation==='chamfer'&&tab==='area')updateAreaUI();if(operation==='chamfer'||assembly||document.body.classList.contains('has-cylinder-trace'))draw();}});
+// Private ports for a single, explicitly approved transfer. The worker
+// receives ordinary project data only, with no session, path or save handles.
+const pluginProject={
+ title:()=>$('project-name').value.trim()||'Projeto CAM',
+ context(committing){
+  if(projectTabNavigationBusy()||projectRestoring||rotationPending||startupUI?.isOpen())return null;
+  return pluginContext(committing);
+ },
+ capture(){
+  const data=captureProjectState();
+  function checked(state){
+   const doc=loadConfigurationState(state,{externalTransfer:true});
+   if(doc.draft?.editingDirty||doc.draft?.pending||doc.draft?.rotationPending)throw Error('pending');
+   return doc;
+  }
+  if(data.configurations)data.configurations=data.configurations.map(row=>({...row,state:checked(row.state)}));
+  else checked(data);
+  return data;
+ },
+ async open(data,filename,authorizeOpen){
+  if(data.workbench==='continuous'||data.rotary||hasCylinderTrace(data)||hasRotaryFinish(data))await indexedModule();
+  if(data.source?.step||data.assembly)await restoreProjectSTEPFaces(data);
+  const rotated=data.configurations?configurationWorkingModel(data):rotateModel(data.originalModel,data.rotation);
+  if(!projectTabUI||projectIOBusy||projectTabsBusy)throw Error('stale');
+  return openProjectInTab(data,rotated,{filename,authorizeOpen});
+ }
+};
+camWorkspace=initWorkspace({leadUI,pluginContext,pluginProject,onCylinderTrace:openTraceCylinder,onRotaryFinish:openRotaryFinish,isAssembly:()=>!!assembly,getModelActions:()=>assemblyUI?.modelActions()??[],fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>['contours2d','adaptive2d'].includes(operation)?operationNames.contours2d:editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,onWorkbenchChange:changeWorkbench,supportsOperation:supportsRibbonOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onEditRelief:editProjectRelief,onEditVectorization:editProjectVectorization,onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(assembly)draw();if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation'){leaveGeometrySelection();$('chamfer-callout').hidden=true;}setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab==='orientation'&&rotary)updateRotationUI();if(tab==='stock'&&rotary)rotaryUI.stockAccess();if(tab==='area'&&cylTrace?.preview()){cylTrace.resume();draw();}fixtureManager?.setActive(tab==='fixtures');if(tab!=='linking')leadUI?.stop();if(tab!=='area'){leaveGeometrySelection();cylTrace?.surface.regions.stop();}if(operation==='chamfer'&&tab==='area')updateAreaUI();if(operation==='chamfer'||assembly||document.body.classList.contains('has-cylinder-trace'))draw();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -4186,13 +4213,19 @@ async function findProjectTabForHandle(handle,exceptId=null){
  }
  return null;
 }
-async function openProjectInTab(data,rotated,{handle=null,filename,recovery=null,writable=false}={}){
+async function openProjectInTab(data,rotated,{handle=null,filename,recovery=null,writable=false,authorizeOpen}={}){
  if(projectTabsBusy||!projectTabCanLeave({allowIO:true}))return {ok:false};projectTabsBusy=true;syncProjectTabs();
  let previous=null,target=null,created=false,previousBook;
  try{
   const duplicate=await findProjectTabForHandle(handle)??(recovery?.slotId?projectTabs.find(tab=>tab.recoverySlot===recovery.slotId):null);
   if(duplicate){if(duplicate.id!==activeProjectTabId){if(!await flushProjectTab())return {ok:false};previous=storeActiveProjectTab();activeProjectTabId=duplicate.id;restoreProjectTabState(duplicate.snapshot);}return {ok:true,existing:true};}
-  if(!await flushProjectTab())return {ok:false};previous=storeActiveProjectTab();target=previous&&!previous.inProgress?previous:createProjectTabRecord();
+  if(!await flushProjectTab())return {ok:false};
+  if(authorizeOpen){
+   const checkCurrent=await authorizeOpen();
+   checkCurrent();
+   if(!projectTabCanLeave())return {ok:false};
+  }
+  previous=storeActiveProjectTab();target=!authorizeOpen&&previous&&!previous.inProgress?previous:createProjectTabRecord();
   if(target!==previous){projectTabs.push(target);created=true;}activeProjectTabId=target.id;if(recovery?.slotId)target.recoverySlot=recovery.slotId;
   previousBook=target.configurationBook;
   if(typeof createConfigurationBook==='function')target.configurationBook=createConfigurationBook(data);

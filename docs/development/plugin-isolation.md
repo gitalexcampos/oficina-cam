@@ -1,6 +1,6 @@
 # Isolated plugin execution candidate
 
-The HTTPS and Tauri builds include an internal, on-demand action runner. The standalone HTML omits it. The host binds a read-only context for the active project and lists [installed packages](plugin-installation.md). Listing, installation, restoration and project loading never launch an action. [Menus and workbenches](plugin-ui.md) dispatch scope-free messages on request. The [SDK candidate](plugin-sdk.md) adds private helpers and standalone planners. No action can write a project or access the network in this stage.
+The HTTPS and Tauri builds include an internal, on-demand action runner. The standalone HTML omits it. The host binds a read-only context for the active project and lists [installed packages](plugin-installation.md). Listing, installation, restoration and project loading never launch an action. [Menus and workbenches](plugin-ui.md) dispatch scope-free messages on request. The [SDK candidate](plugin-sdk.md) adds private helpers and standalone planners. Only a separate [connector mediator](plugin-connectors.md) can request an HTTPS transfer or a new tab after explicit approval. The message runner and guest have no network or project authority.
 
 ## Host and guest
 

@@ -100,6 +100,32 @@ function validateSections(sections){
   else{check(section.type==='list');list(section.items,32,1).forEach(cell);}
  }
 }
+// Connector actions describe one conditional object. Only a separate
+// scope-free policy entry runs in QuickJS. No URL, header or method is ever
+// accepted from its output.
+function connector(a,m,edition){
+ const c=a.connector;
+ shape(c,['purpose','policy'],['client']);
+ check(['open','save'].includes(c.purpose)&&a.origins?.length===1&&a.input==='message'&&a.output==='message'&&!a.fields);
+ const host=new URL(a.origins[0]).hostname;
+ check(a.origins[0]==='https://'+host&&/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host));
+ check(!/\.(localhost|local|internal|home|lan|arpa|onion|invalid)$/.test(host));
+ const policy=m.actions.find(p=>p.id===c.policy);
+ check(policy&&policy.entry===a.entry&&policy.input==='message'&&policy.output==='message'&&
+  !policy.connector&&!policy.scopes.length&&!policy.helpers&&!policy.fields&&policy.requires.length===1&&policy.requires[0]==='js');
+ const needs=[c.purpose==='save'?'project.read':'project.open','network.https','storage.private'];
+ if('client' in c){
+  match(c.client,/^[a-zA-Z0-9_-]{1,64}$/);needs.push('credentials.secure','browser.external');
+ }
+ check(a.scopes.length===needs.length&&needs.every(s=>a.scopes.includes(s)));
+ if(a.helpers){
+  const [h]=a.helpers,mod=m.contributions.modules.find(v=>v.id===h.module),fn=mod.functions.find(v=>v.id===h.function);
+  check(a.helpers.length===1&&h.required&&fn.id===(c.purpose==='save'?'pack':'unpack')&&
+   fn.input==='bytes'&&fn.output==='bytes'&&mod.memoryPages<=16&&
+   fn.maxInput<=131072&&fn.maxOutput<=131072);
+ }
+ return !c.client||edition==='web';
+}
 function validateManifest(m,edition,available){
  shape(m,['id','publisher','author','name','version','sdk','editions','dependencies','capabilities','files','actions','contributions'],['translations','icon']);
  checkIdentity(m.id,m.publisher);label(m.author);label(m.name);versionParts(m.version);
@@ -138,7 +164,7 @@ function validateManifest(m,edition,available){
   unique(mod.functions.map(fn=>fn.id));
  }
  for(const a of list(m.actions,64,1)){
-  add(a,['name','version','entry','input','output','scopes','requires','optional'],['icon','helpers','origins','fields']);
+  add(a,['name','version','entry','input','output','scopes','requires','optional'],['icon','helpers','origins','fields','connector']);
   check(a.version===1&&typeof a.optional==='boolean');checkSchema(a.input);checkSchema(a.output);
   if('fields' in a){
    check(a.input==='message'&&a.output==='message');
@@ -167,9 +193,10 @@ function validateManifest(m,edition,available){
    }
    unique(a.helpers.map(h=>h.module+'.'+h.function));
   }
-  const needs=[type,...a.requires,...a.scopes];
+  const object='connector' in a,compatible=!object||connector(a,m,edition);
+  const needs=[type,...a.requires,...(object?[]:a.scopes)];
   if(a.helpers?.some(h=>h.required))needs.push('wasm');
-  if(!needs.every(item=>available.has(item))){
+  if(!compatible||!needs.every(item=>available.has(item))){
    check(a.optional,'compatibility');unavailable.push(a.id);
   }
   actions.set(a.id,a);

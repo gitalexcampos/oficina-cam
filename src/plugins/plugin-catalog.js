@@ -190,6 +190,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
    const record=await inspect(c,row);
    if(command==='remove')Object.assign(row,{current:null,previous:null,enabled:false,hidden:[]});
    else if(command==='disable')row.enabled=false;
+   else if(command==='revokeAccess')check(record.active,'denied'); // rotate all outstanding leases, keep installed
    else{
     check(!record.revoked,'revoked');
     if(command==='rollback'){
@@ -215,7 +216,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   check(row?.current,'denied');
   const signal=controller.signal,record=await inspect(c,row);
   const entry=record.manifest?.actions.find(a=>a.id===action);
-  check(record.active&&entry&&!record.unavailable.includes(action),'denied');
+  check(record.active&&entry&&!record.unavailable.includes(action)&&(!entry.connector||!record.hidden.includes(action)),'denied');
   const {generation}=c,{raw,identity}=row.current;
   const {wireBytes}=await verified(raw);
   const paths=new Set([entry.entry]);
@@ -228,7 +229,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
    const next=await read(expected),active=next.records.find(r=>r.id===id);
    const owner=next.publishers.find(p=>p.id===record.publisher);
    check(!signal.aborted&&next.generation===generation&&!next.safe&&!forcedSafe&&active?.enabled&&
-    active.current?.raw===raw&&active.current.identity===identity&&active.publisher===record.publisher&&
+    active.current?.raw===raw&&active.current.identity===identity&&(!entry.connector||!active.hidden.includes(action))&&active.publisher===record.publisher&&
     active.highest===row.highest&&active.identity===row.identity&&!owner?.revoked&&owner?.fingerprint===record.fingerprint,'denied');
   }
   await assertCurrent();

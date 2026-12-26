@@ -1,6 +1,6 @@
 # Plugin menus and workbenches
 
-The [installer](plugin-installation.md) and this UI use the same signed package on HTTPS and Tauri desktop. The standalone HTML and the HTTP development page retain the manual editor. The sample connectors below only return messages. They do not access files, credentials, networks, models or project selections.
+The [installer](plugin-installation.md) and this UI use the same signed package on HTTPS and Tauri desktop. The standalone HTML and the HTTP development page retain the manual editor. The sample connectors below only return messages. They do not access files, credentials, networks, models or project selections. For the separate, privileged Open and Save commands see [project connectors](plugin-connectors.md).
 
 ## Try the local fixtures
 

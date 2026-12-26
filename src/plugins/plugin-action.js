@@ -2,13 +2,13 @@ import {pluginText} from './plugin-labels.js';
 
 // A single non-modal host surface. It owns only its own supervisor and
 // continuation. Any change of tab, generation or workbench disposes both.
-export function showPluginAction(command,{getLanguage,pluginContext},onClosed){
+export function showPluginAction(command,{getLanguage,pluginContext,pluginProject},onClosed){
  const t=key=>pluginText(getLanguage(),key);
  const dialog=document.createElement('dialog');
  dialog.id='plugin-action';dialog.dataset.i18nSkip='';
  dialog.setAttribute('aria-labelledby','plugin-action-name');
  const origin=JSON.stringify(pluginContext());
- let disposed=false,supervisor,expiry;
+ let disposed=false,supervisor,expiry,transfer;
  function node(parent,tag,text,id){
   const el=document.createElement(tag);
   if(text!==undefined)el.textContent=text;
@@ -17,7 +17,7 @@ export function showPluginAction(command,{getLanguage,pluginContext},onClosed){
  }
  function close(){
   if(disposed)return;
-  disposed=true;clearTimeout(expiry);supervisor?.cancel();
+  disposed=true;clearTimeout(expiry);supervisor?.cancel();transfer?.();
   dialog.close();dialog.remove();onClosed?.();
  }
  function button(parent,key,handler){
@@ -95,6 +95,10 @@ export function showPluginAction(command,{getLanguage,pluginContext},onClosed){
   }catch{finish(t('failed'),true);}
  }
  dialog.show();
- if(command.input==='none')void execute(null);else form();
+ if(command.connector){
+  void import('./plugin-transfer-ui.js').then(({transferUI})=>{
+   if(!disposed)transfer=transferUI({command,body,node,finish,close,getLanguage,pluginProject});
+  }).catch(()=>finish(t('failed'),true));
+ }else if(command.input==='none')void execute(null);else form();
  return close;
 }

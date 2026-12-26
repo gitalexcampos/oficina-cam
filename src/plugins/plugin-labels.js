@@ -1,4 +1,6 @@
 const labels={
+ noVault:['Cofre do sistema indisponível','System vault unavailable','Bóveda del sistema no disponible','Systemtresor nicht verfügbar','Archivio credenziali non disponibile','Coffre système indisponible','Системное хранилище недоступно','Sistem kasası kullanılamıyor'],
+ revokeAccess:['Revogar acessos em curso','Revoke active access','Revocar accesos activos','Aktive Zugriffe widerrufen','Revoca accessi attivi','Révoquer les accès actifs','Отозвать активный доступ','Etkin erişimi iptal et'],
  previous:['Anterior','Previous','Anterior','Zurück','Indietro','Précédent','Назад','Önceki'],
  next:['Próxima','Next','Siguiente','Weiter','Avanti','Suivant','Далее','Sonraki'],
  choose:['Escolher .ofplugin','Choose .ofplugin','Elegir .ofplugin','.ofplugin auswählen','Scegli .ofplugin','Choisir un .ofplugin','Выбрать .ofplugin','.ofplugin seç'],

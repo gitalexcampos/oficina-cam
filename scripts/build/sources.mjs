@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {buildSync} from 'esbuild';
 import {cpsWorkerBytes,bundleQuickJS} from './build-cps.mjs';
 import path from 'node:path';
 
@@ -40,8 +41,12 @@ export function runtimeSource(name) {
     });
 }
 
-let pluginWorker;
+let pluginWorker,objectWorker;
 export function runtimeBytes(name) {
+  if (name === 'plugin-object-worker.js') return objectWorker??=Buffer.from(buildSync({
+    entryPoints:[sourcePath(name)],bundle:true,platform:'browser',target:'es2022',format:'iife',write:false,
+    define:{process:'{"env":{"OFICINA_CAM_CORE_JS":"1"}}'},logOverride:{'duplicate-object-key':'silent'}
+  }).outputFiles[0].contents);
   if (name === 'plugin-worker.js') return pluginWorker??=bundleQuickJS('src/plugins/plugin-worker.js');
   if (name === 'cps-worker.js') return cpsWorkerBytes();
   return name.endsWith('.js') ? Buffer.from(runtimeSource(name)) : fs.readFileSync(sourcePath(name));
