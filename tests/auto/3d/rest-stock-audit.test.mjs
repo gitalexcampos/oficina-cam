@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createRestStock} from '../../../src/cam/3d/rest-stock.js';
 import {resolveOrigin,generate,gcodeLines} from '../../../src/cam/engine.js';
 import {applyLocalLinks} from '../../../src/cam/local-links.js';
+import {flatSweepAt} from '../../helpers/flat-sweep.mjs';
 
 const model={size:[12,12,8],triangles:[[0,0,-8,12,0,-8,12,12,-8],[0,0,-8,12,12,-8,0,12,-8]]};
 const base={operation:'adaptive3d',restMachining:true,tool:'flat',diameter:2,flute:5,reach:40,taperAngle:4.18,step:.5,resolution:.2,feed:1800,plunge:300,rpm:15000,safe:5,depth:2,allowance:0,marginX:0,marginY:0,top:0,direction:'x',areaMode:'stock',meshMode:'adaptive',meshTolerance:.1,originRef:'custom',originX:0,originY:0,originZ:'custom',originZValue:0,originAxis:'x+'};
@@ -95,12 +96,6 @@ function* actualMoves(lines){
   }
   position=next;
  }
-}
-function flatSweepAt(move,x,y,radius){
- const {a,b}=move;
- if(move.center){const theta=Math.atan2(y-move.center[1],x-move.center[0]);let delta=move.sign*(theta-move.start);while(delta<0)delta+=2*Math.PI;while(delta>=2*Math.PI)delta-=2*Math.PI;const distance=delta<=move.sweep+1e-10?Math.abs(Math.hypot(x-move.center[0],y-move.center[1])-move.radius):Math.min(Math.hypot(x-a[0],y-a[1]),Math.hypot(x-b[0],y-b[1]));return distance<=radius?a[2]:Infinity;}
- const ux=b[0]-a[0],uy=b[1]-a[1],q=ux*ux+uy*uy;if(q<1e-18)return Math.hypot(x-a[0],y-a[1])<=radius?Math.min(a[2],b[2]):Infinity;
- const t=((x-a[0])*ux+(y-a[1])*uy)/q,perp=(x-a[0]-t*ux)**2+(y-a[1]-t*uy)**2;if(perp>radius*radius)return Infinity;const span=Math.sqrt(Math.max(0,radius*radius-perp)/q),lo=Math.max(0,t-span),hi=Math.min(1,t+span);if(lo>hi)return Infinity;return a[2]+(b[2]-a[2])*(b[2]>=a[2]?lo:hi);
 }
 const pocketTriangles=[],xs=[0,4,16,21,24],ys=[0,4,7,10,14,18];
 for(let j=0;j<ys.length-1;j++)for(let i=0;i<xs.length-1;i++){const x=xs[i],xx=xs[i+1],y=ys[j],yy=ys[j+1],inside=(x>=4&&xx<=16&&y>=4&&yy<=14)||(x>=16&&xx<=21&&y>=7&&yy<=10),z=inside?-4:0;pocketTriangles.push([x,y,z,xx,y,z,xx,yy,z],[x,y,z,xx,yy,z,x,yy,z]);}
