@@ -6,6 +6,7 @@ import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {tappingMachineKey} from '../machines/machine-profile.js';
 import {assertTapPost} from '../cam/2d/tapping.js';
 import {isFlatDrill,needsDrillPilot} from '../cam/2d/drilling.js';
+import {assertVerticalProfileMotion} from '../cam/2d/profile-2d.js';
 import {sameDrillSetup,singlePartXYZ} from '../cam/2d/future-drill-caps.js';
 import {assertFormSequence,formSequenceError} from '../cam/3d/form-program.js';
 import {assertJointSequence} from '../cam/2d/dovetail-trace.js';
@@ -471,7 +472,10 @@ export function programDwellUnit(operations){
 }
 
 export function assertProgramMotion(program){
- for(const {result} of program.operations)assertFlatDrillMotion(result);
+ for(const {result} of program.operations){
+  assertFlatDrillMotion(result);
+  assertVerticalProfileMotion(result);
+ }
  assertPilotSequence(program);
  assertThreeAxisExport(program);
  const sequence=toolFileSequences.get(program.operations)??program.operations;

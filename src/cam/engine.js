@@ -33,7 +33,7 @@ import {massoDrillingLines} from '../postprocessors/masso-cycles.js';
 import {generateDrilling,isFlatDrill,validateDrilling,needsDrillPilot} from './2d/drilling.js';
 import {futureDrillCaps} from './2d/future-drill-caps.js';
 import {generateContours2D,buildOutsideContourArea,cadPocketParameters,cadPocketTarget,dxfPocketParameters,generateLayeredContours2D} from './2d/contours-2d.js';
-import {generateProfile2D,validateProfile2D} from './2d/profile-2d.js';
+import {generateProfile2D,validateProfile2D,isVerticalProfile,verticalProfileError,verticalDepthError,certifyVerticalProfile,assertVerticalProfileMotion} from './2d/profile-2d.js';
 import {generateAdaptive3D,validateAdaptive3D} from './adaptive/adaptive-3d.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from './adaptive/adaptive-geometry.js';
 import {generateToleranceSurface,createSurfaceOracle} from './3d/surface-resolution.js';
@@ -142,6 +142,8 @@ function planMilledHoles(model,p){
  return generate(model,p,drillingContext(model,p));
 }
 export function validate(p,m){
+ if(p.profilePassMode==='vertical'&&(!isVerticalProfile(p)||m?.assemblyParts!==undefined||m?.assemblyIssues!==undefined))
+  throw Error(verticalProfileError);
  validateFormFinish(p,m);
  if(m?.assemblyParts)p=assemblyHeightParameters(m,p);
  validateAdaptive3DMotion(p);
@@ -266,7 +268,8 @@ export function resolveMachiningLimits(size,p){
  // Round inward in the coordinate system exported to Mach3. Cutting points
  // on either boundary then remain inside it after three-decimal export.
  if(['drill','bore','thread','screwSeat','tap'].includes(p.operation)&&requestedTop<p.top-1e-9)throw Error('O topo do furo deve ficar no topo do bloco ou acima dele.');
- const top=oz+(['drill','bore','thread','screwSeat','tap'].includes(p.operation)?Math.ceil((requestedTop-oz)*1000-1e-8):Math.floor((requestedTop-oz)*1000+1e-8))/1000,bottom=oz+Math.ceil((requestedBottom-oz)*1000-1e-8)/1000,stockTop=Math.min(p.top,top);
+ if(isVerticalProfile(p)&&requestedTop<p.top-1e-9)throw Error(verticalDepthError);
+ const top=oz+(['drill','bore','thread','screwSeat','tap'].includes(p.operation)||isVerticalProfile(p)?Math.ceil((requestedTop-oz)*1000-1e-8):Math.floor((requestedTop-oz)*1000+1e-8))/1000,bottom=oz+Math.ceil((requestedBottom-oz)*1000-1e-8)/1000,stockTop=Math.min(p.top,top);
  if(top-bottom<.001-1e-9)throw Error('O limite superior deve ficar acima do inferior, com faixa útil de pelo menos 0,001 mm.');
  if(stockTop-(spoilboard?bottomOfStock:bottom)<.001-1e-9)throw Error('A faixa de usinagem não contém espessura útil do bloco.');
  if(spoilboard&&stockTop-bottom>getToolReach(p)+1e-9)throw Error('A penetração na placa de sacrifício ultrapassa o alcance da ferramenta.');
@@ -541,7 +544,8 @@ function* gcodeHeader(result,origin,hybridStops,options){
  if(result.profile2d){
   const profile=result.profile2d;
   yield comment('profile',profile.layers,profile.radialPasses);
-  yield comment('ramp',angle(profile.rampAngle));
+  if(profile.vertical)yield comment('verticalProfile');
+  else yield comment('ramp',angle(profile.rampAngle));
   yield comment('tabs',profile.tabs,f(p.profileTabWidth??4),f(p.profileTabHeight??1));
  }
  if(result.mesh?.mode==='adaptive'){
@@ -803,6 +807,7 @@ export function assertFlatDrillMotion(result){
 // Motion validation is common to the native and declarative writers. The
 // latter also reconstructs simple drilling rows and receives a typed dwell.
 function checkedCutMotion(result,post,nativeDrill){
+ assertVerticalProfileMotion(result);
  if(result.p.operation==='chamfer'||result.chamfer){
   const model={size:result.modelSize,assemblyParts:result.chamferParts,dxf:result.p.areaMode==='dxf-profile'};
   const p=assemblyHeightParameters(model,result.p);
@@ -932,6 +937,7 @@ export function* postOperationLines(result,options={},inProgram=false,ncBatch){
   yield* postProcessLines(rigid(),post,p,options.language,false,null,format);
   return;
  }
+ if(isVerticalProfile(result.p)&&options.indexed)throw Error(verticalProfileError);
  if(isFlatDrill(result.p)&&options.indexed)throw Error('Este ciclo de furação exige uma montagem de 3 eixos.');
  const nativeDrill=post.id==='masso'&&options.massoCycles===true&&result.p.operation==='drill'&&result.p.tool==='drill'&&!options.indexed;
  const {origin,dwellBlock}=checkedCutMotion(result,post,nativeDrill);
@@ -1396,12 +1402,22 @@ function automaticFormProgram(model,result,progress){
  return {...result,...program,p:finish.p,limits:finish.limits,formProgram:true,formPrerough:rough.formPrerough};
 }
 export function generate(model,p,progress,jobContext={},surfaceSort){
+ // A project, draft or tool snapshot cannot grant permission to plunge.
+ if(Object.hasOwn(p,'flatDrillAuthorized')||Object.hasOwn(p,'verticalProfileAuthorized')){
+  p={...p};
+  delete p.flatDrillAuthorized;
+  delete p.verticalProfileAuthorized;
+ }
+ if(isVerticalProfile(p)){
+  if(jobContext?.verticalProfileAuthorized!==true||!Object.hasOwn(jobContext,'verticalProfileAuthorized'))
+   throw Error('A descida vertical no Contorno 2D exige confirmação manual da ferramenta, do avanço axial e da fixação da peça e do miolo.');
+  if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p.assemblyIds!==undefined)throw Error(verticalProfileError);
+ }
  if(isFlatDrill(p)){
-  if(jobContext?.flatDrillAuthorized!==true)
+  if(jobContext?.flatDrillAuthorized!==true||!Object.hasOwn(jobContext,'flatDrillAuthorized'))
    throw Error('A furação com fresa de topo plana exige confirmação manual da ferramenta e do avanço axial.');
   if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p.assemblyIds!==undefined)
    throw Error('Use uma fresa reta de ponta plana em furação simples ou por etapas, em uma única peça XYZ.');
-  if(Object.hasOwn(p,'flatDrillAuthorized')){p={...p};delete p.flatDrillAuthorized;}
  }
  p=checkedLeadParameters(p,model);
  // Plan and time the unmodified cuts first. Only the final certified
@@ -1490,7 +1506,9 @@ export function generate(model,p,progress,jobContext={},surfaceSort){
   if((linked.links?.localEntries||linked.links?.localRetracts)&&simulationTimingSummary(linked,profile).duration<simulationTimingSummary({...result},profile).duration)
    Object.assign(result,{pathEntryHeights:linked.pathEntryHeights,pathRetractHeights:linked.pathRetractHeights,links:linked.links});
  }
- if(fixtureObstacles&&!p.leads&&!chamfer&&p.tool!=='barrel'&&p.tool!=='roundover'&&p.tool!=='form'&&p.tool!=='face-mill'&&p.areaMode!=='model-lines'&&(indexed||jobContext.rotaryRetry||!zContour&&!scallop)&&!adaptive&&!drilling&&!['vcarve','photo','trace','adaptive2d'].includes(p.operation))applyFixtureAvoidance(model,result,fixtureObstacles,progress,finishingOptions?{oracle:context?.oracle}:null);
+ // A vertical contour must stay complete. Reject an obstruction in the
+ // final collision check instead of silently removing one or more windows.
+ if(fixtureObstacles&&!isVerticalProfile(p)&&!p.leads&&!chamfer&&p.tool!=='barrel'&&p.tool!=='roundover'&&p.tool!=='form'&&p.tool!=='face-mill'&&p.areaMode!=='model-lines'&&(indexed||jobContext.rotaryRetry||!zContour&&!scallop)&&!adaptive&&!drilling&&!['vcarve','photo','trace','adaptive2d'].includes(p.operation))applyFixtureAvoidance(model,result,fixtureObstacles,progress,finishingOptions?{oracle:context?.oracle}:null);
  if(finishingOptions){
   result.p={...result.p,leads:finishingOptions};
   addFinishingLeads(model,result,leadProof,context?.oracle,fixtureObstacles,progress);
@@ -1536,17 +1554,18 @@ export function generate(model,p,progress,jobContext={},surfaceSort){
   const envelope=tapClearanceEnvelope(result);
   result.fixtureReport=analyzeFixtureCollisions(envelope,fixtures,{segments:simulationMotionSegments(envelope)});
   assertFixtureClearance(result.fixtureReport);
-  if(millingHoles){
+  if(millingHoles||isVerticalProfile(p)&&result.pathArcs.some(arcs=>arcs.length)){
    // Controller selection does not invalidate a calculated toolpath. Check
    // both executable forms now: an inward chord can approach a mandrel
-   // more closely than the native helix, even within machining tolerance.
-   const linear={...result,motionPost:'linear'};
+   // more closely than the native arc, even within machining tolerance.
+   const linear=millingHoles?{...result,motionPost:'linear'}:{...result,pathArcs:undefined};
    const report=analyzeFixtureCollisions(linear,fixtures,{segments:simulationMotionSegments(linear)});
    assertFixtureClearance(report);
    result.fixtureReport.linearCheckedSegments=report.checkedSegments;
   }
  }
  if(machine!==undefined)result.machineHolderFingerprint=machineHolderKey(machine);
+ if(isVerticalProfile(p))certifyVerticalProfile(result);
  if(result.jointProgram||result.formProgram)for(const stage of result.operations){
   for(const key of ['orientation','fixtureFingerprint','fixtureReport','fixtureAvoidance','machineHolderFingerprint'])
    if(result[key]!==undefined)stage.result[key]=result[key];
