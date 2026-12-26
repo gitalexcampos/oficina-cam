@@ -126,8 +126,8 @@ input('validate_plan','Check the proposal against the current setup, native sele
  {...draft,planId},{},true);
 input('apply_plan','Apply the exact validated operationIds in order to the private draft. Use the returned draftRevision.',planTarget);
 input('calculate_operations','Calculate the applied draft in order. Poll get_job with the submission revision. No NC output.',planTarget);
-input('simulate_plan','Simulate both current P01 paths in sequence. Supply toolpathIds from calculate_operations in order. Poll get_job for reportId. No physical approval.',
- {...planTarget,toolpathIds:{...array(id,2),minItems:2}});
+input('simulate_plan','Simulate both current P01 paths in order. Poll get_job for reportId. Optionally repeat with a new intent and compareToReportId set to that current reportId for a single analytical drilling-order comparison per session. No edits or physical approval.',
+ {...planTarget,toolpathIds:{...array(id,2),minItems:2}},{compareToReportId:id});
 input('get_report','Read a current P01 simulation section. Use zero-based offset and limit up to 100. Estimates are incomplete and cannot authorize machining.',
  {...draft,planId,reportId:id,section:choice('summary','operations','regions','contacts','checks')},page,true);
 input('commit_draft','Request local review of the calculated draft. Only local acceptance creates or updates a project. Poll get_job.',

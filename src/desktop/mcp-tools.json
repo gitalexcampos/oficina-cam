@@ -3806,7 +3806,7 @@
     },
     {
       "name": "simulate_plan",
-      "description": "Simulate both current P01 paths in sequence. Supply toolpathIds from calculate_operations in order. Poll get_job for reportId. No physical approval.",
+      "description": "Simulate both current P01 paths in order. Poll get_job for reportId. Optionally repeat with a new intent and compareToReportId set to that current reportId for a single analytical drilling-order comparison per session. No edits or physical approval.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3873,6 +3873,11 @@
             "maxItems": 2,
             "uniqueItems": true,
             "minItems": 2
+          },
+          "compareToReportId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           }
         },
         "required": [

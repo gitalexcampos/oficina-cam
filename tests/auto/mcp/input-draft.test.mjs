@@ -17,7 +17,8 @@ import {readConfigurationImport} from '../../../src/projects/configuration-impor
 import {configurationDocument,createConfigurationBook,changeConfiguration} from '../../../src/projects/project-configurations.js';
 import {simulatePlate} from '../../../src/simulation/plate-report.js';
 import {parseProject,serializeProject} from '../../../src/projects/project.js';
-import {calculateReference,postReference,plateProject} from '../../helpers/cam-reference.mjs';
+import {calculateReference,postReference,plateProject,referenceHash} from '../../helpers/cam-reference.mjs';
+import baseline from '../../fixtures/cam-reference.json' with {type:'json'};
 import profile from '../../fixtures/p01-resources.json' with {type:'json'};
 
 const plate=await plateProject(),occt=await initializeOCCT();
@@ -63,7 +64,7 @@ function harness(options={}){
   };
   return {d,read,edit,job};
  }
- return {ports,context,config,current,machine,call,ok,begin,expire:()=>{now=810000;},picks:()=>picks};
+ return {ports,context,config,current,machine,call,ok,begin,advance:ms=>{now+=ms;},expire:()=>{now=810000;},picks:()=>picks};
 }
 
 test('P01 through the adapter, private import, measured G54, resource versions and five stable typed selections',async()=>{
@@ -364,6 +365,105 @@ async function calculatedPilot(options){
  const request={...calc,toolpathIds,intentId:'simulate'};
  return {...h,calc,planId,request};
 }
+
+test('P01 comparison measures the frozen manual sequence and one detached trial without replacing any draft data',async()=>{
+ const calls=[],runs=[];
+ const h=await calculatedPilot({
+  calculateDraft:({model,p,context})=>{
+   calls.push(structuredClone(p));
+   return {result:generate(model,p,()=>{},context)};
+  },
+  runInput:(task,input)=>{
+   if(task!=='simulate')return task==='import'?importedGeometry(input):inspectGeometry(input);
+   runs.push(referenceHash(createProgram(input.entries).paths));
+   return simulatePlate(input);
+  }
+ });
+ const {ok,call,job,request,planId,read,items}=h;
+ const cap=await ok('get_capabilities',negotiate);
+ assert.deepEqual(cap.pilot.comparison,{maxReferences:1,maxAttempts:2,processingMs:600000,minGainPct:3,parameter:'drillOrder',analyticalOnly:true});
+ const {reportId}=(await job(5,await ok('simulate_plan',request))).result;
+ const query=read(5,{planId,reportId,section:'summary'});
+ const before=await ok('get_report',query);
+ const args={...request,intentId:'compare',compareToReportId:reportId};
+ for(const extra of [{timeUncertaintyPct:0},{maxAttempts:3},{drillOrder:[]},{machine:{}},{complete:true},{grid:{}},{allowance:1}]){
+  assert.equal((await call('simulate_plan',{...args,...extra})).error.code,'INVALID_ARGUMENT');
+ }
+ assert.equal((await call('simulate_plan',{...args,intentId:'bad',compareToReportId:'foreign'})).error.code,'REPORT_NOT_FOUND');
+ const other={...h.context,owner:3},policy=await ok('get_capabilities',negotiate,other);
+ assert.equal((await call('simulate_plan',{...args,policyId:policy.policyId},other)).error.code,'DRAFT_NOT_FOUND');
+ const ticket=await ok('simulate_plan',args);
+ assert.deepEqual(await ok('simulate_plan',args),ticket);
+ const info=await job(5,ticket);
+ assert.equal(info.state,'succeeded',JSON.stringify(info.error));
+ const {reference,attempts,stopReason,complete,actionable,analyticalOnly,nc,decision}=info.result;
+ assert.deepEqual([stopReason,complete,actionable,analyticalOnly,nc,decision],
+  ['INCOMPLETE_EVIDENCE',false,false,true,false,'keep_reference']);
+ assert.equal(attempts.length,1);
+ const [trial]=attempts;
+ assert.ok(!('gainPct' in trial)&&!('reportId' in trial)&&!('toolpathId' in trial));
+ assert.equal(trial.timeUncertaintyPct,null);
+ assert.deepEqual(reference.drillOrder,items.slice(1).map(f=>f.selectionRef));
+ assert.deepEqual(trial.drillOrder,[1,4,3,2].map(i=>items[i].selectionRef));
+ assert.deepEqual(calls.map(p=>p.operation),['contours2d','drill','contours2d','drill']);
+ assert.deepEqual(calls[0],calls[2]);
+ assert.deepEqual(calls[3],{...calls[1],drillHoles:[0,3,2,1].map(i=>calls[1].drillHoles[i])});
+ assert.deepEqual(runs,[baseline.p01.sha256.paths,'e810d9e63e7339ed499bd7a2937b9aede3b4fe45b8d2a90052e51275a3334b0c']);
+ const manual=calculateReference({model:plate.originalModel,operations:plate.operations});
+ const manualRun=simulatePlate({entries:manual.operations,machine:defaultProjectMachine(),fixtures:[],support:{...profile.support,confirmed:true}});
+ assert.deepEqual(reference.summary,{...manualRun.summary[0],toolChanges:1});
+ assert.deepEqual(trial.regions,reference.regions);
+ assert.equal(trial.regions.length,5);
+ assert.ok(Math.abs(trial.summary.timeSeconds-88.32015436)<1e-6);
+ assert.ok(Math.abs(trial.summary.rapidMm-269.02368041)<1e-6);
+ assert.equal(trial.summary.examinedSegments,688);
+ assert.equal(trial.summary.airCutMm,reference.summary.airCutMm);
+ assert.deepEqual(await ok('get_report',query),before);
+ assert.deepEqual(h.current.entries,[]);assert.deepEqual(h.commits,[]);assert.deepEqual(h.reviews,[]);
+ await ok('get_capabilities',negotiate);
+ assert.equal((await call('simulate_plan',{...args,intentId:'another'})).error.code,'LIMIT_REACHED');
+ assert.equal((await job(5,await ok('commit_draft',h.edit(5,'commit',{planId,baseRevision:31})))).state,'succeeded');
+ assert.equal(referenceHash(createProgram(h.commits[0].entries).paths),baseline.p01.sha256.paths);
+});
+
+test('Cancellation, deadline, machine change and revocation discard late comparison work and cannot replenish attempts',async()=>{
+ let saved;
+ for(const mode of ['cancel','deadline','machine','revoke','forged']){
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  let sim=0;
+  const h=await calculatedPilot({runInput:(task,input,signal)=>{
+   if(task!=='simulate')return task==='import'?importedGeometry(input):inspectGeometry(input);
+   if(!sim++)return saved??=simulatePlate(input);
+   started.resolve(signal);return gate.promise;
+  }});
+  const {request,ok,call,read,job,edit}=h;
+  const {reportId}=(await job(5,await ok('simulate_plan',request))).result;
+  const args={...request,intentId:'compare',compareToReportId:reportId};
+  const ticket=await ok('simulate_plan',args);
+  const signal=await started.promise;
+  if(mode==='machine')h.machine.maxFeed--;
+  if(mode==='deadline')h.advance(120000);
+  if(mode==='revoke')h.expire();
+  if(mode==='cancel')await ok('cancel_job',edit(5,'cancel',{jobId:ticket.jobId}));
+  gate.resolve(mode==='forged'?{...saved,complete:true}:saved);
+  await new Promise(resolve=>setImmediate(resolve));
+  if(mode==='revoke'){
+   assert.equal((await call('get_job',read(5,{jobId:ticket.jobId}))).error.code,'REQUEST_EXPIRED');
+  }else{
+   const info=await job(5,ticket);
+   assert.equal(info.state,mode==='machine'?'stale':mode==='cancel'?'cancelled':'failed');
+   if(mode==='deadline')assert.equal(info.error.code,'TIME_LIMIT');
+   if(mode==='forged')assert.equal(info.error.code,'SIMULATION_FAILED');
+   assert.ok(!info.result);
+   if(mode!=='machine'){
+    assert.equal((await call('simulate_plan',{...args,intentId:'again'})).error.code,'LIMIT_REACHED');
+    assert.equal((await ok('get_report',read(5,{reportId,planId:h.planId,section:'summary'}))).reportId,reportId);
+   }
+  }
+  assert.ok(signal.aborted);
+  assert.deepEqual(h.current.entries,[]);
+ }
+});
 
 test('P01 report is private, closed, paged and bound to a single calculation',async()=>{
  const h=await calculatedPilot(),{request,ok,job,call,planId,read,calc}=h;

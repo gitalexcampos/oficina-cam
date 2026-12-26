@@ -1,5 +1,6 @@
 import {createReleaseHost} from './plate-release.js';
 import {createPlatePlanner} from './plate-plan.js';
+import {createPlateBudget,plateLimits} from './plate-comparison.js';
 import {createProjectDraft} from './project-draft.js';
 import {createInputJobs} from './input-jobs.js';
 import {draftSummary,linkedIdentity,preparationPending,prepareChange,scopedProject} from './input-setup.js';
@@ -183,6 +184,7 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
    c={session,owner,generation,signal,policyId:uuid(),expiresAt,allowChanges,scope:scope==='prepare'&&allowChanges?'prepare':'read',
     valid,close,intents:new Map(),drafts:new Map(),jobs:createInputJobs({jobs,uuid,now,signal:life.signal,expiresAt})};
    c.releases=createReleaseHost(ports,c,{uuid,now,signal:life.signal});
+   c.plateBudget=createPlateBudget();
    clients.set(owner,c);
   }
   authorize(c,context);
@@ -190,7 +192,8 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   return {contractVersion:2,edition:'desktop',scope:c.scope,policyId:c.policyId,expiresAt:c.expiresAt,
    permissions:{read:true,draft:c.scope==='prepare',liveWrite:false,nc:false,physicalApproval:false},
    pilot:{id:'P01',releaseReview:c.scope==='prepare',releasePosts:['mach3'],localCommit:c.scope==='prepare',assistedRelease:false,order:['contours2d','drill'],regions:5,
-    simulation:c.scope==='prepare',reportSections:['summary','operations','regions','contacts','checks']},
+    simulation:c.scope==='prepare',reportSections:['summary','operations','regions','contacts','checks'],
+    comparison:c.scope==='prepare'?{...plateLimits,parameter:'drillOrder',analyticalOnly:true}:false},
    formats:{step:'single-body',stl:'diagnostic-mm-or-in'},operations:['contours2d','drill'],access:['+Z'],workOffsets:['G54'],
    checks:['body','scale','mesh','topology','stock','origin','support'],tasks:false,jobPolling:true,
    limits:{maxBytes:MODEL_MAX_BYTES,maxTriangles:250000,maxDrafts:2,maxIntents:128,maxJobs:32,jobTimeoutMs:120000,replayUntil:c.expiresAt}};

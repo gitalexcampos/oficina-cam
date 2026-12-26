@@ -40,23 +40,31 @@ export function createInputJobs({jobs,uuid,now,signal,expiresAt}){
   job.cancel?.();
   return {jobId:args.jobId,state:job.info.state};
  }
- function start({draftId,projectId,setupId,expectedRevision},context,check,run,publish){
+ function start({draftId,projectId,setupId,expectedRevision},context,check,run,publish,budget){
   requireInput(records.size<32,'LIMIT_REACHED');
-  const startedAt=now(),deadline=Math.min(startedAt+120000,expiresAt),controller=new AbortController();
+  const startedAt=now(),startTick=performance.now(),duration=Math.min(120000,budget?.remainingMs??Infinity,expiresAt-startedAt);
+  requireInput(duration>0,'TIME_LIMIT');
+  const elapsed=()=>Math.max(now()-startedAt,performance.now()-startTick);
+  const controller=new AbortController();
   const progress={phase:'queued',completed:0,total:null,heartbeat:startedAt};
   const info={jobId:uuid(),projectId,draftId,setupId,expectedRevision,state:'queued',startedAt,progress};
   const record={info,cancel:stop};
   const release=jobs.reserveInput(stop);
+  budget?.reserve?.();
   records.set(info.jobId,record);
+  const timeout=()=>finish('failed',inputFailure({code:'TIME_LIMIT'},expectedRevision,draftId));
+  const alarm=setTimeout(timeout,Math.ceil(duration));
+  alarm.unref?.();
   const timer=setInterval(()=>{
-   if(now()>=deadline)return finish('failed',inputFailure({code:'TIME_LIMIT'},expectedRevision,draftId));
+   if(elapsed()>=duration)return timeout();
    try{check();progress.heartbeat=now();}catch{finish('stale',inputFailure({code:'REVISION_CONFLICT'},expectedRevision,draftId));}
   },1000);
   timer.unref?.();
   signal.addEventListener('abort',stop,{once:true});
   function finish(state,error){
    if(!record.cancel)return;
-   clearInterval(timer);signal.removeEventListener('abort',stop);
+   clearInterval(timer);clearTimeout(alarm);signal.removeEventListener('abort',stop);
+   budget?.charge(elapsed());
    delete record.cancel;
    info.finishedAt=progress.heartbeat=now();info.state=state;progress.phase='finished';
    if(error)info.error=error;
@@ -70,7 +78,7 @@ export function createInputJobs({jobs,uuid,now,signal,expiresAt}){
   }
   function phase(name,completed=0,total=null){
    controller.signal.throwIfAborted();
-   requireInput(now()<deadline,'TIME_LIMIT');
+   requireInput(elapsed()<duration,'TIME_LIMIT');
    check();Object.assign(progress,{phase:name,completed,total,heartbeat:now()});
   }
   async function acknowledge(ok){

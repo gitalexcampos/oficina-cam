@@ -5,6 +5,7 @@ import {requireInput} from './input-resources.js';
 import {createProjectDraft} from './project-draft.js';
 import {plateFeatures} from './plate-target.js';
 import {publishEvidence} from './plate-evidence.js';
+import {compareDrilling,trialEvidence} from './plate-comparison.js';
 import {createProgram,prepareMachiningContext,requiresToolChange} from '../postprocessors/program.js';
 import {machineHolderResultMatches,withMachineHolder} from '../machines/machine-tool.js';
 import {serializeProject} from '../projects/project.js';
@@ -125,9 +126,10 @@ export function createPlatePlanner({state,base,newProject,baseRevision,client,po
   const target={projectId:state.id,setupId:state.setupId,expectedRevision:revision};
   return createProjectDraft({state:()=>state,uuid,publish:next=>next},target,authority);
  }
- async function calculate(p,revision,signal,phase){
+ async function calculate(p,revision,signal,phase,rows){
   const engine=transaction(p,revision),reports=[];
-  const ticket=await engine.calculate(engine.ticket,null,async({id,index,total,p:parameters,entries})=>{
+  const start=rows?engine.propose(engine.ticket,rows):engine.ticket;
+  const ticket=await engine.calculate(start,null,async({id,index,total,p:parameters,entries})=>{
    phase('calculating',index,total);
    const context={...prepareMachiningContext(parameters,entries,id),machine:state.machine};
    const input={model:state.model,p:parameters,context,fixtures:state.fixtures,measureKernel:true};
@@ -148,6 +150,51 @@ export function createPlatePlanner({state,base,newProject,baseRevision,client,po
   const entries=engine.apply(ticket);
   createProgram(entries);
   return {entries,reports};
+ }
+ function conditions(){
+  const {metadata,modelRevision,setup,frame,rotation,workOffset,machine,postProcessor,fixtures,fabrication,resources}=state;
+  return JSON.stringify([client.policyId,metadata,modelRevision,setup,frame,rotation,workOffset,machine,postProcessor,
+   fixtures,fabrication,resources,state.catalog.version]);
+ }
+ async function simulate(entries,signal,phase){
+  const {machine,fixtures,fabrication:{support,tools}}=state;
+  phase('simulating',0,2);
+  try{return await ports.runInput('simulate',{entries,machine,fixtures,support,tools},signal);}
+  catch(error){requireInput(false,error?.code==='SIMULATION_LIMIT'?'SIMULATION_LIMIT':'SIMULATION_FAILED');}
+ }
+ function compare(p,args,context,valid){
+  const {expectedRevision:revision,compareToReportId}=args;
+  const {evidence}=p;
+  requireInput(evidence?.receipt.reportId===compareToReportId,'REPORT_NOT_FOUND');
+  const check=()=>{
+   valid();
+   requireInput(p.evidence===evidence,'REVISION_CONFLICT');
+  };
+  check();
+  return client.jobs.start(args,context,check,async(signal,phase)=>{
+   const features=plateFeatures(p.analysis.features);
+   const order=p.request.operations[1].selectionRefs;
+   const exit=state.entries[0].result.paths.at(-1).at(-1);
+   const result=await compareDrilling({reference:trialEvidence(evidence),order,holes:features.slice(1),exit,async measure(refs){
+    phase('resolving');
+    const request=structuredClone(p.request);
+    request.operations[1].selectionRefs=refs;
+    const rows=resolveRows(state,p.analysis,request,()=>{check();return true;});
+    // Re-resolve the entire native proposal, then verify the only delta
+    // is a permutation of the original measured drilling locations.
+    const expected=structuredClone(p.rows),drill=expected[1].parameters;
+    drill.drillHoles=refs.map(ref=>drill.drillHoles[order.indexOf(ref)]);
+    requireInput(same(rows,expected),'REVISION_CONFLICT');
+    const {entries}=await calculate(p,revision,signal,phase,rows);
+    const value=await simulate(entries,signal,phase);
+    phase('checking');
+    return trialEvidence(publishEvidence(value,features,{reportId:uuid()}));
+   }});
+   // The job's publication deadline also covers final native resolution.
+   phase('checking');
+   revalidate(p,revision);
+   return {...result,planId:p.id,draftRevision:revision,compareToReportId,complete:false};
+  },result=>result,client.plateBudget.comparison());
  }
  function execute(name,args,context){
   const {expectedRevision:revision}=args;
@@ -181,11 +228,13 @@ export function createPlatePlanner({state,base,newProject,baseRevision,client,po
   requireInput(p.applied,'APPLICATION_REQUIRED');
   const guard=()=>ensure(p,revision);
   if(name==='calculate_operations'){
+   const stamp=conditions();
    const job=client.jobs.start(args,context,guard,(signal,phase)=>calculate(p,revision,signal,phase),({entries,reports})=>{
     revalidate(p,revision);
-    state.entries=entries;p.reports=reports;
+    requireInput(stamp===conditions(),'REVISION_CONFLICT');
+    state.entries=entries;p.reports=reports;p.conditions=stamp;
     return {planId:p.id,draftRevision:revision,operations:reports,nc:false};
-   });
+   },client.plateBudget);
    p.evidence=null;
    return job;
   }
@@ -194,26 +243,23 @@ export function createPlatePlanner({state,base,newProject,baseRevision,client,po
    return p.evidence.page(args);
   }
   if(name==='simulate_plan'){
-   const {reports}=p,{entries,machine,fixtures,fabrication,metadata}=state;
+   const {reports}=p,{entries,metadata}=state;
    requireInput(reports,'CALCULATION_REQUIRED');
    const toolpathIds=reports.map(row=>row.toolpathId);
    requireInput(same(args.toolpathIds,toolpathIds),'TOOLPATH_MISMATCH');
    const valid=()=>{
     guard();
-    requireInput(p.reports===reports&&state.entries===entries,'REVISION_CONFLICT');
+    requireInput(p.reports===reports&&state.entries===entries&&p.conditions===conditions(),'REVISION_CONFLICT');
    };
-   return client.jobs.start(args,context,valid,async(signal,phase)=>{
-    phase('simulating',0,2);
-    try{return await ports.runInput('simulate',{entries,machine,fixtures,support:fabrication.support,tools:fabrication.tools},signal);}
-    catch(error){requireInput(false,error?.code==='SIMULATION_LIMIT'?'SIMULATION_LIMIT':'SIMULATION_FAILED');}
-   },value=>{
+   if(args.compareToReportId!==undefined)return compare(p,args,context,valid);
+   return client.jobs.start(args,context,valid,(signal,phase)=>simulate(entries,signal,phase),value=>{
     revalidate(p,revision);
     const evidence=publishEvidence(value,plateFeatures(p.analysis.features),{reportId:uuid(),planId:p.id,toolpathIds,
      projectId:base.id,baseRevision,draftId:args.draftId,draftRevision:revision,setupId:state.setupId,modelId:metadata.modelId,
      modelRevision:state.modelRevision,policyId:client.policyId,catalogVersion:state.catalog.version});
     p.evidence=evidence;
     return evidence.receipt;
-   });
+   },client.plateBudget);
   }
   requireInput(name==='commit_draft'&&args.baseRevision===baseRevision,'REVISION_CONFLICT');
   requireInput(p.reports,'CALCULATION_REQUIRED');
