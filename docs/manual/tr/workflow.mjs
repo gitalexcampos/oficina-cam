@@ -161,6 +161,8 @@ export const workflowChapters = [
 </tbody></table>
 <h2 id="geometria-faces">Yüz seçin</h2>
 <p>Görünüşü eğip istenen yüzün içine tıklayın. STEP yüzünde birden çok kapalı sınır varsa 2B konturda doğru halkayı seçin. 2B kaba işlemede geçerli düz taban ve adaları, 3B finişte uygun eğim aralığını doğrulayın. Belirsiz seçimde kenardan uzakta yeniden deneyin.</p>
+<p>XYZ’de tek parça için 2B veya 3B <strong>Standart kaba işleme</strong> seçin. Alçaktaki düz tabanı yüz seçimiyle işaretleyin. Taban ham parça kenarına ek pay olmadan ulaşıyorsa ve açıklıkla takım geçişi doğrulanırsa düz uçlu parmak freze dışarıda alçalıp yandan girebilir. Geçişin doğrulanamadığı seviyelerde, özel girişlerde, kalan malzeme işlenirken ve 3B yük kontrolü açıkken ilk giriş şekli korunur. Helisler dâhil her seviyeyi simüle edin. Bağlamaları ve parça dışındaki hareket mesafesini kontrol edin.</p>
+<p>Düz bir yüzü daha sonra delmek için aynı bağlamada kaba işlemenin ardından helisel matkapla <strong>Basit delme</strong> veya <strong>Derin delme</strong> ekleyip sırayı yeniden hesaplayın. Freze ancak modelde merkezi, çapı ve Z seviyeleri uyumlu tam bir silindirik delik doğrulanırsa deliğin merkezi üzerinden geçebilir. Tabandaki işleme payı ve kaba işleme ilerlemesi korunur. Delme işlemini değiştirmek, silmek veya taşımak kaba işlemeyi yeniden hesaplamayı gerektirebilir. Dışa aktarma seçimini kaldırmak fiziksel işlem sırasını değiştirmez.</p>
 <h2 id="geometria-cavidades">Birden fazla cep</h2>
 <p>Üstten görünüşte boşluğun içine tıklayın. Seçilen her sınırı kontrol edin. Arada bağlantı varsa ortak bölge oluşabilir. Ada içinde istenmeyen kesim görünüyorsa hesabı sürdürmeden önce alanı düzeltin.</p>
 <h2 id="geometria-interpretar">Vurguyu yorumlayın</h2>

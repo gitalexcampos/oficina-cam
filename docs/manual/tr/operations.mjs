@@ -46,7 +46,7 @@ export const operationChapters = [
   html:`
 {{diagram:adaptativo-3d}}
 <h2 id="adaptativo-3d-comportamento">Katmanlar ve duvarlar</h2>
-<p>Takım, her kesme seviyesinde parçanın ve adaların çevresinde konturları izler. Eğimli duvarlardaki basamakları küçültmek için aşağıdan yukarı doğru ara pasolar eklenebilir. Bunlar tüm cebi baştan işlemez.</p>
+<p>Takım, her kesme seviyesinde parçanın ve adaların çevresinde konturları izler. Eğimli duvarlardaki basamakları küçültmek için aşağıdan yukarı doğru ara pasolar eklenebilir. Bunlar tüm cebi baştan işlemez. <a href="#geometria-faces">Açık yüzlerde</a> takım ham parça kenarından girebilir.</p>
 <h2 id="adaptativo-3d-estrategias">Strateji seçimi</h2>
 <table><thead><tr><th>Strateji</th><th>Ne zaman seçilir?</th></tr></thead><tbody>
 <tr><td>Standart</td><td>Konturlarda yanal adımla çalışmak için. Adım tek başına sabit yük garantisi vermez.</td></tr>
@@ -93,7 +93,7 @@ export const operationChapters = [
 <h2 id="desbaste-2d-paredes">Duvar payı</h2>
 <p>Önceki işlem duvarlarda pay bıraktıysa kısa kesiciyle sapı duvara sürtmeyin. CAM gerekli mesafeyi korumak için pasoları uzaklaştırabilir. Uyarı ve kalan kenar şeridini denetleyin.</p>
 <h2 id="desbaste-2d-programar">Programlama</h2>
-<ol><li>Düz tabanlı takım ve uygun strateji seçin. Geometride cepleri işaretleyin.</li><li>İç veya dış tarafı, yanal adımı ve işleme payını doğrulayın. Katmanlı çalışmada modele kadar veya çizim için sabit derinlik tanımlayın.</li><li>Düşey adımı, <a href="#operacoes-ligacoes">giriş ve çıkışı</a> denetleyin. Hesaplayıp her seviyeyi simüle edin.</li></ol>
+<ol><li>Düz tabanlı takım ve uygun strateji seçin. Geometride <a href="#geometria-faces">yüzleri</a> veya cepleri işaretleyin.</li><li>İç veya dış tarafı, yanal adımı ve işleme payını doğrulayın. Katmanlı çalışmada modele kadar veya çizim için sabit derinlik tanımlayın.</li><li>Düşey adımı, <a href="#operacoes-ligacoes">giriş ve çıkışı</a> denetleyin. Hesaplayıp her seviyeyi simüle edin.</li></ol>
 <h2 id="desbaste-2d-exemplo">Örnek</h2>
 <p>10 mm derinlik ve 4 mm azami inişte 4, 8 ve 10 mm derinlikleri kontrol edin. Cep sıralamasında ikinci cebin ilk pasosundan önce ilk cep tamamlanmalıdır.</p>
 <p>XYZ’de tek bir parça üzerinde X veya Y eksenine paralel dikdörtgen kanalın düz tabanını yüz veya STEP cep tabanı olarak seçin. <strong>Standart kaba işleme</strong> sırasında düz uçlu parmak freze köşeleri temizlemek için bir veya iki uçtan dışarı çıkabilir. Her çıkışta kanalın ek pay olmadan ham parça kenarına açıldığı ve takımın sığdığı doğrulanmalıdır. Simülasyonda köşeleri, tezgâhta ise gerçek ham parçayı, bağlamaları ve parça dışındaki hareket mesafesini kontrol edin.</p>
