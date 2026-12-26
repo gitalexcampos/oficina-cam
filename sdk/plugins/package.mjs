@@ -16,10 +16,11 @@ function text(path,max){
 }
 export async function verify(raw){
  check(typeof raw==='string'&&raw.length<=PACKAGE_LIMIT,'limit');
- const edition=JSON.parse(raw).manifest.editions[0];
+ const parsed=JSON.parse(raw);
+ const edition=parsed.manifest.editions[0];
  const {manifest,identity,fingerprint}=await verifyPackage(raw,edition);
  if(manifest.editions.length===2)await verifyPackage(raw,manifest.editions[1]);
- const files=JSON.parse(raw).files;
+ const files=parsed.files;
  for(const mod of manifest.contributions.modules){
   const bytes=Buffer.from(files.find(f=>f.path===mod.path).data,'base64');
   compileGuest(bytes,mod);
