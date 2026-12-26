@@ -5113,6 +5113,7 @@ async function saveProjectFile({saveAs=false}={}){
  finally{if(session===projectSessionVersion&&suspended&&!projectAutosaveEnabled){projectAutosaveEnabled=true;if(projectDirty)projectAutosave?.markDirty();}projectIOBusy=false;updateProjectUI();}
 }
 function resetProjectPersistence(handle=null){
+ if(typeof camWorkspace!=='undefined')camWorkspace?.resetPluginView?.();
  projectSessionVersion++;projectRevision=0;projectFileHandle=handle;projectAutosaveEnabled=false;projectAutosave?.reset();
  delete $('project-name').dataset.fileName;
 }

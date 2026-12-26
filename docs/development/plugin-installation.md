@@ -2,7 +2,7 @@
 
 The HTTPS build and Tauri desktop share one installation contract. Open **Settings → Plugins**, select a local `.ofplugin` file, review the publisher, version and requested access, and authorize the first installation using the publisher key fingerprint obtained through a separate trusted channel. The installer never displays the candidate fingerprint for copying. Obtain it directly from the publisher before installing. The author and display name are signed claims. The key fingerprint establishes which publisher key you accept.
 
-Settings supports installation and management only. No plugin action, imported module or initializer runs during installation, listing, recovery or project editing. Configuration controls the visibility of commands. It grants no permissions. The [isolated runtime](plugin-isolation.md) runs scope-free actions on explicit host requests. See the [SDK candidate](plugin-sdk.md) for the offline packer, verifier and guest contracts. The portable HTML omits installation and execution.
+Settings supports installation and management only. No plugin action, imported module or initializer runs during installation, listing, recovery or project editing. Configuration controls the visibility of commands in [menus and workbenches](plugin-ui.md). It grants no permissions. The [isolated runtime](plugin-isolation.md) runs scope-free actions on explicit host requests. See the [SDK candidate](plugin-sdk.md) for the offline packer, verifier and guest contracts. The portable HTML omits installation and execution.
 
 ## Wire format
 

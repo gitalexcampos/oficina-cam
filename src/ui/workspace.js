@@ -42,7 +42,14 @@ export function initWorkspace({leadUI,pluginContext,getModelActions=()=>[],isAss
  const modeButtons=Object.entries(modes).map(([mode,path])=>{
   const b=make('button','workbench-option','<svg viewBox="0 0 42 38" aria-hidden="true"><path d="'+path+'"/></svg><span><strong></strong><span></span></span>');
   b.type='button';b.id='workbench-'+mode;b.dataset.mode=mode;options.append(b);
-  b.onclick=()=>{showOptions(false);switcher.focus();onWorkbenchChange(mode);};
+  b.onclick=()=>{
+   showOptions(false);switcher.focus();
+   if(pluginHost?.active()){
+    pluginHost.restore();
+    if(mode===currentWorkbench())return;
+   }
+   onWorkbenchChange(mode);
+  };
   return b;
  });
  options.append(lockNote);
@@ -57,7 +64,7 @@ export function initWorkspace({leadUI,pluginContext,getModelActions=()=>[],isAss
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
    e.preventDefault();
    if(options.hidden)return showOptions(true);
-   const choices=modeButtons.filter(b=>!b.disabled),i=choices.indexOf(document.activeElement),n=choices.length;
+   const choices=[...options.querySelectorAll('button:enabled')],i=choices.indexOf(document.activeElement),n=choices.length;
    choices[(i+n+(e.key==='ArrowDown'?1:-1))%n].focus();
   }
  };
@@ -75,7 +82,7 @@ export function initWorkspace({leadUI,pluginContext,getModelActions=()=>[],isAss
  const newProject=make('button','','Novo');newProject.id='project-new';newProject.type='button';project.querySelector('div[hidden]').prepend(newProject);
  page('project','Preferências',project);
  const pluginSettings=make('section','plugin-settings');
- let pluginUI;
+ let pluginUI,pluginHost;
  if(!$('portable-rotary')&&(globalThis.__TAURI__?.core?.invoke||globalThis.location?.protocol==='https:')){
   page('plugins','Plugins',pluginSettings);
  }
@@ -367,15 +374,16 @@ export function initWorkspace({leadUI,pluginContext,getModelActions=()=>[],isAss
   for(const id of ['demo-contours','demo-adaptive3d'])if($(id))$(id).hidden=!!imported||mode!=='xyz';
   const locked=!!imported;
   lockNote.hidden=!locked;
+  const visual=pluginHost?.active();
   for(const b of modeButtons){
-   b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+   b.setAttribute('aria-pressed',String(!visual&&b.dataset.mode===mode));
    b.disabled=locked&&(b.dataset.mode==='xyz')!==(mode==='xyz');
    if(b.disabled)b.setAttribute('aria-describedby',lockNote.id);else b.removeAttribute('aria-describedby');
   }
   const selected=$('workbench-'+mode);
-  const caption=switcher.querySelector('strong'),label=selected.querySelector('strong').textContent;
+  const caption=switcher.querySelector('strong'),label=visual?.name??selected.querySelector('strong').textContent;
   if(caption.textContent!==label)caption.textContent=label;
-  switcher.title=selected.querySelector('span span').textContent;
+  switcher.title=visual?visual.name+' · '+visual.id:selected.querySelector('span span').textContent;
 
   for(const fn of strategySync)fn();
  }
@@ -477,7 +485,18 @@ export function initWorkspace({leadUI,pluginContext,getModelActions=()=>[],isAss
  function sync(){syncWorkbench();syncStrategyPresentation();syncModelSource();const name=$('filename').textContent,projectName=$('project-name').value.trim()||translateText('Projeto CAM');title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();
- const getViewState=()=>({workbench:currentWorkbench(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
- const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
- return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
+ if(pages.plugins){
+  const connect=async()=>{
+   try{
+    const {connectPluginUI}=await import('./plugin-service.js');
+    pluginHost=connectPluginUI({pluginContext,getLanguage,subscribeLanguage,ribbon,options,switcher,showOptions,syncWorkbench,
+     tree:tree.querySelector('.tree-scroll'),closeNative:()=>activeGrouping?.(false),
+     targets:{project:fileCommands,model:preparation,operations:ops,inspect:actions,tools:libraryCommands}});
+   }catch{} // Storage or an optional asset must never block the manual editor.
+  };
+  if(window.requestIdleCallback)window.requestIdleCallback(connect,{timeout:2000});else setTimeout(connect,100);
+ }
+ const getViewState=()=>({workbench:currentWorkbench(),pluginWorkbench:pluginHost?.current(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
+ const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);pluginHost?.restore(state?.pluginWorkbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
+ return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions,resetPluginView:()=>pluginHost?.restore()};
 }

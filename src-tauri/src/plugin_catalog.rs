@@ -7,17 +7,25 @@ use tauri::Manager;
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 const FILE: &str = "plugins-v1.json";
 
-fn read(root: &Path) -> Result<Option<Value>, String> {
+fn read_bytes(root: &Path) -> Result<Option<Vec<u8>>, String> {
     let path = root.join(FILE);
     match fs::symlink_metadata(&path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Ok(info) if info.is_file() && info.len() <= MAX_BYTES as u64 => (),
         _ => return Err("storage".into()),
     }
-    let mut data = Vec::new();
-    fs::File::open(path).and_then(|file| file.take(MAX_BYTES as u64 + 1).read_to_end(&mut data))
-        .map_err(|_| "storage")?;
+    let file = fs::File::open(path).map_err(|_| "storage")?;
+    let size = file.metadata().map_err(|_| "storage")?.len();
+    if size == 0 || size > MAX_BYTES as u64 { return Err("storage".into()); }
+    let mut data = Vec::with_capacity(size as usize);
+    file.take(MAX_BYTES as u64 + 1).read_to_end(&mut data).map_err(|_| "storage")?;
     if data.len() > MAX_BYTES { return Err("limit".into()); }
+    if data.len() != size as usize { return Err("storage".into()); }
+    Ok(Some(data))
+}
+
+fn read(root: &Path) -> Result<Option<Value>, String> {
+    let Some(data) = read_bytes(root)? else { return Ok(None); };
     let catalog: Value = serde_json::from_slice(&data).map_err(|_| "storage")?;
     if !catalog.is_object() { return Err("storage".into()); }
     Ok(Some(catalog))
@@ -53,6 +61,21 @@ fn commit(root: &Path, expected: &str, next: Value) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn read_plugin_catalog_bytes(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Result<tauri::ipc::Response, String> {
+    // Only the custom protocol can deliver a raw body. The postMessage
+    // fallback would turn a large catalog into an array of decimal numbers.
+    if !request.headers().contains_key("tauri-callback") {
+        return Err("binary-unavailable".into());
+    }
+    let root = app.path().app_data_dir().map_err(|_| "storage")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        // Only a missing file yields an empty response. The host strictly
+        // decodes UTF-8 and validates JSON and the signed slots on receipt.
+        read_bytes(&root).map(|bytes| tauri::ipc::Response::new(bytes.unwrap_or_default()))
+    }).await.map_err(|_| "storage")?
+}
+
+#[tauri::command]
 pub async fn read_plugin_catalog(app: tauri::AppHandle) -> Result<Option<Value>, String> {
     let root = app.path().app_data_dir().map_err(|_| "storage")?;
     tauri::async_runtime::spawn_blocking(move || read(&root)).await.map_err(|_| "storage")?
@@ -68,6 +91,23 @@ pub async fn commit_plugin_catalog(app: tauri::AppHandle, expected: String, next
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn binary_reads_preserve_exact_bytes_and_reject_empty_or_excessive_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let path = root.join(FILE);
+        assert_eq!(read_bytes(root).unwrap(), None);
+        let data = "{ \"name\": \"Inspeção\" }".as_bytes();
+        fs::write(&path, data).unwrap();
+        assert_eq!(read_bytes(root).unwrap().unwrap(), data);
+        assert_eq!(read(root).unwrap().unwrap()["name"], "Inspeção");
+        let file = fs::File::create(&path).unwrap();
+        assert!(read_bytes(root).is_err());
+        file.set_len(MAX_BYTES as u64 + 1).unwrap();
+        assert!(read_bytes(root).is_err());
+        drop(file);
+    }
 
     #[test]
     fn interrupted_or_competing_writes_preserve_the_committed_catalog() {

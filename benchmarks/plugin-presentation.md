@@ -1,0 +1,31 @@
+# Idle plugin UI measurements
+
+These Windows observations cover presentation and pending edits on one i7-13620H with Chromium 159 at 1440 × 880. Tauri used a debug executable with its own data directory, the production asset bundle and an isolated WebView2 profile. The web build ran over loopback HTTPS in Edge. The tests did not use a provider account, machine or customer file.
+
+## Manual editing with 20 installed packages
+
+Install 20 separately named signed packages with two local message actions each, under Open and Save. Use the [P4 example](../docs/development/plugin-ui.md) as a template. Restart the page, wait for the menu arrow and check the plugin execution worker count. Load the 80,000-triangle relief with 19 pending operations as in the [operation benchmark](operation-responsiveness.md). Repeat the add, edit, move and remove sequence 30 times. The values are P95 in milliseconds for the larger of the two frame intervals after each action.
+
+| Host | Confirm add | Open editor | Confirm edit | Move | Remove |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 38.7 | 36.1 | 40.2 | 17.0 | 18.5 |
+| Web | 32.5 | 38.5 | 39.1 | 17.3 | 17.5 |
+
+Both retained 18 existing rows at insertion. No CAM or plugin execution worker started during editing. This case does not predict the cost of an active extension or a calculated assembly.
+
+## Restoring menus
+
+Alternate the order of empty and populated catalogs in disposable profiles. Discard the warm-up pair. Sample the first animation frame with the ribbon present and the boot overlay gone, the first frame with the Open arrow and the largest subsequent frame interval through 350 ms after the controls appear. Check that the expected controls appear and no plugin worker starts. Sample renderer heap after garbage collection separately. Compare median ready time by resampling whole pairs 5,000 times. These are warm page reloads, not cold executable starts.
+
+The small catalog was about 52 KB. For a separate stress case, add 215,000 characters of signed, inert comment text to each of the 40 JS files before packaging. The resulting catalog has about 11.5 million characters. Compare the same packages across transport versions.
+
+With small packages, each host ran 30 alternating pairs. Values in each pair of columns show the empty profile first, then 20 installed packages. Heap covers the JavaScript renderer only.
+
+| Host | Median ready (ms) | P95 ready (ms) | Median change, 95% interval | P95 maximum gap (ms) | Median heap change |
+| --- | --- | --- | --- | --- | --- |
+| Desktop | 687.8 / 688.3 | 743.7 / 756.7 | +0.07% [−1.14%, +1.51%] | 26.7 / 25.6 | +1.83% |
+| Web | 582.8 / 588.8 | 685.2 / 694.0 | +1.03% [−1.01%, +3.38%] | 23.7 / 22.9 | +2.03% |
+
+On desktop, the median of maximum gaps with the large catalog dropped from 126.0 ms on the JSON bridge (four pairs) to 40.9 ms with binary reads (five pairs). The worst observed interval fell from 131.0 to 46.4 ms. Median time to the extra menu arrow fell from 2,126 to 1,134 ms. On the web, yielding between checks gave a median gap of 32.5 ms, P95 of 48.9 ms and maximum of 56.9 ms in 30 pairs. The median ready time change was +2.56% with a 95% interval from +0.78% to +6.59%.
+
+Large packages retain backing storage proportional to their bytes. Renderer heap is only part of resident memory. The large-catalog opening interval crosses the 5% target. These measurements do not qualify end-to-end startup, memory, simulation, export or other operating systems. Repeat the complete reference comparison before general release.

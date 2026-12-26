@@ -1,6 +1,6 @@
 # Plugin SDK candidate 1
 
-HTTPS and desktop execute the same signed [package](plugin-installation.md) inside the [isolated runtime](plugin-isolation.md). The portable HTML excludes plugins. The host currently accepts scope-free messages and **inert candidate paths** only. A candidate is untrusted data. It has no authority to modify a document or stock, run a machine, claim safety or produce NC. Geometry, compensation, collision, holder and post-processing checks belong to later host integration. No menu is added by this SDK.
+HTTPS and desktop execute the same signed [package](plugin-installation.md) inside the [isolated runtime](plugin-isolation.md). The portable HTML excludes plugins. The host currently accepts scope-free messages and **inert candidate paths** only. A candidate is untrusted data. It has no authority to modify a document or stock, run a machine, claim safety or produce NC. Geometry, compensation, collision, holder and post-processing checks belong to later host integration. See [menus and workbenches](plugin-ui.md) for signed message commands and form examples.
 
 ## Build a local example
 

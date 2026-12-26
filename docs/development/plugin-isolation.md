@@ -1,10 +1,10 @@
 # Isolated plugin execution candidate
 
-The HTTPS and Tauri builds include an internal, on-demand action runner. The standalone HTML omits it. Settings binds a read-only view of the active project and lists [installed packages](plugin-installation.md). Listing, installation, restoration and project loading never launch an action. The [SDK candidate](plugin-sdk.md) adds private helpers and standalone planners. No action can write a project, access the network or publish a menu in this stage.
+The HTTPS and Tauri builds include an internal, on-demand action runner. The standalone HTML omits it. The host binds a read-only context for the active project and lists [installed packages](plugin-installation.md). Listing, installation, restoration and project loading never launch an action. [Menus and workbenches](plugin-ui.md) dispatch scope-free messages on request. The [SDK candidate](plugin-sdk.md) adds private helpers and standalone planners. No action can write a project or access the network in this stage.
 
 ## Host and guest
 
-A trusted host adapter imports `plugin-runtime.js` when an operator requests an action. The default supervisor needs the live context bound when Settings → Plugins first opens. A test or another trusted adapter can supply a synchronous context reader for `tabId`, `projectId`, `setupId`, `revision` and `authorization`. These values never enter QuickJS. The active application's session generation changes when a document is replaced or another tab becomes active.
+A trusted host adapter imports `plugin-runtime.js` when an operator requests an action. The default supervisor needs the live context bound during idle restoration or by Settings → Plugins. A test or another trusted adapter can supply a synchronous context reader for `tabId`, `projectId`, `setupId`, `revision` and `authorization`. These values never enter QuickJS. The active application's session generation changes when a document is replaced or another tab becomes active.
 
 ```js
 const {installedPlugins,pluginSupervisor}=await import('./plugin-runtime.js');

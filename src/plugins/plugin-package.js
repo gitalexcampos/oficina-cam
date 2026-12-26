@@ -78,6 +78,28 @@ function checkFile(type,bytes){
 function checkSchema(value){
  check(['none','message','selection','files','geometry','operation','project','bytes','cuts','measurements','layers','region','faces','cylinder'].includes(value));
 }
+// The host owns layout, controls and navigation. Sections contain labels only.
+function validateSections(sections){
+ let left=256;
+ function cell(text){check(--left>=0);label(text);}
+ function tree(items,depth){
+  check(depth<=4);
+  for(const item of list(items,32,1)){
+   shape(item,['name'],['children']);cell(item.name);
+   if('children' in item)tree(item.children,depth+1);
+  }
+ }
+ for(const section of list(sections,8)){
+  const table=section.type==='table';
+  shape(section,['type','name',...(table?['columns','rows']:['items'])]);label(section.name);
+  if(table){
+   const n=list(section.columns,8,1).length;
+   section.columns.forEach(cell);
+   for(const row of list(section.rows,32,1))list(row,n,n).forEach(cell);
+  }else if(section.type==='tree')tree(section.items,1);
+  else{check(section.type==='list');list(section.items,32,1).forEach(cell);}
+ }
+}
 function validateManifest(m,edition,available){
  shape(m,['id','publisher','author','name','version','sdk','editions','dependencies','capabilities','files','actions','contributions'],['translations','icon']);
  checkIdentity(m.id,m.publisher);label(m.author);label(m.name);versionParts(m.version);
@@ -116,8 +138,18 @@ function validateManifest(m,edition,available){
   unique(mod.functions.map(fn=>fn.id));
  }
  for(const a of list(m.actions,64,1)){
-  add(a,['name','version','entry','input','output','scopes','requires','optional'],['icon','helpers','origins']);
+  add(a,['name','version','entry','input','output','scopes','requires','optional'],['icon','helpers','origins','fields']);
   check(a.version===1&&typeof a.optional==='boolean');checkSchema(a.input);checkSchema(a.output);
+  if('fields' in a){
+   check(a.input==='message'&&a.output==='message');
+   unique(list(a.fields,8,1).map(field=>{
+    shape(field,['id','name','type'],field.type==='select'?['options']:[]);
+    match(field.id,identifier);label(field.name);
+    check(['text','number','checkbox','select'].includes(field.type));
+    if(field.type==='select')unique(list(field.options,16,1)).forEach(label);
+    return field.id;
+   }));
+  }
   choices(a.scopes,scopes);choices(a.requires,capabilities);
   const type=files.get(a.entry);
   check(type==='js'||(type==='wasm'&&modules.get(a.entry)?.abi==='planner/1'));file(a.entry,type);
@@ -145,7 +177,8 @@ function validateManifest(m,edition,available){
  function action(id){check(actions.has(id));return actions.get(id);}
  function references(items){unique(list(items,32,1)).forEach(action);}
  for(const w of list(c.workbenches,8)){
-  add(w,['name','actions'],['icon']);references(w.actions);
+  add(w,['name','actions'],['icon','sections']);references(w.actions);
+  if('sections' in w)validateSections(w.sections);
  }
  for(const r of list(c.ribbon,64)){
   add(r,['name','placement','target','priority','actions'],['icon']);
@@ -196,7 +229,7 @@ async function hash(bytes){
 }
 // Recognition of a schema does not grant the capability. The host adds
 // operational capabilities only as their mediators become available.
-export async function verifyPackage(raw,edition,available=new Set(typeof WebAssembly==='object'?['js','wasm']:['js'])){
+export async function verifyPackage(raw,edition,available=new Set(['js','ribbon','workbench',...(typeof WebAssembly==='object'?['wasm']:[])])){
  check(typeof raw==='string'&&raw.length<=PACKAGE_LIMIT,'limit');
  const wireBytes=encoder.encode(raw).length;
  check(wireBytes<=PACKAGE_LIMIT,'limit');
@@ -214,6 +247,7 @@ export async function verifyPackage(raw,edition,available=new Set(typeof WebAsse
  check(normalized.length===spki.length&&normalized.every((n,i)=>n===spki[i]),'signature');
  check(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,signature,signed),'signature');
  list(p.files,files.size,files.size);
+ const icons={},translations={};
  for(const [index,f] of p.files.entries()){
   shape(f,['path','data']);
   const declared=p.manifest.files[index];
@@ -221,6 +255,11 @@ export async function verifyPackage(raw,edition,available=new Set(typeof WebAsse
   const bytes=decode(f.data,declared.size);
   check(bytes.length===declared.size&&await hash(bytes)===declared.sha256,'file');
   checkFile(files.get(f.path),bytes);
+  if(files.get(f.path)==='png')icons[f.path]=f.data;
+  if(files.get(f.path)==='json'){
+   const labels=JSON.parse(decoder.decode(bytes));
+   for(const [language,path] of Object.entries(p.manifest.translations))if(path===f.path)translations[language]=labels;
+  }
  }
- return {manifest:p.manifest,fingerprint:await hash(spki),identity:await hash(signed),unavailable,wireBytes};
+ return {manifest:p.manifest,fingerprint:await hash(spki),identity:await hash(signed),unavailable,wireBytes,icons,translations};
 }

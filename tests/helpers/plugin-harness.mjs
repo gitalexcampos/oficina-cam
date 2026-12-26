@@ -18,6 +18,7 @@ const document=globalThis.document=new EventTarget();
 const window=globalThis.window=Object.assign(new EventTarget(),{
  document,location:{search:''},localStorage:{setItem(){}},
  __TAURI__:{core:{async invoke(command,args){
+  if(command==='read_plugin_catalog_bytes')return new TextEncoder().encode(saved?JSON.stringify(saved):'').buffer;
   if(command==='read_plugin_catalog')return structuredClone(saved);
   assert.equal(command,'commit_plugin_catalog');
   assert.equal(args.expected,saved?.token??'');

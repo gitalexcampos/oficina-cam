@@ -147,6 +147,59 @@ test('an outstanding catalog read cannot revoke a newer lease after a settings c
  await lease.assertCurrent();
  assert.equal(lease.signal.aborted,false);
 });
+function desktopReader(invoke){
+ return pluginStore({__TAURI__:{core:{invoke}},location:{search:''},addEventListener(){},document:{addEventListener(){}}});
+}
+test('desktop binary catalog retains signed slots and rereads the authoritative generation',async()=>{
+ const local=storage('desktop'),{pack,pin}=fixture();
+ await pluginCatalog(local).install(pack('1.0.0',m=>{
+  m.name='Inspeção';
+  m.contributions.ribbon.push({id:'test',name:'Inspect',target:'project.open',placement:'menu',priority:0,actions:['inspect']});
+ }),'',pin);
+ const row=local.read(),encode=value=>new TextEncoder().encode(JSON.stringify(value)).buffer;
+ let reads=0;
+ const store=desktopReader(async command=>{
+  assert.equal(command,'read_plugin_catalog_bytes');reads++;
+  return encode(row);
+ });
+ const api=pluginCatalog(store);
+ const view=await api.presentation();
+ assert.equal(reads,2);
+ assert.equal(view.records[0].manifest.name,'Inspeção');
+ assert.equal((await api.lease(view.token,id,'inspect')).raw,row.records[0].current.raw);
+ reads=0;
+ const moved=pluginCatalog(desktopReader(async()=>{
+  if(++reads===2)row.token='f'.repeat(32);
+  return encode(row);
+ }));
+ await assert.rejects(moved.presentation(),/conflict/);
+});
+test('binary transport distinguishes absence from corrupt bytes without a JSON fallback',async()=>{
+ const bytes=s=>new TextEncoder().encode(s).buffer;
+ assert.equal(await desktopReader(async()=>new ArrayBuffer(0)).read(),null);
+ for(const bad of [null,{},'{}',new Uint8Array([0xff]).buffer,bytes('null'),bytes('[]'),bytes('{'),
+  bytes('\ufeff{}'),new ArrayBuffer(32*1024*1024+1)]){
+  const calls=[];
+  await assert.rejects(desktopReader(async command=>{calls.push(command);return bad;}).read(),/storage/);
+  assert.deepEqual(calls,['read_plugin_catalog_bytes']);
+ }
+ let calls=0;
+ await assert.rejects(desktopReader(async()=>{calls++;throw Error('storage');}).read(),/storage/);
+ assert.equal(calls,1);
+});
+test('older desktop shells and nonbinary bridges use only the legacy JSON command after detection',async()=>{
+ for(const reason of ['Command read_plugin_catalog_bytes not found','binary-unavailable']){
+  const calls=[];
+  const store=desktopReader(async command=>{
+   calls.push(command);
+   if(command==='read_plugin_catalog_bytes')throw reason;
+   return {generation:1};
+  });
+  assert.deepEqual(await store.read(),{generation:1});
+  await store.read();
+  assert.deepEqual(calls,['read_plugin_catalog_bytes','read_plugin_catalog','read_plugin_catalog']);
+ }
+});
 test('HTTP and blocked IDB writes fail closed, including a late success callback',async()=>{
  assert.throws(()=>pluginStore({location:{protocol:'http:'}}),/storage/);
  const request={};

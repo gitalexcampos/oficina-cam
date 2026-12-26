@@ -329,6 +329,32 @@ body[data-tapping=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field
 .workbench-options .workbench-option:disabled{opacity:.48;cursor:not-allowed;background:none}
 .workbench-options .workbench-lock{color:#ffda9e;line-height:1.4;font-size:12px;font-weight:400;margin:0;padding:8px 10px;border-top:1px solid #465668}
 
+/* Plugin labels and images stay within the same command and menu bounds. */
+.cad-app .plugin-command.ribbon-command{min-width:0}
+.cad-app .ribbon .plugin-command>.plugin-name,.cad-app .workbench-switch strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.cad-app .plugin-group .ribbon-caption{width:0;min-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.cad-app .plugin-menu{overflow:auto;overscroll-behavior:contain;width:275px}
+.cad-app .plugin-menu .plugin-command>.plugin-name{display:block;overflow:visible}
+.cad-app .plugin-icon,.cad-app .plugin-command .plugin-glyph,.cad-app .workbench-option .plugin-glyph{display:block;width:24px;height:26px;min-height:0;flex:none;object-fit:contain;color:var(--accent);font:24px/1 Segoe UI,sans-serif;text-align:center}
+.cad-app .plugin-menu .plugin-icon,.cad-app .plugin-menu .plugin-glyph{width:20px;height:21px;font-size:20px}
+.workbench-options [data-plugin-workbench]{overflow-wrap:anywhere}
+#plugin-workbench{padding:9px;margin-bottom:9px;background:#293747;border:1px solid #53708a;border-radius:4px;overflow:auto;overflow-wrap:anywhere;font-size:12px;line-height:1.45}
+#plugin-workbench-close{float:right;border:0;background:transparent;font-size:17px;line-height:1;padding:0 5px}
+#plugin-workbench small,#plugin-action small{display:block;color:var(--muted);font-size:11px;margin-bottom:8px}
+#plugin-workbench h3{margin:10px 0 5px;font-size:11px;color:var(--accent);border-top:1px solid var(--line);padding-top:7px}
+#plugin-workbench .plugin-command{width:100%;min-height:34px;flex-direction:row;justify-content:flex-start;text-align:left;gap:7px;font-size:12px}
+#plugin-workbench .plugin-name{display:block;min-height:0;overflow-wrap:anywhere}
+#plugin-workbench table{border-collapse:collapse;min-width:100%;font-variant-numeric:tabular-nums}
+#plugin-workbench :is(th,td){text-align:left;padding:3px 5px;border:1px solid #516071;min-width:44px}
+#plugin-workbench ul{list-style:disc;padding-left:15px}
+#plugin-action{position:fixed;inset:0;z-index:85;margin:auto;padding:18px;width:min(360px,calc(100vw - 24px));max-height:75dvh;overflow:auto;overflow-wrap:anywhere;background:#293747;color:inherit;border:1px solid #8298aa;border-radius:6px;box-shadow:0 10px 32px #0008;line-height:1.45}
+#plugin-action h2{margin:0 0 12px;font-size:15px;color:var(--accent)}
+#plugin-action-message{white-space:pre-wrap;user-select:text}
+#plugin-action label,#plugin-action progress{display:block;margin:10px 0;width:100%}
+#plugin-action :is(input:not([type=checkbox]),select){display:block;width:100%;margin:4px 0;padding:7px;background:#242b35;color:inherit;border:1px solid #596677;border-radius:3px}
+#plugin-action button{margin:4px 8px 0 0;background:#3c5268;border-color:#6485a3;font-size:12px;padding:7px 12px}
+#plugin-action #plugin-action-confirm{background:#80c5f4;color:#142d40}
+
 #sim-safety{--signal:#6dd9ab;margin:0 0 14px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 #sim-safety[data-level=near]{--signal:#ffb75d}
 #sim-safety[data-level=collision]{--signal:#ff827b}

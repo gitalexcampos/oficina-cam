@@ -54,25 +54,24 @@ function publicRecord(row,active,previous,owner,safe){
   previous:previous?.manifest,damaged:!active||!!row.previous&&!previous
  };
 }
-export function pluginCatalog(store,verify=verifyPackage){
+export function pluginCatalog(store,verify=verifyPackage,restore=verify){
  const {edition,forcedSafe=false}=store,cache=new Map(),views=new Set();
  let currentToken,controller=new AbortController();
  function invalidate(next){
   if(next!==undefined&&next===currentToken)return;
+  const initialized=currentToken!==undefined;
   currentToken=next;
   const old=controller;controller=new AbortController();old.abort();
+  // The first observer can be a lease check, a Settings read or a broadcast.
+  // Publish once regardless of which one first observed the generation.
+  if(initialized)for(const refresh of views)try{refresh();}catch{}
  }
  store.watch?.(async()=>{
-  const previous=currentToken;
-  try{
-   const c=await read();
-   if(previous===c.token)return;
-  }catch{} // read() already invalidated every outstanding lease.
-  for(const refresh of views)refresh();
+  try{await read();}catch{} // read() already invalidated every outstanding lease.
  });
- async function verified(raw){
+ async function verified(raw,validate=verify){
   if(cache.has(raw))return cache.get(raw);
-  const value=await verify(raw,edition);
+  const value=await validate(raw,edition);
   // Retain both slots for every installed plugin. Bound memory independently
   // from the item count so repeated staging cannot grow the cache without limit.
   let size=raw.length;
@@ -99,20 +98,38 @@ export function pluginCatalog(store,verify=verifyPackage){
   check(expected===undefined||expected===c.token,'conflict');
   return c;
  }
- async function inspect(c,row){
+ async function inspect(c,row,presentation=false){
   const owner=c.publishers.find(p=>p.id===row.publisher);
   async function verifySlot(slot){
    if(!slot)return null;
    try{
-    const v=await verified(slot.raw);
+    const v=await verified(slot.raw,restore);
     check(v.identity===slot.identity&&v.fingerprint===owner.fingerprint&&v.manifest.id===row.id);
     const diff=compareVersion(v.manifest.version,row.highest);
     check(diff<0||diff===0&&row.identity===v.identity);
     return v;
    }catch{return null;}
   }
-  const active=await verifySlot(row.current),previous=await verifySlot(row.previous);
+  const active=await verifySlot(row.current);
+  if(presentation){
+   if(!active||!row.enabled||owner.revoked||c.safe||forcedSafe)return null;
+   const {manifest,unavailable,icons,translations,identity}=active;
+   if(!manifest.contributions.ribbon.length&&!manifest.contributions.workbenches.length)return null;
+   return {manifest,unavailable,icons,translations,identity,hidden:row.hidden};
+  }
+  const previous=await verifySlot(row.previous);
   return publicRecord(row,active,previous,owner,c.safe||forcedSafe);
+ }
+ // Use only the verified active slot for presentation. Never return guest bytes.
+ async function presentation(){
+  const c=await read(),records=[];
+  if(!c.safe&&!forcedSafe)for(const row of c.records){
+   if(!row.current||!row.enabled)continue;
+   const record=await inspect(c,row,true);
+   if(record)records.push(record);
+  }
+  if(records.length)await read(c.token);
+  return structuredClone({token:c.token,records});
  }
  async function snapshot(expected){
   const c=await read(expected),records=[];
@@ -206,5 +223,5 @@ export function pluginCatalog(store,verify=verifyPackage){
   return {signal,generation,assertCurrent,raw,identity,edition,wireBytes,sourceBytes,largestSource,version,
    entry:structuredClone(entry),contributions:structuredClone(contributions)};
  }
- return {snapshot,stage,install,change,lease,watch(callback){views.add(callback);return ()=>views.delete(callback);}};
+ return {snapshot,presentation,stage,install,change,lease,watch(callback){views.add(callback);return ()=>views.delete(callback);}};
 }

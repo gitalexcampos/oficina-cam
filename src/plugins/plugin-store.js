@@ -45,6 +45,27 @@ function transaction(idb,expected,next){
   };
  });
 }
+function desktopReader(invoke){
+ let binary=true;
+ const decode=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+ return async()=>{
+  if(!binary)return invoke('read_plugin_catalog');
+  let data;
+  try{data=await invoke('read_plugin_catalog_bytes');}
+  catch(error){
+   // Older shells have only the JSON command. A failed read or invalid
+   // response is never a reason to retry through another transport.
+   if(error!=='binary-unavailable'&&error!=='Command read_plugin_catalog_bytes not found')throw error;
+   binary=false;return invoke('read_plugin_catalog');
+  }
+  check(data instanceof ArrayBuffer&&data.byteLength<=32*1024*1024,'storage');
+  if(!data.byteLength)return null;
+  let catalog;
+  try{catalog=JSON.parse(decode.decode(data));}catch{throw Error('storage');}
+  check(catalog&&typeof catalog==='object'&&!Array.isArray(catalog),'storage');
+  return catalog;
+ };
+}
 export function pluginStore(host){
  const invoke=host.__TAURI__?.core?.invoke;
  if(!invoke)check(host.location.protocol==='https:'&&host.isSecureContext&&host.indexedDB,'storage');
@@ -60,7 +81,7 @@ export function pluginStore(host){
   edition:invoke?'desktop':'web',
   forcedSafe:new URLSearchParams(host.location.search).get('plugins')==='off',
   watch(callback){listeners.add(callback);return ()=>listeners.delete(callback);},
-  read:()=>invoke?invoke('read_plugin_catalog'):transaction(host.indexedDB),
+  read:invoke?desktopReader(invoke):()=>transaction(host.indexedDB),
   async commit(expected,next){
    if(invoke)await invoke('commit_plugin_catalog',{expected,next});
    else await transaction(host.indexedDB,expected,next);
