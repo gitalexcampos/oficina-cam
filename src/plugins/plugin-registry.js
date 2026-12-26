@@ -14,8 +14,10 @@ export function pluginRegistry(view,language,accepts=messageCommand){
     icon:icons?.[item.icon??m.icon]};
   }
   for(const a of m.actions){
-   if(hidden.includes(a.id)||unavailable.includes(a.id)||!accepts(a))continue;
+   const operation=m.contributions.operations?.find(op=>op.action===a.id&&op.strategy);
+   if(hidden.includes(a.id)||unavailable.includes(a.id)||!accepts(a,operation))continue;
    const command={...describe(a),action:a.id,input:a.input,token:view.token,fields:a.fields,connector:!!a.connector,vector:vectorCommand(a)?a.output:undefined};
+   if(operation)Object.assign(command,{operation,identity,generation:view.generation,version:m.version});
    commands.set(command.key,command);
   }
   const resolve=ids=>ids.map(id=>commands.get(key(id))).filter(Boolean);
@@ -39,7 +41,8 @@ export function pluginRegistry(view,language,accepts=messageCommand){
 function vectorCommand(a){
  return a.input==='files'&&a.output==='geometry'||a.input==='none'&&a.output==='operation';
 }
-export function messageCommand(a){
+export function messageCommand(a,operation){
+ if(operation)return operation.family==='xyz'&&operation.strategy.kind==='orthogonal-raster/1';
  if(vectorCommand(a))return true;
  if(a.connector)return true;
  return !a.scopes.length&&a.requires.every(item=>item==='js'||item==='wasm')&&

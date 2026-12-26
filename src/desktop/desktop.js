@@ -184,13 +184,14 @@ export function createDesktopBridge(host){
   setSolidCraftController:controller=>{solidCraftController=controller;},getSolidCraftController:()=>solidCraftController,
   mcpStatus:()=>invoke('mcp_status'),mcpConfigure:options=>invoke('mcp_configure',{enabled:options.enabled,port:options.port,allowChanges:options.allowChanges}),mcpRotateToken:()=>invoke('mcp_rotate_token'),mcpClaim:requestId=>invoke('mcp_claim',{requestId}),mcpComplete:(requestId,result)=>invoke('mcp_complete',{requestId,result}),onMCPToolCall:callback=>host.__TAURI__.event.listen('mcp-tool-call',event=>callback(event.payload)),
   setMCPHandlers:handlers=>{mcpHandlers=handlers;},getMCPHandlers:()=>mcpHandlers,
-  async save(value,name,kind='export',check){
+  async save(value,name,kind='export',check,authorize){
    check?.();
    const file=await pick(kind,true,name);
    check?.();
    const writer=await file.createWritable();
    await writer.write(value);
    // Blob decoding and the native picker can both yield to an editor change.
+   if(authorize)await authorize();
    check?.();
    await writer.close();
    return file.name;
@@ -229,8 +230,9 @@ export async function saveGcodeFiles(files,{environment=globalThis,check}={}){
  if(!desktop)throw Object.assign(Error('batchWriteFailed'),{code:'batchWriteFailed'});
  return desktop.saveBatch(files,check);
 }
-export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis,check}={}){
- const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind,check);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}
+export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis,check,authorize}={}){
+ const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind,check,authorize);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}
+ if(authorize)await authorize();
  check?.();
  const blob=value instanceof Blob?value:new Blob([value],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;
 }

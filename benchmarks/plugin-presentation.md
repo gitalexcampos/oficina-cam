@@ -50,3 +50,17 @@ The [PCB fixture and reproduction steps](../docs/development/plugin-vectors.md) 
 Edge 159 and Firefox 162 on isolated HTTPS matched their respective native editor controls on saved parameters, tools, paths, simulated stock and NC. The maximum cross-browser path difference was 5.69 × 10⁻¹⁴ mm on the outside profile. It also occurred in the controls. The pocket coordinates, NC bytes and final stock matched across browsers. Reopening after removal preserved the results.
 
 An instrumented Tauri debug copy with WebView2 159 exposed read-only observations of the module state for the comparison before the separate scoped helper test was added. It matched Edge exactly on both jobs. Package SHA-256 was `23079c4322ffc2dbe5756a47018faab5a0d4e90e0541a800533e236a3599c08e`. The final pass used uninstrumented application assets, isolated desktop storage and the same fresh package across all three hosts, SHA-256 `a5ebb48f255209f8db3b4948ab4b82e250a4071ab7246c66cb78dc16318d4228`. Desktop recalculated both fixtures locally and reopened and recalculated the Edge board and Firefox pocket after removing the package. Application assets were unchanged. No other operating systems or real boards were assessed.
+
+### P7 · Crosshatch with a protected island
+
+Reproduce with the [reference package and browser regression](../docs/development/plugin-cuts.md). A Windows debug build with isolated storage, Edge 159 and Firefox 162.0.2 over local HTTPS loaded the same three successive signed versions after the host builds were frozen. The 1,440 × 880 Chromium runs used WebView2 159 and headless Edge. The application assets stayed unchanged.
+
+| Variant | Signed package SHA-256 |
+| --- | --- |
+| JS | `81ffc8908e885b32b4215965a237a0d29d68766cae8d2e453c59412e8b8e9476` |
+| Rust/Wasm | `3b4c702cbeb2bc61f15dea08198b4b64c537a1a8238c54411606d7e9d58045d5` |
+| Hybrid | `601249dd5a50599957bc925e075c3e9aef4cf60e8c4fad1fb52d927a051f90c3` |
+
+All nine reviews produced 25 strokes, 157.59 s, 673.69 mm³ and identical 2,499-byte English metric NC previews. The Edge download was intercepted in memory, compared byte for byte and required new consent afterwards. No machine transfer or desktop file picker was exercised. A separate analytic rectangle check across 21 fresh workers per variant found 295 mm of cuts and 0.1 mm minimum edge and island clearance. All workers exited. The host matched preview and staged bytes for 36 G54 point and axis combinations in each output unit. It rejected 24 program mutations and ten changes of context, including a changed holder or setup.
+
+During one playback per variant, 214–219 animation frames per run, the largest within-run P95 frame interval was 16.9 ms on desktop, 17 ms on Edge and 18 ms on Firefox. Earlier Firefox testing included an isolated 198 ms gap. Record animation frame timestamps from the simulation click through the removed-volume report. These smoke observations include startup and concurrent tests. They cannot establish an interaction latency guarantee. In the initial regression, camera changes closed the review. The final build kept the simulation active through drag, wheel and menu use on desktop and Edge, while the ordinary document revision still advanced for autosave.

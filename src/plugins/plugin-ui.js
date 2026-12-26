@@ -2,6 +2,7 @@ import {pluginRegistry,selectedWorkbench} from './plugin-registry.js';
 import {pluginText} from './plugin-labels.js';
 import {vectorPanel,vectorAction} from './plugin-vector-ui.js';
 import {showPluginAction} from './plugin-action.js';
+import {cutsAction} from './plugin-cuts-ui.js';
 
 function element(tag,cls,text){
  const node=document.createElement(tag);
@@ -67,7 +68,8 @@ export function pluginUI(ports){
    if(!b.isConnected||registry.commands.get(action.key)!==action)return;
    dismiss?.(true);closeAction?.();
    const done=()=>{closeAction=null;};
-   if(action.vector){
+   if(action.operation)closeAction=cutsAction(action,ports,done);
+   else if(action.vector){
     if(!bench?.actions.includes(action))return;
     closeAction=vectorAction(action,ports,inspection,done);
    }else closeAction=showPluginAction(action,ports,done);

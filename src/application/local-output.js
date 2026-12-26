@@ -101,7 +101,7 @@ function inspectTravel(program,options){
   }
  }
 }
-function outputPlan(read,selection,rotaryTarget,review=false){
+function outputPlan(read,selection,rotaryTarget,review=false,candidate){
  const s=read();
  requireOutput(review||!s.assisted,'NC_ACCESS_DENIED','MCP · P01 · NC 🔒 · prepare_release');
  requireOutput(!s.pendingEdits&&!s.busy,'APP_BUSY','Save or discard pending project edits before exporting.');
@@ -146,6 +146,12 @@ function outputPlan(read,selection,rotaryTarget,review=false){
   }
   const programs=jobs?.map(job=>job.program)??[target];
   const results=programs.flatMap(p=>p.operations?.map(e=>e.result)??[p]);
+  // Never route a transient external operation through a saved, multi-setup,
+  // automated or unverified output path. The adapter owns the full replay.
+  if(candidate||results.some(r=>r.external||r.p?.operation==='external')){
+   requireOutput(candidate&&target===candidate.result&&target.external&&!jobs&&!review&&!s.entries.length&&
+    !target.operations&&post.id==='mach3'&&typeof candidate.verify==='function','OUTPUT_INCOMPLETE','External review required.');
+  }
   for(const program of programs){
    if(program.operations&&!program.rotaryNC)assertProgramMotion(program);
    inspectTravel(program,options);
@@ -242,8 +248,8 @@ export function localOutputReference(state,selection,limit){
   return {text:chunks.join(''),post,report,fixtureCheck,operationIds:target.operations.map(e=>e.id),outputUnit:options.outputUnit};
  }catch(error){outputFailure(plan,error);}
 }
-export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false,assertFixtures,confirmRotary,mode='manual'}={}){
- const plan=outputPlan(read,{setupIds:setupIds?.slice()},rotaryTarget);
+export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false,assertFixtures,confirmRotary,mode='manual',candidate}={}){
+ const plan=outputPlan(read,{setupIds:setupIds?.slice()},rotaryTarget,false,candidate);
  const {jobs,options,post,report,check,isCurrent}=plan;
  const r=plan.target;
  try{
@@ -284,6 +290,13 @@ export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false
    Object.assign(output,stageNcText(lines,preview),{notice});
   }
   check();
+  if(candidate){
+   requireOutput(!output.files&&!output.limited&&!options.separateTools,'OUTPUT_INCOMPLETE','Single complete output required.');
+   const text=preview?output.text:await output.blob.text();
+   check();
+   await candidate.verify(text,options);
+   check();
+  }
   report.items=(output.files??[output]).map(file=>({name:file.name,bytes:file.blob?.size,preview}));
   return output;
  }catch(error){

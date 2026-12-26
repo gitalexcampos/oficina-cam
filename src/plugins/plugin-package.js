@@ -248,7 +248,7 @@ function validateManifest(m,edition,available){
   }
  }
  for(const op of list(c.operations,24)){
-  add(op,['name','action','schema','algorithm','mode','family','mounts','unit','maxPoints']);
+  add(op,['name','action','schema','algorithm','mode','family','mounts','unit','maxPoints'],['strategy']);
   const a=action(op.action);
   check(a.scopes.length===0&&a.output==='cuts'&&op.schema===1&&op.unit==='mm');
   versionParts(op.algorithm);count(op.maxPoints,500000);
@@ -256,6 +256,26 @@ function validateManifest(m,edition,available){
   const xyz=op.family==='xyz';
   check(op.mode===(xyz?'xyz':'rotary')&&a.input===(xyz?'region':op.family==='rotary.indexed'?'faces':'cylinder'));
   choices(op.mounts,xyz?[]:['A/X','B/Y'],xyz?0:1);
+  if('strategy' in op){
+   const s=op.strategy;
+   shape(s,['kind','compensation','parameters']);
+   check(xyz&&s.kind==='orthogonal-raster/1'&&s.compensation==='tool-center/1'&&
+    m.capabilities.includes('xyz')&&op.maxPoints>=8&&op.maxPoints<=96&&
+    c.operations.filter(o=>o.action===op.action).length===1&&
+    a.requires.includes(files.get(a.entry))&&a.requires.every(k=>['js','wasm'].includes(k))&&
+    c.ribbon.every(r=>!r.actions.includes(a.id)||r.target==='operations')&&
+    !c.workbenches.some(w=>w.actions.includes(a.id)));
+   shape(s.parameters,['depth','pitch']);
+   for(const value of Object.values(s.parameters)){
+    shape(value,['unit','min','max','initial']);
+    check(value.unit==='mm'&&[value.min,value.initial,value.max].every(n=>Number.isFinite(n)&&n>=.01&&n<=50)&&
+     value.min<=value.initial&&value.initial<=value.max);
+   }
+   for(const grant of a.helpers??[]){
+    const fn=c.modules.find(mod=>mod.id===grant.module).functions.find(fn=>fn.id===grant.function);
+    check(grant.required&&fn.input==='region'&&fn.output==='cuts');
+   }
+  }
   if(files.get(a.entry)==='wasm'){
    const mod=modules.get(a.entry);
    check(mod.functions.length===1&&mod.functions[0].input===a.input&&mod.functions[0].output===a.output);
@@ -278,7 +298,7 @@ async function hash(bytes){
 }
 // Recognition of a schema does not grant the capability. The host adds
 // operational capabilities only as their mediators become available.
-export async function verifyPackage(raw,edition,available=new Set(['js','ribbon','workbench','importer','geometry','native',...(typeof WebAssembly==='object'?['wasm']:[])])){
+export async function verifyPackage(raw,edition,available=new Set(['js','ribbon','workbench','importer','geometry','native','xyz',...(typeof WebAssembly==='object'?['wasm']:[])])){
  check(typeof raw==='string'&&raw.length<=PACKAGE_LIMIT,'limit');
  const wireBytes=encoder.encode(raw).length;
  check(wireBytes<=PACKAGE_LIMIT,'limit');

@@ -165,6 +165,18 @@ const calculationJobs=createCalculationJobs({
 const cameraRedraw=createCameraRedraw(()=>draw());
 let projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=false,projectIOBusy=false,projectIOVersion=0,recalculationRun=null;
 let projectFileHandle=null,projectAutosaveEnabled=false,projectRevision=0,projectSessionVersion=0,projectAutosave=null,projectWriteTail=Promise.resolve(),projectRecovery=null,projectSaveMessage='Salve o projeto para ativar a proteção automática.';
+// Exclude only camera events within the current document generation.
+// Autosave, stock invalidation and every other revision consumer stay intact.
+let cameraSession=-1,cameraEdits=0;
+function candidateContentRevision(){
+ return projectRevision-(cameraSession===projectSessionVersion?cameraEdits:0);
+}
+function markCameraChanged(){
+ if(projectRestoring)return;
+ if(cameraSession!==projectSessionVersion){cameraSession=projectSessionVersion;cameraEdits=0;}
+ cameraEdits++;
+ markProjectChanged();
+}
 let vectorHighlight=null;
 let configurationTree=null,configurationMachining=null,projectTabUI=null,projectTabs=[],activeProjectTabId=null,projectTabsBusy=false,projectTabTemplate=null,recoveryListVersion=0;
 let draftNeedsAreaReview=false;
@@ -255,7 +267,7 @@ function initSpaceMouseControls(){
  const license=$('spacemouse-sdk-license');if(license)$('spacemouse-license').href=URL.createObjectURL(new Blob([license.textContent],{type:'text/plain;charset=utf-8'}));
  let auto=null;
  canvas.tabIndex=0;canvas.setAttribute('aria-label','Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse');
- spaceMouseCamera=createSpaceMouseCamera({getFrame:()=>cameraFrame,getView:()=>({yaw,pitch,roll,zoom,panX,panY}),setView:v=>{({yaw,pitch,roll,zoom,panX,panY}={yaw,pitch,roll,zoom,panX,panY,...v});},getModelExtents:()=>{const [w,d,z]=model.size;return [0,0,-z,w,d,0];},redraw:()=>draw({frameOnly:true}),onChange:()=>{draw();markProjectChanged();}});
+ spaceMouseCamera=createSpaceMouseCamera({getFrame:()=>cameraFrame,getView:()=>({yaw,pitch,roll,zoom,panX,panY}),setView:v=>{({yaw,pitch,roll,zoom,panX,panY}={yaw,pitch,roll,zoom,panX,panY,...v});},getModelExtents:()=>{const [w,d,z]=model.size;return [0,0,-z,w,d,0];},redraw:()=>draw({frameOnly:true}),onChange:()=>{draw();markCameraChanged();}});
  spaceMouse=initSpaceMouse({Driver:_3Dconnexion,viewport:canvas,navigation:spaceMouseCamera,canNavigate:()=>!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]')&&!startupUI?.isOpen()&&!projectIOBusy&&!pickingArea&&!pickingProfileTabs&&!pickingZero&&!document.querySelector('dialog[open]'),onStatus:s=>{$('spacemouse-status').textContent=s.message;$('spacemouse-status').dataset.state=s.state;$('spacemouse-connect').disabled=s.connected||s.connecting;$('spacemouse-disconnect').disabled=!s.connected&&!s.connecting;auto?.statusChanged(s);}});
  auto=initSpaceMouseAutoConnect({controller:spaceMouse,storage:appStorage(),desktop:!!getDesktop(),isReady:()=>!!cameraFrame,onPreference:enabled=>{$('spacemouse-auto').checked=enabled;$('spacemouse-auto-status').textContent='';},onManualRequired:()=>{$('spacemouse-auto-status').textContent='Use Conectar para autorizar o serviço local neste navegador.';}});
  $('spacemouse-auto').onchange=e=>auto.setEnabled(e.target.checked);
@@ -3342,6 +3354,27 @@ function vectorView(drawing){
  return {drawing,paths,size:dxfStockModel(drawing).size};
 }
 const pluginProject={
+ // A single-use, host-only review. No candidate enters the native draft,
+ // operation tree, project encoder, MCP selection or ordinary export target.
+ cuts:{
+  engine:{resolveOrigin,toWork,fromWork,gcodeLines,Simulation,simulationMotionSegments,validateFixtures,createFixtureCollisionQuery,stageLocalOutput},
+  context(){
+   const current=pluginProject.context();
+   return current&&{...current,revision:candidateContentRevision()};
+  },
+  read(){
+   assertManualOutput();
+   if(!pluginProject.context()||camWorkspace.currentWorkbench()!=='xyz'||rotary||assembly||currentSetupHistory()||
+    entries.length||result||editingDirty||draftPending||simPlaying||!model.dxf)throw Error('setup');
+   unitUI?.check();
+   const {tabId,projectId}=pluginProject.context();
+   return {...localOutputState(),tabId,projectId,revision:candidateContentRevision()};
+  },
+  save(blob,check,authorize){
+   assertManualOutput();
+   return saveDownload(blob,'XYZ.nc',{kind:'gcode',check,authorize});
+  }
+ },
  vectors:{
   current:()=>vectorView(model.dxf),
   prepare({unit,segments,thickness}){
@@ -5364,8 +5397,8 @@ function initProjectControls(){
  $('stl-refresh').onclick=()=>requestSTL(true);$('stl-update-file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(file)await loadSTLFile(file,null,true);};$('program-recalculate').onclick=()=>recalculateProgram();
  $('project-name').addEventListener('input',()=>markProjectChanged());
  document.addEventListener('input',e=>{if(['operation-name','tool-number','showpath','showlimits'].includes(e.target.id)||e.target.id.startsWith('sim-'))markProjectChanged();});
- document.addEventListener('click',e=>{if(['iso','topview','sideview','fit','sim-inspect'].includes(e.target.closest('button')?.id))markProjectChanged();});
- canvas.addEventListener('wheel',()=>markProjectChanged(),{passive:true});canvas.addEventListener('pointermove',()=>{if(drag?.moved)markProjectChanged();});
+ document.addEventListener('click',e=>{if(['iso','topview','sideview','fit','sim-inspect'].includes(e.target.closest('button')?.id))markCameraChanged();});
+ canvas.addEventListener('wheel',markCameraChanged,{passive:true});canvas.addEventListener('pointermove',()=>{if(drag?.moved)markCameraChanged();});
  if(!getDesktop())window.addEventListener('beforeunload',event=>{if(typeof anyProjectTabUnsaved==='function'?anyProjectTabUnsaved():projectDirty){event.preventDefault();event.returnValue='';}});
  getDesktop()?.setCloseHandler(async()=>{if(projectIOBusy||typeof projectTabsBusy!=='undefined'&&projectTabsBusy)return false;if(projectAutosaveEnabled)await projectAutosave.flush();return !(typeof anyProjectTabUnsaved==='function'?anyProjectTabUnsaved():projectDirty||editingDirty)&&!presetLibraryUI?.hasUnsavedChanges()&&!toolLibrary.hasUnsavedChanges();});
  getDesktop()?.setSolidCraftHandlers({onInstalled:()=>assemblyLinks?.sync(),getContext:solidCraftContext,applyModel:applySolidCraftModel,setLink:setSolidCraftLink,openModelOptions:()=>camWorkspace.showSolidCraftOptions()});

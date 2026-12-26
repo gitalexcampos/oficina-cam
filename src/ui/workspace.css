@@ -560,3 +560,19 @@ body[data-tapping=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field
 #export[data-busy],#export[data-busy]+#code{cursor:progress;opacity:.65}
 #modalbody label:has(#nc-file-preview){display:grid;gap:6px;margin:10px 0;color:#cbddec}
 #nc-file-preview{width:100%;max-width:100%;padding:9px;color:#eef7ff;background:#263445;border:1px solid #59738b;border-radius:4px}
+
+#plugin-cuts{position:fixed;inset:var(--cuts-top) 12px auto auto;z-index:85;margin:0;padding:14px;width:min(370px,calc(100vw - 24px));max-height:calc(100dvh - var(--cuts-top) - 16px);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:#293747;color:#eff6ff;border:1px solid #8298aa;border-radius:7px;box-shadow:0 10px 36px #0008;font-size:12px;line-height:1.4}
+#plugin-cuts h2{font-size:16px;margin:0;color:var(--accent)}
+#plugin-cuts small{display:block;color:#bfd1e1;font-size:11px}
+#cuts-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+#cuts-fields small{grid-column:1/-1;margin-bottom:4px}
+#cuts-fields :is(input,select){display:block;width:100%;margin:3px 0 0;padding:4px;background:#202d39;color:inherit;border:1px solid #607888;border-radius:4px}
+#cuts-view{display:block;width:100%;height:clamp(100px,18vh,175px);object-fit:contain;margin:10px 0;background:#192734;border-radius:4px}
+#cuts-actions{position:sticky;bottom:-14px;display:flex;flex-wrap:wrap;gap:6px;background:#293747;padding:8px 0}
+#cuts-actions button{padding:5px 8px;border:1px solid #617c92;background:#354c60;color:inherit;border-radius:4px;font-size:12px}
+#cuts-actions button:disabled{opacity:.5}
+#cuts-actions #cuts-run{background:#88cef8;color:#112635}
+#cuts-text{user-select:text;white-space:pre;overflow:auto;max-height:min(260px,calc(100dvh - var(--cuts-top) - 136px));background:#182533;padding:8px}
+#cuts-mount p{white-space:pre-line;color:#d8e8f4}
+#cuts-mount label{display:flex;align-items:flex-start;gap:8px;padding:8px;background:#182533;border-radius:5px}
+#cuts-confirm{flex:none;accent-color:#88cef8}
