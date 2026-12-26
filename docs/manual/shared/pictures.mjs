@@ -1,7 +1,7 @@
 // Match each caption to the example visible in the localized capture.
 export const pictureCaptions={
   "bore": {
-    tr: "Ø4 mm düz parmak frezeyle işlenen iki Ø12 mm delik. Yeşil yollar deliklere iner. Sarı çizgi ham parça üzerindeki aktarmadır.",
+    tr: "Ø4 mm düz parmak frezeyle işlenen iki Ø12 mm delik. Yeşil yollar deliklere iner. Sarı çizgi kütük üzerindeki aktarmadır.",
     pl: "Dwa otwory Ø12 mm frezowane frezem walcowo-czołowym Ø4 mm. Prześledź zielone ścieżki w każdym otworze i żółty przejazd nad półfabrykatem.",
     en: "Two Ø12 mm bores milled with a Ø4 mm flat end mill. Follow the green paths down each bore and the yellow transfer above the stock.",
     pt: "Dois furos de Ø12 mm usinados com uma fresa de topo reto de Ø4 mm. Siga os percursos verdes em cada furo e a transferência amarela acima do bloco.",
@@ -71,7 +71,7 @@ export const pictureCaptions={
    fr:'Aperçu du changement sur FANUC. T1 se retire, la broche s’arrête et G49 annule le correcteur précédent. Vérifiez T2 M06 et la reprise avec H2 à la cote Z de sécurité.'
   },
   "rotary-setup": {
-    tr: "Örnek sap için indeksli kurulum. Ham parça boyunu ve A ekseninin Y ve Z konumunu kontrol edin.",
+    tr: "Örnek sap için indeksli kurulum. Kütük boyunu ve A ekseninin Y ve Z konumunu kontrol edin.",
     pl: "Konfiguracja indeksowana dla przykładowej rękojeści. Sprawdź długość półfabrykatu i położenie osi A w Y i Z.",
     "en": "Indexed setup for the sample handle. Check the stock length and the position of the A axis in Y and Z.",
     "pt": "Bloco do cabo de exemplo no modo indexado. Confira o comprimento e a posição do eixo A em Y e Z.",

@@ -1,4 +1,4 @@
-import {assemblyText} from './assembly-i18n.js';
+import {assemblyDisplayName,assemblyText} from './assembly-i18n.js';
 import {subscribeLanguage} from '../i18n/i18n.js';
 
 // Machining targets are an explicit snapshot of instance IDs, independent of
@@ -63,8 +63,8 @@ export function createAssemblyTargets({getAssembly,getOperation,onChange,onPicki
   return true;
  }
  function showRows(parts){
-  const stepIds=new Set(getAssembly()?.sources?.filter(s=>s.source?.step).map(s=>s.id));
-  const next=JSON.stringify(parts.map(p=>[p.id,p.sourceId,p.name,stepIds.has(p.sourceId)]));
+  const layout=getAssembly(),stepIds=new Set(layout?.sources?.filter(s=>s.source?.step).map(s=>s.id));
+  const next=JSON.stringify(parts.map(p=>[p.id,p.sourceId,assemblyDisplayName(layout,p),stepIds.has(p.sourceId)]));
   if(next===signature)return;
   signature=next;list.replaceChildren();rows.clear();
   const groups=new Map();
@@ -72,7 +72,8 @@ export function createAssemblyTargets({getAssembly,getOperation,onChange,onPicki
    if(!groups.has(part.sourceId))groups.set(part.sourceId,[]);
    groups.get(part.sourceId).push(part.id);
   }
-  for(const {id,name,sourceId} of parts){
+  for(const part of parts){
+   const {id,sourceId}=part,name=assemblyDisplayName(layout,part);
    const row=el('div','','asm-target-row'),label=el('label'),box=el('input'),text=el('span');
    box.type='checkbox';box.dataset.targetId=id;box.onchange=()=>toggle(id);
    text.textContent=stepIds.has(sourceId)?'STEP · '+name:name;label.title=name;label.append(box,text);

@@ -121,7 +121,7 @@ import {assemblyChamferBindings} from '../assembly/assembly-chamfer.js';
 import {assemblyCamModel,assemblySceneChanged,assemblyTargetView,assemblyOutline,updateAssemblyParameters} from '../assembly/assembly-cam.js';
 import {createAssemblyTargets} from '../assembly/assembly-targets.js';
 import {createAssemblyUI} from '../assembly/assembly-ui.js';
-import {assemblyText} from '../assembly/assembly-i18n.js';
+import {assemblyDisplayName,assemblyText} from '../assembly/assembly-i18n.js';
 import {createModelRenderer,reachStatusColor} from '../ui/model-renderer.js';
 import {initToolReachUI} from '../safety/tool-reach-ui.js';
 import {fillTapping,readTapping,updateTappingUI,initTappingUI} from '../ui/tapping-ui.js';
@@ -131,7 +131,7 @@ import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {initMachineLibraryUI} from '../machines/machine-library-ui.js';
 import {readMachineLibrary} from '../machines/machine-library.js';
 import {createMCPApplication} from '../desktop/mcp-app.js';
-import {initI18n,setDisplayWorkOffset,getLanguage,translateText,subscribeLanguage,setLanguage,selectedOperationsLabel} from '../i18n/i18n.js';
+import {bindOperationName,initI18n,setDisplayWorkOffset,getLanguage,translateText,subscribeLanguage,setLanguage,selectedOperationsLabel} from '../i18n/i18n.js';
 import {createProgram,validateControllerProgram,validateMach4Tools,snapshotOperationResult,operationNames,toolSignature,requiresToolChange,usesMachiningDependencies,machiningPreviewInvalidated,withPreviousPlanarHeight,prepareMachiningContext,invalidateMachiningDependencies} from '../postprocessors/program.js';
 // Complete any interrupted library transaction before default migrations run.
 try{recoverAppSettingsImport(appStorage());}catch(error){
@@ -1126,7 +1126,7 @@ function renderProgram(){
   info.insertBefore(stages,time);
  }
  if(typeof assembly!=='undefined'&&assembly&&p.assemblyIds?.length&&p.operation!=='face'){
-  const parts=document.createElement('small'),names=assembly.instances.filter(part=>p.assemblyIds.includes(part.id)).map(part=>part.name);
+  const parts=document.createElement('small'),names=assembly.instances.filter(part=>p.assemblyIds.includes(part.id)).map(part=>assemblyDisplayName(assembly,part));
   parts.className='asm-operation-parts';parts.setAttribute('data-i18n-skip','');
   parts.title=names.join(' · ');parts.textContent=names.length<=2?parts.title:assemblyText('targets')+' · '+names.length;
   info.append(parts);
@@ -3731,6 +3731,7 @@ applyNewOperationTool('parallel');
 initProjectControls();
 initSpaceMouseControls();
 initHelpMenu();
+bindOperationName($('operation-name'),()=>operation==='profile2d'&&editingId!==null?operationNames.profile2d:null);
 initI18n();setModelNameLabels(currentModelName());subscribeLanguage(()=>{
  setModelNameLabels(currentModelName());camWorkspace.sync();
  if(operation==='chamfer')chamferEditor.refresh();
@@ -3823,9 +3824,9 @@ const workbenchText={
  xyz:["3 eixos","3 axes","3 ejes","3 Achsen","3 assi","3 axes","3 оси","3 eksen","3 osie"],
  xyzHint:["Usine em X, Y e Z, sem eixo rotativo.","Machine in X, Y and Z without a rotary axis.","Mecanice en X, Y y Z sin eje rotativo.","In X, Y und Z ohne Drehachse fräsen.","Lavora in X, Y e Z senza asse rotativo.","Usinez en X, Y et Z sans axe rotatif.","Обработка по X, Y и Z без поворотной оси.","Döner eksen olmadan X, Y ve Z eksenlerinde işleme yapın.","Obrabiaj w X, Y i Z, bez osi obrotowej."],
  newTab:["Este projeto tem operações ou uma configuração incompatível com o modo escolhido. Abrir esse modo em uma nova aba e manter este projeto?","This project has operations or a setup incompatible with this mode. Open it in a new tab and keep this project?","El proyecto tiene operaciones o ajustes incompatibles. ¿Abrir este modo en otra pestaña y conservar el proyecto?","Dieses Projekt hat inkompatible Operationen oder Einstellungen. Modus in neuem Tab öffnen und Projekt behalten?","Il progetto ha lavorazioni o impostazioni incompatibili. Aprire questa modalità in una nuova scheda e mantenere il progetto?","Ce projet contient des opérations ou réglages incompatibles. Ouvrir ce mode dans un nouvel onglet et conserver le projet ?","В проекте есть несовместимые операции или настройки. Открыть режим в новой вкладке, сохранив текущий проект?","Bu projede seçilen modla uyumsuz işlemler veya kurulum var. Geçerli projeyi koruyarak bu mod yeni sekmede açılsın mı?","Ten projekt zawiera operacje lub konfigurację niezgodną z wybranym trybem. Otworzyć ten tryb na nowej karcie i zachować ten projekt?"],
- leave:["Sair do 3+1 e restaurar o bloco e a origem anteriores? O modelo será mantido.","Leave 3+1 and restore the previous stock and origin? The model will be kept.","¿Salir de 3+1 y restaurar el bloque y el origen anteriores? Se conservará el modelo.","3+1 verlassen und vorheriges Rohteil und Nullpunkt wiederherstellen? Das Modell bleibt erhalten.","Uscire da 3+1 e ripristinare grezzo e origine precedenti? Il modello verrà mantenuto.","Quitter le 3+1 et restaurer le brut et l’origine précédents ? Le modèle sera conservé.","Выйти из 3+1 и восстановить предыдущую заготовку и начало координат? Модель сохранится.","3+1 modundan çıkıp önceki ham parçaya ve sıfıra dönülsün mü? Model korunur.","Wyjść z 3+1 i przywrócić poprzedni półfabrykat i punkt zerowy? Model zostanie zachowany."],
+ leave:["Sair do 3+1 e restaurar o bloco e a origem anteriores? O modelo será mantido.","Leave 3+1 and restore the previous stock and origin? The model will be kept.","¿Salir de 3+1 y restaurar el bloque y el origen anteriores? Se conservará el modelo.","3+1 verlassen und vorheriges Rohteil und Nullpunkt wiederherstellen? Das Modell bleibt erhalten.","Uscire da 3+1 e ripristinare grezzo e origine precedenti? Il modello verrà mantenuto.","Quitter le 3+1 et restaurer le brut et l’origine précédents ? Le modèle sera conservé.","Выйти из 3+1 и восстановить предыдущую заготовку и начало координат? Модель сохранится.","3+1 modundan çıkıp önceki kütüğe ve sıfıra dönülsün mü? Model korunur.","Wyjść z 3+1 i przywrócić poprzedni półfabrykat i punkt zerowy? Model zostanie zachowany."],
  traceHint:["Grave linhas DXF, SVG ou texto ao redor da peça.","Engrave DXF or SVG lines or text around the part.","Grabe líneas DXF, SVG o texto alrededor de la pieza.","DXF-, SVG-Linien oder Text rund um das Werkstück gravieren.","Incidi linee DXF, SVG o testo attorno al pezzo.","Gravez des lignes DXF, SVG ou du texte autour de la pièce.","Выгравируйте линии DXF, SVG или текст вокруг детали.","DXF veya SVG çizgilerini ya da metni parçanın çevresine kazıyın.","Graweruj linie DXF, SVG lub tekst wokół części."],
- roughHint:["Comece pelo tarugo bruto e remova material em camadas.","Start from round stock and remove material in layers.","Empiece con el cilindro en bruto y retire material por capas.","Material vom runden Rohteil schichtweise abtragen.","Asporta materiale dal grezzo cilindrico a strati.","Retirez la matière du brut cylindrique par couches.","Снимайте материал с круглой заготовки послойно.","Silindirik ham parçadan katman katman talaş kaldırın.","Zacznij od surowego wałka i usuwaj materiał warstwami."],
+ roughHint:["Comece pelo tarugo bruto e remova material em camadas.","Start from round stock and remove material in layers.","Empiece con el cilindro en bruto y retire material por capas.","Material vom runden Rohteil schichtweise abtragen.","Asporta materiale dal grezzo cilindrico a strati.","Retirez la matière du brut cylindrique par couches.","Снимайте материал с круглой заготовки послойно.","Silindirik kütükten katman katman talaş kaldırın.","Zacznij od surowego wałka i usuwaj materiał warstwami."],
  modelHint:["Finalize o modelo 3D após o desbaste, com fresa esférica.","Finish the roughed 3D model with a ball end mill.","Acabe el modelo 3D desbastado con fresa esférica.","Das vorgeschruppte 3D-Modell mit Kugelfräser schlichten.","Rifinisci il modello 3D sgrossato con una fresa sferica.","Finissez le modèle 3D ébauché avec une fraise boule.","Чистовая обработка 3D-модели сферической фрезой после черновой.","Kaba işlemesi yapılmış 3B modele küresel uçlu frezeyle finiş uygulayın.","Wykończ model 3D po obróbce zgrubnej frezem kulowym."],
  reliefHint:["Aplique um mapa de altura PNG ou JPG ao cilindro.","Wrap a PNG or JPG height map around the cylinder.","Aplique un mapa de altura PNG o JPG al cilindro.","PNG- oder JPG-Höhenkarte um den Zylinder legen.","Avvolgi una mappa di altezza PNG o JPG sul cilindro.","Enroulez une carte de hauteur PNG ou JPG sur le cylindre.","Нанесите карту высот PNG или JPG на цилиндр.","Silindire bir PNG veya JPG yükseklik haritası sarın.","Nałóż mapę wysokości PNG lub JPG na walec."],
  indexed:["4 eixos indexado","4-axis indexed","4 ejes indexados","4 Achsen indexiert","4 assi indicizzati","4 axes indexés","4 оси с индексацией","4 eksen indeksli","4 osie, indeksowana"],

@@ -10,7 +10,7 @@ import {rotaryChapters as fr} from '../fr/rotary.mjs';
 export const rotaryEditions={en,pt,es,de,it,fr,tr,pl};
 export const rotaryGroups={en:'4 axes',pt:'4 eixos',es:'4 ejes',de:'4 Achsen',it:'4 assi',fr:'4 axes',tr:'4 eksen',pl:'4 osie'};
 const views={
- tr:['Yan görünüş','Alın görünüşü','G54 sıfırı ham parçanın merkezindedir. Ø36 mm silindirin üstüne dokunan takım ucunun Z değeri +18 mm olmalıdır. Renkli şeritler her uçta ayrılan 22 mm tutma payını gösterir.'],
+ tr:['Yan görünüş','Alın görünüşü','G54 sıfırı kütüğün merkezindedir. Ø36 mm silindirin üstüne dokunan takım ucunun Z değeri +18 mm olmalıdır. Renkli şeritler her uçta ayrılan 22 mm tutma payını gösterir.'],
  pl:['Widok z boku','Widok od czoła','Zero G54 leży w środku półfabrykatu. Wierzchołek narzędzia dotykający góry walca Ø36 mm powinien wskazywać Z+18 mm. Kolorowe pasy pokazują naddatek 22 mm na zamocowanie, pozostawiony na każdym końcu.'],
  en:['Side view','End view','G54 is at the centre of the blank. The tool tip at the top of the Ø36 mm cylinder reads Z+18 mm. The shaded bands reserve 22 mm at each end.'],
  pt:['Vista lateral','Vista de frente para o eixo','O G54 fica no centro do bruto. A ponta da fresa no topo do cilindro de Ø36 mm indica Z+18 mm. As faixas sombreadas reservam 22 mm em cada ponta.'],

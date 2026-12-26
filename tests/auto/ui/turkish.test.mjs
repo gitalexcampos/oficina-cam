@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
-import {translateText,selectedOperationsLabel,INTERFACE_LANGUAGES} from '../../../src/i18n/i18n.js';
+import {bindOperationName,setLanguage,translateText,selectedOperationsLabel,INTERFACE_LANGUAGES} from '../../../src/i18n/i18n.js';
+import {retractText} from '../../../src/i18n/retract-text.js';
+import {customEditorText,customErrorText} from '../../../src/postprocessors/custom-editor-i18n.js';
 
 test('Türkçe covers the core and operation catalogs including multiline tips and NC tokens',async()=>{
  const directory=new URL('../../../src/i18n/',import.meta.url);
@@ -40,10 +42,68 @@ test('Turkish machining terms, setup actions and view label match the operator v
   'Altura de crista-alvo · mm':'Hedef tepe yüksekliği · mm',
   'Contorno 3D em Z':'Sabit Z Kontur',
   'Orientação':'Parça yönü',
-  'Bloco e orientação':'Ham parça ve parça yönü',
+  'Bloco e orientação':'Kütük ve parça yönü',
+  'Bloco':'Kütük',
+  'Topo do bloco':'Kütüğün üstü',
+  'Base do bloco':'Kütüğün altı',
+  'PÓS-PROCESSADOR':'POST İŞLEMCİ',
+  'Superfície de exemplo':'Örnek yüzey',
+  'Contorno 2D':'2B Kontur',
+  '1. Contorno 2D':'1. 2B Kontur',
+  'Editar Contorno 2D':'Düzenle 2B Kontur',
   'Aplicar orientação':'Parça yönünü uygula'
  }))assert.equal(translateText(key,'tr'),label);
  for(const lang of INTERFACE_LANGUAGES)assert.equal(translateText('3D',lang),lang==='tr'?'3B':'3D');
  assert.equal(translateText('3Dconnexion','tr'),'3Dconnexion');
  assert.equal(translateText('3D.step','tr'),'3D.step');
+});
+
+test('Turkish post and clearance messages preserve the other languages and controller tokens',()=>{
+ assert.doesNotMatch(Object.values(I18N_TR).join('\n').toLocaleLowerCase('tr'),/ham parça|son işlemci|clearance height/);
+ assert.equal(customEditorText('tr')('title'),'Post işlemci kütüphanesi');
+ assert.equal(retractText('clearance','tr'),'Operasyonun güvenli yüksekliği');
+ assert.match(retractText('override','tr'),/güvenli yükseklik kullanılır/);
+ assert.match(retractText('unsupported','tr'),/post işlemci/);
+ assert.equal(retractText('clearance','pt'),'Altura de segurança (Clearance Height)');
+ assert.equal(retractText('clearance','en'),'Operation clearance height');
+ for(const language of ['es','de','it','fr','ru','pl'])assert.match(retractText('clearance',language),/\(Clearance Height\)$/);
+ const diagnostic=customErrorText('CPS · safePositionMethod · G53','tr');
+ assert.match(diagnostic,/güvenli yükseklik/);
+ assert.match(diagnostic,/safePositionMethod · G53/);
+});
+
+test('editing a built-in Turkish contour preserves the canonical name until an operator types',()=>{
+ class Field extends EventTarget{
+  ownerDocument={defaultView:{HTMLInputElement:Field}};
+  shown='';
+  get value(){return this.shown;}
+  set value(text){this.shown=text;}
+ }
+ const field=new Field();
+ let standard='Contorno 2D';
+ const language=lang=>setLanguage(lang,{persist:false});
+ language('pt');
+ field.value=standard;
+ bindOperationName(field,()=>standard);
+ language('tr');
+ assert.equal(field.shown,'2B Kontur');
+ assert.equal(field.value,'Contorno 2D');
+ language('pt');
+ assert.equal(field.shown,'Contorno 2D');
+ language('tr');
+ field.shown='Contorno 2D · müşteri';
+ field.dispatchEvent(new Event('input'));
+ language('en');
+ assert.equal(field.value,'Contorno 2D · müşteri');
+ language('tr');
+ assert.equal(field.shown,'Contorno 2D · müşteri');
+ field.shown='Contorno 2D';
+ field.dispatchEvent(new Event('input'));
+ language('pt');
+ language('tr');
+ assert.equal(field.shown,'Contorno 2D');
+ standard='Paralelo 3D';
+ field.value='Contorno 2D';
+ assert.equal(field.shown,'Contorno 2D');
+ language('en');
 });

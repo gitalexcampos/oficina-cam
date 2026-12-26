@@ -51,7 +51,7 @@ export function assertNcUnits(post,options={},rotary=false){
    'Selecione polegadas para exportar com este pós-processador.','Select inches to export with this post.',
    'Seleccione pulgadas para exportar con este posprocesador.','Wählen Sie für diesen Postprozessor Zoll aus.',
    'Seleziona i pollici per esportare con questo post-processore.','Sélectionnez les pouces pour exporter avec ce post-processeur.',
-   'Для этого постпроцессора выберите дюймы.','Bu son işlemciyle dışa aktarmak için inç seçin.','Wybierz cale, aby eksportować tym postprocesorem.']));
+   'Для этого постпроцессора выберите дюймы.','Bu post işlemciyle dışa aktarmak için inç seçin.','Wybierz cale, aby eksportować tym postprocesorem.']));
   return;
  }
  if(options.outputUnit==='in'&&supportsInchOutput(post,{rotary})){
@@ -69,7 +69,7 @@ export function assertNcUnits(post,options={},rotary=false){
   'Seleziona i millimetri per esportare con questo post-processore e tipo di lavorazione.',
   'Sélectionnez les millimètres pour ce post-processeur et ce type d’usinage.',
   'Для этого постпроцессора и режима обработки выберите миллиметры.',
-  'Bu son işlemci ve işleme türü için milimetre seçin.','Wybierz milimetry, aby eksportować tym postprocesorem i przy tym typie obróbki.'];
+  'Bu post işlemci ve işleme türü için milimetre seçin.','Wybierz milimetry, aby eksportować tym postprocesorem i przy tym typie obróbki.'];
  throw Error(localized(message));
 }
 // The collision, lead and arc proofs are made on a 0.001 mm grid, with

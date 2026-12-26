@@ -151,7 +151,7 @@ const copy={
   scripts:'44253 sürümündeki .cps betikleriyle yapılan yazılım testlerinde Mach3Mill ve GRBL inç kabul etti. Estlcam ve UCCNC milimetre gerektirdi. Bu sonuçlar denenen betikler için geçerlidir.',
   title:'Milimetre ve inç',
   summary:'Metrik bir projede 1/4″ freze kullanıp programı inç olarak dışa aktarabilirsiniz. Parçanın gerçek boyutları korunur.',
-  headings:['Proje birimini seçme','Kesir ve farklı birim girme','İçe aktarırken ölçeği kontrol etme','G kodu birimini seçme','Son işlemciyi kontrol etme'],
+  headings:['Proje birimini seçme','Kesir ve farklı birim girme','İçe aktarırken ölçeği kontrol etme','G kodu birimini seçme','Post işlemciyi kontrol etme'],
   project:'Soldaki ağaçta proje adının altında <strong>Proje birimi</strong> seçeneğini bulun. Aynı projedeki tüm kurulumlar bu birimi kullanır. Başka bir sekmedeki proje farklı bir birim kullanabilir.',
   defaults:'Dişli simgesinden <strong>Yeni projeler için varsayılan birim</strong> ayarını yapın. Başlangıç değeri mm’dir. .ofcam dosyası proje birimini ve çıktı tercihini saklar. Bu bilgileri içermeyen eski projeler mm ile açılır.',
   input:'Çap, derinlik veya ilerleme değerini yazıp Tab tuşuna basın ya da alanın dışına tıklayın. Birim yazmazsanız alanın birimi geçerlidir. Tek bir değer için mm, in veya inç anlamında çift tırnak ekleyebilirsiniz. Ondalık ayırıcı olarak nokta veya virgül kullanın.',
@@ -164,7 +164,7 @@ const copy={
   headers:['Çıkış','Mod','Eşdeğer hareket'],
   warning:'Dosyada yalnızca G21 kodunu G20 ile değiştirmeyin. Konumları, yay merkezlerini ve ilerlemeleri birlikte dönüştürmek için yeniden dışa aktarın. Devir, açılar ve G93 ters zaman değeri 25,4 ile ölçeklenmez.',
   controllers:'DDCS 3.1 için G20 koordinatları değiştirir, doğrusal ilerleme mm/min olarak kalır. DDCS 4.1 ve Expert mm çıktı gerektirir. Estlcam denetleyicisinde uzunluk ve ilerleme birimlerini ayarlayın. İnç için panelde in ve in/min ayarlarını onaylayın.',
-  custom:'Çıktı engellenirse son işlemciyi ve işleme modunu denetleyin. .ofpost içinde desteklenen birimleri açın ve program başında <code>{unit}</code> kullanın. Eski profiller ayarlanana kadar metrik kalır. .cps için betik XYZ inç çıktısı için doğrulanmış olmalıdır.',
+  custom:'Çıktı engellenirse post işlemciyi ve işleme modunu denetleyin. .ofpost içinde desteklenen birimleri açın ve program başında <code>{unit}</code> kullanın. Eski profiller ayarlanana kadar metrik kalır. .cps için betik XYZ inç çıktısı için doğrulanmış olmalıdır.',
   reference:'Kılavuzdaki metrik örnekler mm ve mm/min kullanır. İnç kullanılan projelerde alanlar in ve in/min gösterir.',
   variables:'Tablodaki ölçüler ve doğrusal ilerlemeler metrik örneğe aittir. İnç çıktısında in ve in/min geçerlidir.',
   mcp:'MCP içinde CAM parametreleri için measurementUnit mm kalır. outputUnit programın gerçek çıktı birimini gösterir.'

@@ -6,7 +6,7 @@ const words={
  area:['Área de usinagem','Machining area','Área de mecanizado','Bearbeitungsbereich','Area di lavorazione','Zone d’usinage',"Область обработки","İşleme alanı","Obszar obróbki"],
  whole:['Peça inteira','Entire part','Pieza completa','Ganzes Werkstück','Pezzo intero','Pièce entière',"Вся деталь","Parçanın tamamı","Cała część"],
  regions:['Regiões rotativas','Rotary regions','Regiones rotativas','Rotationsbereiche','Regioni rotative','Régions rotatives',"Области на поворотной оси","Döner işleme bölgeleri","Obszary obrotowe"],
- setup:['Montagem e tarugo','Setup and stock','Montaje y material','Aufspannung und Rohteil','Staffaggio e grezzo','Montage et brut',"Установка и заготовка","Kurulum ve ham parça","Ustawienie i wałek"],
+ setup:['Montagem e tarugo','Setup and stock','Montaje y material','Aufspannung und Rohteil','Staffaggio e grezzo','Montage et brut',"Установка и заготовка","Kurulum ve kütük","Ustawienie i wałek"],
  zone:['Região','Region','Región','Bereich','Regione','Région',"Область","Bölge","Obszar"],
  add:['Adicionar região','Add region','Añadir región','Bereich hinzufügen','Aggiungi regione','Ajouter une région',"Добавить область","Bölge ekle","Dodaj obszar"],
  remove:['Remover região','Remove region','Quitar región','Bereich entfernen','Rimuovi regione','Supprimer la région',"Удалить область","Bölgeyi kaldır","Usuń obszar"],

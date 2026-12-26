@@ -20,7 +20,7 @@ const advice=[
     "Werkzeuge, Maschinen, Voreinstellungen, eigene Postprozessoren und Einstellungen per Sicherung übertragen. Vor dem Ersetzen die Bibliotheken prüfen. Projekte separat als .ofcam speichern.",
     "Trasferisci utensili, macchine, preimpostazioni, post-processori personalizzati e preferenze con il backup delle impostazioni. Controlla le librerie prima di sostituirle. Salva i progetti separatamente in file .ofcam.",
     "Transférez outils, machines, préréglages, post-processeurs personnalisés et préférences avec la sauvegarde des paramètres. Vérifiez les bibliothèques avant de les remplacer. Enregistrez les projets séparément au format .ofcam.",
-    "Takımlar, tezgâhlar, hazır ayarlar, özel son işlemciler ve tercihler için bir ayar yedeği oluşturun. Mevcut kütüphaneleri değiştirmeden önce dosyanın içeriğini inceleyin. Projeleri ayrıca .ofcam dosyası olarak kaydedin.",
+    "Takımlar, tezgâhlar, hazır ayarlar, özel post işlemciler ve tercihler için bir ayar yedeği oluşturun. Mevcut kütüphaneleri değiştirmeden önce dosyanın içeriğini inceleyin. Projeleri ayrıca .ofcam dosyası olarak kaydedin.",
     "Utwórz kopię zapasową ustawień, aby przenieść narzędzia, maszyny, presety, niestandardowe postprocesory i preferencje. Przed zastąpieniem istniejących bibliotek przejrzyj zawartość pliku. Projekty zapisuj osobno jako pliki .ofcam."
   ]],
   [["project-open","project-file"],'projetos-abas',[
@@ -40,7 +40,7 @@ const advice=[
     "Alle Aufspannungen, Modelle, Operationen und die gewählte Version des eigenen Postprozessors in einer .ofcam-Datei speichern. Prüfen, ob die automatische Sicherung diese Datei aktualisiert oder eine lokale Wiederherstellungskopie anlegt.",
     "Salva configurazioni, modelli, operazioni e la revisione del post-processore personalizzato scelto in un unico .ofcam. Controlla se la protezione automatica aggiorna il file o conserva una copia di ripristino locale.",
     "Enregistrez les montages, modèles, opérations et la révision du post-processeur personnalisé choisi dans un même fichier .ofcam. Vérifiez si la protection automatique met ce fichier à jour ou conserve une copie locale de récupération.",
-    "Tüm kurulumları, modelleri, işlemleri ve seçtiğiniz özel son işlemci sürümünü bir .ofcam dosyasına kaydedin. Otomatik kaydın aynı dosyayı mı yoksa yerel kurtarma kopyasını mı güncellediğini kontrol edin.",
+    "Tüm kurulumları, modelleri, işlemleri ve seçtiğiniz özel post işlemci sürümünü bir .ofcam dosyasına kaydedin. Otomatik kaydın aynı dosyayı mı yoksa yerel kurtarma kopyasını mı güncellediğini kontrol edin.",
     "Zapisz wszystkie konfiguracje, modele, operacje i wybraną wersję niestandardowego postprocesora w jednym pliku .ofcam. Sprawdź, czy automatyczny zapis aktualizuje ten sam plik, czy lokalną kopię odzyskiwania."
   ]],
   [["profile2d","profilePassMode"],'contorno-externo-linhas',[
@@ -70,7 +70,7 @@ const advice=[
     "Ränder oder festes Rohteil wählen, Werkstücknullpunkt festlegen und Maschine prüfen. Nach Änderungen an Teileposition, Nullpunkt oder Halter neu berechnen. Vor dem Export die aktive Aufspannung prüfen.",
     "Scegli i margini o un grezzo fisso, imposta lo zero pezzo e controlla la macchina. Ricalcola dopo aver modificato posizione, origine o portautensile. Verifica la configurazione attiva prima di esportare.",
     "Choisissez les marges ou un brut fixe, réglez l’origine et vérifiez la machine. Recalculez après modification de la position de la pièce, de l’origine ou du porte-outil. Vérifiez le montage actif avant l’exportation.",
-    "Ham parça paylarını veya sabit ölçüleri seçin. İş parçası sıfırını ayarlayıp tezgâhı gözden geçirin. Yerleşim, sıfır veya tutucu değiştiğinde yeniden hesaplayın. Çıktı almadan önce etkin kurulumu doğrulayın.",
+    "Kütük paylarını veya sabit ölçüleri seçin. İş parçası sıfırını ayarlayıp tezgâhı gözden geçirin. Yerleşim, sıfır veya tutucu değiştiğinde yeniden hesaplayın. Çıktı almadan önce etkin kurulumu doğrulayın.",
     "Wybierz marginesy półfabrykatu lub stałe wymiary. Ustaw punkt zerowy przedmiotu i sprawdź maszynę. Po zmianie położenia części, punktu zerowego lub oprawki przelicz ponownie. Przed eksportem sprawdź aktywną konfigurację."
   ]],
   [["output","post-processor","export-program","export"],'pos-operacoes',[
@@ -80,7 +80,7 @@ const advice=[
     "Einen kompatiblen integrierten Postprozessor oder ein eigenes .ofpost-Profil wählen. Mach3 ist voreingestellt. Nullpunkte, Werkzeugwechsel und Einschränkungen für Gewindebohren und Drehachsen prüfen. Projekt mit der gewählten Version speichern.",
     "Scegli un controllo integrato compatibile o un profilo .ofpost personalizzato. Mach3 è la scelta iniziale. Verifica origini, cambi utensile e limiti di maschiatura o rotazione. Salva il progetto per conservare la revisione scelta.",
     "Choisissez une commande intégrée compatible ou un profil .ofpost personnalisé. Mach3 est le choix initial. Vérifiez origines, changements d’outil et restrictions liées au taraudage ou aux mouvements rotatifs. Enregistrez le projet pour conserver la révision sélectionnée.",
-    "Uyumlu bir yerleşik son işlemci veya özel bir .ofpost profili seçin. İlk varsayılan Mach3'tür. İş parçası sıfırlarını, takım değişimlerini, kılavuz çekme ve döner eksen kısıtlarını kontrol edin. Sürümü saklamak için projeyi kaydedin.",
+    "Uyumlu bir yerleşik post işlemci veya özel bir .ofpost profili seçin. İlk varsayılan Mach3'tür. İş parçası sıfırlarını, takım değişimlerini, kılavuz çekme ve döner eksen kısıtlarını kontrol edin. Sürümü saklamak için projeyi kaydedin.",
     "Wybierz zgodny wbudowany postprocesor lub niestandardowy profil .ofpost. Początkowo domyślny jest Mach3. Sprawdź bazy przedmiotu, wymiany narzędzi oraz ograniczenia dotyczące gwintowania gwintownikiem i osi obrotowej. Zapisz projekt, aby zachować wybraną wersję."
   ]],
   [["tool-number"],'gcode-trocas-opcoes',[
@@ -90,7 +90,7 @@ const advice=[
     "Unterschiedliche Werkzeuggeometrien benötigen eigene T-Nummern. Je nach Postprozessor und Einstellungen erfordert ein Wechsel separate Dateien, eine manuelle Pause oder einen Wechsel über die Steuerung. Werkzeug und Längenkorrektur prüfen.",
     "Assegna numeri T distinti a utensili con geometrie diverse. In base al post-processore e alle impostazioni, occorrono file separati, una pausa manuale o un cambio gestito dal controllo. Verifica utensile e correttore di lunghezza.",
     "Attribuez des numéros T distincts aux outils de géométries différentes. Selon le post-processeur et les options, prévoyez des fichiers séparés, une pause manuelle ou un changement géré par la commande. Vérifiez l’outil et le correcteur de longueur.",
-    "Farklı geometriler için ayrı T numaraları kullanın. Son işlemci ve ayarlara göre takım değişimi için ayrı dosyalar, elle değişim duraklaması veya tezgâhın takım değiştirme komutu gerekir. Takımla boy telafisini doğrulayın.",
+    "Farklı geometriler için ayrı T numaraları kullanın. Post işlemci ve ayarlara göre takım değişimi için ayrı dosyalar, elle değişim duraklaması veya tezgâhın takım değiştirme komutu gerekir. Takımla boy telafisini doğrulayın.",
     "Dla różnych geometrii używaj osobnych numerów T. Zależnie od postprocesora i ustawień wymiana narzędzia wymaga osobnych plików, postoju na ręczną wymianę lub polecenia wymiany narzędzia w sterowniku. Sprawdź narzędzie i korekcję długości."
   ]],
   [["stock"],'bloco-multimodelo',[
@@ -100,7 +100,7 @@ const advice=[
     "Ränder für ein Modell oder ein festes Rohteil für mehrere Teile im XYZ-Betrieb wählen. Abstände zu den Rohteilflächen prüfen und Platz für Werkzeug und Spannmittel lassen.",
     "Usa i margini per un modello o un grezzo fisso per più pezzi in XYZ. Controlla le distanze dalle facce del grezzo e lascia spazio per utensile e staffaggi.",
     "Utilisez des marges pour un seul modèle ou un brut fixe pour plusieurs pièces en XYZ. Vérifiez les distances aux faces du brut et réservez de la place pour l’outil et le bridage.",
-    "Tek model çevresinde pay bırakın veya XYZ üzerinde çoklu parça için sabit ham parça ölçüleri tanımlayın. Her yüze uzaklığı kontrol edin. Takım ve bağlama elemanları için yer bırakın.",
+    "Tek model çevresinde pay bırakın veya XYZ üzerinde çoklu parça için sabit kütük ölçüleri tanımlayın. Her yüze uzaklığı kontrol edin. Takım ve bağlama elemanları için yer bırakın.",
     "Pozostaw marginesy wokół jednego modelu lub zdefiniuj stałe wymiary półfabrykatu dla wielu części w XYZ. Sprawdź odległość od każdej ściany. Zostaw miejsce na narzędzie i mocowania."
   ]],
   [["library","operation-library-open","operation-library-select"],'ferramentas-cadastrar',[

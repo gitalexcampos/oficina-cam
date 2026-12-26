@@ -127,6 +127,22 @@ function i18nDisplayText(source){
  return output.replace(token,match=>replace[i++]?i18nDisplayWorkOffset:match);
 }
 export function subscribeLanguage(callback){i18nSubscribers.add(callback);return()=>i18nSubscribers.delete(callback);}
+// The editable default is also used for project snapshots and NC comments.
+// As with unit fields, keep the canonical value separate from what is shown.
+export function bindOperationName(input,defaultName){
+ const native=Object.getOwnPropertyDescriptor(input.ownerDocument.defaultView.HTMLInputElement.prototype,'value');
+ let source=null;
+ function write(value){
+  source=value&&value===defaultName()?value:null;
+  native.set.call(input,source!==null&&getLanguage()==='tr'?translateText(source):value);
+ }
+ function edited(){source=null;}
+ function refresh(){if(source!==null)write(source);}
+ input.addEventListener('input',edited,true);
+ Object.defineProperty(input,'value',{configurable:true,get(){return source??native.get.call(input);},set:write});
+ write(input.value);
+ subscribeLanguage(refresh);
+}
 export function setLanguage(next,{persist=true}={}){
  if(!i18nLanguages.has(next))throw Error('Unsupported interface language.');i18nLoaded=true;const changed=i18nLanguage!==next;i18nLanguage=next;
  if(persist)try{i18nStorageProvider().setItem(LANGUAGE_STORAGE_KEY,next);}catch{}

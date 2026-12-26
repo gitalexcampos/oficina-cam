@@ -83,12 +83,12 @@ const copy={
   since:'Fiziksel yön seçimi 0.98.0 sürümünden sonra eklendi. Önceki projeler DDCS için B harfini kullansa bile X eksenine paralel A düzenini korur.',
   choose:'<strong>Tezgâhlar → Dördüncü döner eksen → Fiziksel yönelim</strong> altında ayna ile gezer puntayı birleştiren eksenin yönünü seçin. Ayna tarafını kontrol edin ve tezgâhı projeye uygulayın.',
   cols:['Bağlama','Boy','Merkez çizgisi','Pozitif 90° dönüş','Radyal kesim'],
-  output:'Yerleşik son işlemcilerde bağlama yönünü izlemek için <strong>NC eksen harfi</strong> ayarını <strong>Otomatik</strong> bırakın. Yalnızca kontrol ünitesindeki eşleme gerektiriyorsa farklı bir harf seçin. Harf parçanın konumunu değiştirmez. DDCS 4.1 ve Expert için genel ayar otomatikken 3+1 harfini de kontrol edin.',
+  output:'Yerleşik post işlemcilerde bağlama yönünü izlemek için <strong>NC eksen harfi</strong> ayarını <strong>Otomatik</strong> bırakın. Yalnızca kontrol ünitesindeki eşleme gerektiriyorsa farklı bir harf seçin. Harf parçanın konumunu değiştirmez. DDCS 4.1 ve Expert için genel ayar otomatikken 3+1 harfini de kontrol edin.',
   preview:'Kaynak modelin boyunu X eksenine hizalayın. B düzeninde CAM bu uzunluğu Y yönüne, enine +Y yönünü ise −X yönüne taşır. Önizlemede dönüş yönünü ve asimetrik bir gravürün yazısını kontrol edin. Radyal kesimde enine eksen merkezde kalır. B ile indekslemede merkez kaymasını tezgâhın X eksenine göre girin. Pozitif değer merkezi +X yönünde kaydırır.',
-  posts:'Mach3, Mach4, LinuxCNC, FluidNC ve MASSO G3 desteklenen modlarda A veya B çıkışını kabul eder. DDCS 4.1 ve Expert yalnızca indeksleme yapar. DDCS 3.1 ile B düzeninde sadece tezgâh eşlemesi uygunsa A harfini seçin. Bu son işlemcide B harfi etkin değildir.',
+  posts:'Mach3, Mach4, LinuxCNC, FluidNC ve MASSO G3 desteklenen modlarda A veya B çıkışını kabul eder. DDCS 4.1 ve Expert yalnızca indeksleme yapar. DDCS 3.1 ile B düzeninde sadece tezgâh eşlemesi uygunsa A harfini seçin. Bu post işlemcide B harfi etkin değildir.',
   custom:'<code>.ofpost</code> harfi elle seçilen harfle eşleşmelidir. Otomatik modda A düzeni özel profilin harfini korur, B düzeni B harfini gerektirir. <code>.cps</code> betikleri yalnızca XYZ için kullanılabilir.',
   example:'Aşağıdaki adımlar ve görseller X eksenine paralel A düzenini gösterir. B için tablodaki bağlama yönünü ve koordinatları kontrol edin.',
-  datum:'B düzeninde Y0 boyun orta noktasıdır. 124 mm ham parçanın uçları Y−62 ve Y+62 konumundadır. Dönme merkezi X0 Z0 üzerindedir. Dışa aktarmadan önce simülasyonda B0 konumunu, boşlukları ve dönüşü kontrol edin.',
+  datum:'B düzeninde Y0 boyun orta noktasıdır. 124 mm kütüğün uçları Y−62 ve Y+62 konumundadır. Dönme merkezi X0 Z0 üzerindedir. Dışa aktarmadan önce simülasyonda B0 konumunu, boşlukları ve dönüşü kontrol edin.',
   link:'A/B bağlama yönü ve çıkış harfi'
  },
  pl:{

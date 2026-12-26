@@ -6,7 +6,7 @@ export const toolChapters = [
 <h2 id="fixadores-cadastro">Ekleme</h2>
 <p>Kurulum ağacında bağlama elemanlarını açın. Kutu veya silindir ekleyip tanınabilir bir ad verin. Üst görünüşte konumlandırın. Sınırın dışına taşan kısımları ve cıvata başlarını da kapsayın.</p>
 <h2 id="fixadores-campos">Ölçüler</h2>
-<p>Kutu için X ve Y boyutlarını, silindir için çapı girin. Alt seviye ve yükseklik gerçek bağlamanın üst sınırını vermelidir. Ön ve yan görünüşte ham parça ve takım tutucusuyla karşılaştırın.</p>
+<p>Kutu için X ve Y boyutlarını, silindir için çapı girin. Alt seviye ve yükseklik gerçek bağlamanın üst sınırını vermelidir. Ön ve yan görünüşte kütük ve takım tutucusuyla karşılaştırın.</p>
 <h2 id="fixadores-percursos">Takım yoluna etkisi</h2>
 <p>Kısıtlı alan, kesme ve bağlantıların geçebileceği yerleri daraltır. Bazı yollar bölünebilir veya tamamen engellenebilir. Bağlama yerini değiştirmeniz gerekiyorsa önce gerçek tutmayı güvenceye alın. Sonra modeli güncelleyin ve yeniden hesaplayın.</p>
 <h2 id="fixadores-verificacao">Çakışma kontrolü</h2>
@@ -59,7 +59,7 @@ export const toolChapters = [
 <tr><td>Düz ve köşe radyüslü</td><td>Düzlem, cep ve uygun kaba işleme.</td></tr>
 <tr><td>Küresel, konik küresel, varil</td><td>Uyumlu 3B yüzeylerde temas geometrisini ve erişimi denetleyin.</td></tr>
 <tr><td>Konik düz veya V uç</td><td>Yan açı veya toplam açı ayrımını ve uç çapını kontrol edin.</td></tr>
-<tr><td>Plaketli yüzey frezesi</td><td>Tüm ham parça ve dışarıdan giriş.</td></tr>
+<tr><td>Plaketli yüzey frezesi</td><td>Tüm kütük ve dışarıdan giriş.</td></tr>
 <tr><td>Kırlangıç kuyruğu, T kanal ve Keyhole</td><td>Yandan giriş ve doğrulanmış çıkış gerektiren kanallar.</td></tr>
 <tr><td>Kenar yuvarlama</td><td>Uygun üst kenar ve radyüs.</td></tr>
 <tr><td>Özel profil</td><td>Eksen boyunca yarıçapı tanımlayın. Kesici, boyun ve rulman bölgelerini ayırt edin. Rulman kesmez.</td></tr>
@@ -125,7 +125,7 @@ export const toolChapters = [
 <p><strong>T1 → T2 → T1</strong> üç dosya üretir. Böylece 3B kaba işleme ve 3B paralel sonrasında ilk takımla 2B kontur en son yapılır.</p>
 <ol><li>Her programda ilk yaklaşma, takım ve sıfırı inceleyin.</li><li>Seçilenleri dışa aktarın. Tarayıcı ve taşınabilir sürümde ZIP içeriğini çıkarın. Masaüstünde hedef klasörü seçin.</li><li>Dosyaları numara sırasıyla çalıştırın. Program bitip iş mili durmadan takım değiştirmeyin. Her yeni uçta X ve Y korunarak aynı iş parçası sıfırına göre Z doğrulanmalıdır.</li></ol>
 <table><thead><tr><th>Sıra</th><th>Takım</th><th>Dosyada kalacak işlemler</th><th>Başlatmadan önce</th></tr></thead><tbody>
-<tr><td>01</td><td>T1 · Ø6 düz</td><td>3B Kaba İşleme</td><td>Ham parçanın üstünü ve dayama konumlarını ölçün. İlk takımın Z değerini belirleyin.</td></tr>
+<tr><td>01</td><td>T1 · Ø6 düz</td><td>3B Kaba İşleme</td><td>Kütüğün üstünü ve dayama konumlarını ölçün. İlk takımın Z değerini belirleyin.</td></tr>
 <tr><td>02</td><td>T2 · Ø4 küresel</td><td>3B Paralel</td><td>İlk programın tamamlandığını, küresel uç yüksekliğini ve sap boşluğunu denetleyin.</td></tr>
 <tr><td>03</td><td>T1 · Ø6 düz</td><td>2B Kontur</td><td>İlk takımı yeniden bağladığınız için boyu tekrar ölçün. Kesme altlığını ve parçayı tutacak köprüleri denetleyin.</td></tr>
 </tbody></table>
@@ -133,11 +133,11 @@ export const toolChapters = [
 <h3 id="gcode-ddcs-lote">DDCS 4.1 ile deneme</h3>
 <p><strong>Takım başına bir dosya</strong> için DDCS 4.1 ile M0 seçeneğini kapalı tutun. <strong>Seçilenleri dışa aktar</strong> düğmesine basmadan önce üç dosyanın sırasını kontrol edin. Tek takımlı özel profiller de işlemleri gruplara ayırır. Desteklenen bir profilde M0 veya M6 ile takım değiştirmeyi seçerseniz tek program üretilir. Bu gruplama döner eksende ve birleştirilmiş kurulumlarda uygulanmaz.</p>
 <h2 id="gcode-montagens">Birden çok kurulum</h2>
-<p>Aynı son işlemciyi kullanan en az iki kurulum seçin. Birleşik dosya en çok 20 işlem ve iki milyon nokta içerir. Her sıfırı önceden ayarlayın. M0 duraklamalarında bağlamayı, takımı, Z sıfırını ve aktarma boşluğunu doğrulayın. Güvenli değilse ayrı dosyalar kullanın. Estlcam her kurulumu ayrı aktarır.</p>
+<p>Aynı post işlemciyi kullanan en az iki kurulum seçin. Birleşik dosya en çok 20 işlem ve iki milyon nokta içerir. Her sıfırı önceden ayarlayın. M0 duraklamalarında bağlamayı, takımı, Z sıfırını ve aktarma boşluğunu doğrulayın. Güvenli değilse ayrı dosyalar kullanın. Estlcam her kurulumu ayrı aktarır.</p>
 <p>G54 ile birinci yüzü ve G55 ile ikinci yüzü işliyorsanız iki sıfırı da gerçek bağlama düzenine göre ölçün. Tek dosyaya almak, parçayı ters çevirme veya dayama değiştirme gereğini ortadan kaldırmaz. Konumları yalnızca operatör müdahalesiyle doğrulayabiliyorsanız ayrı dosyalar daha kolay denetlenebilir.</p>
 <p>Önceki stoktan yararlanan kurulumlarda kaynak yolları da gözden geçirin. Örneğin ikinci kurulumun yaklaşması birinci kurulumda açılmış boşluğa dayanıyorsa ilk program yarım kaldığında ikinciye geçmeyin. Önce gerçek malzemeyi ve öngörülen ara durumu karşılaştırın.</p>
-<h2 id="gcode-pos-processador">Son işlemci seçimi</h2>
-<p>Her kurulum seçimini saklar. Son işlemciyi değiştirdiğinizde helis gösterimi, uyumluluk ve süre değişebilir. <a href="#pos-codigos">Komutları</a> ve <a href="#pos-operacoes">işlemleri</a> karşılaştırın.</p>
+<h2 id="gcode-pos-processador">Post işlemci seçimi</h2>
+<p>Her kurulum seçimini saklar. Post işlemciyi değiştirdiğinizde helis gösterimi, uyumluluk ve süre değişebilir. <a href="#pos-codigos">Komutları</a> ve <a href="#pos-operacoes">işlemleri</a> karşılaştırın.</p>
 <table><thead><tr><th>Profil</th><th>Dosya</th><th>XYZ</th><th>3+1</th><th>Eş zamanlı</th><th>Takım değişimi</th></tr></thead><tbody>
 <tr><td>Mach3</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Tek takım (XYZ)</a></td></tr>
 <tr><td>Mach4</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Tek takım (XYZ)</a></td></tr>
@@ -150,7 +150,7 @@ export const toolChapters = [
 <tr><td>GRBL 1.1</td><td><code>.nc</code></td><td>Evet</td><td>Hayır</td><td>Hayır</td><td>Tek takım</td></tr>
 <tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>Tek takım / M0 / M6 (XYZ)</td></tr>
 </tbody></table>
-<p>Denetleyicideki aynı uzantı farklı komut kümeleriyle kullanılabilir. Örnek olarak GRBL ve DDCS dosyaları <code>.nc</code> ile bitebilir, ancak yay, takım değiştirme veya indeksleme özellikleri aynı değildir. Dosyanın adını değiştirmek son işlemciyi değiştirmez. Projede doğru profili seçip çıktıyı yeniden oluşturun.</p>
+<p>Denetleyicideki aynı uzantı farklı komut kümeleriyle kullanılabilir. Örnek olarak GRBL ve DDCS dosyaları <code>.nc</code> ile bitebilir, ancak yay, takım değiştirme veya indeksleme özellikleri aynı değildir. Dosyanın adını değiştirmek post işlemciyi değiştirmez. Projede doğru profili seçip çıktıyı yeniden oluşturun.</p>
 <p>Yeni bir profil için önce <a href="#pos-fanuc">FANUC örneğini</a> ve <a href="#pos-editor-cps">.cps uyumluluğunu</a> inceleyin. Özel profilde kullanılan bir makro veya kalıcı ayar denetleyicide farklı davranabilir. Düzenleyicide başarılı bir önizleme elde etmek fiziksel tezgâhın uyumlu olduğu anlamına gelmez.</p>
 <h2 id="gcode-idioma">Yorum dili</h2>
 <p>Türkçe arayüzde NC yorumları İngilizce ve ASCII biçimindedir. Dosyanın koordinatları, komutları ve ilerlemeleri çeviriden etkilenmez. Ondalık ayracını tezgâh programında değiştirmeyin.</p>
@@ -202,7 +202,7 @@ export const toolChapters = [
 <h2 id="solucao-problemas-vista">Görünüş</h2>
 <p>Sığdır ve üst görünüşü deneyin. Bekleyen hesapları, yol görünürlüğünü ve seçimleri kontrol edin. Tarayıcıyı yenilemeden önce kaydedin.</p>
 <table><thead><tr><th>Belirti</th><th>Önce sınayın</th></tr></thead><tbody>
-<tr><td>Dışa aktarım başlatılamıyor</td><td>Yalnızca güncel hesaplanmış bir işlemi işaretleyin. Son işlemci, takım tipi ve eksen uyumuna bakın. Birden çok takımda <a href="#gcode-por-ferramenta">dosya gruplarını</a> denetleyin.</td></tr>
+<tr><td>Dışa aktarım başlatılamıyor</td><td>Yalnızca güncel hesaplanmış bir işlemi işaretleyin. Post işlemci, takım tipi ve eksen uyumuna bakın. Birden çok takımda <a href="#gcode-por-ferramenta">dosya gruplarını</a> denetleyin.</td></tr>
 <tr><td>Yanlış parça güncelleniyor</td><td>SolidCraft belgesini, etkin proje sekmesini, kurulumu ve bağlı gövdeyi kontrol edin. Güncelleme öncesi kopya alın.</td></tr>
 <tr><td>Kesim beklenenden derin</td><td>Programı çalıştırmayın. Tezgâhtaki sıfırı, üst ve alt referansı, Z ofsetini, varsa boy telafisini ve altlığa giriş değerini inceleyin.</td></tr>
 <tr><td>Yol bir yüzü atlıyor</td><td>Yüz seçimini, eğim sınırını, işleme payını ve takımın erişebildiği genişliği kontrol edin. Korunan adaları ve bağlama elemanlarını üst görünüşte inceleyin.</td></tr>
@@ -233,15 +233,15 @@ export const toolChapters = [
   html:`
 <h2 id="glossario-termos">Terimler</h2>
 <table><thead><tr><th>Terim</th><th>Anlamı</th></tr></thead><tbody>
-<tr><td>Ham parça</td><td>İşlenecek başlangıç malzemesi.</td></tr>
+<tr><td>Kütük</td><td>İşlenecek başlangıç malzemesi.</td></tr>
 <tr><td>İşleme payı</td><td>Sonraki işlem için bilerek bırakılan malzeme.</td></tr>
 <tr><td>Yanal adım</td><td>İki komşu yolun aralığı.</td></tr>
 <tr><td>Düşey adım</td><td>Ardışık katmanlar arası azami iniş.</td></tr>
 <tr><td>Tepe yüksekliği</td><td>Komşu pasolar arasında kalan ince sırtın yüzeyden ölçülen yüksekliği.</td></tr>
 <tr><td>G54</td><td>İş parçası koordinat sistemlerinden biri.</td></tr>
 <tr><td>.ofcam</td><td>Düzenlenebilir proje.</td></tr>
-<tr><td>.ofpost</td><td><a href="#pos-processadores">Son işlemci profili</a>.</td></tr>
-<tr><td>.cps</td><td>Desteklenen Fusion son işlemci betiği.</td></tr>
+<tr><td>.ofpost</td><td><a href="#pos-processadores">Post işlemci profili</a>.</td></tr>
+<tr><td>.cps</td><td>Desteklenen Fusion post işlemci betiği.</td></tr>
 </tbody></table>
 <h2 id="glossario-unidades">Birimler</h2>
 <p>Metrik projelerde boyutlar mm, doğrusal ilerleme mm/dk, ivme mm/s² ve kesme hızı m/dk cinsindendir. İnç seçildiğinde sırasıyla in, in/min, in/s² ve ft/min kullanılır. Devir ve açılar değişmez. G93 modunda F sürenin tersidir. NC dosyasındaki ondalık noktayı yerel gösterime göre değiştirmeyin.</p>

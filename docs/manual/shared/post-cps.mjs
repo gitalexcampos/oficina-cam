@@ -63,7 +63,7 @@ const copy={
   notices:'%notices → %review bölümünü açın. Başlangıç koşulları veya M98 P123 gibi doğrulanmamış makrolar için uyarı çıkabilir. CPS çıktısı için onay listesi yoktur. Eksik işlev, farklı hareket, yanlış ilerleme veya güvensiz geri dönüş çıktıyı engeller. Tekrar denemeden önce belirtilen satırı inceleyin.',
   limits:'Her çalıştırmada en çok 100.000 hareket olayı, 250.000 satır ve 8 MiB çıktı üretilebilir. Betik için doğrulanmış birim, mutlak koordinatlar ve delmede açık hareketler kullanın. CPS çıktısı yalnızca XYZ ile sınırlıdır.',
   matrix:'Denenen Fusion XYZ profilleri',
-  tested:'Yazılım testlerinde Autodesk özgün sürüm 44253, tek XYZ kurulumu ve program başına tek iş parçası sıfırı kullanıldı. Sürüm veya ayar değiştiğinde yeniden sınayın. İki CAM yazılımı aynı son işlemciyi kullansa bile farklı yollar üretebilir.',
+  tested:'Yazılım testlerinde Autodesk özgün sürüm 44253, tek XYZ kurulumu ve program başına tek iş parçası sıfırı kullanıldı. Sürüm veya ayar değiştiğinde yeniden sınayın. İki CAM yazılımı aynı post işlemciyi kullansa bile farklı yollar üretebilir.',
   single:'Dosya başına bir takım',
   arcs:'İlk ayar doğrusal parçalardır. XY düzleminde artımlı I/J ile G2/G3 için %general → %arcs seçin. Yön, merkez, uç noktalar ve tüm yay boyunca sapma denetlenir. Yuvarlamada yalnızca kalan tolerans kullanılabilir. Bağlama elemanları varken bu pay kapatılır. Helisler G1 olarak kalır. Bir yay reddedilirse %arcs seçeneğini kapatıp yeni önizlemeyi inceleyin.',
   tools:'Her işlem takım tipini ve bilinen ölçüleri verir. Ø6 küresel frezenin köşe yarıçapı 3 mm, düz frezeninki sıfırdır. GRBL için T yalnızca takımı tanımlar. GRBL ve Estlcam tam duruş gerektiren işlemleri reddeder.',
@@ -74,9 +74,9 @@ const copy={
   height:'İş parçası sıfırına göre güvenli Z değerini kullanır. Varsa ilk seçimdir. Tezgâh Z ölçümü gerekmez. Bu seçeneği sunmayan betikler kendi geri çekilme yöntemlerini belirleyebilir.',
   park:'Tezgâhı referansa gönderin ve hareket sınırlarını girin. Mach3Mill .cps ayrıca XY sınırları ve park konumu ister. UCCNC yalnızca Z yönünde geri döner.',
   stored:'Oficina CAM bu konumu ayarlamaz. Hangi eksenlerin hareket ettiğini ve yol boyunca boşluğu doğrulayın.',
-  native:'Yerleşik son işlemcilerde ek dönüşler',
-  confirm:'Yerleşik son işlemcilerde G53 veya G28 kullanmadan önce referanslamayı ve boşluğu onaylayın. Seçenek yoksa planlanan geri çekilmeyi koruyun. Yerleşik Estlcam, Z yükselmeden önce yandan çıkışı korur.',
-  end:'Uyumlu yerleşik son işlemcilerde %end ile son XY konumunda kalın, ilk XY noktasına dönün veya XY park konumu tanımlıysa G53 ile park edin.'
+  native:'Yerleşik post işlemcilerde ek dönüşler',
+  confirm:'Yerleşik post işlemcilerde G53 veya G28 kullanmadan önce referanslamayı ve boşluğu onaylayın. Seçenek yoksa planlanan geri çekilmeyi koruyun. Yerleşik Estlcam, Z yükselmeden önce yandan çıkışı korur.',
+  end:'Uyumlu yerleşik post işlemcilerde %end ile son XY konumunda kalın, ilk XY noktasına dönün veya XY park konumu tanımlıysa G53 ile park edin.'
  },
  pl:{
   title:'Importowanie i testowanie pliku .cps z Fusion (eksperymentalne)',

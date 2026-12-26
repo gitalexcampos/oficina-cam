@@ -341,8 +341,9 @@ try{
 assert.throws(()=>renderManual('ja'),/Unsupported manual language/);
 // Keep Turkish finishing and setup instructions aligned with the visible controls.
 const turkishText=plain(built.tr.html.replace(/<script[\s\S]*?<\/script>/g,''));
-for(const key of ['Crista Constante','Contorno 3D em Z','Orientação','Bloco e orientação','Aplicar orientação','3D']){
+for(const key of ['Crista Constante','Contorno 3D em Z','Orientação','Bloco e orientação','Aplicar orientação','3D','Contorno 2D','Bloco']){
  assert.ok(turkishText.includes(translateText(key,'tr')),key);
 }
-assert.ok(!/(?<!\p{L})tarak(?!\p{L})|Z Seviyeli 3B Kontur|Ham parça ve yönlendirme/iu.test(turkishText));
+assert.match(turkishText,/Post işlemci/);
+assert.doesNotMatch(turkishText.toLocaleLowerCase('tr'),/(?<!\p{L})tarak(?!\p{L})|z seviyeli 3b kontur|ham parça|son işlemci|superfície de exemplo|contorno 2d|\(clearance height\)/u);
 console.log('PASS: PT/EN/ES/DE/IT/FR/TR/PL complete standalone manual builds, 44 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');

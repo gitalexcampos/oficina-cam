@@ -12,7 +12,7 @@ const notices=[
  'Post sperimentale. Verifica comandi, origini, correttori e cambi utensile prima della lavorazione.',
  'Post expérimental. Vérifiez les commandes, origines, correcteurs et changements d’outil avant usinage.',
  'Экспериментальный постпроцессор. Проверьте команды, смещения, корректоры и смену инструмента до обработки.',
- 'Deneysel son işlemci. İşlemeden önce komutları, iş parçası sıfırlarını, takım ofsetlerini ve değişimlerini tezgâhta kontrol edin.','Postprocesor eksperymentalny. Przed obróbką sprawdź na maszynie polecenia, bazy, korekcje narzędzi i wymiany.'
+ 'Deneysel post işlemci. İşlemeden önce komutları, iş parçası sıfırlarını, takım ofsetlerini ve değişimlerini tezgâhta kontrol edin.','Postprocesor eksperymentalny. Przed obróbką sprawdź na maszynie polecenia, bazy, korekcje narzędzi i wymiany.'
 ];
 export function refreshCustomPosts(doc,post,language=doc.documentElement?.lang?.slice(0,2)??'en'){
  const selector=doc.getElementById('post-processor'),button=doc.getElementById('custom-post-library');

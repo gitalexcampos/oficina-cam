@@ -1,6 +1,6 @@
 import {createPackingDialog} from './assembly-pack-ui.js';
 import {setMeasureReadout} from '../ui/unit-display.js';
-import {assemblyText} from './assembly-i18n.js';
+import {assemblyDisplayName,assemblyText} from './assembly-i18n.js';
 import {subscribeLanguage,translateText} from '../i18n/i18n.js';
 import {createAssemblyView} from './assembly-view.js';
 import {instanceGeometry,assemblyWarnings,duplicateInstance,patternInstances,rotateInstance,removeInstance,validateAssembly} from './assembly.js';
@@ -109,11 +109,11 @@ export function createAssemblyUI({get,enabled,canRemove,placeholder,desktop,open
   for(const n of tree.children)n.classList.toggle('asm-alert',ids.has(n.dataset.instance));
  }
  function syncTree(a){
-  const signature=JSON.stringify(a.instances.map(i=>[i.id,i.name]));
+  const signature=JSON.stringify(a.instances.map(i=>[i.id,assemblyDisplayName(a,i)]));
   if(signature!==lastTree){
    lastTree=signature;tree.replaceChildren();
    for(const item of a.instances){
-    const n=elem('button','tree-link');n.type='button';n.dataset.instance=item.id;n.title=item.name;n.textContent='◈  '+item.name;
+    const n=elem('button','tree-link');n.type='button';n.dataset.instance=item.id;n.title=assemblyDisplayName(a,item);n.textContent='◈  '+n.title;
     n.onclick=()=>select(item.id);
     n.oncontextmenu=e=>context(e,n,item.id);
     n.onkeydown=e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')context(e,n,item.id);};
@@ -146,17 +146,17 @@ export function createAssemblyUI({get,enabled,canRemove,placeholder,desktop,open
   if(!fixed){document.body.classList.remove('asm-arranging');return;}
   const part=current(a),src=a.sources.find(s=>s.id===part.sourceId),dims=instanceGeometry(a,part).size;
   axes.forEach((k,i)=>{value('size-'+i,a.size[i]);value('rot-'+i,part.rotation[i]);});
-  field('name').value=part.name;
+  field('name').value=assemblyDisplayName(a,part);
   field('fill').disabled=placeholder();field('nest').disabled=placeholder();
   field('total').textContent='× '+a.instances.length;
-  field('source').textContent=placeholder()?t('sample'):t('source')+' · '+src.name+'  /  '+t('copies')+' · '+a.instances.filter(i=>i.sourceId===src.id).length;
+  field('source').textContent=placeholder()?t('sample'):t('source')+' · '+assemblyDisplayName(a,src)+'  /  '+t('copies')+' · '+a.instances.filter(i=>i.sourceId===src.id).length;
   field('remove').disabled=a.instances.length===1||!canRemove(part);
   field('remove').title=field('remove').disabled?t(a.instances.length===1?'assembly.last':'cannotDelete'):'';
   field('return').textContent=t(a.instances.length>1?'oneOnly':'return');
   $('viewport-model-kind').textContent=src.source?.format?.toUpperCase()??(src.source?.reliefEditor?'3D':'STL');
   setMeasureReadout($('viewport-stl-dimensions'),dims.map(n=>n.toFixed(2)).join(' × '),dims);
   setMeasureReadout($('viewport-stock-dimensions'),a.size.map(n=>n.toFixed(2)).join(' × '),a.size);
-  $('viewtitle').textContent=part.name;
+  $('viewtitle').textContent=assemblyDisplayName(a,part);
   syncTree(a);syncPositions(a);syncLinks();renderView();
  }
  function reset(){

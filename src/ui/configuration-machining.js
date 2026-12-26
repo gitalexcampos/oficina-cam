@@ -51,9 +51,9 @@ const labels={
   pending:'En attente',empty:'Aucune opération',ready:'Prêt',preview:'Aperçu groupé',export:'Exporter ensemble'
  },
  tr:{
-  rest:'Simülasyon bu ham parçayla başlar. Yalnızca kalan malzemeyi işlemek için 3B Kaba İşleme operasyonunda önceki operasyonlardan kalan malzemeyi kullanmayı etkinleştirin.',
-  offset:'İş parçası sıfırı',stock:'Başlangıçtaki ham parça',fresh:'Yeni ham parça',unavailable:'Kaynak kullanılamıyor',
-  stockHint:'Aynı ham parçayı çevirmeden veya yeniden konumlandırmadan kullanın. Kaynak kurulumdaki operasyonları hesaplayın ve bu kurulumdan önce çalıştırın.',
+  rest:'Simülasyon bu kütükle başlar. Yalnızca kalan malzemeyi işlemek için 3B Kaba İşleme operasyonunda önceki operasyonlardan kalan malzemeyi kullanmayı etkinleştirin.',
+  offset:'İş parçası sıfırı',stock:'Başlangıçtaki kütük',fresh:'Yeni kütük',unavailable:'Kaynak kullanılamıyor',
+  stockHint:'Aynı kütüğü çevirmeden veya yeniden konumlandırmadan kullanın. Kaynak kurulumdaki operasyonları hesaplayın ve bu kurulumdan önce çalıştırın.',
   title:'Birleşik dışa aktarma',hint:'En az iki kurulum seçin. Seçilen operasyonlar ağaçtaki sırayla dışa aktarılır.',
   warning:'Tezgâhtaki iş parçası sıfırlarını doğrulayın. Her M0 duruşunda takımı, Z konumunu ve yolun açık olduğunu kontrol edin. Duraklama sırasında güvenli konumlandırma yapamıyorsanız ayrı dosyalar halinde dışa aktarın.',
   pending:'Beklemede',empty:'Operasyon yok',ready:'Hazır',preview:'Birleşik önizleme',export:'Birlikte dışa aktar'

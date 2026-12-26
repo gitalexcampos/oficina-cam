@@ -3,8 +3,8 @@ const sections=['pos-desbastes','pos-furos','pos-canais','pos-rotacao'];
 const notes={
  tr:[
   ['Kaba işleme ve yol kontrolü',
-   'Estlcam ile MASSO G3, karma mod dâhil tam duruş gerektiren adaptif, trokoidal veya otomatik kaba işlemeyi engeller. Parça izin veriyorsa Pasolar bölümünde sürekli hareketi seçin, yeniden hesaplayıp simüle edin. Duruş şartsa uyumlu bir son işlemci seçin ve duruşları dosyada koruyun.',
-   'GRBL kendi hareket planlayıcısını kullanır. Dosya üretilebilmesi G61 ve G64 arasında geçiş yapılabileceği anlamına gelmez. <a href="#pos-codigos">Son işlemci komutlarını</a> karşılaştırın.'],
+   'Estlcam ile MASSO G3, karma mod dâhil tam duruş gerektiren adaptif, trokoidal veya otomatik kaba işlemeyi engeller. Parça izin veriyorsa Pasolar bölümünde sürekli hareketi seçin, yeniden hesaplayıp simüle edin. Duruş şartsa uyumlu bir post işlemci seçin ve duruşları dosyada koruyun.',
+   'GRBL kendi hareket planlayıcısını kullanır. Dosya üretilebilmesi G61 ve G64 arasında geçiş yapılabileceği anlamına gelmez. <a href="#pos-codigos">Post işlemci komutlarını</a> karşılaştırın.'],
   ['Delme, helisler ve dişler',
    'Dipte bekleme için Mach3 birimini (saniye veya milisaniye) kontrol edin. Estlcam bu çevrimi engeller. MASSO G3 üzerinde basit ve beklemeli delme için XYZ modunda G81 ve G82 seçilebilir. Derin delmede hareketler tek tek yazılır.',
    '<code>G1</code> işaretli satırlarda helis, doğrulanmış doğru parçalarına bölünür. <a href="#furacao-macho">Kılavuz çekme</a> için LinuxCNC, G33.1, senkronize ve ters dönebilen iş mili, ön delik ve fazladan hareket payı gerekir. Koşullar sağlanmıyorsa uygun takımla diş frezelemeyi değerlendirin ve yeniden hesaplayın.'],
@@ -12,7 +12,7 @@ const notes={
    'Kırlangıç kuyruğu, T kanal, yandan girişli Keyhole ve özel yanal profillerde <a href="#gcode-estlcam">Estlcam</a> doğrulanmış çıkış gerektirir. Z yükselmeden önce başın tamamı dışarıda olmalıdır. <code>M00</code> duraklamasında eksenleri hareket ettirmeyin. Askı yuvası engellenir. Tam veya sınırlı ön kaba işlemeli erkek geçme için M6 gerekir.',
    'Takımın ve sapın girişte, dar kesitte ve dönüşte yeterli boşluğa sahip olduğunu kontrol edin. Birleştirilmiş programda takım değişimini ve yeni takım boyunu doğrulayın.'],
   ['İndeksleme ve döner eksen',
-   '<a href="#indexado">3+1 modunda</a> takım geri çekildiğinde ham parçanın güvenle dönebildiğini doğrulayın. Kesim sırasında dönme ekseni sabittir. DDCS 4.1 ve Expert yalnızca bu tür dördüncü eksen hareketini destekler.',
+   '<a href="#indexado">3+1 modunda</a> takım geri çekildiğinde kütüğün güvenle dönebildiğini doğrulayın. Kesim sırasında dönme ekseni sabittir. DDCS 4.1 ve Expert yalnızca bu tür dördüncü eksen hareketini destekler.',
    '<a href="#rotativo">Eş zamanlı işlemede</a> <code>G1</code> doğrusal enterpolasyonu, <code>G93</code> ters zamanlı ilerlemeyi belirtir. Her eş zamanlı kesim bloğu kendi F değerini içerir. G93 yerine elle G94 yazmayın. G93 desteği yoksa geometri izin verdiğinde işi sabit açılarla yeniden programlayın.']
  ],
  pl:[

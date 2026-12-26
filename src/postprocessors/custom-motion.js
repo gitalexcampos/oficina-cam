@@ -274,7 +274,7 @@ export function customRotaryEntries(seq,profile){
     'Controlla la lettera dell’asse rotativo nel post e nella macchina.',
     'Vérifiez la lettre de l’axe rotatif du post-processeur et de la machine.',
     'Проверьте букву поворотной оси в постпроцессоре и на станке.',
-    'Son işlemci ve makinedeki döner eksen harfini kontrol edin.','Sprawdź literę osi obrotowej w postprocesorze i w maszynie.'
+    'Post işlemci ve makinedeki döner eksen harfini kontrol edin.','Sprawdź literę osi obrotowej w postprocesorze i w maszynie.'
    ][i<0?1:i]);
   }
  }

@@ -10,6 +10,7 @@ const labels={
  fr:['Importer un modèle','Vectoriser le dessin','Annuler'],
  es:['Importar modelo','Vectorizar dibujo','Cancelar'],
  tr:['Model içe aktar','Çizimi vektörleştir','İptal'],
+ pl:['Importuj model','Wektoryzuj rysunek','Anuluj'],
  ru:['Импорт модели','Векторизовать рисунок','Отмена'],
  pt:['Importar modelo','Vetorizar desenho','Cancelar']
 };

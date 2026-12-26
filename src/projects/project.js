@@ -123,7 +123,7 @@ function invalidWrappedTrace(){
   es:'Proyecto de Trace cilíndrico no válido. Revise el cilindro, el dibujo y la compatibilidad con G93.',
   de:'Ungültige Zylindergravur. Zylinder, Zeichnung und G93-Kompatibilität prüfen.',
   it:'Traccia cilindrica non valida. Controllare cilindro, disegno e compatibilità con G93.',
-  tr:'Geçersiz silindirik çizgi kazıma projesi. Silindiri, çizimi ve son işlemcinin G93 uyumluluğunu kontrol edin.',pl:'Nieprawidłowy projekt grawerowania po linii na walcu. Sprawdź walec, rysunek i zgodność postprocesora z G93.',
+  tr:'Geçersiz silindirik çizgi kazıma projesi. Silindiri, çizimi ve post işlemcinin G93 uyumluluğunu kontrol edin.',pl:'Nieprawidłowy projekt grawerowania po linii na walcu. Sprawdź walec, rysunek i zgodność postprocesora z G93.',
   ru:'Неверный проект цилиндрической гравировки. Проверьте цилиндр, чертёж и совместимость с G93.',
   fr:'Tracé cylindrique invalide. Vérifiez le cylindre, le dessin et la compatibilité avec G93.'
  })[lang]??'Invalid cylindrical Trace project. Check the cylinder, drawing and G93 compatibility.');
@@ -237,7 +237,7 @@ function projectWorkbench(input,rotary,assembly,operations){
    de:'Bearbeitungsmodus, Rohling und Bearbeitungsschritte des Projekts prüfen.',
    it:'Controlla la modalità di lavorazione, il grezzo e le operazioni del progetto.',
    fr:'Vérifiez le mode d’usinage, le brut et les opérations du projet.',
-   tr:'Projedeki işleme modunu, ham parçayı ve operasyonları kontrol edin.',pl:'Sprawdź tryb obróbki, wałek i operacje projektu.',
+   tr:'Projedeki işleme modunu, kütüğü ve operasyonları kontrol edin.',pl:'Sprawdź tryb obróbki, wałek i operacje projektu.',
    ru:'Проверьте режим обработки, заготовку и операции проекта.'
   })[lang]??'Check the machining mode, blank and operations in the project.');
  }
