@@ -56,8 +56,8 @@ export async function writeProjectHandle(handle,raw,{interactive=false}={}){
  return {name:typeof handle.name==='string'?handle.name:''};
 }
 
-function persistenceRecoverySlot(value,{allowLegacy=true}={}){
- if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(value)||!allowLegacy&&value==='legacy')throw persistenceError('DataError','Identificador da cópia de recuperação inválido.');return value;
+function persistenceRecoverySlot(value){
+ if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(value))throw persistenceError('DataError','Identificador da cópia de recuperação inválido.');return value;
 }
 function persistenceRecoveryRecord(input){
  if(!input||typeof input!=='object')throw persistenceError('DataError','Cópia de recuperação inválida.');
