@@ -1,5 +1,5 @@
 import {gcodeLines,ncTextChunks,resolveOrigin,toWork} from '../cam/engine.js';
-import {isFlatDrill,validateFlatDrillIntent} from '../cam/2d/drilling.js';
+import {plungeReview,batchPlungeReview} from './plunge-review.js';
 import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {withNcBatch} from '../postprocessors/nc-kernel.js';
 import {getPostProcessor} from '../postprocessors/post-processors.js';
@@ -14,8 +14,6 @@ import {simulationMotionSegments} from '../simulation/simulation.js';
 import {resolveOutputUnit} from '../ui/units.js';
 import {externalDependency} from '../projects/plugin-recipe.js';
 import {nativeOperationDescriptor} from './operation-registry.js';
-
-export const FLAT_DRILL_REVIEW='A furação com fresa de topo plana exige confirmação manual da ferramenta e do avanço axial.';
 
 // Host-only. Nothing here grants access to an artifact, client or extension.
 function requireOutput(ok,code,message){
@@ -105,7 +103,7 @@ export function inspectTravel(program,options){
   }
  }
 }
-function outputPlan(read,selection,rotaryTarget,review=false,candidate,manualDrilling=false){
+function outputPlan(read,selection,rotaryTarget,review=false,candidate,manualPlunges=false){
  const s=read();
  const selected=selection.setupIds??[s.setupId??s.id];
  const rows=s.setups??s.book?.items;
@@ -159,10 +157,10 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate,manualDri
   const programs=jobs?.map(job=>job.program)??[target];
   const operations=programs.flatMap(p=>p.operations??[{result:p,toolNumber:s.toolNumber}]);
   const results=operations.map(e=>e.result);
-  const flatDrills=operations.filter(e=>isFlatDrill(e.result.p)).map(({result,toolNumber})=>({p:result.p,toolNumber}));
-  if(flatDrills.length){
-   requireOutput(manualDrilling&&!candidate&&!review&&!s.rotary&&!s.assembly&&!target?.rotaryNC,'NC_ACCESS_DENIED',FLAT_DRILL_REVIEW);
-   for(const {p} of flatDrills)validateFlatDrillIntent(p);
+  const plunges=operations.filter(e=>plungeReview(e.result.p)).map(({result,toolNumber})=>({p:result.p,toolNumber}));
+  if(plunges.length){
+   requireOutput(manualPlunges&&!candidate&&!review&&!s.rotary&&!s.assembly&&!target?.rotaryNC,'NC_ACCESS_DENIED',batchPlungeReview(plunges).error);
+   for(const {p} of plunges)plungeReview(p).validate(p);
   }
   // Never route a transient external operation through a saved, multi-setup,
   // automated or unverified output path. The adapter owns the full replay.
@@ -195,7 +193,7 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate,manualDri
   record('stockClearance','incomplete','full removal and rapid sweep not established');
   record('travel','incomplete','machine position of the work offset and initial position unverified');
   record('dialect','incomplete','final controller motion not qualified');
-  return {target,jobs,options,post,report,check,isCurrent,record,flatDrills};
+  return {target,jobs,options,post,report,check,isCurrent,record,plunges};
  }catch(error){
   record(error.code==='TRAVEL_EXCEEDED'?'travel':'plan','failed',error.code??error.message,{axis:error.axis,operationIndex:error.operationIndex});
   error.outputReport=report;
@@ -218,10 +216,12 @@ function verifyOutput(plan,fixtureCheck){
  }
 }
 // Legacy iterators cannot publish the temporary projection directly.
-const reviewedProjection=Symbol(),reviewedDrilling=Symbol();
+const reviewedProjection=Symbol(),reviewedPlunges=Symbol();
 export function localOutputLines(target,options,ncBatch,authority){
- requireOutput(authority===reviewedDrilling||!isFlatDrill(target.p)&&!target.operations?.some(e=>isFlatDrill(e.result?.p)),
-  'NC_ACCESS_DENIED',FLAT_DRILL_REVIEW);
+ if(authority!==reviewedPlunges){
+  const rule=plungeReview(target.p)??target.operations?.map(e=>plungeReview(e.result?.p)).find(Boolean);
+  requireOutput(!rule,'NC_ACCESS_DENIED',rule?.error);
+ }
  const external=r=>r?.external||r?.p?.operation==='external';
  requireOutput(authority===reviewedProjection||!external(target)&&!target.operations?.some(e=>external(e.result)),
   'OUTPUT_INCOMPLETE','External review required.');
@@ -275,8 +275,8 @@ export function localOutputReference(state,selection,limit){
   return {text:chunks.join(''),post,report,fixtureCheck,operationIds:target.operations.map(e=>e.id),outputUnit:options.outputUnit};
  }catch(error){outputFailure(plan,error);}
 }
-export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false,assertFixtures,confirmRotary,confirmFlatDrilling,mode='manual',candidate}={}){
- const plan=outputPlan(read,{setupIds:setupIds?.slice()},rotaryTarget,false,candidate,mode==='manual'&&typeof confirmFlatDrilling==='function');
+export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false,assertFixtures,confirmRotary,confirmPlunges,mode='manual',candidate}={}){
+ const plan=outputPlan(read,{setupIds:setupIds?.slice()},rotaryTarget,false,candidate,mode==='manual'&&typeof confirmPlunges==='function');
  const {jobs,options,post,report,check,isCurrent}=plan;
  const r=plan.target;
  try{
@@ -294,12 +294,12 @@ export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false
    check();
   }
   let authority=candidate?reviewedProjection:undefined;
-  if(plan.flatDrills.length){
+  if(plan.plunges.length){
    // Only the native editor supplies a synchronous, trusted prompt. Never
    // infer approval from a request flag, project parameter or earlier output.
-   if(confirmFlatDrilling(plan.flatDrills)!==true)return;
+   if(confirmPlunges(plan.plunges)!==true)return;
    check();
-   authority=reviewedDrilling;
+   authority=reviewedPlunges;
   }
   const batch=r?.operations&&!r.rotaryNC&&toolFilePrograms(r,post,options);
   function generate(program){

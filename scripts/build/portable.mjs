@@ -90,7 +90,7 @@ const rotaryRevision=createHash('sha256').update(rotaryJSON).digest('hex').slice
 const splitRotary=process.argv.includes('--separate-rotary');
 if(splitRotary)for(const [name,source] of Object.entries(rotaryFiles))fs.writeFileSync(path.join(out,name),source);
 const rotaryPayload=splitRotary?'':'<script type="application/json" id="portable-rotary">'+rotaryJSON+'</script>';
-app=scopedModule('calculation-jobs.js')+'\n'+scopedModule('operation-registry.js')+'\n'+scopedModule('operation-resolution.js')+'\n'+scopedModule('selection-service.js')+'\n'+scopedModule('local-output.js')+'\n'+app;
+app=scopedModule('plunge-review.js')+'\n'+scopedModule('calculation-jobs.js')+'\n'+scopedModule('operation-registry.js')+'\n'+scopedModule('operation-resolution.js')+'\n'+scopedModule('selection-service.js')+'\n'+scopedModule('local-output.js')+'\n'+app;
 app=scopedModule('rotary-loader.js',[['__ROTARY_REVISION__',rotaryRevision]])+'\n'+app;
 const timeEstimate=runtimeSource('time-estimate.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const pathDisplay=previewModules+'\n'+scopedModule('path-preparation.js')+'\n'+scopedModule('path-renderer.js');

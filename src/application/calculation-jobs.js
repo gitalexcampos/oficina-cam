@@ -1,4 +1,4 @@
-import {isFlatDrill} from '../cam/2d/drilling.js';
+import {plungeReview} from './plunge-review.js';
 
 // Operator messages stay separate from the stable job states and error codes.
 const calculationNotices={
@@ -173,7 +173,7 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
   const {session,generation,owner=session,signal}=context;
   assertJob(session&&typeof session==='object'&&owner&&Number.isSafeInteger(generation)&&generation>0&&context.allowChanges===true&&!signal?.aborted,'REQUEST_EXPIRED');
   assertJob(!active,'APP_BUSY');
-  assertJob(!s.entries.some(e=>(operationId==null||e.id===operationId)&&isFlatDrill(e.parameters??e.result?.p)),'UNSUPPORTED_OPERATION');
+  assertJob(!s.entries.some(e=>(operationId==null||e.id===operationId)&&plungeReview(e.parameters??e.result?.p)),'UNSUPPORTED_OPERATION');
   prune();
   while(records.size>=limit)records.delete(records.keys().next().value);
   const jobId=uuid(),projectId=s.id,revision=s.revision,startedAt=now();
@@ -320,5 +320,5 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
  function manualBatch(){
   return ['0','1'].includes(batchMode)?manualBatchWorkers(batchMode==='1',geometryState):null;
  }
- return {start,get,cancel,beginWorker,reserveInput,manualBatch};
+ return {start,get,cancel,beginWorker,reserveInput,manualBatch,plungeReview};
 }

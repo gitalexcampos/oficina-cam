@@ -271,6 +271,54 @@ assert.equal($('common-area-fields').hidden,true);assert.equal($('drill-geometry
 assert.equal($('pick-drill-holes').hidden,true);
 const visibleTools=()=>drillOptions.filter(option=>!option.hidden&&!option.disabled).map(option=>option.value);
 assert.deepEqual(visibleTools(),['flat','drill']);assert.equal($('tool').value,'drill');
+
+// Only a deliberate change of the existing pass selector can enter vertical mode.
+// An earlier preset's plunge is not evidence of a suitable axial rate.
+{
+ const select=$('profilePassMode'),option=$('profile-vertical-option');
+ const markup=html.split('<select id="profilePassMode">')[1].split('</select>')[0];
+ assert.deepEqual([...markup.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),['multiple','single','continuous','vertical']);
+ assert.match(markup,/<option value="multiple" selected>/);
+ let onMode;
+ select.addEventListener=(type,fn)=>{if(type==='input')onMode=fn;};
+ vm.runInContext(controlBinding('profilePassMode','addEventListener'),c);
+ const choose=mode=>{select.value=mode;onMode();c.invalidate();};
+ const defaults={...base,profileWidth:0,profileTabs:false,profileTabPoints:[]};
+ c.applyParameterInputs(defaults);c.updateProfileUI();
+ for(const state of [{bench:'indexed'},{bench:'continuous'},{rotary:{}},{assemblyParts:[]},{width:'1'},{lead:true},{tool:'bull'},{area:'model-lines'}]){
+  c.camWorkspace.currentWorkbench=()=>state.bench??'xyz';c.rotary=state.rotary;c.model={...model,assemblyParts:state.assemblyParts};
+  $('profileWidth').value=state.width??'0';$('lead-enabled').checked=!!state.lead;
+  $('tool').value=state.tool??'flat';$('areaMode').value=state.area??'silhouette';
+  c.updateProfileUI();assert.ok(option.disabled,JSON.stringify(state));assert.equal(select.value,'multiple');
+ }
+ c.camWorkspace.currentWorkbench=()=> 'xyz';c.model=model;c.rotary=null;
+ c.applyParameterInputs(defaults);c.updateProfileUI();assert.equal(option.disabled,false);
+ c.applyMaterialPreset({feed:1800,plunge:270});assert.equal($('plunge').value,'270');
+ choose('vertical');assert.equal($('plunge').value,'');assert.equal($('feed').value,'1800');
+ assert.equal($('profile-vertical-note').hidden,false);assert.equal($('profile-vertical-feed-note').hidden,false);
+ assert.ok($('profile-angle-field').hidden&&$('profile-ramp-fields').hidden&&$('step-field').hidden);
+ assert.equal($('depthlabel').style.display,'block');assert.equal($('material-presets').hidden,true);
+ assert.deepEqual(visibleTools(),['flat']);assert.ok($('profileWidth').readOnly);
+ assert.throws(()=>c.applyMaterialPreset({feed:1700,plunge:260}),/preset/);
+ assert.throws(()=>c.applyLibraryTool({tool:'form'}),/incompatível/);assert.equal(select.value,'vertical');
+ const mill={id:'mill-1',name:'Topo reto',tool:'flat',toolNumber:1,flute:12,diameter:4,feed:1450,plunge:53,rpm:9500};
+ c.applyLibraryTool(mill);assert.equal(select.value,'vertical');
+ assert.equal($('profile-vertical-feed-note').hidden,true);assert.equal($('plunge').value,'53');
+ $('depth').value='0.65';$('feed').value='1600';
+ const vertical=c.captureProjectParameters();
+ assert.equal(vertical.profilePassMode,'vertical');assert.equal(vertical.plunge,53);assert.equal(vertical.feed,1600);assert.equal(vertical.depth,.65);
+ for(const key of ['profileRampAngle','profileRampStep','profileRampFeed','profileFinishTurns'])assert.ok(!(key in vertical));
+ choose('multiple');assert.equal($('profile-angle-field').hidden,false);assert.equal($('profileWidth').readOnly,false);
+ assert.equal($('profileRampAngle').value,'3');assert.equal($('profile-vertical-note').hidden,true);
+ c.applyParameterInputs({...vertical,plunge:undefined});assert.equal($('plunge').value,'');
+ c.applyParameterInputs(vertical);assert.equal($('plunge').value,'53');assert.equal(select.value,'vertical');
+ c.applyParameterInputs({...defaults,profilePassMode:'continuous',profileRampStep:.41,profileRampFeed:250,profileFinishTurns:3});
+ assert.equal(select.value,'continuous');assert.equal($('profile-ramp-fields').hidden,false);
+ assert.equal($('depthlabel').style.display,'none');assert.equal($('profileRampFeed').value,'250');
+ assert.throws(()=>c.applyLibraryTool(defaultToolForOperation([],'drill')),/incompatível/);
+ c.applyParameterInputs(drill);c.updateProfileUI();
+ assert.throws(()=>c.applyLibraryTool({...mill,tool:'ball'}),/compatível com o ciclo de furação/);
+}
 {
  const mill={id:'flat-77',name:'Corn teeth',tool:'flat',diameter:4,flute:12,flutes:2,feed:1730,plunge:85,rpm:12000,toolNumber:77};
  const previousLibrary=c.toolLibrary;

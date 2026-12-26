@@ -446,4 +446,31 @@ for(const context of [readContext,writeContext]){
  const failed=success(await h.call('calculate_operations',h.target()));h.runs[2].reject(Error('Synthetic CAM failure'));await Promise.resolve();const failedInfo=success(await h.call('get_job',{jobId:failed.jobId},readContext));assert.equal(failedInfo.state,'failed');assert.equal(failedInfo.code,'CALCULATION_FAILED');assert.doesNotMatch(failedInfo.error,/Synthetic CAM failure/);
  const closed=success(await h.call('calculate_operations',h.target()));h.runs[3].resolve();h.states.delete('p1');await Promise.resolve();assert.equal(success(await h.call('get_job',{jobId:closed.jobId},readContext)).state,'completed','closing a completed tab cannot produce an unhandled job callback rejection');
 }
+
+
+// A project opened in the native editor can contain plunge strategies which
+// MCP does not offer. A label remains editable, a physical tool assignment does not.
+for(const strategy of [{operation:'profile2d',profilePassMode:'vertical',tool:'flat'},{operation:'drill',drillCycle:'simple',tool:'flat'}]){
+ const h=harness(),s=h.current(),parameters={...defaults,...strategy,feed:125,plunge:125};
+ const entry={id:1,name:'Local',toolNumber:1,selected:true,parameters,result:null};
+ s.entries=[entry];
+ const update=patch=>h.call('update_operation',{...h.target(),operationId:1,...patch});
+ for(const patch of [{parameters:{plunge:220}},{parameters:{profilePassMode:'multiple'}},{parameters:{tool:'ball'}},
+  {toolNumber:2},{toolId:h.tools[0].id},{presetMaterial:'softwood'}])
+  error(await update(patch),'UNSUPPORTED_OPERATION');
+ for(const key of ['flatDrillAuthorized','verticalProfileAuthorized']){
+  error(await update({parameters:{[key]:true}}),'INVALID_ARGUMENT');
+  error(await update({[key]:true}),'INVALID_ARGUMENT');
+ }
+ for(const operationId of [undefined,1])
+  error(await h.call('calculate_operations',{...h.target(),...(operationId?{operationId}:{})}),'UNSUPPORTED_OPERATION');
+ assert.deepEqual(h.calls,[]);assert.equal(s.entries[0],entry);assert.equal(s.revision,0);
+ success(await update({name:'Local label'}));
+ assert.equal(s.entries[0].name,'Local label');assert.equal(s.entries[0].parameters,parameters);assert.equal(s.entries[0].toolNumber,1);
+}
+{
+ const h=harness(),{operationId}=await add(h,'profile2d'),before=h.current().entries;
+ error(await h.call('update_operation',{...h.target(),operationId,parameters:{profilePassMode:'vertical'}}),'INVALID_ARGUMENT');
+ assert.equal(h.current().entries,before);
+}
 console.log('MCP application: catalog, permissions, revisions, validation, atomic edits, tool/preset defaults, setup, OFCAM-only UTF-8 artifacts, NC denial, local Mach3/GRBL/LinuxCNC parity with immutable inactive-project overrides and async jobs passed.');

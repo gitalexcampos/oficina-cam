@@ -1,4 +1,5 @@
 import {createCalculationJobs} from '../application/calculation-jobs.js';
+import {plungeReview} from '../application/plunge-review.js';
 import {inputFailure} from '../application/input-failure.js';
 import {applyCuttingParameters,resolveNativeOperation} from '../application/operation-resolution.js';
 import {inputTools,MCP_TOOLS,mcpOperationSchema,validateMCPInput} from './mcp-schema.js';
@@ -181,8 +182,14 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    const previous=name==='update_operation'?s.entries.find(entry=>entry.id===args.operationId):null;if(name==='update_operation')mcpAssert(previous,'OPERATION_NOT_FOUND','Unknown operationId.');
    mcpAssert(previous||s.entries.length<20,'OPERATION_LIMIT','The project already contains20operations.');
    const metadataOnly=previous&&!args.toolId&&!args.presetMaterial&&!Object.keys(args.parameters??{}).length;
+   // A label can be edited independently. Tool numbers select a physical
+   // cutter and changing the pass mode could otherwise bypass manual review.
+   if(plungeReview(previous?.parameters??previous?.result?.p))
+    mcpAssert(metadataOnly&&(args.toolNumber===undefined||args.toolNumber===previous.toolNumber),
+     'UNSUPPORTED_OPERATION','Review the tool and plunge settings in the editor.');
    if(metadataOnly)mcpAssert(!previous.needsAreaReview,'GEOMETRY_REVIEW_REQUIRED','Review and confirm the changed model selection in the interface.');
    const candidate=metadataOnly?{...previous,name:args.name?.trim()||previous.name,toolNumber:args.toolNumber??previous.toolNumber}:operationCandidate(s,args,previous,context);
+   mcpAssert(metadataOnly||!plungeReview(candidate.parameters),'UNSUPPORTED_OPERATION','Review the tool and plunge settings in the editor.');
    const next=previous?s.entries.map(entry=>entry.id===previous.id?candidate:entry):[...s.entries,candidate];
    ensure(context);ports.commitOperations(metadataOnly?next:invalidateMachiningDependencies(next,s.entries,previous?[previous.id]:[]),()=>current(context));
    return {...describeMCPProject(state(s.id)),operationId:candidate.id};
