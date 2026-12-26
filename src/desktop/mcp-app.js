@@ -1,4 +1,5 @@
 import {createCalculationJobs} from '../application/calculation-jobs.js';
+import {inputFailure} from '../application/input-failure.js';
 import {applyCuttingParameters,resolveNativeOperation} from '../application/operation-resolution.js';
 import {inputTools,MCP_TOOLS,MCP_STRATEGIES,MCP_SETUP_SCHEMA,mcpOperationSchema,validateMCPInput} from './mcp-schema.js';
 import {parseSTL,validate,rotateModel,resolveOrigin} from '../cam/engine.js';
@@ -49,12 +50,6 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
  let mutating=false,confirming=false,artifactGeneration=0,artifactSession,artifactPolicy;
  const jobs=ports.jobs??createCalculationJobs({uuid,now}),artifacts=new Map();
  let inputs,loading;
- function inputError(code,revision=null){
-  if(inputs)return inputs.failure({code},revision);
-  if(!['REQUEST_EXPIRED','UNSUPPORTED_VERSION'].includes(code))code='INVALID_ARGUMENT';
-  return {code,field:code==='INVALID_ARGUMENT'?'arguments':'contractVersion',entityId:null,revision,retryable:false,
-   evidenceRef:null,action:'Check the session and contract version.'};
- }
  function bindArtifacts({generation,session,allowChanges}){
   mcpAssert(session&&typeof session==='object'&&Number.isSafeInteger(generation)&&generation>0&&generation>=artifactGeneration,'REQUEST_EXPIRED','Refresh the MCP connection before requesting project artifacts.');
   if(generation!==artifactGeneration||session!==artifactSession||allowChanges!==artifactPolicy){
@@ -229,7 +224,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    if(versioned){
     if(args?.contractVersion!==undefined&&args.contractVersion!==2)throw failure('UNSUPPORTED_VERSION');
     try{validateMCPInput(args,tool.inputSchema);}
-    catch{return {...output({error:inputError('INVALID_ARGUMENT')}),protocolError:true,isError:true};}
+    catch{return {...output({error:inputFailure({code:'INVALID_ARGUMENT'})}),protocolError:true,isError:true};}
     if(!inputs){
      loading??=import('./mcp-model-input.js').then(module=>module.createDesktopInputHost(ports,{jobs,uuid,now}));
      inputs=await loading;
@@ -245,7 +240,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
      ({projectId,setupId:state(projectId).setupId,revision,active,pendingEdits}))});
    }
    if(inputs?.negotiated(context)&&name!=='get_status')
-    return {...output({error:inputError('POLICY_DENIED')}),isError:true};
+    return {...output({error:inputFailure({code:'POLICY_DENIED'})}),isError:true};
    validateMCPInput(args,tool.inputSchema);
    if(args.projectId&&ports.state(args.projectId)?.assisted)throw failure('NC_ACCESS_DENIED',ncDenied);
    if(name==='export_project'||name==='read_artifact')bindArtifacts(context);
@@ -254,7 +249,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   }catch(error){
    if(versioned){
     const revision=Number.isSafeInteger(args?.expectedRevision)?args.expectedRevision:null;
-    return {...output({error:inputError(error?.code,revision)}),isError:true};
+    return {...output({error:inputFailure(error,revision)}),isError:true};
    }
    // Serialization and post validation may include private data in exceptions.
    if(name==='get_project'||name==='export_project'||name==='export_gcode'||name==='read_artifact'){

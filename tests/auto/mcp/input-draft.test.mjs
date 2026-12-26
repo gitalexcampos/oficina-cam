@@ -53,8 +53,10 @@ function harness(options={}){
  async function denied(name,args,{code,field,action=reviewField,revision=null,protocolError=false},c){
   const error={code,field,entityId:null,revision,retryable:false,evidenceRef:null,action};
   const structuredContent={error};
-  assert.deepEqual(await reply(name,args,c),{content:[{type:'text',text:JSON.stringify(structuredContent)}],
+  const response=await reply(name,args,c);
+  assert.deepEqual(response,{content:[{type:'text',text:JSON.stringify(structuredContent)}],
    structuredContent,isError:true,...(protocolError?{protocolError:true}:{})});
+  return response;
  }
  const ok=async(...args)=>{const value=await call(...args);assert.ok(!value.error||value.jobId,JSON.stringify(value.error));return value;};
  async function begin(newProject=true){
@@ -127,6 +129,35 @@ test('P01 through the adapter, private import, measured G54, resource versions a
  await ok('set_fixtures',edit(4,'invalidate',{frame:'model',fixtures:[{type:'box',id:'F1',x:-10,y:5,z:0,width:2,depth:2,height:5,clearance:1}]}));
  assert.equal((await call('list_features',read(5,{modelId}))).error.code,'ANALYSIS_REQUIRED');
  assert.deepEqual(current,before);
+});
+
+test('V2 error envelopes stay identical before negotiation and after another owner or this owner negotiates',async()=>{
+ const h=harness(),{context,denied}=h,before=structuredClone(h.current);
+ const read={contractVersion:2,scope:'read'};
+ const expired={code:'REQUEST_EXPIRED',field:'policyId',action:renegotiate};
+ const invalid={code:'INVALID_ARGUMENT',field:'arguments'};
+ async function failures(){
+  const responses=[
+   await denied('get_capabilities',read,expired,{...context,isCurrent:()=>false}),
+   await denied('get_capabilities',{...read,contractVersion:3},
+    {code:'UNSUPPORTED_VERSION',field:'contractVersion',action:renegotiate}),
+   await denied('get_capabilities',{...read,scope:'C:/confidential.step'},{...invalid,protocolError:true}),
+   await denied('import_model',{...base,...importing,draftId:'d',policyId:'p',intentId:'i'},
+    {...expired,revision:31},{...context,sessionExpiresAt:h.config.now()})
+  ];
+  for(const code of ['UNKNOWN_PRIVATE_CODE',['APP_BUSY']]){
+   const isCurrent=()=>{throw Object.assign(Error('C:/confidential.step'),{code});};
+   responses.push(await denied('get_capabilities',read,invalid,{...context,isCurrent}));
+  }
+  return responses;
+ }
+ const cold=await failures();
+ for(const owner of [2,context.owner]){
+  const cap=await h.ok('get_capabilities',read,{...context,owner});
+  assert.equal(cap.scope,'read');
+  assert.deepEqual(await failures(),cold);
+ }
+ assert.equal(h.picks(),0);assert.deepEqual(h.current,before);
 });
 
 test('Version, session, policy, replay and target checks precede mutation. No legacy fallback or forged approval',async()=>{

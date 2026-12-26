@@ -1,7 +1,6 @@
 import {reviewRelease,recordRelease,pickRelease} from './mcp-release-review.js';
 import {reviewDraft} from './mcp-plan-review.js';
 import {createInputDraftHost} from '../application/input-draft.js';
-import {inputFailure} from '../application/input-jobs.js';
 import {importCADInWorker} from '../importers/model-import.js';
 import {getLanguage} from '../i18n/i18n.js';
 import {desktopXYZQualifications} from './mcp-xyz-policy.js';
@@ -98,11 +97,10 @@ export function createDesktopInputHost(ports,options){
   const {discoverCandidates}=await import('./mcp-xyz.js');
   return discoverCandidates(ports,qualifications,client,options.uuid);
  }
- const host=createInputDraftHost({pickModel:args=>pickDraftModel(document,args),runInput:runInputWorker,
+ return createInputDraftHost({pickModel:args=>pickDraftModel(document,args),runInput:runInputWorker,
   discoverXYZ,
   calculateDraft:(input,signal)=>runWorker('./worker.js',input,signal),
   reviewDraft:(review,signal)=>reviewDraft(document,review,signal),
   reviewRelease:(review,signal)=>reviewRelease(document,review,signal),recordRelease,pickRelease,
   importCAD:(buffer,signal)=>importCADInWorker(buffer,'step',document,undefined,signal),...ports},options);
- return {...host,failure:inputFailure};
 }
