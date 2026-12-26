@@ -1,6 +1,10 @@
 import {pluginStore} from './plugin-store.js';
 import {pluginCatalog} from './plugin-catalog.js';
 import {verifyPackage} from './plugin-package.js';
+// Host policy only. Populate at build time with independently reviewed
+// {id, fingerprint, source} records. Never read pins from guests or settings.
+const publisherPins=[];
+
 function verifyInWorker(raw,edition){
  return new Promise((resolve,reject)=>{
   const worker=new Worker('./plugin-verifier-worker.js',{type:'module'});
@@ -28,7 +32,7 @@ async function restorePackage(raw,edition){
 }
 let service,context;
 export function installedPlugins(){
- return service??=Object.freeze(pluginCatalog(pluginStore(window),verifyInWorker,restorePackage));
+ return service??=Object.freeze(pluginCatalog(pluginStore(window),verifyInWorker,restorePackage,publisherPins));
 }
 // Settings loads on demand. Keep the read-only project port local to the host.
 export function bindPluginContext(read){

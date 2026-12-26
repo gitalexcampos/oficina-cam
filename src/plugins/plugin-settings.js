@@ -1,6 +1,26 @@
 import {installedPlugins,bindPluginContext} from './plugin-service.js';
 import {PACKAGE_LIMIT,check} from './plugin-package.js';
+import {accessChanges} from './plugin-catalog.js';
 import {pluginText} from './plugin-labels.js';
+
+// Only a separate, explicitly selected file may establish external trust.
+// Never offer a prefilled value or use the key carried in the package.
+export async function publisherProof(file){
+ try{
+  check(file?.size>0&&file.size<=1024);
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).trim();
+  if(/\.(txt|sha256)$/i.test(file.name)){
+   check(/^[a-f0-9]{64}$/i.test(text));return text.toLowerCase();
+  }
+  check(/\.pem$/i.test(file.name));
+  const pem=/^-----BEGIN PUBLIC KEY-----\r?\n([A-Za-z0-9+/=\r\n]+)\r?\n-----END PUBLIC KEY-----$/.exec(text);
+  const body=pem[1].replace(/[\r\n]/g,''),binary=atob(body);
+  check(binary.length===91&&btoa(binary)===body);
+  const der=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  await crypto.subtle.importKey('spki',der,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',der)),n=>n.toString(16).padStart(2,'0')).join('');
+ }catch{throw Error('fingerprint');}
+}
 
 function node(parent,tag,text,id){
  const item=document.createElement(tag);
@@ -25,12 +45,15 @@ function accesses(action){return [...action.scopes,...(action.origins??[]),...ac
 function review(parent,m,previous,unavailable,t){
  describe(parent,m);
  for(const action of m.actions){
-  const before=previous?.actions.find(a=>a.id===action.id);
-  const access=accesses(action),added=access.some(item=>!before||!accesses(before).includes(item));
-  const line=node(parent,'p',[action.name,action.id,...access].join(' · '));
-  if(added)node(line,'strong',' · '+t('added'));
+  const line=node(parent,'p',[action.name,action.id,...accesses(action)].join(' · '));
   if(unavailable.includes(action.id))node(line,'strong',' · '+t('unavailable'));
  }
+ const changes=accessChanges(m,previous);
+ if(!changes.length)return null;
+ node(parent,'strong',t('added'));
+ const list=node(parent,'ul');
+ for(const change of changes)node(list,'li',change);
+ return checkbox(parent,t('confirmAccess'),false,'plugin-access-confirm');
 }
 export function openPluginSettings(root,{getLanguage,subscribeLanguage,pluginContext}){
  bindPluginContext(pluginContext);
@@ -39,8 +62,8 @@ export function openPluginSettings(root,{getLanguage,subscribeLanguage,pluginCon
  let service,view,busy=false,pendingRefresh=false,preview=null,prompt=null;
  function showError(error){
   const code=typeof error==='string'?error:error?.message;
-  const known=['storage','conflict','fingerprint','revoked','downgrade','compatibility'];
-  const category=known.includes(code)?code:['format','file','signature','manifest','publisher','limit','timeout','verifier','missing'].includes(code)?'error':'storage';
+  const known=['storage','conflict','fingerprint','publisher','revoked','downgrade','compatibility'];
+  const category=known.includes(code)?code:['format','file','signature','manifest','limit','timeout','verifier','missing'].includes(code)?'error':'storage';
   status.textContent=t(category)+(category==='error'?' · '+code:'');status.dataset.kind='error';
  }
  const header=node(root,'div'),status=node(root,'p',null,'plugin-status'),details=node(root,'div'),list=node(root,'div');
@@ -93,26 +116,47 @@ export function openPluginSettings(root,{getLanguage,subscribeLanguage,pluginCon
   if(!prompt&&!preview)return;
   const card=node(details,'div');card.className='plugin-review';
   if(preview){
-   const {manifest,previous,trusted,unavailable,raw,token}=preview;
-   node(card,'p',t('review'));review(card,manifest,previous,unavailable,t);
-   let pin;
-   if(!trusted){
-    const label=node(card,'label',t('pin'));
-    pin=node(label,'input',null,'plugin-fingerprint');
-    pin.type='text';pin.autocomplete='off';pin.spellcheck=false;pin.maxLength=64;pin.placeholder='SHA-256';
+   const {manifest,previous,trust,unavailable,raw,token}=preview;
+   card.dataset.trust=trust;
+   const trustLabel={official:'trustOfficial',store:'trustStore',example:'trustExample',known:'trustKnown',external:'trustExternal'};
+   node(card,'p',t(trustLabel[trust]),'plugin-trust');
+   node(card,'p',t('review'));
+   const access=review(card,manifest,previous,unavailable,t);
+   let file;
+   if(trust==='external'){
+    node(card,'p',t('keyHelp'));
+    file=node(card,'input',null,'plugin-key-file');
+    file.type='file';file.accept='.pem,.txt,.sha256';file.hidden=true;file.setAttribute('aria-label',t('keyChoose'));
+    button(card,t('keyChoose'),'key',()=>file.click(),'plugin-key-choose');
+    const selected=node(card,'p',null,'plugin-key-name');
+    file.onchange=()=>{
+     selected.textContent=file.files[0]?.name??'';
+     status.textContent='';status.dataset.kind='';sync();
+    };
    }
-   button(card,t(previous?'update':'install'),'install',()=>save(()=>service.install(raw,token,pin?.value)),'plugin-install');
+   const install=button(card,t(file?'trustInstall':previous?'update':'install'),'install',()=>{
+    if(install.disabled||!card.isConnected)return;
+    const proof=file?.files[0],approved=access?.checked===true;
+    return save(async()=>service.install(raw,token,proof?await publisherProof(proof):undefined,approved));
+   },'plugin-install');
+   function sync(){install.disabled=!!(file&&!file.files.length||access&&!access.checked);}
+   if(access)access.onchange=sync;
+   sync();
   }else{
    const {command,id,row}=prompt;
    node(card,'h3',t(command)+' · '+id);
-   let value;
+   let value,access;
    if(command==='configure'){
     node(card,'p',t('visible'));
     const boxes=row.manifest.actions.map(a=>[a.id,checkbox(card,a.name,!row.hidden.includes(a.id))]);
     value=()=>boxes.filter(([,box])=>!box.checked).map(([key])=>key);
-   }else if(command==='rollback')review(card,row.previous,row.manifest,[],t);
+   }else if(command==='rollback'){
+    access=review(card,row.previous,row.manifest,[],t);
+    value=()=>access?.checked===true;
+   }
    else if(command==='revoke')node(card,'p',t('revokeInfo'));
-   button(card,t('confirm'),'confirm',()=>change(command,id,value?.()),'plugin-confirm');
+   const confirm=button(card,t('confirm'),'confirm',()=>change(command,id,value?.()),'plugin-confirm');
+   if(access){confirm.disabled=true;access.onchange=()=>{confirm.disabled=!access.checked;};}
   }
   button(card,t('cancel'),'cancel',()=>{prompt=preview=null;renderDetails();});
  }

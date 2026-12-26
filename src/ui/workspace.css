@@ -223,9 +223,13 @@
 .plugin-settings h3{margin:5px 0}
 .plugin-settings article,.plugin-settings details{border-top:1px solid #596878;padding:12px 0}
 .plugin-settings label{display:flex;align-items:center;gap:8px;margin:10px 0}
-.plugin-settings label:has(input[type=text]){display:block}
 .plugin-settings input[type=checkbox]{margin:0;width:auto}
-.plugin-settings input[type=text]{display:block;width:100%;margin-top:6px}
+.plugin-settings #plugin-trust{font-weight:600;color:#b5ebce;margin:0 0 8px}
+.plugin-settings .plugin-review[data-trust=external] #plugin-trust{color:#ffcf8d}
+.plugin-settings .plugin-review[data-trust]:not([data-trust=external]){background:#253b3d;border-color:#639e93}
+.plugin-settings .plugin-review ul{margin:4px 0;padding-inline-start:18px}
+.plugin-settings #plugin-key-name{unicode-bidi:plaintext;margin:2px 0 8px}
+.plugin-settings #plugin-install:disabled{opacity:.55;cursor:not-allowed}
 .plugin-settings button{font-size:12px;white-space:normal;padding:7px 10px;margin:3px 4px 3px 0}
 .plugin-settings #plugin-choose,.plugin-settings #plugin-install{background:#31577b;border-color:#79bfea}
 .plugin-settings #plugin-status:empty{display:none}

@@ -1,6 +1,18 @@
 # Plugin installation candidate
 
-The HTTPS build and Tauri desktop share one installation contract. Open **Settings → Plugins**, select a local `.ofplugin` file, review the publisher, version and requested access, and authorize the first installation using the publisher key fingerprint obtained through a separate trusted channel. The installer never displays the candidate fingerprint for copying. Obtain it directly from the publisher before installing. The author and display name are signed claims. The key fingerprint establishes which publisher key you accept.
+The HTTPS build and Tauri desktop share one installation contract. Open **Settings → Plugins**, select a local `.ofplugin` file and review the publisher, version and requested access. Follow the trust status shown above the package details. The author and display name are signed claims and do not confer a status.
+
+* **Official, store or verified test publisher** — select **Install**. The host has already matched the signed publisher ID and key to a reviewed pair. An example is labeled separately from an official package.
+* **Previously authorized publisher** — the same identity and key can sign other packages and updates in this profile. Selecting **Install** or **Update** still requires a user action.
+* **New external publisher** — get the publisher's public P-256 key in SPKI PEM format or their fingerprint file (`.txt` or `.sha256`) over a separate trusted channel. Choose that file and select **Authorize publisher and install**. Do not use a private key or proof supplied alongside an untrusted package. The text file must contain just the 64 hexadecimal digits, with optional surrounding whitespace. The limit is 1 KiB. Neither the proof file nor its path is stored. Cancelling or failing verification leaves trust unchanged.
+
+Updates and rollbacks that introduce access require an extra explicit confirmation. The review includes changed origins and connector clients and compares scopes per command. Installation grants no account, network or project access. The connector's per-use consent still applies. Revocation, substitution and downgrade checks apply to every source.
+
+## Provisioning a build
+
+The host-owned `publisherPins` array in [plugin-service.js](../../src/plugins/plugin-service.js) defaults to empty. Before packaging, a maintainer can add independently reviewed records with an exact publisher `id`, its lowercase SPKI SHA-256 `fingerprint` and a `source` of `official`, `store` or `example`. The store label describes offline publisher approval, not a live storefront or review of each version. Keep test pins in isolated builds only. Never generate the allowlist from a selected package, a plugin, a project or a remote response. Rebuild and test both editions after a policy change. A conflicting saved publisher stays inactive. Removing a pin alone does not revoke an existing local grant. Revoke the publisher in Settings to block that key locally.
+
+Run `npm run test:plugins` and, after building the site with the default empty policy, `node tests/browser/plugin-installer-browser.cjs` using the browser prerequisites in CONTRIBUTING.md.
 
 Settings supports installation and management only. No plugin action, imported module or initializer runs during installation, listing, recovery or project editing. Configuration controls the visibility of commands in [menus and workbenches](plugin-ui.md). It grants no permissions. The [isolated runtime](plugin-isolation.md) runs scope-free actions on explicit host requests. See the [SDK candidate](plugin-sdk.md) for the offline packer, verifier and guest contracts. The portable HTML omits installation and execution.
 

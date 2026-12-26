@@ -33,18 +33,59 @@ function validateCatalog(c){
  }
  check(total<=24*1024*1024&&installed<=32,'limit');
 }
-function canInstall(c,verified){
+// Only the host supplies policy. Keep a private copy, reserving each ID and
+// each signing key even if this machine trusted a different pairing earlier.
+function publisherPolicy(pins){
+ check(Array.isArray(pins),'publisher');
+ const byId=new Map(),byKey=new Map();
+ for(const pin of pins){
+  shape(pin,['id','fingerprint','source']);
+  const {id,fingerprint,source}=pin;
+  checkPublisher(id);
+  check(hex(fingerprint)&&['official','store','example'].includes(source),'publisher');
+  check(!byId.has(id)&&!byKey.has(fingerprint),'publisher');
+  const entry={source};
+  byId.set(id,entry);byKey.set(fingerprint,entry);
+ }
+ return (id,fingerprint)=>{
+  const entry=byId.get(id);
+  check(entry===byKey.get(fingerprint),'publisher');
+  return entry?.source;
+ };
+}
+function canInstall(c,verified,policy){
  const {manifest:m,fingerprint,identity}=verified;
  const publisher=c.publishers.find(p=>p.id===m.publisher);
  const owner=c.publishers.find(p=>p.fingerprint===fingerprint);
  check(!publisher?.revoked&&!owner?.revoked,'revoked');
  check(publisher===owner,'publisher');
+ const trust=policy(m.publisher,fingerprint)??(publisher?'known':'external');
  const row=c.records.find(r=>r.id===m.id);
  if(row){
   const diff=compareVersion(m.version,row.highest);
   check(diff>0||(diff===0&&row.identity===identity),'downgrade');
  }
- return {publisher,row};
+ return {publisher,row,trust};
+}
+// Compare each command separately. Moving an existing scope to a different
+// command or changing the remote destination also needs a fresh review.
+export function accessChanges(next,previous){
+ if(!previous)return [];
+ const changes=next.capabilities.filter(cap=>!previous.capabilities.includes(cap));
+ for(const action of next.actions){
+  const before=previous.actions.find(a=>a.id===action.id);
+  for(const field of ['scopes','origins','requires']){
+   for(const value of action[field]??[]){
+    if(field==='requires'&&(value==='js'||value==='wasm'))continue;
+    if(!before?.[field]?.includes(value))changes.push(action.id+' · '+value);
+   }
+  }
+  for(const field of ['purpose','client']){
+   const value=action.connector?.[field];
+   if(value&&value!==before?.connector?.[field])changes.push(action.id+' · '+field+' · '+value);
+  }
+ }
+ return changes;
 }
 function publicRecord(row,active,previous,owner,safe){
  return {
@@ -54,7 +95,8 @@ function publicRecord(row,active,previous,owner,safe){
   previous:previous?.manifest,damaged:!active||!!row.previous&&!previous
  };
 }
-export function pluginCatalog(store,verify=verifyPackage,restore=verify){
+export function pluginCatalog(store,verify=verifyPackage,restore=verify,pins=[]){
+ const policy=publisherPolicy(pins);
  const {edition,forcedSafe=false}=store,cache=new Map(),views=new Set();
  let currentToken,controller=new AbortController();
  function invalidate(catalog,source){
@@ -110,9 +152,11 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
  }
  async function inspect(c,row,presentation=false){
   const owner=c.publishers.find(p=>p.id===row.publisher);
+  if(presentation&&(!row.enabled||owner.revoked||c.safe||forcedSafe))return null;
   async function verifySlot(slot){
    if(!slot)return null;
    try{
+    policy(owner.id,owner.fingerprint);
     const v=await verified(slot.raw,restore);
     check(v.identity===slot.identity&&v.fingerprint===owner.fingerprint&&v.manifest.id===row.id);
     const diff=compareVersion(v.manifest.version,row.highest);
@@ -122,7 +166,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   }
   const active=await verifySlot(row.current);
   if(presentation){
-   if(!active||!row.enabled||owner.revoked||c.safe||forcedSafe)return null;
+   if(!active)return null;
    const {manifest,unavailable,icons,translations,identity}=active;
    if(!manifest.contributions.ribbon.length&&!manifest.contributions.workbenches.length)return null;
    return {manifest,unavailable,icons,translations,identity,hidden:row.hidden};
@@ -158,21 +202,23 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   return snapshot(c.token);
  }
  async function stage(raw,expected){
-  const v=await verified(raw),c=await read(expected),{publisher,row}=canInstall(c,v);
+  const v=await verified(raw),c=await read(expected),{trust,row}=canInstall(c,v,policy);
   const previous=row?.current?(await inspect(c,row)).manifest:null;
-  return structuredClone({token:c.token,manifest:v.manifest,unavailable:v.unavailable,previous,trusted:!!publisher});
+  return structuredClone({token:c.token,manifest:v.manifest,unavailable:v.unavailable,previous,
+   trust,trusted:trust!=='external'});
  }
- async function install(raw,expected,independentFingerprint){
+ async function install(raw,expected,independentFingerprint,reviewed=false){
   check(typeof expected==='string','conflict');
-  const v=await verified(raw),c=await read(expected),{publisher,row}=canInstall(c,v);
+  const v=await verified(raw),c=await read(expected),{publisher,row,trust}=canInstall(c,v,policy);
   const {manifest:m,identity,fingerprint}=v;
   if(!publisher){
-   check(typeof independentFingerprint==='string'&&independentFingerprint.trim().toLowerCase()===fingerprint,'fingerprint');
+   if(trust==='external')check(typeof independentFingerprint==='string'&&independentFingerprint.trim().toLowerCase()===fingerprint,'fingerprint');
    c.publishers.push({id:m.publisher,fingerprint,revoked:false});
   }
   const record=row??{id:m.id,publisher:m.publisher};
   if(!row)c.records.push(record);
   const old=row?.current?await inspect(c,row):null;
+  check(!accessChanges(m,old?.manifest).length||reviewed===true,'access');
   const previous=old?.manifest&&row.current.identity!==identity?row.current:old?.previous&&row.previous.identity!==identity?row.previous:null;
   Object.assign(record,{highest:m.version,identity,current:{raw,identity},previous,enabled:old?old.enabled:true,hidden:old?.hidden.filter(id=>m.actions.some(a=>a.id===id))??[]});
   return commit(c);
@@ -195,6 +241,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
     check(!record.revoked,'revoked');
     if(command==='rollback'){
      check(record.previous,'missing');
+     check(!accessChanges(record.previous,record.manifest).length||value===true,'access');
      row.current=row.previous;row.previous=null;row.hidden=[];
     }else{
      check(record.manifest,'file');
@@ -214,6 +261,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   check(typeof expected==='string','conflict');
   const c=await read(expected),row=c.records.find(r=>r.id===id);
   check(row?.current,'denied');
+  check(!c.publishers.find(p=>p.id===row.publisher).revoked,'denied');
   const signal=controller.signal,record=await inspect(c,row);
   const entry=record.manifest?.actions.find(a=>a.id===action);
   const visible=entry?.connector||['geometry','operation','cuts'].includes(entry?.output)||
