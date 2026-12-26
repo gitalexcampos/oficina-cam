@@ -105,6 +105,7 @@ import {createFixtureManager} from '../safety/fixture-manager.js';
 import {validateFixtures,createFixtureCollisionQuery} from '../safety/fixtures.js';
 import {operationTimeEstimate,machiningTimeSummary,formatMachiningHours,renderMachiningEstimate} from '../cam/time-estimate.js';
 import {createPathRenderer,paintPathSegments} from '../ui/path-renderer.js';
+import {createPathPreparation} from '../ui/path-preparation.js';
 import {motionDisplayParts,toolpathDisplay} from '../ui/path-display.js';
 import {createStockRenderer,stockMaterialShade,drawUndercutCanvas} from '../simulation/stock-renderer.js';
 import {initSimulationTimeline} from '../simulation/simulation-timeline.js';
@@ -706,10 +707,13 @@ $('generate').onclick=()=>{
   if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)throw Error('Nenhuma face selecionada. Clique em Limitar por faces e escolha a região, ou use Silhueta da peça.');if(p.areaMode==='cavity'&&!p.areaCavities.length)throw Error('Nenhuma cavidade selecionada. Clique em Cavidade e depois dentro da abertura.');
   setAreaPicking(false);$('generate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy',{});
   attempt=calculationJobs.beginWorker();
+  const preview=typeof asyncPaths!=='undefined'&&asyncPaths&&!p.rotaryFinish&&!p.cylinderTrace&&asyncPaths.calculation();
   activeWorker=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=activeWorker;
   calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)status('O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.','busy',{});},120000);
   activeWorker.onmessage=({data})=>{if(current!==version||!attempt.current()||worker!==activeWorker)return;if(data?.progress){status(data.progress.message??'Calculando…','busy',data.progress);return;}if(data?.error){fail(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error);return;}
-   try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');if((typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish)&&!checkRotaryCalculation(data,activeWorker,model,p,context))return;finish();result=history||data.result.restStock?markSetupResult(data.result,history,entries,editingId):data.result;if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('export').disabled=$('code').disabled=false;
+   try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');if((typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish)&&!checkRotaryCalculation(data,activeWorker,model,p,context))return;finish();result=history||data.result.restStock?markSetupResult(data.result,history,entries,editingId):data.result;
+    if(preview)asyncPaths.accept(preview,result,data.preview);
+    if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('export').disabled=$('code').disabled=false;
     const adaptive=result.adaptive2d,floorNote=Number.isFinite(adaptive?.floorZ)?'Profundidade limitada pelo fundo plano da cavidade.':'';
     if(result.limits?.enabled){const l=result.limits,oz=result.origin.position[2],bottom=adaptive?.effectiveBottom??l.bottom;$('limits-result').hidden=false;$('limits-result').textContent='Faixa de corte · G54 Z'+(bottom-oz).toFixed(3)+' → Z'+(l.top-oz).toFixed(3)+' mm'+(floorNote?' · '+floorNote:'')+(l.assumesClearedAbove?' · Excesso acima do limite superior considerado já removido.':'');}
     const entryNote=adaptive?.entryMode==='stock-edge'?'Entrada pela borda do bloco em cada camada. ':adaptive?.smallerEntry?'A hélice foi ajustada à largura da cavidade. ':adaptive?.relocatedEntry?'Entrada em hélice reposicionada dentro da cavidade. ':'';
@@ -720,7 +724,7 @@ $('generate').onclick=()=>{
    }catch(error){fail(error.message);}
   };
   activeWorker.onerror=event=>{event.preventDefault();if(!attempt.current())return;fail(event.message||'Não foi possível iniciar o motor de cálculo. Abra a versão atual do site e tente novamente.');};
-  activeWorker.onmessageerror=()=>attempt.current()&&fail('Falha ao receber o percurso. Calcule novamente.');activeWorker.postMessage({model,p,context,fixtures:fixtureManager?.getFixtures()??[]});
+  activeWorker.onmessageerror=()=>attempt.current()&&fail('Falha ao receber o percurso. Calcule novamente.');activeWorker.postMessage({model,p,context,fixtures:fixtureManager?.getFixtures()??[],...(preview?{preview}:{})});
  }catch(error){fail(error.message||'Falha ao iniciar o cálculo.');}
 };
 function selectedEntries(){return entries.filter(entry=>entry.selected!==false);}
@@ -2386,6 +2390,24 @@ const canvas=$('view'),ctx=canvas.getContext('2d'),stockRenderer=createStockRend
 const pathRenderer=new URLSearchParams(location.search).get('webglPaths')==='1'
  ?createPathRenderer({onChange:()=>draw()}):null;
 if(pathRenderer)window.addEventListener('pagehide',event=>event.persisted?pathRenderer.clear():pathRenderer.dispose());
+const asyncPaths=new URLSearchParams(location.search).get('asyncPaths')==='1'
+ ?createPathPreparation({cache:pathDisplayCache,view:pathPreviewView,redraw:draw,createWorker:()=>new Worker('./worker.js',{type:'module'})}):null;
+if(asyncPaths){
+ window.addEventListener('pagehide',asyncPaths.clear);
+ window.addEventListener('pageshow',event=>{if(event.persisted)draw();});
+ document.addEventListener('visibilitychange',()=>document.hidden?asyncPaths.clear():draw());
+}
+function pathPreviewView(){
+ if(!model||!W||document.hidden||pickingZero||simActive||simulationPanelOpen||assembly||rotary||
+    projectSource?.format==='image'||projectSource?.reliefEditor||!$('showpath').checked||
+    document.body.classList.contains('has-cylinder-trace'))return null;
+ const visible=visibleToolpathResults(),target=visible[0];
+ if(visible.length>1||target?.p?.rotaryFinish||target?.p?.cylinderTrace)return null;
+ const owner=JSON.stringify([activeProjectTabId,activeProjectTab()?.configurationBook?.activeId,projectSessionVersion,
+  version,camWorkspace?.getViewState().tab,editingId]);
+ const draft=!target&&(selectedOperationId===null||editingDirty&&selectedEntries().some(entry=>entry.id===editingId));
+ return {owner,revision:projectRevision,target,draft};
+}
 const sourceCanvasText=ctx.fillText.bind(ctx);ctx.fillText=(text,...args)=>sourceCanvasText(translateText(String(text)),...args);
 const zeroPointNames=['canto X mínimo, Y mínimo','meio da borda Y mínimo','canto X máximo, Y mínimo','meio da borda X mínimo','centro do bloco','meio da borda X máximo','canto X mínimo, Y máximo','meio da borda Y máximo','canto X máximo, Y máximo'];
 const zeroHandleButtons=['stock-top','stock-bottom'].flatMap(zRef=>zeroPointNames.map((name,point)=>{const b=document.createElement('button'),plane=zRef==='stock-top'?'Topo do bloco':'Base do bloco';b.type='button';b.className='zero-handle';b.dataset.zeroPlane=zRef;b.dataset.zeroPoint=String(point);b.textContent=point===4?'◎':zRef==='stock-top'?'●':'◆';b.setAttribute('aria-label',plane+': definir zero no '+name);b.title=plane+' · '+name;b.onclick=()=>chooseZeroOnBlock(point,zRef);$('zero-handles').append(b);return b;}));
@@ -2436,6 +2458,11 @@ function setSimulationPanelOpen(open){
  updateSimulationUI();draw();
 }
 function draw({frameOnly=false}={}){
+ const preparation=typeof asyncPaths!=='undefined'&&asyncPaths;
+ if(preparation&&!frameOnly){
+  delete canvas.dataset.pathPreparation;
+  preparation.sync();
+ }
  if(pathRenderer&&!frameOnly){
   delete canvas.dataset.pathRenderer;
   if(!model||!W||simActive||simulationPanelOpen||assembly||rotary||pickingZero)pathRenderer.clear();
@@ -2540,7 +2567,13 @@ function paintPaths(visibleResult,project,renderer){
   for(const point of visibleResult.scallop.missed){const [x,y]=project(point);ctx.fillRect(x-1,y-1,2,2);}
   $('scallop-legend').hidden=false;
  }
- let display=pathDisplayCache.get(visibleResult);if(!display){display=toolpathDisplay(visibleResult);pathDisplayCache.set(visibleResult,display);}
+ let display=pathDisplayCache.get(visibleResult);
+ if(preparation&&document.hidden)return;
+ if(!display&&preparation&&preparation.preparing(visibleResult)){
+  canvas.dataset.pathPreparation='pending';pathRenderer?.clear();return;
+ }
+ if(!display){display=toolpathDisplay(visibleResult);pathDisplayCache.set(visibleResult,display);}
+ if(preparation)canvas.dataset.pathPreparation=display.source??'fallback';
  const backend=paintPathSegments(ctx,display,project,W,H,renderer,model);
  if(pathRenderer)canvas.dataset.pathRenderer=backend;
  if(display.simplified){ctx.fillStyle='#b4c6c1';ctx.font='11px sans-serif';ctx.fillText('Vista simplificada · simulação e exportação completas',14,H-50);}}

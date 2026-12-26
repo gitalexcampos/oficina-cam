@@ -1,3 +1,5 @@
+import {createPathPreparation} from '../../../src/ui/path-preparation.js';
+import {preparePathPreview} from '../../../src/ui/path-preview.js';
 import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
@@ -73,6 +75,27 @@ const result={paths:[[[0,0,-1],[10,0,-1]]],p:{operation:'parallel'},origin:{posi
  c.$('generate').onclick();
  h.workers[2].onmessage({data:{result}});
  assert.ok(bar.hidden&&!footer.hidden);assert.equal(note.dataset.kind,'success');
+}
+{
+ // Replacing a visible draft first invalidates it. Each calculation must
+ // still request its own preview and bind it to the newly returned result.
+ const h=harness(),c=h.context,cache=new WeakMap();
+ Object.assign(c,{W:500,assembly:null,rotary:null,projectSource:null,simActive:false,simulationPanelOpen:false,
+  activeProjectTabId:'a',activeProjectTab:()=>null,projectSessionVersion:1,projectRevision:2,camWorkspace:null,
+  document:{body:{classList:{contains:()=>false}}}});
+ c.$('showpath').checked=true;
+ vm.runInContext(appFunction('visibleToolpathResults')+'\n'+appFunction('pathPreviewView'),c);
+ c.asyncPaths=createPathPreparation({cache,view:c.pathPreviewView});
+ for(let generation=1;generation<=2;generation++){
+  c.$('generate').onclick();
+  const active=h.workers.at(-1),ticket=active.sent[0].preview;
+  assert.equal(ticket.generation,generation);
+  const next={...result,modelSize:c.model.size,p:{...c.p,flute:10,feed:600,plunge:150,safe:5}};
+  active.onmessage({data:{result:next,preview:preparePathPreview(next,ticket)}});
+  assert.equal(c.result,next);assert.equal(cache.get(next).source,'calculation');
+ }
+ c.$('showpath').checked=false;c.$('generate').onclick();
+ assert.ok(!('preview' in h.workers.at(-1).sent[0]));
 }
 {
  const h=harness(),c=h.context,tabs=[];let focused=false;

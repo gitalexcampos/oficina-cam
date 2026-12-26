@@ -1,10 +1,21 @@
+import {preparePathPreview} from '../ui/path-preview.js';
 import {measureCamKernel} from '../cam/cam-kernel.js';
 import {analyzeToolReach} from '../safety/tool-reach-analysis.js';
 import {generate} from '../cam/engine.js';
 import {simulationTimingSummary} from '../simulation/simulation.js';
 import {detectCavity} from '../cam/3d/cavity.js';
 import {validateFixtures} from '../safety/fixtures.js';
-self.onmessage=({data})=>{try{const progress=value=>self.postMessage({progress:value});if(data.task==='analyze-reach')self.postMessage({reachAnalysis:analyzeToolReach(data.model,data.tool,data.options,progress)});else if(data.task==='select-cavity')self.postMessage({cavity:detectCavity(data.model,data.seed,progress)});else{
+function sendWithPreview(result,ticket,reply){
+ let preview;
+ try{preview=preparePathPreview(result,ticket);}catch{/* Fall back to the normal display. */}
+ if(!preview){self.postMessage(reply);return;}
+ const {coordinates,categories,motions}=preview;
+ try{self.postMessage({...reply,preview},[coordinates.buffer,categories.buffer,motions.buffer]);}
+ catch{self.postMessage(reply);}
+}
+self.onmessage=({data})=>{try{
+ if(data.task==='path-preview')return sendWithPreview(data.input,data.preview,{});
+ const progress=value=>self.postMessage({progress:value});if(data.task==='analyze-reach')self.postMessage({reachAnalysis:analyzeToolReach(data.model,data.tool,data.options,progress)});else if(data.task==='select-cavity')self.postMessage({cavity:detectCavity(data.model,data.seed,progress)});else{
  const kernel=data.measureKernel?measureCamKernel():null;
  const retry=data.rotaryRetry;
  const fixtures=validateFixtures(retry?.fixtures??data.fixtures??[]);
@@ -31,5 +42,6 @@ self.onmessage=({data})=>{try{const progress=value=>self.postMessage({progress:v
    }
   }
   self.postMessage({plan,duration,short,shallow});
- }else self.postMessage(kernel?{result,kernel}:{result});
+ }else if(data.preview&&!data.task&&!kernel&&!retry)sendWithPreview(result,data.preview,{result});
+ else self.postMessage(kernel?{result,kernel}:{result});
 }}catch(e){self.postMessage({error:data.rotaryRetry?.failure??e.message});}finally{if(data.measureKernel)measureCamKernel(false);}};
