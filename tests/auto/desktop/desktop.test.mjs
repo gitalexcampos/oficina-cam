@@ -226,18 +226,18 @@ await checkRecoveryIndex((index,records=[])=>{
  const doc={activeElement:{focus(){restored++;}},defaultView:{dispatchEvent(){}},addEventListener:(name,fn)=>handlers.set(name,fn),body:{append:node=>nodes.push(node)},createElement(tag){const listeners=new Map(),node={tag,style:{},children:[],setAttribute(){},append(...children){this.children.push(...children);},addEventListener:(name,fn)=>listeners.set(name,fn),focus(){},showModal(){this.visible=true;},close(){this.visible=false;listeners.get('close')?.();},remove(){this.removed=true;},listeners};if(tag==='iframe')node.contentDocument={addEventListener:(name,fn)=>insideHandlers.set(name,fn)};return node;}};
  const click=(link,fn=handlers.get('click'))=>fn({target:{closest:()=>link},preventDefault(){prevented++;}}),link=(id,href,classes=[])=>({id,href,classList:{contains:value=>classes.includes(value)}});
  installDesktopLinks({openExternal:async url=>external.push(url)},doc);
- click(link('documentation','https://example.test/manual.html'));assert.equal(nodes.length,1);const dialog=nodes[0],frame=dialog.children[1];assert.equal(frame.src,'./manual.html');assert.equal(dialog.visible,true);
+ click(link('documentation','https://example.test/manual.html'));assert.equal(nodes.length,1);const dialog=nodes[0],frame=dialog.children[1];assert.equal(frame.src,'./manual-en.html');assert.equal(dialog.visible,true);
  click(link('documentation','https://example.test/manual.html'));assert.equal(nodes.length,1,'manual cannot duplicate');frame.listeners.get('load')();
  click(link('','https://github.com/gitalexcampos/oficina-cam'),insideHandlers.get('click'));assert.deepEqual(external,['https://github.com/gitalexcampos/oficina-cam']);
  click(link('','https://gitalexcampos.github.io/oficina-cam/',['open-app']),insideHandlers.get('click'));assert.equal(dialog.removed,true);assert.equal(restored,1);assert.equal(external.length,1,'return to app keeps the current local project');
  click(link('','./',['brand']));assert.equal(external.length,1);assert.equal(prevented,5);
- for(const [language,manual,filename] of [
-  ['en','manual-en.html','File already closed.'],['es','manual-es.html','El archivo ya está cerrado.'],
-  ['de','manual-de.html','Die Datei ist bereits geschlossen.'],['it','manual-it.html','Il file è già chiuso.'],
-  ['fr','manual-fr.html','Le fichier est déjà fermé.'],['ru','manual-en.html','Файл уже закрыт.'],['tr','manual-tr.html','Dosya zaten kapalı.'],['pl','manual-pl.html','Plik jest już zamknięty.']
+ for(const [language,filename] of [
+  ['en','File already closed.'],['es','El archivo ya está cerrado.'],
+  ['de','Die Datei ist bereits geschlossen.'],['it','Il file è già chiuso.'],
+  ['fr','Le fichier est déjà fermé.'],['ru','Файл уже закрыт.'],['tr','Dosya zaten kapalı.'],['pl','Plik jest już zamknięty.']
  ]){
   setLanguage(language,{persist:false});click(link('documentation','https://example.test/manual.html'));
-  const opened=nodes.at(-1);assert.equal(opened.children[1].src,'./'+manual);opened.close();
+  const opened=nodes.at(-1);assert.equal(opened.children[1].src,'./manual-en.html','offline with no cached edition');opened.close();
   assert.equal(desktopNotice('Arquivo já fechado.'),filename);
   assert.equal(desktopNotice('driver: Peça 01.ofcam'),'driver: Peça 01.ofcam');
  }

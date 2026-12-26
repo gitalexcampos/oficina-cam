@@ -171,6 +171,11 @@ export function createDesktopBridge(host){
  }
  return {initialize,storage,setFileMessageTranslator:translate=>{fileMessage=translate;},flush,pick,handle,record,remember,recall,readRecovery,listRecoveries,saveRecovery,reportError:announce,removeRecovery,setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready,openExternal:url=>invoke('open_external',{url}),
   saveBatch,takeProjectLaunches:()=>invoke('take_project_launches'),
+  prepareManual:(language,online)=>invoke('prepare_manual',{language,online}),
+  async readManual(language){
+   const bytes=await invoke('read_manual',{language});
+   return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(bytes));
+  },
   onProjectLaunch:callback=>host.__TAURI__.event.listen('desktop-project-launch',callback),
   isUpdating:()=>updating,
   getUpdateInfo:()=>invoke('desktop_update_info'),checkUpdate:()=>invoke('check_desktop_update'),installUpdate:update=>invoke('install_desktop_update',{token:update.token,version:update.version}),restartAfterUpdate:()=>invoke('restart_desktop_after_update'),onUpdateProgress:callback=>host.__TAURI__.event.listen('desktop-update-progress',event=>callback(event.payload)),

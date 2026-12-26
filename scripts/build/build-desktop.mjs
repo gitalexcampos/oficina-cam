@@ -3,8 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {copyCADAssets} from './build-cad.mjs';
-import {manualLanguages} from '../../docs/manual/shared/localization.mjs';
-import {renderManual} from './build-manual.mjs';
+import {buildDesktopManuals} from './build-desktop-manuals.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -30,13 +29,7 @@ export function prepareDesktop(){
  copyCADAssets(output);
  fs.copyFileSync(path.join(root,'LICENSE'),path.join(output,'LICENSE.txt'));
  fs.writeFileSync(path.join(output,'index.html'),html);
- for(const language of Object.keys(manualLanguages)){
-  const manual=renderManual(language).html,scripts=[...manual.matchAll(/<script>([\s\S]*?)<\/script>/g)],stem=language==='pt'?'manual':'manual-'+language;
-  if(scripts.length!==1)throw Error('Script do manual inesperado.');
-  // The desktop CSP permits local scripts only; no installer is built here.
-  fs.writeFileSync(path.join(output,stem+'-desktop.js'),scripts[0][1]);
-  fs.writeFileSync(path.join(output,stem+'.html'),manual.replace(scripts[0][0],'<script src="'+stem+'-desktop.js"></script>'));
- }
+ buildDesktopManuals({desktop:output});
  const result={version:pkg.version,files:fs.readdirSync(output,{recursive:true,withFileTypes:true}).filter(entry=>entry.isFile()).length,output};
  console.log('Desktop preparado: '+JSON.stringify(result));
  return result;

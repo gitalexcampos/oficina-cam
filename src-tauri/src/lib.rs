@@ -1,4 +1,5 @@
 mod storage;
+mod manual;
 mod plugin_catalog;
 mod plugin_object;
 mod updater;
@@ -290,6 +291,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![pick_open, pick_save, read_file, write_file,
+            manual::prepare_manual, manual::read_manual,
             plugin_catalog::read_plugin_catalog, plugin_catalog::read_plugin_catalog_bytes, plugin_catalog::commit_plugin_catalog,
             plugin_object::plugin_object, plugin_object::cancel_plugin_object,
             gcode_batch::begin_gcode_batch, gcode_batch::write_gcode_chunk, gcode_batch::end_gcode_batch,

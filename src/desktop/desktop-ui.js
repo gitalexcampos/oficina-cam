@@ -1,6 +1,7 @@
 // Desktop-only UI: documentation stays over the current project, and Internet
 // links open in the system browser without replacing the CAM WebView.
-import {getLanguage,translateText} from '../i18n/i18n.js';
+import {getLanguage,subscribeLanguage,translateText} from '../i18n/i18n.js';
+import {createManualSession,bindManualReader} from './desktop-manual.js';
 // These native diagnostics are specific to the packaged desktop application.
 // Translate only complete known messages. Keep codes, paths and external details intact.
 const nativeColumns={pt:0,en:1,es:2,de:3,it:4,fr:5,ru:6,tr:7,pl:8};
@@ -95,21 +96,45 @@ export function desktopNotice(value,local){
 }
 export function installDesktopLinks(desktop,doc=document){
  desktop.setFileMessageTranslator?.(desktopNotice);
+ const session=createManualSession(desktop,doc.defaultView);
+ session.setLanguage(getLanguage());
+ subscribeLanguage(session.setLanguage);
  let manual=null;
  const report=error=>doc.defaultView.dispatchEvent(new CustomEvent('desktop-storage-error',{detail:error}));
  function openManual(){
   if(manual){manual.focus();return;}
-  const previous=doc.activeElement,dialog=doc.createElement('dialog'),bar=doc.createElement('div'),title=doc.createElement('strong'),close=doc.createElement('button'),frame=doc.createElement('iframe');
+  const previous=doc.activeElement,dialog=doc.createElement('dialog'),bar=doc.createElement('div'),title=doc.createElement('strong'),close=doc.createElement('button'),route={hash:''};
   manual=dialog;dialog.setAttribute('aria-label','Documentação do Oficina CAM');dialog.style.cssText='width:96vw;max-width:1600px;height:92vh;max-height:1000px;padding:0;border:1px solid #657888;border-radius:8px;background:#f6f7f9;color:#182d3b;overflow:hidden;';
   bar.style.cssText='height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#263746;color:#fff;';title.textContent='Documentação';close.type='button';close.textContent='Voltar ao projeto';close.style.cssText='padding:7px 13px;cursor:pointer;';
-  frame.title=translateText('Manual ilustrado do Oficina CAM');const language=getLanguage();frame.src=language==='pt'?'./manual.html':'./manual-'+(language==='ru'?'en':language)+'.html';frame.style.cssText='display:block;width:100%;height:calc(100% - 48px);border:0;';
-  close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{manual=null;dialog.remove();previous?.focus?.();});
-  frame.addEventListener('load',()=>{
-   const inside=frame.contentDocument;if(!inside)return;
-   inside.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();dialog.close();}});
-   inside.addEventListener('click',event=>{const link=event.target.closest?.('a[href]');if(!link)return;if(link.classList.contains('open-app')){event.preventDefault();dialog.close();}else if(/^https:\/\//i.test(link.href)){event.preventDefault();void desktop.openExternal(link.href).catch(report);}});
+  close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{manual=null;session.close();dialog.remove();previous?.focus?.();});
+  bar.append(title,close);dialog.append(bar);
+  let current=null;
+  session.open((language,html)=>{
+   if(current?.language===language)return;
+   current?.frame.remove();
+   const frame=doc.createElement('iframe');
+   current={language,frame};
+   frame.setAttribute('sandbox','allow-same-origin allow-modals allow-downloads');
+   frame.title=translateText('Manual ilustrado do Oficina CAM');
+   frame.style.cssText='display:block;width:100%;height:calc(100% - 48px);border:0;';
+   frame.addEventListener('load',async()=>{
+    const inside=frame.contentDocument;
+    if(!inside||manual!==dialog||current.frame!==frame)return;
+    inside.addEventListener('keydown',event=>{if(event.key==='Escape'&&!inside.querySelector('dialog[open]')){event.preventDefault();dialog.close();}});
+    inside.addEventListener('click',event=>{
+     const link=event.target.closest?.('a[href]');if(!link||link.getAttribute?.('href')?.startsWith('#'))return;
+     if(link.classList.contains('open-app')){event.preventDefault();dialog.close();}
+     else if(/^https:\/\//i.test(link.href)){event.preventDefault();void desktop.openExternal(link.href).catch(report);}
+    });
+    if(!inside.getElementById?.('manual-language'))return;
+    const {readers}=await import('./manual-reader.js');
+    if(manual===dialog&&current.frame===frame)bindManualReader(inside,readers[language],route,session.select);
+   });
+   if(language==='en')frame.src='./manual-en.html';
+   else frame.srcdoc=html;
+   dialog.append(frame);
   });
-  bar.append(title,close);dialog.append(bar,frame);doc.body.append(dialog);dialog.showModal();close.focus();
+  doc.body.append(dialog);dialog.showModal();close.focus();
  }
  doc.addEventListener('click',event=>{
   const link=event.target.closest?.('a[href]');if(!link)return;
