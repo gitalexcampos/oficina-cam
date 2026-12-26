@@ -105,7 +105,7 @@ For imported vectors, use **Trace** for open strokes or closed paths at a chosen
 | --- | --- |
 | **Face Milling** | Plane the stock top, extend passes beyond X/Y edges where clear and add depth passes when needed. |
 | **2D Roughing** | Clear a bounded region at a selected height or in layers. Review the reference height, islands and stock allowance. |
-| **2D Contour** | Follow silhouettes or selected closed profiles. Choose the side, depths, ramp entry and holding tabs. |
+| **2D Contour** | Follow a silhouette or closed profile with a choice of side, depths, ramp entry and holding tabs. You can also machine individual straight lines. |
 | **2D Chamfer** | Open the arrow next to 2D Contour. Pick the free side of a prepared horizontal edge. Enter width or depth and verify the resulting tip position. |
 | **3D Roughing** | Clear stock by levels, with intermediate passes along walls. Use previous operations to target remaining stock where supported. |
 | **3D Parallel** | Sweep across a surface at a chosen G54 angle. Use one finishing stage or multiple layers with a maximum stepdown. |
@@ -119,6 +119,8 @@ For imported vectors, use **Trace** for open strokes or closed paths at a chosen
 | **V-Carve** | Fit the V profile inside a closed region, varying depth with available width. |
 | **Trace** | Follow an open chain, individual segment or closed path on the centerline. Separate strokes use safe transfers. |
 | **Photo V-Carve** | Engrave parallel lines at depths derived from the image. Create this operation in the image dialog. |
+
+In **2D Contour → Geometry → [Select lines](https://app.oficinacam.com/manual-en.html#contorno-externo-linhas)**, use a flat, corner radius or tapered flat end mill. Choose **Left of arrow** or **Right of arrow**. Click a selected line’s white arrow to switch sides for that line without reversing the ramp. Click the arrow again to restore the side. While selecting, click the line away from the arrow to remove it.
 
 ### Chamfer a bore or outside edge
 
@@ -159,6 +161,8 @@ For experimental strategies, **Mach3 motion** offers **Hybrid**, **G61** and **G
 **Stock to leave in 2D Adaptive.** The operation’s `allowance` protects the walls. For a STEP pocket, the final Z is the higher of the lower machining limit and the CAD floor plus allowance. For a mesh, allowance is added to the effective lower limit, which may be constrained by a detected floor. A DXF profile keeps the selected depth. Check the resulting Z before exporting.
 
 If you call `planAdaptive2D` directly, supply the resolved cutting heights in `topZ` and `bottomZ`, including any axial allowance. Its `stockToLeave` applies only in XY. Applying the same axial adjustment again changes the intended depth.
+
+**Open-ended rectangular slots.** For a single part in XYZ, use standard 2D Roughing on a slot parallel to X or Y. Select the recessed flat face or STEP pocket floor. A flat end mill can travel beyond either end where the opening reaches the stock edge with no added margin and cutter clearance is verified. Check the corners in simulation, then verify actual stock, fixture clearance and machine travel beyond the part.
 
 **Machining several pockets in standard 2D Roughing.** In **Geometry**, select separate cavities, closed DXF profiles or planar CAD pocket floors. Enable **Multiple passes** and set the depth and maximum stepdown. Under **Passes → Machining order**, new operations default to **By pocket**. The cutter completes all depths in one pocket before moving to the next. For two pockets 500 mm apart, this avoids crossing the gap at every level.
 

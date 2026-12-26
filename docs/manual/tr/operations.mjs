@@ -96,6 +96,7 @@ export const operationChapters = [
 <ol><li>Düz tabanlı takım ve uygun strateji seçin. Geometride cepleri işaretleyin.</li><li>İç veya dış tarafı, yanal adımı ve işleme payını doğrulayın. Katmanlı çalışmada modele kadar veya çizim için sabit derinlik tanımlayın.</li><li>Düşey adımı, <a href="#operacoes-ligacoes">giriş ve çıkışı</a> denetleyin. Hesaplayıp her seviyeyi simüle edin.</li></ol>
 <h2 id="desbaste-2d-exemplo">Örnek</h2>
 <p>10 mm derinlik ve 4 mm azami inişte 4, 8 ve 10 mm derinlikleri kontrol edin. Cep sıralamasında ikinci cebin ilk pasosundan önce ilk cep tamamlanmalıdır.</p>
+<p>XYZ’de tek bir parça üzerinde X veya Y eksenine paralel dikdörtgen kanalın düz tabanını yüz veya STEP cep tabanı olarak seçin. <strong>Standart kaba işleme</strong> sırasında düz uçlu parmak freze köşeleri temizlemek için bir veya iki uçtan dışarı çıkabilir. Her çıkışta kanalın ek pay olmadan ham parça kenarına açıldığı ve takımın sığdığı doğrulanmalıdır. Simülasyonda köşeleri, tezgâhta ise gerçek ham parçayı, bağlamaları ve parça dışındaki hareket mesafesini kontrol edin.</p>
 <h2 id="desbaste-2d-problemas">Alan boş görünüyorsa</h2>
 <p>Seçilen tarafı, geçerli Z aralığını ve ada ile duvar arasındaki net genişliği inceleyin. Helis sığmıyorsa daha küçük takım veya uygun giriş kullanın. Bağlama uyarısını yok saymayın.</p>
 `
@@ -114,6 +115,7 @@ export const operationChapters = [
 <h2 id="contorno-externo-passadas">Taraf, ofset ve pasolar</h2>
 <p>Ek ofset başlangıçta kapalıdır. Ø20 mm sınırda 2 mm iç ofset Ø16 mm, dış ofset Ø24 mm hedef verir. Ardından takım yarıçapı uygulanır. Ofset sınırı yok ederse daha küçük değer kullanın. Katman adımı ve rampa için yeterli uzunluk bırakın.</p>
 <h2 id="contorno-externo-linhas">Çizgiler ve yandan kesen takımlar</h2>
+<p><strong>Geometri → Çizgileri seç</strong> ile düz çizgileri seçin. Düz uçlu, köşe radyüslü veya düz uçlu konik parmak frezede <strong>Okun solu</strong> ya da <strong>Okun sağı</strong> seçeneğini kullanın. Seçili çizginin beyaz okuna tıklayınca yalnız o çizginin kesme tarafı değişir. Rampa yönü aynı kalır. Eski tarafı geri getirmek için oka tekrar tıklayın. Seçimi kaldırmak için çizgiye okun dışında tıklayın. Sarı çizgi takım merkezinin yolunu gösterir.</p>
 <p>Uyumlu açık çizgide yönü ve uçları kontrol edin. Kırlangıç kuyruğu, T kanal, Keyhole veya yandan kesen özel profilde giriş ve çıkış için takım başı sığmalıdır. Kör kanalda kesme derinliğinde geri dönün. Baş malzeme içindeyken Z yükseltilmemelidir. Kenar yuvarlamada rulmansız kesici uç ve en çok köşe yarıçapı kadar derinlik kullanın.</p>
 <h2 id="contorno-externo-placa">Altlığa kontrollü giriş</h2>
 <p>XYZ modunda <strong>${ui('Contorno 2D')} → ${ui('Alturas')}</strong> açın. <strong>${ui('Referência do limite inferior')}</strong> için <strong>${ui('Placa de sacrifício')}</strong> seçin. <strong>${ui('Penetração · mm')}</strong> alanına en az 0,001 mm girin. Üstü G54 Z0 olan 10 mm malzemede <strong>0,2</strong> mm ek giriş takım ucunu G54 Z−10,200 mm konumuna götürür. Altlığın kalınlığını, köprüleri ve tutma düzenini fiziksel olarak doğrulayın.</p>
