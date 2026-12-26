@@ -1,5 +1,6 @@
 import {pluginRegistry,selectedWorkbench} from './plugin-registry.js';
 import {pluginText} from './plugin-labels.js';
+import {vectorPanel,vectorAction} from './plugin-vector-ui.js';
 import {showPluginAction} from './plugin-action.js';
 
 function element(tag,cls,text){
@@ -46,12 +47,12 @@ function section(parent,item){
 export function pluginUI(ports){
  const {ribbon,targets,options,switcher,tree,showOptions,syncWorkbench,getLanguage,subscribeLanguage}=ports;
  const t=key=>pluginText(getLanguage(),key);
- let view,registry,selection,bench,disposers=[],dismiss,closeAction,menuIndex=0,unsubscribe;
+ let view,registry,selection,bench,inspection,disposers=[],dismiss,closeAction,menuIndex=0,unsubscribe;
  const resize=()=>dismiss?.();
  function remove(){
   dismiss?.();closeAction?.();closeAction=null;
   for(const dispose of disposers.reverse())dispose();
-  disposers=[];bench=null;menuIndex=0;
+  inspection?.dispose();inspection=null;disposers=[];bench=null;menuIndex=0;
  }
  function own(node){
   node.dataset.i18nSkip='';
@@ -65,7 +66,11 @@ export function pluginUI(ports){
   b.onclick=()=>{
    if(!b.isConnected||registry.commands.get(action.key)!==action)return;
    dismiss?.(true);closeAction?.();
-   closeAction=showPluginAction(action,ports,()=>{closeAction=null;});
+   const done=()=>{closeAction=null;};
+   if(action.vector){
+    if(!bench?.actions.includes(action))return;
+    closeAction=vectorAction(action,ports,inspection,done);
+   }else closeAction=showPluginAction(action,ports,done);
   };
   return b;
  }
@@ -202,6 +207,7 @@ export function pluginUI(ports){
   panel.append(close,element('strong',null,bench.name),element('small',null,bench.id));
   for(const a of bench.actions)panel.append(command(a));
   for(const item of bench.sections)section(panel,item);
+  if(bench.actions.some(a=>a.vector))inspection=vectorPanel(panel,ports);
   tree.prepend(panel);
  }
  function restore(value,force=false){

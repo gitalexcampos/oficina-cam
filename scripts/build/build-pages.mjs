@@ -21,7 +21,7 @@ copyCADAssets(output);
 // already copies runtime assets. Standalone HTML remains self-contained.
 for(const name of ['plugin-settings.js','plugin-catalog.js','plugin-store.js','plugin-labels.js','plugin-package.js','plugin-verifier-worker.js',
  'plugin-object-worker.js','plugin-connectors.js','plugin-transport.js','plugin-transfer-ui.js','plugin-return.html',
- 'plugin-service.js','plugin-ui.js','plugin-registry.js','plugin-action.js','plugin-runtime.js','plugin-protocol.js','plugin-worker.js']){
+ 'plugin-vector-ui.js','plugin-geometry.js','plugin-service.js','plugin-ui.js','plugin-registry.js','plugin-action.js','plugin-runtime.js','plugin-protocol.js','plugin-worker.js']){
  fs.writeFileSync(path.join(output,name),runtimeBytes(name));
 }
 fs.copyFileSync(path.join(root,'src/workers/cad-worker.js'),path.join(output,'cad-worker.js'));

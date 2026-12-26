@@ -1,4 +1,4 @@
-import {nativeOperationDescriptor,validateOperationInput} from './operation-registry.js';
+import {nativeOperationDescriptor,validateOperationInput,vectorEditorDescriptor} from './operation-registry.js';
 import {stepHoleFaces,stepHolesForModel,stepPocketFloorsForModel,stepPocketFloorAt,stepPocketEvidence,stepSelectionBody} from '../importers/step-profiles.js';
 import {drillHoleFromProfile,suggestDrillingHeights,validateDrillGeometry} from '../cam/2d/drilling.js';
 import {resolveOrigin,resolveMachiningLimits,toWork,fromWork,validate} from '../cam/engine.js';
@@ -6,6 +6,34 @@ import {stockMargins,stockBottom} from '../geometry/stock.js';
 import {validateOperationParameters} from '../projects/project.js';
 import {updateSetupParameters} from '../projects/setup-update.js';
 import {validateLibraryTool} from '../tools/tool-library.js';
+
+// Reconstruct every reference from the current native drawing. A guest
+// never supplies a profile ID, coordinates, cutter, depth or permission.
+export function resolveVectorEditor(request,{mode,channel,authorize,paths,thickness}){
+ const descriptor=vectorEditorDescriptor(request);
+ if(descriptor.mode!==mode||!descriptor.channels.includes(channel)||authorize?.(descriptor)!==true)
+  throw Error('OPERATION_DENIED');
+ if(!Number.isFinite(thickness)||thickness<.002||!paths?.length||paths.length>64||paths.some(p=>!['open','closed'].includes(p.kind))||
+    new Set(paths.map(p=>p.id)).size!==paths.length)throw Error('INVALID_SELECTION');
+ const {operation,selection}=request;
+ const depth=Math.floor(Math.min(operation==='trace'?0.1:1,thickness/2)*1000)/1000;
+ const defaults={operation,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-top',limitBottomOffset:-depth};
+ if(operation==='trace')defaults.depth=depth;
+ if(operation==='contours2d')Object.assign(defaults,{contourDepthMode:'fixed',contourDepth:depth});
+ if(operation==='profile2d')defaults.silhouetteSide='outside';
+ const circles=paths.filter(p=>p.circle||p.drillCircle);
+ if(operation==='drill'){
+  const centers=circles.map(p=>drillHoleFromProfile('dxf',p));
+  const radii=[...new Set(centers.map(h=>h.radius))].sort((a,b)=>a-b);
+  if(radii.length!==2||radii[1]-radii[0]<.0005)throw Error('INVALID_SELECTION');
+  const radius=radii[selection==='smaller'?0:1];
+  return {...defaults,areaMode:'stock',diameter:2*radius,drillHoles:centers.filter(h=>h.radius===radius)};
+ }
+ const selected=paths.filter(p=>p.kind===(selection==='open'?'open':'closed')&&!circles.includes(p));
+ if(!selected.length||selection==='outline'&&selected.length!==1||
+    operation==='contours2d'&&paths.length!==1)throw Error('INVALID_SELECTION');
+ return {...defaults,areaMode:'dxf-profile',dxfProfileIds:selected.map(p=>p.id)};
+}
 
 const eps=1e-5;
 const vector=(a,n)=>Array.isArray(a)&&a.length===n&&Array.from(a).every(Number.isFinite);

@@ -349,6 +349,33 @@ body[data-tapping=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field
 #plugin-workbench ul{list-style:disc;padding-left:15px}
 #plugin-action{position:fixed;inset:0;z-index:85;margin:auto;padding:18px;width:min(360px,calc(100vw - 24px));max-height:75dvh;overflow:auto;overflow-wrap:anywhere;background:#293747;color:inherit;border:1px solid #8298aa;border-radius:6px;box-shadow:0 10px 32px #0008;line-height:1.45}
 #plugin-action h2{margin:0 0 12px;font-size:15px;color:var(--accent)}
+#plugin-geometry{position:fixed;inset:0;margin:auto;max-height:85dvh;width:min(440px,calc(100vw - 24px));overflow:auto;padding:18px;background:#293747;color:#eff6ff;border:1px solid #8298aa;border-radius:6px;box-shadow:0 10px 32px #0008;line-height:1.45}
+#plugin-geometry[open]{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 28px)}
+#plugin-geometry .plugin-review-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+#plugin-geometry .plugin-review-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
+#plugin-geometry [role=status]{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}
+@media(min-width:700px){
+ #plugin-geometry.reviewing{width:min(760px,calc(100vw - 40px))}
+ #plugin-geometry .plugin-inspection{column-count:2;column-gap:24px}
+ #plugin-geometry .plugin-inspection table{break-before:column;break-inside:avoid}
+ #plugin-geometry .plugin-inspection svg{max-height:30vh}
+}
+#plugin-geometry::backdrop{background:#06111c99}
+#plugin-geometry h2{font-size:16px;margin:3px 0 12px;color:var(--accent)}
+#plugin-geometry label,#plugin-geometry input{display:block;width:100%;margin:6px 0 12px}
+#plugin-geometry input{padding:6px;background:#202d39;border:1px solid #607888;border-radius:4px}
+#plugin-geometry button,#plugin-workbench .plugin-inspection button{font-size:12px;margin:3px 4px 3px 0;padding:5px 8px;background:#354c60;border:1px solid #617c92;color:inherit;border-radius:4px}
+#plugin-geometry button:hover,#plugin-workbench .plugin-inspection button:hover{border-color:var(--accent)}
+#plugin-geometry :is(#plugin-accept,#plugin-preview),#plugin-geometry [aria-pressed=true],#plugin-workbench .plugin-inspection [aria-pressed=true]{background:#88cef8;color:#112635}
+.plugin-inspection svg{display:block;margin:8px auto;background:#172432;border-radius:4px;width:100%;max-height:22vh}
+.plugin-inspection polyline{fill:none;stroke:currentColor;stroke-width:1.5px;vector-effect:non-scaling-stroke}
+.plugin-inspection [data-kind=open]{color:#69d3cc}
+.plugin-inspection [data-kind=circle]{color:#7cbaf1}
+.plugin-inspection .selected{color:#ffce55}
+.plugin-inspection .selected polyline,.plugin-inspection polyline.selected{stroke-width:3px}
+.plugin-inspection table{width:100%;font-variant-numeric:tabular-nums;text-align:left;margin:4px 0}
+.plugin-inspection h3{font-size:13px;color:var(--accent);margin:8px 0 3px}
+.plugin-inspection small{color:var(--muted)}
 #plugin-action-message{white-space:pre-wrap;user-select:text}
 #plugin-action label,#plugin-action progress{display:block;margin:10px 0;width:100%}
 #plugin-action :is(input:not([type=checkbox]),select){display:block;width:100%;margin:4px 0;padding:7px;background:#242b35;color:inherit;border:1px solid #596677;border-radius:3px}

@@ -8,7 +8,7 @@ const code=ops=>[ops.length+2,0,...ops,11];
 const i32=n=>[65,n];
 export function guest({
  memory=[1,1,2],abi=1,alloc=8,ptr=32,length=12,status=0,grow=true,
- badType=false,start=false,imports=false,nan=false,spin=false
+ badType=false,start=false,imports=false,nan=false,spin=false,reader=false
 }={}){
  const value=Buffer.alloc(8);
  value.writeDoubleLE(nan?NaN:5);
@@ -24,11 +24,13 @@ export function guest({
   0,97,115,109,1,0,0,0,
   ...section(1,[4,96,0,1,127,96,1,127,1,127,96,2,127,127,1,127,96,0,0]),
   ...(imports?section(2,[1,...string('wasi_snapshot_preview1'),...string('clock_time_get'),0,3]):[]),
-  ...section(3,[6,...fnTypes,3]),
+  ...section(3,[reader?7:6,...fnTypes,3,...(reader?[2]:[])]),
   ...section(5,[1,...memory]),
-  ...section(7,[6,...string('memory'),2,0,...names.flatMap((name,i)=>[...string(name),0,i+(imports?1:0)])]),
+  ...section(7,[reader?7:6,...string('memory'),2,0,...names.flatMap((name,i)=>[...string(name),0,i+(imports?1:0)]),
+   ...(reader?[...string('read'),0,6]:[])]),
   ...(start?section(8,[5]):[]),
-  ...section(10,[6,...code(i32(abi)),...code(i32(alloc)),...code(process),...code(i32(ptr)),...code(i32(length)),...code([])]),
+  ...section(10,[reader?7:6,...code(i32(abi)),...code(i32(alloc)),...code(process),...code(i32(ptr)),...code(i32(length)),...code([]),
+   ...(reader?code(i32(0)):[])]),
   ...section(11,[1,0,...i32(32),11,12,1,0,0,0,...value])
  ]);
 }

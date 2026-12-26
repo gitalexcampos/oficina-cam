@@ -2,6 +2,8 @@
 
 HTTPS and desktop execute the same signed [package](plugin-installation.md) inside the [isolated runtime](plugin-isolation.md). The portable HTML excludes plugins. The message runner accepts scope-free messages and **inert candidate paths**. A candidate is untrusted data. It has no authority to modify a document or stock, run a machine, claim safety or produce NC. Geometry, compensation, collision, holder and post-processing checks belong to later host integration. See [menus and workbenches](plugin-ui.md) for signed message commands and form examples. See [project connectors](plugin-connectors.md) for the separately authorized object protocol, binary helper and offline examples.
 
+See [Oficina PCB](plugin-vectors.md) for a signed file-pair importer, temporary highlights and native XYZ editor proposals.
+
 ## Build a local example
 
 Use Node.js 24 and Rust with the `wasm32-unknown-unknown` target already installed. The examples use no registry packages. Run these commands in an offline checkout with a new or empty destination under an existing directory.

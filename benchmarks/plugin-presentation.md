@@ -37,3 +37,16 @@ Starting from P4, open a signed workbench and suspend a confirmation. Dispatch f
 To isolate presentation overhead, deliver 180 distinct progress messages in one turn after a real worker starts on the 19-row relief. Immediately cancel, send late progress and verify all rows remain pending. Five bursts per host gave 180 label mutations before and one after. Median time spent dispatching that artificial burst fell from 282.6 to 6.1 ms on desktop and 298.5 to 5.2 ms on the web. The production worker already throttles progress. These times do not describe normal CAM throughput.
 
 In a separate interactive smoke run with the heavy nine-row project and one added facing operation, P95 frame intervals during recalculation were 43.4 ms desktop and 43.2 ms web. During replay they were 20.9 and 19.2 ms. Peak replay intervals reached 139.8 and 105.0 ms respectively at startup. Orbit, wheel, menu, cancellation, subsequent calculation and pause worked. These within-run percentiles do not establish a universal 50 ms bound.
+
+## Native vector editor comparison (P6)
+
+The [PCB fixture and reproduction steps](../docs/development/plugin-vectors.md) use synthetic input only. Windows, clean profiles, 0.99.0 based on d0b041f plus P6, default example tools, metric units and Mach3 in English. The control used the previous build with independent DXF input and native screen picks. The browser regression additionally runs both workflows on the same build. Neither exercise writes to a controller.
+
+| Case | Simulation segments | NC bytes | NC SHA-256 prefix | Final stock SHA-256 prefix |
+| --- | ---: | ---: | --- | --- |
+| Board, four operations | 94 | 6,534 | 1f6a2f8b658e92 | 95b9f00291a3c2 |
+| Separate pocket | 448 | 12,050 | 1c4011b806900a | 521b3b9a9ce546 |
+
+Edge 159 and Firefox 162 on isolated HTTPS matched their respective native editor controls on saved parameters, tools, paths, simulated stock and NC. The maximum cross-browser path difference was 5.69 × 10⁻¹⁴ mm on the outside profile. It also occurred in the controls. The pocket coordinates, NC bytes and final stock matched across browsers. Reopening after removal preserved the results.
+
+An instrumented Tauri debug copy with WebView2 159 exposed read-only observations of the module state for the comparison before the separate scoped helper test was added. It matched Edge exactly on both jobs. Package SHA-256 was `23079c4322ffc2dbe5756a47018faab5a0d4e90e0541a800533e236a3599c08e`. The final pass used uninstrumented application assets, isolated desktop storage and the same fresh package across all three hosts, SHA-256 `a5ebb48f255209f8db3b4948ab4b82e250a4071ab7246c66cb78dc16318d4228`. Desktop recalculated both fixtures locally and reopened and recalculated the Edge board and Firefox pocket after removing the package. Application assets were unchanged. No other operating systems or real boards were assessed.

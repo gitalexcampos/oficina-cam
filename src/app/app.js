@@ -2,7 +2,7 @@ import {createCameraRedraw,createProgressRedraw} from '../ui/camera-redraw.js';
 import {calculationNotice,createCalculationJobs} from '../application/calculation-jobs.js';
 import {createProjectDraft} from '../application/project-draft.js';
 import {resolveNativeOperation} from '../application/operation-resolution.js';
-import {stepDrillCandidate} from '../application/selection-service.js';
+import {stepDrillCandidate,resolveVectorEditor} from '../application/selection-service.js';
 import {initUnitControls} from '../ui/unit-controls.js';
 import {MM_PER_INCH} from '../ui/units.js';
 import {initSlotToolUI,drawHangerEntries} from '../ui/slot-tool-ui.js';
@@ -165,6 +165,7 @@ const calculationJobs=createCalculationJobs({
 const cameraRedraw=createCameraRedraw(()=>draw());
 let projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=false,projectIOBusy=false,projectIOVersion=0,recalculationRun=null;
 let projectFileHandle=null,projectAutosaveEnabled=false,projectRevision=0,projectSessionVersion=0,projectAutosave=null,projectWriteTail=Promise.resolve(),projectRecovery=null,projectSaveMessage='Salve o projeto para ativar a proteção automática.';
+let vectorHighlight=null;
 let configurationTree=null,configurationMachining=null,projectTabUI=null,projectTabs=[],activeProjectTabId=null,projectTabsBusy=false,projectTabTemplate=null,recoveryListVersion=0;
 let draftNeedsAreaReview=false;
 let leadUI=null;
@@ -2332,6 +2333,8 @@ function commitVectorDrawing(drawing,vectorEditor){
    draftPending=false;
    yaw=-workAxisAngle();pitch=Math.PI/2;roll=0;
    camWorkspace.open('setup','stock',{force:true});draw();
+   const selected=camWorkspace.getViewState?.();
+   if(selected?.pluginWorkbench)camWorkspace.restoreViewState(selected);
    markProjectChanged();status(drawing.sourceFormat?'Vetor importado. Confira as margens do bloco.':'DXF importado. Confira as margens do bloco.','success');
   });
 }
@@ -2697,6 +2700,11 @@ if(heightView)drawLimits(project,box,heightView.origin,heightView);
   for(const {loops,planeZ} of [].concat(cadPocketSelection))for(const loop of loops)for(let i=0;i<loop.length;i++)line([...loop[i],planeZ],[...loop[(i+1)%loop.length],planeZ],'#ffb6f2',2);
  }
  if(['drill','bore','thread','screwSeat','tap'].includes(operation)&&!simActive&&!simulationPanelOpen&&!pickingZero)drawDrillHoles(project,line);
+if(typeof vectorHighlight!=='undefined'&&vectorHighlight&&vectorHighlight.drawing===model.dxf&&!simActive&&!simulationPanelOpen&&!pickingZero){
+ for(const path of vectorHighlight.paths)for(const chain of path.chains)
+  for(let i=1;i<chain.length;i++)line([...chain[i-1],0],[...chain[i],0],'#ffce55',3);
+ if(vectorHighlight.measure)line(...vectorHighlight.measure.map(point=>[...point,0]),'#ffce55',2);
+}
 if(typeof leadUI!=='undefined'&&leadUI&&!simActive&&!simulationPanelOpen&&!pickingZero)leadUI.paint(ctx,project,result,Number($('top').value)||0);
 updateZeroHandles(project,box,top,blockBottom);
 const zero=radial?null:currentOrigin(true);if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o);ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText((typeof activeWorkOffset==='function'?activeWorkOffset():'G54')+' · '+(getLanguage()==='tr'?translateText('ORIGEM'):'ZERO'),q[0]+9,q[1]+14);}
@@ -3324,7 +3332,66 @@ function pluginContext(committing=false){
 }
 // Private ports for a single, explicitly approved transfer. The worker
 // receives ordinary project data only, with no session, path or save handles.
+// These ports are private to the trusted UI. Native drawings and selections
+// never enter the sandbox, even when a different document is inspected.
+function vectorView(drawing){
+ if(!drawing||drawing.segments.length>256)return null;
+ const paths=dxfPaths(drawing);
+ if(paths.length>64||paths.some(p=>p.kind==='branched')||
+    paths.reduce((n,p)=>n+p.chains.reduce((m,c)=>m+c.length,0),0)>4096)return null;
+ return {drawing,paths,size:dxfStockModel(drawing).size};
+}
 const pluginProject={
+ vectors:{
+  current:()=>vectorView(model.dxf),
+  prepare({unit,segments,thickness}){
+   return vectorView(prepareDXFDrawing({unit,segments},{unit,thickness,name:'XY.dxf'}));
+  },
+  highlight(drawing,ids,measure){
+   if(!drawing){
+    if(vectorHighlight){vectorHighlight=null;if(!projectRestoring)draw();}
+    return;
+   }
+   if(model.dxf!==drawing||projectTabNavigationBusy()||simPlaying)return;
+   const paths=dxfPaths(drawing).filter(p=>ids.includes(p.id));
+   if(paths.length!==ids.length)return;
+   vectorHighlight={drawing,paths,measure};draw();
+  },
+  importDrawing(drawing,authorize){
+   const pluginWorkbench=camWorkspace.getViewState().pluginWorkbench;
+   return newProjectTab({authorize,initialize(){
+    camWorkspace.setWorkbench('xyz');
+    commitVectorDrawing(drawing);
+    camWorkspace.restoreViewState({workbench:'xyz',pluginWorkbench,panel:'setup',tab:'stock'});
+   }});
+  },
+  open(request,drawing,drillNotice){
+   const view=vectorView(model.dxf);
+   if(!view||drawing!==view.drawing||projectTabsBusy||projectTabNavigationBusy()||projectRestoring||
+      !projectTabCanLeave()||rotationPending||editingDirty||draftPending||simPlaying)throw Error('pending');
+   const plan=resolveVectorEditor(request,{paths:view.paths,thickness:view.size[2],mode:camWorkspace.currentWorkbench(),channel:'workbench',
+    authorize:d=>!rotary&&!assembly&&!currentSetupHistory()&&supportsRibbonOperation(d.id)});
+   const op=plan.operation,number=op==='drill'?exampleToolNumber():null;
+   // projectTabCanLeave and the pending guard above keep this call on
+   // the synchronous path. A confirmation may not retain this selection.
+   startNewOperation(op,()=>{
+    for(const id of ['areaMode','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset',
+     'depth','contourDepthMode','contourDepth','silhouetteSide'])if(Object.hasOwn(plan,id))$(id).value=String(plan[id]);
+    dxfProfileIds=plan.dxfProfileIds??[];
+    if(op==='drill'){
+     drillHoles=plan.drillHoles;
+     // Detached suggestion only. Never associate a changed diameter with
+     // the identity or tool number of a real library cutter.
+     $('libraryToolId').value=$('operation-library-select').value='';
+     $('operation-library-use').disabled=true;
+     $('diameter').value=String(plan.diameter);$('tool-number').value=String(number);
+     for(const field of ['shankDiameter','reach','flute','rpm','feed','plunge','feedPerTooth','cuttingSpeed'])$(field).value='';
+    }
+    invalidate();camWorkspace.open('operation',op==='drill'?'tool':'area',{force:true});
+    if(op==='drill')status(drillNotice,'warning');
+   });
+  }
+ },
  title:()=>$('project-name').value.trim()||'Projeto CAM',
  context(committing){
   if(projectTabNavigationBusy()||projectRestoring||rotationPending||startupUI?.isOpen())return null;
@@ -4194,13 +4261,16 @@ async function activateProjectTab(id,{isCurrent=()=>true}={}){
  catch(error){if(previous?.snapshot){activeProjectTabId=previous.id;restoreProjectTabState(previous.snapshot);}projectMessage('Não foi possível trocar de projeto: '+error.message,'error');return false;}
  finally{projectTabsBusy=false;syncProjectTabs();}
 }
-async function newProjectTab({isCurrent=()=>true}={}){
+async function newProjectTab({isCurrent=()=>true,authorize,initialize}={}){
  if(projectTabsBusy||!projectTabCanLeave())return false;projectTabsBusy=true;syncProjectTabs();
  let previous=null,target=null;
  try{
-  if(!await flushProjectTab()||!isCurrent())return false;previous=storeActiveProjectTab();
-  target=previous&&!previous.inProgress?previous:createProjectTabRecord();if(target!==previous)projectTabs.push(target);activeProjectTabId=target.id;
-  restoreProjectTabState(projectTabTemplate);target.snapshot=captureProjectTabState();syncProjectTabs();return true;
+  if(!await flushProjectTab()||!isCurrent())return false;
+  if(authorize){await authorize();if(!projectTabCanLeave())return false;}
+  if(!isCurrent())return false;
+  previous=storeActiveProjectTab();
+  target=!initialize&&previous&&!previous.inProgress?previous:createProjectTabRecord();if(target!==previous)projectTabs.push(target);activeProjectTabId=target.id;
+  restoreProjectTabState(projectTabTemplate);initialize?.();target.snapshot=captureProjectTabState();syncProjectTabs();return true;
  }catch(error){if(target&&target!==previous)projectTabs=projectTabs.filter(tab=>tab!==target);if(previous?.snapshot){activeProjectTabId=previous.id;restoreProjectTabState(previous.snapshot);}projectMessage('Não foi possível criar o projeto: '+error.message,'error');return false;}
  finally{projectTabsBusy=false;syncProjectTabs();}
 }

@@ -77,6 +77,22 @@ export function copyInput(value){
 export function checkAction(action,input,contributions){
  requirePlugin(action?.version===1&&!action.scopes.length&&action.requires.every(item=>['js','wasm'].includes(item)),'denied');
  const cuts=action.output==='cuts',js=action.entry.endsWith('.js');
+ if(js&&action.input==='files'&&action.output==='geometry'){
+  const rules=contributions.importers.filter(i=>i.action===action.id);
+  requirePlugin(rules.length===1,'denied');
+  const files=JSON.parse(copyMessage(input).text);
+  exact(files,rules[0].files.map(f=>f.role));
+  let total=0;
+  for(const {role,maxBytes} of rules[0].files){
+   const size=encoder.encode(plainText(files[role])).length;
+   requirePlugin(size&&size<=maxBytes,'limit');total+=size;
+  }
+  requirePlugin(total<=rules[0].maxBytes,'limit');
+  return 0;
+ }
+ if(js&&action.input==='none'&&action.output==='operation'){
+  requirePlugin(input===null);return 0;
+ }
  requirePlugin(cuts?action.input==='region':js&&action.output==='message','denied');
  let max=limits.points;
  if(cuts){
@@ -97,7 +113,7 @@ export function checkStep(step){
 }
 export function checkOutput(result,action,max){
  if(action.output==='cuts')return copyCuts(result,max);
- requirePlugin(result?.kind==='message'||result?.kind==='pause');
+ requirePlugin(result?.kind==='message'||action.output==='message'&&result?.kind==='pause');
  const field=result.kind==='message'?'text':'state';
  exact(result,['kind',field]);
  return {kind:result.kind,[field]:plainText(result[field])};

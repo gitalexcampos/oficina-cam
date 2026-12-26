@@ -44,6 +44,20 @@ export function nativeOperationDescriptor(id,version){
  return descriptor;
 }
 
+// Opening a vector editor is a separate effect from resolving a physical
+// operation for a planner. It never makes these strategies available to MCP.
+const vectorEditors=immutable([
+ ['trace',['open']],['drill',['smaller','larger']],['profile2d',['outline']],['contours2d',['outline']]
+].map(([id,selection])=>({id,mode:'xyz',effect:'editor',schemaVersion:1,channels:['workbench','editor'],
+ parameters:{type:'object',required:['operation','version','selection'],
+  properties:{operation:choice(id),version:integer(1,1),selection:choice(...selection)}}})));
+export function vectorEditorDescriptor(request){
+ const descriptor=vectorEditors.find(item=>item.id===request?.operation);
+ if(!descriptor)throw Error('UNSUPPORTED_OPERATION');
+ validateOperationInput(request,descriptor.parameters);
+ return descriptor;
+}
+
 // Deliberately small validator for the exact JSON Schema vocabulary above.
 // Tool callers cannot smuggle unknown fields, coercions or prototype properties.
 export function validateOperationInput(value,schema,label='arguments'){

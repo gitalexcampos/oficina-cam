@@ -225,6 +225,28 @@ function validateManifest(m,edition,available){
   }
   unique(imp.files.map(f=>f.role));
  }
+ // Only local workbench commands may propose vector input or a native
+ // editor. Keep these adapters separate from scoped actions and planners.
+ for(const a of m.actions){
+  const importer=a.input==='files'&&a.output==='geometry';
+  if(!importer&&!(a.input==='none'&&a.output==='operation'))continue;
+  const caps=importer?['workbench','importer','geometry']:['workbench','native'];
+  check(caps.every(key=>m.capabilities.includes(key))&&!a.scopes.length&&files.get(a.entry)==='js'&&
+   a.requires.includes('js')&&a.requires.every(item=>item==='js'||item==='wasm'));
+  // Reuse the per-action helper grants above. A vector command cannot
+  // request a planner or a helper producing candidate toolpaths.
+  for(const grant of a.helpers??[]){
+   const fn=c.modules.find(mod=>mod.id===grant.module).functions.find(fn=>fn.id===grant.function);
+   check(['bytes','measurements','region'].includes(fn.input)&&['bytes','measurements','region'].includes(fn.output));
+  }
+  const benches=c.workbenches.filter(w=>w.actions.includes(a.id));
+  check(benches.length&&c.ribbon.every(r=>!r.actions.includes(a.id)||benches.some(w=>w.id===r.target)));
+  if(importer){
+   const rules=c.importers.filter(i=>i.action===a.id);
+   check(rules.length===1&&rules[0].maxBytes<=3072);
+   unique(rules[0].files.flatMap(f=>f.extensions));
+  }
+ }
  for(const op of list(c.operations,24)){
   add(op,['name','action','schema','algorithm','mode','family','mounts','unit','maxPoints']);
   const a=action(op.action);
@@ -256,7 +278,7 @@ async function hash(bytes){
 }
 // Recognition of a schema does not grant the capability. The host adds
 // operational capabilities only as their mediators become available.
-export async function verifyPackage(raw,edition,available=new Set(['js','ribbon','workbench',...(typeof WebAssembly==='object'?['wasm']:[])])){
+export async function verifyPackage(raw,edition,available=new Set(['js','ribbon','workbench','importer','geometry','native',...(typeof WebAssembly==='object'?['wasm']:[])])){
  check(typeof raw==='string'&&raw.length<=PACKAGE_LIMIT,'limit');
  const wireBytes=encoder.encode(raw).length;
  check(wireBytes<=PACKAGE_LIMIT,'limit');
