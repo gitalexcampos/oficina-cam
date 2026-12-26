@@ -298,7 +298,7 @@ export const workflowChapters = [
 <h2 id="operacoes-criar">Da programação ao cartão da árvore</h2>
 <ol>
 <li>Clique na estratégia desejada na barra superior para abrir um rascunho.</li>
-<li>Confira a ferramenta sugerida. A fresagem costuma começar com T1 e o Paralelo 3D com T2. Furação seleciona broca. Gravação em Linha e Entalhe em V procuram fresa em V. Confira dimensões e avanços na operação.</li>
+<li>Confira a ferramenta sugerida. A fresagem costuma começar com T1 e o Paralelo 3D com T2. Furação sugere uma broca por padrão. Gravação em Linha e Entalhe em V procuram fresa em V. Confira dimensões e avanços na operação.</li>
 <li>Configure Passadas, Ferramenta, Geometria e Alturas. Dê um nome que identifique a etapa e confira o número T.</li>
 <li>Use <strong>Calcular percurso</strong> no próprio painel. O cálculo mostra andamento e permite cancelar; um resultado incompleto não fica disponível para exportação.</li>
 <li>Confira o percurso e clique em <strong>Adicionar operação</strong>. Ela aparece marcada na árvore.</li>

@@ -38,7 +38,7 @@ fixtureChapter('en'),
 <h2 id="ferramentas-campos">Tool fields</h2>
 <table><thead><tr><th>Field</th><th>Unit and use</th></tr></thead><tbody>
 <tr><td>Name / T number</td><td>A descriptive name and integer identifier from 1 to 999. The library requires unique T numbers.</td></tr>
-<tr><td>Type / Geometry</td><td>Choose the cutter for the operation. Use a drill for drilling, a flat end mill for bore milling and a thread mill or tap for the corresponding threading operation. Check the specialty cutters below for other profiles.</td></tr>
+<tr><td>Type / Geometry</td><td>Choose the cutter for the operation. For drilling, use the cycle’s tool or a compatible flat end mill. Use a flat end mill for bore milling and a thread mill or tap for the corresponding threading operation. Check the specialty cutters below for other profiles.</td></tr>
 <tr><td>Diameter</td><td>For a tapered ball mill, enter the <strong>ball diameter</strong> in mm. R0.5 means Ø1 mm. For a tapered flat mill, enter the flat tip diameter. For a V-bit, enter the maximum cutting diameter and tip diameter separately.</td></tr>
 <tr><td>Angle per side</td><td>Degrees between the cone side and cutter axis. An 8.36° included angle corresponds to 4.18° per side.</td></tr>
 <tr><td>V-bit</td><td>Enter the full included angle, maximum cutting diameter and usable cutting length. Set tip diameter to zero for a sharp point. A flat tip leaves a groove at least as wide as that tip.</td></tr><tr><td>Drill</td><td>Enter the full point angle and flute length. The point extends below the full-diameter part of a blind hole. Check tip Z and the clearance below the stock.</td></tr>

@@ -294,7 +294,7 @@ html:`
 <h2 id="operacoes-criar">De la programación a la tarjeta del árbol</h2>
 <ol>
 <li>Pulse la estrategia deseada en la barra superior para abrir un borrador.</li>
-<li>Compruebe la herramienta sugerida. El fresado suele empezar con T1 y Paralelo 3D con T2. El taladrado elige una broca. Grabado en línea y Tallado en V proponen una fresa en V. Revise dimensiones y avances.</li>
+<li>Compruebe la herramienta sugerida. El fresado suele empezar con T1 y Paralelo 3D con T2. El taladrado propone una broca por defecto. Grabado en línea y Tallado en V proponen una fresa en V. Revise dimensiones y avances.</li>
 <li>Configure Pasadas, Herramienta, Geometría y Alturas. Asigne un nombre que identifique la etapa y compruebe el número T.</li>
 <li>Utilice <strong>Calcular trayectoria</strong> en el propio panel. El cálculo muestra el progreso y permite cancelar; un resultado incompleto no queda disponible para exportar.</li>
 <li>Compruebe la trayectoria y pulse <strong>Añadir operación</strong>. Aparecerá marcada en el árbol.</li>

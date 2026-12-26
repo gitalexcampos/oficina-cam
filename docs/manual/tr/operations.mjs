@@ -166,15 +166,18 @@ export const operationChapters = [
   html:`
 <h2 id="furacao-escolher">İşlem seçimi</h2>
 <table><thead><tr><th>Amaç</th><th>İşlem</th></tr></thead><tbody>
-<tr><td>Matkapla delmek</td><td><a href="#furacao-simples">${ui('Furação')}</a></td></tr>
+<tr><td>Matkap veya düz uçlu parmak frezeyle delmek</td><td><a href="#furacao-simples">${ui('Furação')}</a></td></tr>
 <tr><td>Deliği frezeyle genişletmek</td><td><a href="#furacao-fresamento">${ui('Fresamento de furos')}</a></td></tr>
 <tr><td>Baş için yuva açmak</td><td><a href="#furacao-alojamentos">${ui('Alojamentos de parafusos')}</a></td></tr>
 <tr><td>Freze ile diş açmak</td><td><a href="#furacao-rosca">${ui('Rosqueamento com fresa')}</a></td></tr>
 <tr><td>Kılavuz kullanmak</td><td><a href="#furacao-macho">${ui('Rosqueamento com macho')}</a></td></tr>
 <tr><td>Kenar kırmak</td><td><a href="#contorno-externo-chanfro">${ui('Chanfro 2D')}</a></td></tr>
 </tbody></table>
-<h2 id="furacao-simples">Matkapla delme</h2>
+<h2 id="furacao-simples">Basit ve derin delme</h2>
 <p>STEP deliğini veya dairesel DXF ve SVG profilini seçin ya da XY merkezi girin. Otomatik bulunan çapı, deliğin ağzını ve tabanını doğrulayın. Ortak takım ve derinlik kullanan merkezleri gruplandırın. Farklı derinlikleri ayırın.</p>
+<p>Tek bir XYZ parçasında, montaj ve döner eksen dışında <strong>Basit delme</strong> veya <strong>Derin delme</strong> seçin. 2B Kontur ile aynı düz uçlu parmak frezeyi kullanmak için aynı kütüphane kaydını uygulayın. Takılı frezeyi ve T numarasını doğrulayın. Delik ve freze çapları aynı olmalıdır. Son Z düz tabanı belirler, konik uç payı yoktur.</p>
+<p>Üretici verilerinden frezenin merkezden kestiğini ve seçilen Z ilerlemesiyle dik dalmaya uygun olduğunu doğrulayın. “Corn teeth” gibi bir ad yeterli değildir. Kütüphanedeki <strong>Dalma</strong> değerini kontrol edin veya <strong>Delme ilerlemesi</strong> girin. Kesme boyunu, erişimi, tabanı, bağlamaları ve talaş tahliyesini kontrol edin.</p>
+<p>Her hesaplama, yeniden hesaplama, yeni NC önizlemesi ve dışa aktarma için operatör frezeyi ve eksenel ilerlemeyi onaylamalıdır. Onay projeye kaydedilmez. Bu delme işlemi otomasyonda kullanılamaz.</p>
 <h2 id="furacao-ciclos">Çevrimler</h2>
 <table><thead><tr><th>Tür</th><th>Davranış</th></tr></thead><tbody>
 <tr><td>Basit</td><td>Hedefe tek ilerlemeli iniş.</td></tr>

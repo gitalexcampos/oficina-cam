@@ -238,7 +238,13 @@ Presets are indexed by tool, material and operation. Milling profiles include st
 
 Bore and thread milling use analytic STEP, DXF and SVG circles or manual XY centers. Check selections made with **Select same diameter**. A final bore diameter of zero follows each circle. For manual centers enter a positive diameter. A pilot diameter of zero opens solid stock on a ramp. Confirm the tool manufacturer's ramp capability. After a pilot operation, allow room below the thread mill tip. Usable thread length excludes the first tooth offset and radial lead-out. Metric and inch tables provide reference sizes, not fit certification. The simulation represents symmetric V teeth on a stock grid. On a standalone cut it starts from the preparation you confirm. Review the complete sequence as well as each operation.
 
-Drilling presets provide feed, RPM and an optional maximum peck depth. **Heights** shows the calculated drill point length and uses the final depth measured at the tip. One operation shares a drill, hole top and tip depth across selected centers. Full-retract peck drilling returns above the opening between pecks and moves between centers at safe Z. Simulation and Mach3, GRBL and LinuxCNC exports use the same explicit G0/G1 moves.
+**Drilling with the contour cutter.** On a single XYZ part, outside assemblies and rotary setups, choose **Simple drilling** or **Deep drilling** (full-retract pecks). Apply the same flat end mill from the tool library as in **2D Contour**. Verify the physical cutter and T number. The hole must match the cutter diameter. Final Z sets the flat bottom with no conical point.
+
+Verify that the manufacturer permits center cutting and vertical plunging at the selected Z feed. A name such as “corn teeth” does not establish either capability. Check the library’s **Plunge** value or enter the **Drilling feed** explicitly. Check flute length, reach, bottom clearance, fixtures and chip evacuation.
+
+The operator must confirm the cutter and axial feed separately for every calculation, recalculation, new NC preview and export. Approval is never saved in the project. Automated jobs cannot run this operation.
+
+**Drilling with a drill bit.** Drilling presets provide feed, RPM and an optional maximum peck depth. **Heights** shows the calculated drill point length and uses the final depth measured at the tip. One operation shares a drill, hole top and tip depth across selected centers. Full-retract peck drilling returns above the opening between pecks and moves between centers at safe Z. Simulation and Mach3, GRBL and LinuxCNC exports use the same explicit G0/G1 moves.
 
 In **Drilling → Passes**, choose the cycle and match the tool. Indexed setups support simple and full-retract deep drilling. These additional cycles use three axes.
 

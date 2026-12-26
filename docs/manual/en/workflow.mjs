@@ -298,7 +298,7 @@ export const workflowChapters = [
 <h2 id="operacoes-criar">From programming to the tree card</h2>
 <ol>
 <li>Click the desired strategy in the top toolbar to open a draft.</li>
-<li>Check the proposed tool. Milling usually starts with T1 and 3D Parallel with T2. Drilling selects a drill. Trace and V-Carve look for a V-bit. Verify dimensions and feeds in the operation.</li>
+<li>Check the proposed tool. Milling usually starts with T1 and 3D Parallel with T2. Drilling defaults to a drill. Trace and V-Carve look for a V-bit. Verify dimensions and feeds in the operation.</li>
 <li>Configure Passes, Tool, Geometry and Heights. Give the step an identifying name and check its T number.</li>
 <li>Use <strong>Calculate toolpath</strong> inside the panel. Calculation displays progress and can be canceled; an incomplete result is not available for export.</li>
 <li>Inspect the toolpath and click <strong>Add operation</strong>. It appears checked in the tree.</li>

@@ -39,7 +39,7 @@ fixtureChapter('pt'),
 <h2 id="ferramentas-campos">Campos da ferramenta</h2>
  <table><thead><tr><th>Campo</th><th>Unidade e uso</th></tr></thead><tbody>
  <tr><td>Nome / Número T</td><td>Nome descritivo e identificador inteiro de 1 a 999. A biblioteca exige números T únicos.</td></tr>
- <tr><td>Tipo / Geometria</td><td>Escolha a geometria de acordo com a operação. Use broca na furação, fresa de topo reto no fresamento de furos e fresa de rosca ou macho na operação de rosqueamento correspondente. Confira os demais perfis em ferramentas especiais.</td></tr>
+ <tr><td>Tipo / Geometria</td><td>Escolha a geometria de acordo com a operação. Na furação, use a ferramenta do ciclo ou uma fresa de topo reto compatível. Use fresa de topo reto no fresamento de furos e fresa de rosca ou macho na operação de rosqueamento correspondente. Confira os demais perfis em ferramentas especiais.</td></tr>
  <tr><td>Diâmetro</td><td>Na cônica esférica, informe o <strong>diâmetro da ponta esférica</strong> em mm. R0,5 equivale a Ø1 mm. Na cônica de topo reto, informe o diâmetro da ponta plana. Na fresa em V, informe separadamente o diâmetro máximo de corte e o diâmetro da ponta.</td></tr>
  <tr><td>Ângulo por lado</td><td>Graus entre a lateral do cone e o eixo da fresa. Um ângulo total de 8,36° corresponde a 4,18° por lado.</td></tr>
 <tr><td>Fresa em V</td><td>Informe o ângulo total, o diâmetro máximo de corte e o comprimento útil. Use diâmetro de ponta zero para ponta aguda. O sulco de uma ponta plana tem pelo menos a largura da ponta.</td></tr><tr><td>Broca</td><td>Informe o ângulo total da ponta e o corte útil. A ponta avança abaixo da parte cilíndrica de um furo cego. Confira o Z da ponta e a folga sob o bloco.</td></tr>
