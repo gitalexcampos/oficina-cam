@@ -11,6 +11,7 @@ import {buildArea} from './area.js';
 import {checkRoughingSteps,visitAdaptiveFronts} from '../adaptive/adaptive-order.js';
 import {fitMach3Arcs,validatedPathArcs,mach3ArcSamples} from '../arc-motion.js';
 import {createPlanarWallClearance} from './planar-wall-clearance.js';
+import {createFaceSideEntry} from '../face-side-entry.js';
 function contourRounded(point,origin){const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]],delta=point.map((v,i)=>v-origin.position[i]),work=axes.map(axis=>Number(axis.reduce((sum,v,i)=>sum+v*delta[i],0).toFixed(3)));return origin.position.map((v,i)=>v+work.reduce((sum,n,j)=>sum+n*axes[j][i],0));}
 function contourLinks(paths,p,origin,boundaryAt){
  const links=new Array(paths.length).fill(null);let count=0,distance=0;
@@ -250,7 +251,7 @@ function clearContourEnds(slot,p,z,origin,paths,pathArcs,anchor,boundary,protect
  for(const arc of pathArcs[0])if(arc.start>=index){arc.start+=extra.length;arc.end+=extra.length;}
 }
 
-export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null,previousOperations=[],progress=()=>{},onContourProgress=null,wallClearance=null,cutZ=null,allowEmpty=false,pocketLeads=null,pocketId=0,fixtureObstacles=null}){
+export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null,previousOperations=[],progress=()=>{},onContourProgress=null,wallClearance=null,cutZ=null,allowEmpty=false,pocketLeads=null,pocketId=0,fixtureObstacles=null,sidePlan={}}){
  validateAdaptiveGeometryOptions(p);
  if(!['flat','bull','tapered-flat'].includes(p.tool))throw Error('Fresa incompatível. Use uma fresa de topo reto ou outro perfil compatível com esta operação.');
  if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Desbaste 2D.');
@@ -368,9 +369,21 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
    const row=xy.map(([x,y])=>[x,y,z]);paths.push(row);fronts.push({points:row,closed:true,pass});
   }
  }
- const rapidXYBefore=contourTravel(paths,startPosition),ordered=[],passIndices=[];let position=startPosition;
+ const rapidXYBefore=contourTravel(paths,startPosition),ordered=[],passIndices=[];let position=sidePlan.seam??startPosition;
  visitAdaptiveFronts(groups,()=>position,front=>{const row=contourNearestSeam(front.points,position);if(pocketLeads?.reverse)row.reverse();ordered.push(row);passIndices.push(front.pass);position=row.at(-1);},2*h);
  paths.length=0;for(const row of ordered)paths.push(row);
+ const slot=paths.length&&contourOpenEnds(model,p,selected,z,progress);
+ let prefix=null;
+ if(paths.length&&!slot&&!pocketLeads&&!wallLevel){
+  if(!('entry' in sidePlan))sidePlan.entry=createFaceSideEntry(model,p,limits,q=>contourRounded(q,origin),fixtureObstacles,selected);
+  if(sidePlan.entry){
+   const row=paths[0],n=row.length-1,stride=Math.max(1,Math.ceil(n/128));
+   for(let i=0;i<n;i+=stride){
+    prefix=sidePlan.entry(row[i],protectedLevel);
+    if(prefix){sidePlan.seam=row[i];paths[0]=contourNearestSeam(row,row[i]);break;}
+   }
+  }
+ }
  pocketLeads?.prepare({paths,area,mask,nx,cutRadius,boundary,round:q=>contourRounded(q,origin)});
  // Fitting an arc is optional: failure keeps the accepted source polyline.
  // Both the arc capsule and its coordinate rounding need the same certificate.
@@ -388,13 +401,21 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  if(!paths.length)throw Error(wallLevel?'Não há área livre para a haste acima do corte útil nessa altura. Desbaste o material restante nas paredes antes do Desbaste 2D ou selecione uma ferramenta com corte útil suficiente.':'A fresa não cabe na área nessa altura. Confira o diâmetro, a face e a altura do acabamento.');
  // Keep the certified clearing strokes and all their indices. Only extend
  // the exposed ends of a pocket after its residual passes have been inserted.
- const slot=contourOpenEnds(model,p,selected,z,progress);
  // Capture an interior vertex before leads are attached. Arc endpoints
  // are valid, but a sampled vertex inside an exported arc is not.
  const anchor=slot?paths[0][pathArcs[0][0]?.start===0?pathArcs[0][0].end:1]:null;
  pocketLeads?.layer({paths,pathArcs,area,mask,nx,z,pocketId,cutRadius,boundary,round:q=>contourRounded(q,origin)});
  if(slot)clearContourEnds(slot,p,z,origin,paths,pathArcs,anchor,boundary,protectedLevel,wallLevel,fixtureObstacles);
  const direct=contourLinks(paths,p,origin,()=>boundary);
+ // Keep proven in-cut links. Independent contours can use their own
+ // exterior approach without moving the end of any preceding stroke.
+ if(!slot&&!pocketLeads&&!wallLevel&&sidePlan.entry)for(let i=0;i<paths.length;i++){
+  if(direct.links[i])continue;
+  const entry=i===0?prefix:sidePlan.entry(paths[i][0],protectedLevel);
+  if(!entry)continue;
+  paths[i]=entry.concat(paths[i]);
+  for(const arc of pathArcs[i]){arc.start+=entry.length;arc.end+=entry.length;}
+ }
  report(1);
  if(adaptive){meshStats.minSegmentLength=Infinity;meshStats.maxSegmentLength=0;for(const row of paths)for(let i=1;i<row.length;i++){const length=Math.hypot(row[i][0]-row[i-1][0],row[i][1]-row[i-1][1]);if(length>1e-8){meshStats.minSegmentLength=Math.min(meshStats.minSegmentLength,length);meshStats.maxSegmentLength=Math.max(meshStats.maxSegmentLength,length);}}}
  return {paths,pathArcs,pathDirectLinks:direct.links,p,modelSize:model.size,origin,limits,area,restStock:wallGuard.stock(),stockEnvelope:limits.assumesClearedAbove?grid:undefined,contours:{z,heightSource,wallClearance:wallGuard.summary(),passes:actualPasses+(residual.rows.length?1:0),offsetPasses:actualPasses,automaticPasses:true,loops:paths.length,resolution:h,approximationMargin:extra,passIndices,residualPathIndices,coverage:residual.stats,optimization:{orderedContours:paths.length,arcs:pathArcs.reduce((n,row)=>n+row.length,0),rapidXYBefore,rapidXYAfter:Math.max(0,contourTravel(paths,startPosition)-direct.distance),directLinks:direct.count,directDistance:direct.distance}},...(adaptive?{mesh:{mode:'adaptive',tolerance,method:'exact-selection-contours',coarseResolution:h,...meshStats,minSegmentLength:Number.isFinite(meshStats.minSegmentLength)?meshStats.minSegmentLength:0,selection:{...selected.stats},geometry:{...(protectedGeometry?.stats??{kind:'filled-silhouette-protection',sourceTriangles:model.triangles.length})},limitations:['coarse-region-discovery']}}:{})};
@@ -623,6 +644,7 @@ function distinctPocketContours(model,p,context,planningParameters,groups){
 }
 
 export function generateLayeredContours2D(model,p,context,planningParameters=p){
+ context={...context,sidePlan:{}};
  const {limits,origin,progress=()=>{}}=context,oz=origin.position[2];
  const cavities=planningParameters.areaMode==='cavity'?selectedCavities(planningParameters):[];
  if(cavities.length>1&&(p.contourOrder==='cavity'||p.areaMode==='cad-pocket')){

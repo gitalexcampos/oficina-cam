@@ -16,6 +16,7 @@ import {compactAdaptiveAirMoves} from './adaptive-links.js';
 import {smoothAdaptiveCorners} from './adaptive-corners.js';
 import {adaptiveFrontIsolines,smoothAdaptiveFront,adaptiveClearanceBound} from './adaptive-fronts.js';
 import {createRestStock} from '../3d/rest-stock.js';
+import {createFaceSideEntry} from '../face-side-entry.js';
 
 // Both roughing strategies share sections, stock limits and transfer heights.
 // Legacy projects keep the original offset contours unless explicitly opted in.
@@ -59,7 +60,7 @@ function compactFixtureFront(row,tolerance,safeModel){
  return row.filter((_,i)=>keep[i]);
 }
 
-export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,previousOperations,fixtureObstacles,linkTiming},progress=()=>{}){
+export function generateAdaptive3D(model,p,{grid,area,selection,origin,limits,geometry,previousOperations,fixtureObstacles,linkTiming},progress=()=>{}){
  validateAdaptive3D(p);
  const controlled=p.adaptiveEngagement===true;
  const preferences=p.leads?.enabled?spatialLeadPreferences(model,p):null;
@@ -165,6 +166,8 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  const corners={smoothedCorners:0,blockedCorners:0,reducedSegments:0,minimumFeedFactor:1,maxDeviation:0};
  const rounded=point=>{const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]],delta=point.map((v,i)=>v-origin.position[i]),work=axes.map(axis=>Number(axis.reduce((sum,v,i)=>sum+v*delta[i],0).toFixed(3)));return origin.position.map((v,i)=>v+work.reduce((sum,n,j)=>sum+n*axes[j][i],0));};
  const twoPi=2*Math.PI;
+ const sideEntry=createFaceSideEntry(model,p,limits,rounded,fixtureObstacles,selection);
+ const sideGeometry=sideEntry?(geometry??createAdaptiveGeometry(model,p)):null;
  const remember=(row,arcs=[])=>{let arcIndex=0;for(let i=0;i<row.length;i++){while(arcIndex<arcs.length&&arcs[arcIndex].end<i)arcIndex++;const arc=arcs[arcIndex];if(arc&&i>arc.start&&i<arc.end)continue;const a=row[i],key=Math.floor(a[0]/h)+','+Math.floor(a[1]/h),old=anchors.get(key);if(!old||a[2]<old[2])anchors.set(key,a);}};
  // Remaining heights are conservative: only fully swept cells are lowered.
  // Inflating the capsule by half a cell diagonal includes every cell touched
@@ -320,10 +323,26 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
    continue;
   }
   const maxLead=Math.max(2*r,3*p.adaptiveLoad+2*diag),minOffset=r+p.allowance+2*diag+.006;
-  const helixAt=center=>{
+  const pilotAt=center=>{
    if(clearance(center[0],center[1])<r+orbit+p.allowance+.008)return false;
+   const polygon=Array.from({length:circleSteps},(_,i)=>{const a=-i*twoPi/circleSteps;return [center[0]+orbit*Math.cos(a),center[1]+orbit*Math.sin(a),z];});
+   if(sideEntry&&level.kind==='main'){
+    // Retain the entire bottom lap and its original endpoint. The same
+    // inscribed disk is then valid for later landings and stock replay.
+    const lap=[...polygon,polygon[0]];
+    if(!fixtureObstacles||safeModel(lap)){
+     const prefix=sideEntry(lap[0],levelGeometry??sideGeometry.level(z));
+     if(prefix){
+      const row=prefix.concat(lap);
+      append(row,p.plunge,p.safe);
+      for(let i=0;i<prefix.length;i++)levelRemoved+=addSweep(row[i],row[i+1],z);
+      levelRemoved+=addDisk(center[0],center[1],circleRadius(orbit),z);
+      return true;
+     }
+    }
+   }
    let entryTop=top;for(const c of helicalColumns)if(center[0]===c.x&&center[1]===c.y&&c.orbit===orbit&&c.steps===circleSteps)entryTop=Math.min(entryTop,Math.max(z,c.z+.004));for(const c of entryDisks)if(Math.hypot(center[0]-c.x,center[1]-c.y)+r+orbit+.004<=c.radius)entryTop=Math.min(entryTop,Math.max(z,c.z+.004));
-   const turns=Math.max(1,Math.ceil((entryTop-z)/(twoPi*orbit*Math.tan(p.adaptiveRampAngle*Math.PI/180)))),segments=turns*circleSteps,polygon=Array.from({length:circleSteps},(_,i)=>{const a=-i*twoPi/circleSteps;return [center[0]+orbit*Math.cos(a),center[1]+orbit*Math.sin(a)];}),row=Array.from({length:segments+circleSteps+1},(_,i)=>{const a=polygon[i%circleSteps];return [a[0],a[1],i<=segments?entryTop+(z-entryTop)*i/segments:z];});
+   const turns=Math.max(1,Math.ceil((entryTop-z)/(twoPi*orbit*Math.tan(p.adaptiveRampAngle*Math.PI/180)))),segments=turns*circleSteps,row=Array.from({length:segments+circleSteps+1},(_,i)=>{const a=polygon[i%circleSteps];return [a[0],a[1],i<=segments?entryTop+(z-entryTop)*i/segments:z];});
    if(fixtureObstacles&&!safeModel(row))return false;
    append(row,p.plunge,entryTop+.5,entryTop>z+1e-8?segments:0);levelRemoved+=addDisk(center[0],center[1],circleRadius(orbit),z);entries++;levelEntries++;helicalColumns.push({x:center[0],y:center[1],z,orbit,steps:circleSteps});return true;
   };
@@ -385,7 +404,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
     // front. Give it a real helical entry instead of plunging into its ring.
     let nearest=0;for(let i=1;i<unique.length;i++)if(Math.hypot(unique[i][0]-center[0],unique[i][1]-center[1])<Math.hypot(unique[nearest][0]-center[0],unique[nearest][1]-center[1]))nearest=i;
     if(center!==component.leadSeed&&Math.hypot(unique[nearest][0]-center[0],unique[nearest][1]-center[1])>maxLead){center=null;for(const i of indices){const point=unique[i];if(clearance(point[0],point[1])>=r+orbit+p.allowance+.008){center=point;nearest=i;break;}}}
-    if(!center||!helixAt(center))return false;const a=paths.at(-1).at(-1);for(const i of indices)consider(a,i);if(!entry)return false;
+    if(!center||!pilotAt(center))return false;const a=paths.at(-1).at(-1);for(const i of indices)consider(a,i);if(!entry)return false;
    }
    if(closed){row=[...unique.slice(chosen),...unique.slice(0,chosen)];row.push(row[0]);}else if(chosen===unique.length-1)row=unique.slice().reverse();else row=unique;
    if(Math.hypot(entry[0]-row[0][0],entry[1]-row[0][1])>1e-9)row=[entry,...row];else row[0]=entry;
