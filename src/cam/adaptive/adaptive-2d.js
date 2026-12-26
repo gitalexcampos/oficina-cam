@@ -6,9 +6,8 @@ import {adaptive2DHelixOrbit,adaptive2DHelixSteps} from './adaptive-2d-entry.js'
 import {traceAdaptive2DOpenSpiral} from './adaptive-2d-open.js';
 
 const epsilon=1e-8;
-// Each grid cell uses compact coverage, visitation and index storage.
-// Keep explicit limits on both memory and the disk-to-grid coverage work.
-const adaptive2DMaxGridCells=1000000;
+// Bound legacy grid storage independently of the work to stamp reachable runs.
+const adaptive2DMaxGridBytes=64*1024*1024;
 const adaptive2DMaxStampRows=80000000;
 const directions=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
 const headingOrder=[0,1,7,2,6,3,5,4];
@@ -330,25 +329,31 @@ function centerGrid(geometry,entry,radius,clearance,tolerance,lattice,planar=fal
   return {step,origin:min+clearance-pad*step,count:intervals+2*pad+1};
  });
  const [{step:hx,origin:x0,count:nx},{step:hy,origin:y0,count:ny}]=axes,h=Math.max(hx,hy),count=nx*ny;
- const reachRows=Math.floor(radius/hy);
- if(!Number.isSafeInteger(count)||(planar?count>8000000:count>adaptive2DMaxGridCells||count*(2*reachRows+1)>adaptive2DMaxStampRows)){
+ const reachRows=Math.floor(radius/hy),diskHeight=2*reachRows+1;
+ // Budget even the fronts strategy: allowed, visited and flags (3 bytes),
+ // target, reachable and next (12), time, heap and position (16), plus
+ // both row sentinels and the disk profile. Some arrays have disjoint lives.
+ const gridBytes=31*count+8*ny+4*diskHeight;
+ const overLimit=()=>{
   if(entry.stockBounds)return null;
   throw Error('A grade do Adaptativo 2D excede o limite de cálculo. Reduza a região selecionada ou aumente a tolerância da operação.');
- }
+ };
+ if(!Number.isSafeInteger(count)||(planar?count>8000000:gridBytes>adaptive2DMaxGridBytes))return overLimit();
  const allowed=planar?null:new Uint8Array(count),point=id=>[x0+id%nx*hx,y0+Math.floor(id/nx)*hy];
  const reachable=new Int32Array(ny*(nx+1));
- const diskRows=Array.from({length:reachRows*2+1},(_,i)=>
+ const diskRows=Uint32Array.from({length:diskHeight},(_,i)=>
   Math.floor(Math.sqrt(Math.max(0,radius*radius-((i-reachRows)*hy)**2))/hx));
  // Consecutive centers cover one continuous grid interval on each disk row.
  // Reachability only uses the union, so stamp each run instead of every disk.
  let stampRows=0;
  const stampRun=(y,first,last)=>{
-  if(planar&&(stampRows+=2*reachRows+1)>adaptive2DMaxStampRows)throw Error('A grade do Adaptativo 2D excede o limite de cálculo. Reduza a região selecionada ou aumente a tolerância da operação.');
+  if((stampRows+=diskHeight)>adaptive2DMaxStampRows)return false;
   for(let dy=-reachRows;dy<=reachRows;dy++){
    const row=y+dy;if(row<0||row>=ny)continue;
    const half=diskRows[dy+reachRows],base=row*(nx+1);
    reachable[base+Math.max(0,first-half)]++;reachable[base+Math.min(nx,last+half+1)]--;
   }
+  return true;
  };
  let root=-1,pilotDistance=Infinity;
  for(let y=0;y<ny;y++){
@@ -356,24 +361,22 @@ function centerGrid(geometry,entry,radius,clearance,tolerance,lattice,planar=fal
   for(let x=0;x<nx;x++){
    const id=y*nx+x,p=point(id);
    const distance=geometry.query(p);
-   if(planar){
-    // Clearance changes by at most the distance travelled. Skip the
-    // interior of a run while preserving all its boundary samples.
-    if(distance>=clearance-1e-9){if(first<0)first=x;}
-    else if(first>=0){stampRun(y,first,x-1);first=-1;}
-    x+=Math.min(nx-1-x,Math.max(0,Math.floor((Math.abs(distance-clearance)-1e-8)/hx)));
-    continue;
+   if(distance>=clearance-1e-9){
+    if(first<0)first=x;
+    if(!planar){
+     allowed[id]=1;
+     const d=length(p,entry.center);
+     if(d<pilotDistance&&d+radius<=entry.radius+1e-9){root=id;pilotDistance=d;}
+    }
+   }else if(first>=0){
+    if(!stampRun(y,first,x-1))return overLimit();
+    first=-1;
    }
-   if(distance<clearance-1e-9){
-    if(first>=0){stampRun(y,first,x-1);first=-1;}
-    continue;
-   }
-   if(first<0)first=x;
-   allowed[id]=1;
-   const d=length(p,entry.center);
-   if(d<pilotDistance&&d+radius<=entry.radius+1e-9){root=id;pilotDistance=d;}
+   // Only planar coverage can skip interior samples. Legacy planning
+   // needs every permitted center to select the pilot and walk the grid.
+   if(planar)x+=Math.min(nx-1-x,Math.max(0,Math.floor((Math.abs(distance-clearance)-1e-8)/hx)));
   }
-  if(first>=0)stampRun(y,first,nx-1);
+  if(first>=0&&!stampRun(y,first,nx-1))return overLimit();
  }
  if(!planar&&root<0&&!entry.stockBounds)throw Error('The planning grid could not reach the verified pilot. Reduce tolerance or provide a wider opening.');
  const targets=new Uint32Array(count);let targetCount=0;
@@ -455,14 +458,38 @@ function engagementEstimator(radius,target,spacing,bins=60,margin=9){
  };
 }
 
+// Near a corner the direct extension toward a missed sample may cross a
+// wall. Find a nearby allowed center that reaches it, then shorten the move
+// on the export lattice. This is a proposal only, checked on the full chord.
+function flowRepairPoint(grid,near,target,reach,snap){
+ const {hx,hy,x0,y0,nx,ny,allowed}=grid;
+ const cx=Math.round((near[0]-x0)/hx),cy=Math.round((near[1]-y0)/hy);
+ let witness,best=reach;
+ for(let y=Math.max(0,cy-8);y<=Math.min(ny-1,cy+8);y++){
+  for(let x=Math.max(0,cx-8);x<=Math.min(nx-1,cx+8);x++){
+   const id=y*nx+x;if(!allowed[id])continue;
+   const point=grid.point(id).map(snap),d=length(point,target);
+   if(d<best){witness=point;best=d;}
+  }
+ }
+ if(!witness)return null;
+ const at=t=>near.map((v,i)=>snap(v+(witness[i]-v)*t,i));
+ let lo=0,hi=1;
+ for(let i=0;i<10;i++){
+  const mid=(lo+hi)/2;
+  if(length(at(mid),target)<=reach)hi=mid;else lo=mid;
+ }
+ return at(hi);
+}
+
 // Recover isolated tolerance samples by extending a previously cleared
 // sweep a small distance toward the stock, with a full new cut certificate.
-function repairStrandedStock(grid,geometry,p,stock,coverage,position,z,append){
- const radius=p.radius,estimate=engagementEstimator(radius,p.engagementDegrees,.11);
- let added=0,cutLength=0;
+function repairStrandedStock(grid,geometry,p,stock,coverage,position,z,append,flow=false){
+ const radius=p.radius,estimate=flow?null:engagementEstimator(radius,p.engagementDegrees,.11);
+ let added=0,cutLength=0,retracts=0;
  for(const id of coverage.stranded(64)){
   const required=coverage.requires(id);
-  if(!required)continue;
+  if(!required||flow&&required!==2)continue;
   const reach=radius+(required===2?p.tolerance-grid.h*.4:0);
   const target=grid.point(id),nearby=stock.nearbySweeps(target).map(sweep=>{
    const {a,dx,dy,den}=sweep,px=target[0]-a[0],py=target[1]-a[1];
@@ -470,16 +497,21 @@ function repairStrandedStock(grid,geometry,p,stock,coverage,position,z,append){
    return {sweep,nearest,distance:length(nearest,target)};
   }).sort((a,b)=>a.distance-b.distance);
   let done=false;
-  for(const {sweep,nearest,distance} of nearby.slice(0,16)){
+  const witness=flow&&nearby.length?flowRepairPoint(grid,nearby[0].nearest,target,reach,p.snap):null;
+  for(const {sweep,nearest,distance} of nearby.slice(0,flow?64:16)){
    if(distance<=reach+1e-9||distance>reach+p.radialEngagement*.5)continue;
    const advance=(distance-reach+.012)/distance;
-   const to=nearest.map((v,axis)=>p.snap(v+(target[axis]-v)*advance,axis));
+   const to=witness??nearest.map((v,axis)=>p.snap(v+(target[axis]-v)*advance,axis));
    if(length(target,to)>reach)continue;
-   for(const from of [sweep.a,[sweep.a[0]+sweep.dx,sweep.a[1]+sweep.dy]]){
+   for(const endpoint of [sweep.a,[sweep.a[0]+sweep.dx,sweep.a[1]+sweep.dy]]){
+    const from=flow?endpoint.map(p.snap):endpoint;
     const span=length(from,to);
-    if(span<.001||geometry.segment(from,to)<p.clearance-1e-9||estimate(stock,from,to)===null||
-       !certifyTransferEngagement(stock,from,to,radius,p.engagementDegrees))continue;
+    if(span<.001||geometry.segment(from,to)<p.clearance-1e-9)continue;
+    if(flow&&!stock.coversAxis(from,from))continue;
+    if(estimate&&estimate(stock,from,to)===null)continue;
+    if(!certifyTransferEngagement(stock,from,to,radius,p.engagementDegrees))continue;
     if(length(position,from)>1e-9){
+     retracts++;
      append('retract',[...position.slice(0,2),p.safeZ]);
      append('rapid',[...from.slice(0,2),p.safeZ]);append('entry',[...from.slice(0,2),z]);
     }
@@ -489,7 +521,7 @@ function repairStrandedStock(grid,geometry,p,stock,coverage,position,z,append){
    if(done)break;
   }
  }
- return {position,added,cutLength};
+ return {position,added,cutLength,retracts};
 }
 
 function growCircularFront(geometry,p,stock,coverage,root,z,append,maxOrbit=Infinity){
@@ -1120,6 +1152,19 @@ export function planAdaptive2D({outer,islands=[]},{tool,diameter,stepdown,radial
    const stock=sweptStock(radius,entry,geometry),coverage=coverageLedger(grid,entry,radius,tolerance-grid.h*.4);
    const wave=traceAdaptive2DWave({geometry,stock,coverage,p:params,root,z,append,
     certifyEngagement:certifyTransferEngagement,clearedSweep:(stock,a,b,r)=>stock.coversAxis(a,b)||sweepAlreadyClear(stock,a,b,r)});
+   // Only retry a failed wave. A first cut can open a certified approach
+   // to a neighboring sample. Keep the final retract after both passes.
+   const residual=coverage.areas();
+   if(residual.remainingBeyondTolerance>0&&residual.remainingArea<=residual.reachableArea*.0025&&original.at(-1)?.kind==='retract'){
+    let position=original.pop().to.slice(0,2);
+    for(let pass=0;pass<2;pass++){
+     const repair=repairStrandedStock(grid,geometry,params,stock,coverage,position,z,append,true);
+     position=repair.position;
+     wave.frontCuts+=repair.added;wave.frontLength+=repair.cutLength;wave.retracts+=repair.retracts;
+     if(!repair.added||!coverage.areas().remainingBeyondTolerance)break;
+    }
+    append('retract',[...position,safeZ]);
+   }
    layer={z,...wave,...coverage.areas()};
   }else layer=clearLayer(grid,geometry,params,z,append,layers.at(-1)?.z??topZ);
   if(layerTemplate){

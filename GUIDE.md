@@ -156,6 +156,10 @@ Open **2D Roughing** or **3D Roughing**, then choose **Passes → Roughing strat
 
 For experimental strategies, **Mach3 motion** offers **Hybrid**, **G61** and **G64**. Hybrid can use continuous motion on verified sections and exact stops at critical points. G61 favors exact stops and may take longer. G64 favors speed and may round transitions according to the machine’s settings. The load target is geometric. Acceleration, runout, cutter deflection and machine blending can affect real engagement.
 
+**Stock to leave in 2D Adaptive.** The operation’s `allowance` protects the walls. For a STEP pocket, the final Z is the higher of the lower machining limit and the CAD floor plus allowance. For a mesh, allowance is added to the effective lower limit, which may be constrained by a detected floor. A DXF profile keeps the selected depth. Check the resulting Z before exporting.
+
+If you call `planAdaptive2D` directly, supply the resolved cutting heights in `topZ` and `bottomZ`, including any axial allowance. Its `stockToLeave` applies only in XY. Applying the same axial adjustment again changes the intended depth.
+
 **Machining several pockets in standard 2D Roughing.** In **Geometry**, select separate cavities, closed DXF profiles or planar CAD pocket floors. Enable **Multiple passes** and set the depth and maximum stepdown. Under **Passes → Machining order**, new operations default to **By pocket**. The cutter completes all depths in one pocket before moving to the next. For two pockets 500 mm apart, this avoids crossing the gap at every level.
 
 Select **By depth** to machine all pockets at the current Z before going deeper. Existing operations without a saved order keep this behavior. Simulate the transfers and check fixture clearance.
