@@ -40,7 +40,7 @@ function harness(names){
   result:second,editingId:null,editingDirty:false,selectedOperationId:2,previewOperationId:null,simulationPanelOpen:false,simulationViewBefore:null,nextOperationId:3,
   toolReachUI:null,sim:null,simActive:false,simPlaying:false,simTarget:0,simFrame:0,simLast:0,simLastDraw:0,worker:null,cavityWorker:null,recalculationRun:null,
   projectDirty:false,projectRestoring:false,projectIOBusy:false,draftNeedsAreaReview:false,draftPending:false,rotationPending:false,version:0,calculationTimer:0,
-  operation:'parallel',selectedFaces:new Set(),cadSelectedIds:[],cavitySelections:[],pickingArea:false,pickingZero:false,
+  operation:'parallel',selectedFaces:new Set(),cadSelectedIds:[],cavitySelections:[],pickingArea:false,pickingZero:false,zeroPick:null,
   yaw:0,pitch:.6,roll:0,zoom:1,panX:0,panY:0,W:500,H:400,orientationCube:null,faceProjection:null,cameraFrame:null,
   pathDisplayCache:new WeakMap(),pathRenderer:null,paintPathSegments,
   projectDefaultParameters:{...base,faceZ:0,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag'},
