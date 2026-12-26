@@ -218,6 +218,22 @@
 .app-settings-panel .app-preferences{display:grid;gap:10px}.app-settings-panel .startup-preference label{display:flex;gap:8px;align-items:center}.app-settings-panel .startup-preference input{width:auto;margin:0}.app-settings-panel .startup-preference p:empty{display:none}.app-settings-panel .settings-import-preview{border:1px solid #d3ab65;border-radius:4px;padding:10px;margin-top:12px;background:#3e382c}.app-settings-panel #app-settings-message:empty{display:none}.app-settings-panel #app-settings-message[data-kind=error]{color:#ffc198}.app-settings-panel #app-settings-message[data-kind=success]{color:#b3dfb9}.app-settings-panel .app-settings-backup{margin:14px 0}.settings-recovery-error{position:fixed;inset:20% 15%;z-index:10000;background:#303a48;border:2px solid #df9e61;border-radius:6px;padding:24px;color:#fff;box-shadow:0 0 0 100vmax #0009}
 
 .app-settings-panel .project-summary:empty{display:none}
+.plugin-settings{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.plugin-settings p{margin:7px 0;color:#c6d2df}
+.plugin-settings h3{margin:5px 0}
+.plugin-settings article,.plugin-settings details{border-top:1px solid #596878;padding:12px 0}
+.plugin-settings label{display:flex;align-items:center;gap:8px;margin:10px 0}
+.plugin-settings label:has(input[type=text]){display:block}
+.plugin-settings input[type=checkbox]{margin:0;width:auto}
+.plugin-settings input[type=text]{display:block;width:100%;margin-top:6px}
+.plugin-settings button{font-size:12px;white-space:normal;padding:7px 10px;margin:3px 4px 3px 0}
+.plugin-settings #plugin-choose,.plugin-settings #plugin-install{background:#31577b;border-color:#79bfea}
+.plugin-settings #plugin-status:empty{display:none}
+.plugin-settings #plugin-status[data-kind=error],.plugin-settings strong{color:#ffcc92}
+.plugin-settings .plugin-review{margin:10px 0;border:1px solid #d3ab65;background:#3e382c;padding:10px;border-radius:4px}
+.plugin-settings code{display:block;font-size:11px;user-select:all}
+.plugin-settings summary{cursor:pointer}
+.plugin-settings[aria-busy=true]{opacity:.7}
 
 .model-sources{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}.model-sources[hidden]{display:none}.model-sources .model-source-button{margin:0;padding:12px 8px;white-space:normal}.model-solidcraft-host[hidden]{display:none}.model-orientation{margin-top:10px;width:100%}
 

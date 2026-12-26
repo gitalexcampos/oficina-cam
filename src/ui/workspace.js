@@ -1,5 +1,5 @@
 import {recalculationNavigation} from './recalculation-navigation.js';
-import {translateText} from '../i18n/i18n.js';
+import {translateText,getLanguage,subscribeLanguage} from '../i18n/i18n.js';
 
 // One XY cutting plane, its filled contour passes and a flat-end cutter.
 export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="0 0 32 34" width="32" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16 16 9 30 16 16 23z M2 16v6l14 7 14-7v-6 M16 23v6" fill="currentColor" fill-opacity=".08"/><path d="M6 16 16 11 26 16 16 21z M10 16 16 13 22 16 16 19z M14 16h4" fill="none"/><path d="M23 2v11h5V2 M23 8h5 M24 11l3-3" fill="none"/><path d="M22 14h7" stroke-width="2"/></svg>';}
@@ -74,6 +74,18 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
  const project=make('section','project-files app-settings-panel',`<h2>Configurações do aplicativo</h2><div class="app-preferences"><label>Idioma<select id="settings-language" aria-label="Idioma das configurações"><option value="pt" lang="pt-BR">Português</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option><option value="de" lang="de">Deutsch</option><option value="it" lang="it">Italiano</option><option value="fr" lang="fr">Français</option><option value="ru" lang="ru">Русский</option><option value="tr" lang="tr">Türkçe</option></select></label><label data-i18n-skip><span id="default-unit-label"></span><select id="default-unit"></select></label><label class="unit-import-preference" data-i18n-skip><input type="checkbox" id="ask-stl-unit"><span id="ask-stl-unit-label"></span></label><div id="settings-startup"></div></div><div id="settings-backup"></div><div class="project-update-section"><h3>Modelo atual</h3><button id="stl-refresh" type="button">Atualizar modelo atual</button><input id="stl-update-file" class="project-file-input" type="file" accept=".stl,.step,.stp,.ste,.igs,.iges,.obj,.png,.jpg,.jpeg" aria-label="Escolher modelo atualizado"><p id="project-source-label" class="project-source-label"></p></div><div class="project-update-section"><h3>Projeto e recuperação</h3><label>Nome do projeto<input id="project-name" type="text" value="Projeto CAM" maxlength="120"></label><p id="project-summary" class="project-summary" role="status" aria-live="polite"></p><button id="project-save-as" type="button">Salvar projeto como…</button><p id="project-recovery-status" class="project-source-label" role="status" aria-live="polite">Nenhuma cópia local disponível.</p><button id="project-recover" type="button" disabled>Recuperar cópia local</button></div><div hidden><button id="project-save" type="button">Salvar projeto .ofcam</button><button id="project-open" type="button">Abrir projeto</button><input id="project-file" class="project-file-input" type="file" accept=".ofcam,.json,application/json" aria-label="Escolher arquivo de projeto"><button id="program-recalculate" type="button" disabled>Recalcular operações</button></div>`);
  const newProject=make('button','','Novo');newProject.id='project-new';newProject.type='button';project.querySelector('div[hidden]').prepend(newProject);
  page('project','Preferências',project);
+ const pluginSettings=make('section','plugin-settings');
+ let pluginUI;
+ if(!$('portable-rotary')&&(globalThis.__TAURI__?.core?.invoke||globalThis.location?.protocol==='https:')){
+  page('plugins','Plugins',pluginSettings);
+ }
+ async function showPlugins(){
+  if(pluginUI)return pluginUI.refresh();
+  try{
+   const {openPluginSettings}=await import('./plugin-settings.js');
+   pluginUI??=openPluginSettings(pluginSettings,{getLanguage,subscribeLanguage});
+  }catch{pluginSettings.textContent='Plugins · '+translateText('Erro');}
+ }
  const recoveryPicker=make('label','project-recovery-picker','Cópia de recuperação<select id="project-recovery-select" aria-label="Cópia de recuperação"><option value="">Cópia mais recente</option></select>');$('project-recovery-status').before(recoveryPicker);
  if(settingsBackup)project.querySelector('#settings-backup').append(settingsBackup.element);
  const mcpHost=make('div','mcp-settings-host');mcpHost.id='mcp-settings-host';mcpHost.hidden=true;project.append(mcpHost);
@@ -225,11 +237,12 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
  oldAside.remove();q('.program-panel').remove();q('.bottom').remove();
  const locked=$('setup-locked'); // Was in the old sidebar: recreate its status in setup.
  if(!locked){const note=make('p','setup-locked','Origem, bloco e orientação são compartilhados. Alterações deixam os percursos pendentes de recálculo.');note.id='setup-locked';note.hidden=!$('file').disabled;pages.orientation.node.prepend(note);}
- const sets={reach:{title:'Alcance da ferramenta',pages:['reach']},project:{title:'Configurações do aplicativo',pages:['project']},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])]},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC',pages:['output']},library:{title:'Biblioteca de ferramentas e presets',pages:presetLibrary?['library','presetlibrary']:['library']}};
+ const sets={reach:{title:'Alcance da ferramenta',pages:['reach']},project:{title:'Configurações do aplicativo',pages:pages.plugins?['project','plugins']:['project']},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])]},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC',pages:['output']},library:{title:'Biblioteca de ferramentas e presets',pages:presetLibrary?['library','presetlibrary']:['library']}};
  let active=null,returnFocus=null,libraryReturnContext=false;
  function syncStrategyPresentation(){const name=getEditingOperation(),saved=typeof name==='string'&&name.length>0;strategyPicker.hidden=saved;strategyName.hidden=!saved;strategyName.textContent=saved?name:'';}
  function returnToOperation(){if(active!=='library'||!libraryReturnContext)return false;const tab=libraryReturnContext.activeTab;return open('operation',tab,{reason:'return-operation',afterOpen:()=>$('tab-'+tab).focus({preventScroll:true})});}
  function selectTab(id,{force=false}={}){
+  if(id==='plugins')void showPlugins();
   if(typeof isAssembly==='function'&&isAssembly()&&id==='orientation')id='stock';
   if(!force&&active==='library'&&id!=='presetlibrary'&&pages.presetlibrary?.node.hidden===false&&presetLibrary?.hasUnsavedChanges?.()){
    if(presetLibrary.beforeLeave(()=>{selectTab(id,{force:true});tabs.children[sets.library.pages.indexOf(id)]?.focus();})===false){showPresetReview();return false;}

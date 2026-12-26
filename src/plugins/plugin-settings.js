@@ -1,0 +1,189 @@
+import {pluginStore} from './plugin-store.js';
+import {pluginCatalog} from './plugin-catalog.js';
+import {PACKAGE_LIMIT,check} from './plugin-package.js';
+import {pluginText} from './plugin-labels.js';
+
+function verifyInWorker(raw,edition){
+ return new Promise((resolve,reject)=>{
+  const worker=new Worker('./plugin-verifier-worker.js',{type:'module'});
+  const timer=setTimeout(()=>finish(null,'timeout'),15000);
+  function finish(value,error){
+   clearTimeout(timer);worker.terminate();
+   if(error)reject(Error(error));else resolve(value);
+  }
+  worker.onmessage=({data})=>finish(data.verified,data.failure);
+  worker.onerror=()=>finish(null,'verifier');
+  worker.postMessage({raw,edition});
+ });
+}
+function node(parent,tag,text,id){
+ const item=document.createElement(tag);
+ if(text)item.textContent=text;
+ if(id)item.id=id;
+ parent.append(item);return item;
+}
+function button(parent,text,action,handler,id){
+ const item=node(parent,'button',text,id);
+ item.type='button';item.dataset.action=action;item.onclick=handler;return item;
+}
+function checkbox(parent,text,checked,id){
+ const label=node(parent,'label'),box=node(label,'input',null,id);
+ box.type='checkbox';box.checked=checked;label.append(text);return box;
+}
+function describe(parent,m){
+ node(parent,'h3',m.name+' · '+m.version);
+ node(parent,'p',m.id);
+ node(parent,'p',m.author+' · '+m.publisher);
+}
+function accesses(action){return [...action.scopes,...(action.origins??[]),...action.requires];}
+function review(parent,m,previous,unavailable,t){
+ describe(parent,m);
+ for(const action of m.actions){
+  const before=previous?.actions.find(a=>a.id===action.id);
+  const access=accesses(action),added=access.some(item=>!before||!accesses(before).includes(item));
+  const line=node(parent,'p',[action.name,action.id,...access].join(' · '));
+  if(added)node(line,'strong',' · '+t('added'));
+  if(unavailable.includes(action.id))node(line,'strong',' · '+t('unavailable'));
+ }
+}
+export function openPluginSettings(root,{getLanguage,subscribeLanguage}){
+ const t=key=>pluginText(getLanguage(),key);
+ root.setAttribute('data-i18n-skip','');
+ let service,view,busy=false,pendingRefresh=false,preview=null,prompt=null;
+ function showError(error){
+  const code=typeof error==='string'?error:error?.message;
+  const known=['storage','conflict','fingerprint','revoked','downgrade','compatibility'];
+  const category=known.includes(code)?code:['format','file','signature','manifest','publisher','limit','timeout','verifier','missing'].includes(code)?'error':'storage';
+  status.textContent=t(category)+(category==='error'?' · '+code:'');status.dataset.kind='error';
+ }
+ const header=node(root,'div'),status=node(root,'p',null,'plugin-status'),details=node(root,'div'),list=node(root,'div');
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ async function run(action){
+  if(busy)return;
+  busy=true;root.setAttribute('aria-busy','true');
+  root.inert=true;
+  try{await action();}
+  catch(error){
+   if(error==='conflict'||error?.message==='conflict'){
+    preview=prompt=null;
+    try{view=await service.snapshot();}catch{view=null;}
+    render();
+   }
+   showError(error);
+  }finally{
+   root.inert=false;root.removeAttribute('aria-busy');busy=false;
+   if(pendingRefresh){pendingRefresh=false;void refresh();}
+  }
+ }
+ function refresh(){
+  if(busy){pendingRefresh=true;return;}
+  return run(async()=>{
+   if(!service){
+    service=pluginCatalog(pluginStore(window),verifyInWorker);
+    service.watch(()=>{if(root.getClientRects().length)void refresh();});
+   }
+   const next=await service.snapshot();
+   if(view?.token===next.token)return;
+   const changed=!!view;view=next;preview=prompt=null;render();
+   if(changed)showError('conflict');
+  });
+ }
+ function save(operation){
+  return run(async()=>{
+   view=await operation();preview=prompt=null;render();
+   status.textContent=t('saved')+' · '+t('generation')+' '+view.generation;
+  });
+ }
+ function change(command,id,value){
+  return save(()=>service.change(view.token,command,id,value));
+ }
+ function ask(command,id,row){
+  prompt={command,id,row};preview=null;renderDetails();
+  details.scrollIntoView({block:'nearest'});
+ }
+ function renderDetails(){
+  details.replaceChildren();
+  if(!prompt&&!preview)return;
+  const card=node(details,'div');card.className='plugin-review';
+  if(preview){
+   const {manifest,previous,trusted,unavailable,raw,token}=preview;
+   node(card,'p',t('review'));review(card,manifest,previous,unavailable,t);
+   let pin;
+   if(!trusted){
+    const label=node(card,'label',t('pin'));
+    pin=node(label,'input',null,'plugin-fingerprint');
+    pin.type='text';pin.autocomplete='off';pin.spellcheck=false;pin.maxLength=64;pin.placeholder='SHA-256';
+   }
+   button(card,t(previous?'update':'install'),'install',()=>save(()=>service.install(raw,token,pin?.value)),'plugin-install');
+  }else{
+   const {command,id,row}=prompt;
+   node(card,'h3',t(command)+' · '+id);
+   let value;
+   if(command==='configure'){
+    node(card,'p',t('visible'));
+    const boxes=row.manifest.actions.map(a=>[a.id,checkbox(card,a.name,!row.hidden.includes(a.id))]);
+    value=()=>boxes.filter(([,box])=>!box.checked).map(([key])=>key);
+   }else if(command==='rollback')review(card,row.previous,row.manifest,[],t);
+   else if(command==='revoke')node(card,'p',t('revokeInfo'));
+   button(card,t('confirm'),'confirm',()=>change(command,id,value?.()),'plugin-confirm');
+  }
+  button(card,t('cancel'),'cancel',()=>{prompt=preview=null;renderDetails();});
+ }
+ async function select(file){
+  if(!file)return;
+  await run(async()=>{
+   preview=prompt=null;renderDetails();
+   check(/\.ofplugin$/i.test(file.name),'format');check(file.size&&file.size<=PACKAGE_LIMIT,'limit');
+   let raw;
+   try{raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());}
+   catch{throw Error('format');}
+   preview={...await service.stage(raw,view.token),raw};
+   status.textContent='';renderDetails();
+  });
+ }
+ function render(){
+  header.replaceChildren();list.replaceChildren();renderDetails();
+  status.textContent='';status.dataset.kind='';
+  if(!view)return;
+  node(header,'h2','Plugins · '+t('generation')+' '+view.generation);
+  node(header,'p',t(view.edition==='desktop'?'offline':'quota'));
+  node(header,'p',t('inert'));
+  const safe=checkbox(header,t('safe'),view.safe,'plugin-safe');safe.disabled=view.forcedSafe;
+  safe.onchange=()=>{const value=safe.checked;safe.checked=view.safe;void change('safe',null,value);};
+  const file=node(header,'input',null,'plugin-file');
+  file.type='file';file.accept='.ofplugin';file.hidden=true;file.setAttribute('aria-label',t('choose'));
+  file.onchange=()=>{const selected=file.files[0];file.value='';void select(selected);};
+  button(header,t('choose'),'choose',()=>file.click(),'plugin-choose');
+  if(!view.records.length)node(list,'p',t('empty'));
+  for(const row of view.records){
+   const item=node(list,'article');item.dataset.plugin=row.id;
+   if(row.manifest)describe(item,row.manifest);else node(item,'h3',row.id);
+   if(row.damaged)node(item,'strong',t('error'));
+   node(item,'p',t(row.revoked?'revoked':row.active?'enabled':'disabled'));
+   for(const id of row.unavailable)node(item,'p',t('unavailable')+' · '+id);
+   const buttons=node(item,'div');buttons.className='plugin-controls';
+   if(!row.revoked){
+    if(row.manifest){
+     const toggle=row.enabled?'disable':'enable';
+     if(!view.safe)button(buttons,t(toggle),toggle,()=>change(toggle,row.id));
+     button(buttons,t('configure'),'configure',()=>ask('configure',row.id,row));
+     button(buttons,t('update'),'update',()=>file.click());
+    }
+    if(row.previous)button(buttons,t('rollback')+' · '+row.previous.version,'rollback',()=>ask('rollback',row.id,row));
+    button(buttons,t('revoke'),'revoke',()=>ask('revoke',row.publisher));
+   }
+   button(buttons,t('remove'),'remove',()=>ask('remove',row.id));
+  }
+  if(view.publishers.length){
+   const publishers=node(list,'details');node(publishers,'summary',t('publishers'));
+   for(const p of view.publishers){
+    node(publishers,'h3',p.id);node(publishers,'code',p.fingerprint);
+    if(p.revoked)node(publishers,'p',t('revoked'));
+    else button(publishers,t('revoke'),'revoke',()=>ask('revoke',p.id));
+   }
+  }
+ }
+ subscribeLanguage(()=>render());
+ void refresh();
+ return {refresh};
+}

@@ -365,8 +365,41 @@ assert.equal(reliefEdits,1);assert.equal(refreshes.length,2);
  assert.match(source,/if\(machineLibrary\)page\('machine','Máquina',machineLibrary\.element\)/);
  const declarations=source.split('\n').find(line=>line.startsWith(' const sets='));assert.ok(declarations);
  for(const fixtures of [null,{}])for(const machineLibrary of [null,{}]){
-  const actual=vm.runInNewContext(declarations+'\nsets.setup.pages',{fixtures,machineLibrary,presetLibrary:null});
+  const actual=vm.runInNewContext(declarations+'\nsets.setup.pages',{fixtures,machineLibrary,presetLibrary:null,pages:{}});
   assert.deepEqual(Array.from(actual),['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])],'optional fixtures and machine tabs retain setup order');
+ }
+ // Run the actual registration guard and tab list for each distribution.
+ // Opening Preferences must never start the installer, even on supported hosts.
+ const start=source.indexOf(" const pluginSettings=make("),end=source.indexOf(" async function showPlugins()",start);
+ assert.ok(start>0&&end>start);
+ for(const [protocol,desktop,portable,available] of [
+  ['https:',false,false,true],['tauri:',true,false,true],['http:',false,false,false],
+  ['file:',false,true,false],['https:',false,true,false]
+ ]){
+  const pages={project:ctx.pages.project};
+  const settings=vm.runInNewContext(source.slice(start,end)+declarations+'\nsets.project',{
+   fixtures:null,machineLibrary:null,presetLibrary:null,pages,location:{protocol},
+   __TAURI__:desktop?{core:{invoke(){assert.fail('unexpected IPC');}}}:undefined,
+   $:id=>id==='portable-rotary'&&portable,make:element,
+   page(id,label,node){pages[id]={label,node:{...node,id:'panel-'+id}};}
+  });
+  const expected=available?['project','plugins']:['project'];
+  assert.deepEqual(Array.from(settings.pages),expected);
+  assert.equal(Object.hasOwn(pages,'plugins'),available);
+  let opened=0;
+  ctx.showPlugins=()=>{opened++;};
+  ctx.sets.project=settings;
+  if(available)ctx.pages.plugins=pages.plugins;
+  else delete ctx.pages.plugins;
+  ctx.open('project',undefined,{force:true});
+  assert.deepEqual(tabs.children.map(tab=>tab.dataset.page),expected);
+  assert.equal(opened,0);
+  if(available){
+   tabs.children[1].onclick();
+   assert.equal(opened,1);assert.equal(ctx.pages.plugins.node.hidden,false);assert.equal(ctx.pages.project.node.hidden,true);
+   tabs.children[0].onclick();
+   assert.equal(ctx.pages.plugins.node.hidden,true);assert.equal(ctx.pages.project.node.hidden,false);
+  }
  }
 }
 console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, direct Save delegation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus, operation-return guards, saved-strategy presentation, machine setup and recalculation popup lifecycle OK.');

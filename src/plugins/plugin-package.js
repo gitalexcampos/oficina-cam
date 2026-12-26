@@ -1,0 +1,224 @@
+// ofplugin/1 has no archive extractor. Every byte belongs to one bounded,
+// regular file in a virtual namespace. Package strings never become host URLs.
+export const PACKAGE_LIMIT=3*1024*1024;
+const encoder=new TextEncoder(), decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+const scopes=['project.read','project.open','network.https','storage.private','credentials.secure','browser.external'];
+const capabilities=['js','wasm','workbench','importer','ribbon','geometry','native','xyz','rotary.native','rotary.indexed','rotary.cylinder',...scopes];
+const languages=['pt','en','es','de','it','fr','ru','tr'];
+const identifier=/^[a-z][a-z0-9-]{0,39}$/;
+const digest=/^[a-f0-9]{64}$/;
+const qualified=/^[a-z][a-z0-9-]{0,39}(?:\.[a-z][a-z0-9-]{0,39}){1,5}$/;
+
+export function check(value,code='manifest'){
+ if(!value)throw Error(code);
+}
+export function shape(item,required,optional=[]){
+ check(item&&typeof item==='object'&&!Array.isArray(item)&&Object.getPrototypeOf(item)===Object.prototype);
+ check(required.every(key=>Object.hasOwn(item,key))&&Object.keys(item).every(key=>required.includes(key)||optional.includes(key)));
+}
+function match(value,pattern){check(typeof value==='string'&&pattern.test(value));}
+function label(value){
+ check(typeof value==='string'&&value.length<=96&&value.trim()!==''&&!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}<>]/u.test(value));
+}
+function count(value,max,min=1){check(Number.isSafeInteger(value)&&value>=min&&value<=max);}
+function list(items,max,min=0){check(Array.isArray(items));count(items.length,max,min);return items;}
+function unique(items){check(new Set(items).size===items.length);return items;}
+function choices(items,allowed,min=0){
+ unique(list(items,allowed.length,min));check(items.every(item=>allowed.includes(item)));
+}
+export function versionParts(value){
+ match(value,/^(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})$/);
+ return value.split('.').map(Number);
+}
+export function compareVersion(a,b){
+ const x=versionParts(a),y=versionParts(b);
+ return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];
+}
+export function checkPublisher(value){
+ match(value,qualified);
+ check(!/^(?:native|host|oficina|oficinacam|com\.alexcampos\.oficinacam)(?:\.|$)/.test(value));
+}
+export function checkIdentity(id,publisher){
+ checkPublisher(publisher);match(id,qualified);
+ check(id.startsWith(publisher+'.')&&identifier.test(id.slice(publisher.length+1)));
+}
+function pathType(path){
+ match(path,/^(?:[a-z0-9][a-z0-9_-]{0,39}\/){0,4}[a-z0-9][a-z0-9_-]{0,39}\.(js|wasm|png|json)$/);
+ check(!/(^|\/)(?:aux|con|prn|nul|com\d|lpt\d)(?:\.|\/)/.test(path));
+ return path.split('.').at(-1);
+}
+function validateInventory(files){
+ const types=new Map();
+ let total=0;
+ for(const file of list(files,48,1)){
+  shape(file,['path','size','sha256']);count(file.size,2*1024*1024);match(file.sha256,digest);
+  check(!types.has(file.path));types.set(file.path,pathType(file.path));
+  total+=file.size;check(total<=2*1024*1024,'limit');
+ }
+ return types;
+}
+function checkFile(type,bytes){
+ if(type==='wasm'){
+  check([0,97,115,109,1,0,0,0].every((n,i)=>bytes[i]===n),'file');
+ }else if(type==='png'){
+  check(bytes.length>=33&&bytes.length<=65536&&[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82].every((n,i)=>bytes[i]===n),'file');
+  const view=new DataView(bytes.buffer,bytes.byteOffset);
+  count(view.getUint32(16),256);count(view.getUint32(20),256);
+ }else{
+  const text=decoder.decode(bytes);
+  check(!text.includes('\0'),'file');
+  if(type==='json'){
+   count(bytes.length,32768);
+   const translations=JSON.parse(text);
+   check(translations&&Object.getPrototypeOf(translations)===Object.prototype&&JSON.stringify(translations)===text);
+   for(const [key,value] of Object.entries(translations)){match(key,identifier);label(value);}
+  }
+ }
+}
+function checkSchema(value){
+ check(['none','message','selection','files','geometry','operation','project','bytes','cuts','measurements','layers','region','faces','cylinder'].includes(value));
+}
+function validateManifest(m,edition,available){
+ shape(m,['id','publisher','author','name','version','sdk','editions','dependencies','capabilities','files','actions','contributions'],['translations','icon']);
+ checkIdentity(m.id,m.publisher);label(m.author);label(m.name);versionParts(m.version);
+ shape(m.sdk,['min','max']);count(m.sdk.min,65535);count(m.sdk.max,65535);
+ choices(m.editions,['web','desktop'],1);
+ check(m.editions.includes(edition)&&m.sdk.min<=1&&m.sdk.max>=1,'compatibility');
+ // SDK 1 resolves dependencies only within the signed inventory.
+ list(m.dependencies,0);
+ choices(m.capabilities,capabilities);
+ check(m.capabilities.every(item=>available.has(item)),'compatibility');
+ const files=validateInventory(m.files),used=new Set(),ids=new Set(),actions=new Map(),modules=new Map(),unavailable=[];
+ function file(path,type){check(files.get(path)===type);used.add(path);}
+ function add(item,required,optional=[]){
+  shape(item,['id',...required],optional);match(item.id,identifier);
+  check(!ids.has(item.id));ids.add(item.id);
+  if(Object.hasOwn(item,'name'))label(item.name);
+  if(Object.hasOwn(item,'icon'))file(item.icon,'png');
+ }
+ if('icon' in m)file(m.icon,'png');
+ if('translations' in m){
+  shape(m.translations,[],languages);
+  for(const path of Object.values(m.translations))file(path,'json');
+ }
+ const c=m.contributions;
+ shape(c,['workbenches','ribbon','importers','operations','modules']);
+ for(const mod of list(c.modules,12)){
+  add(mod,['path','version','abi','memoryPages','functions']);
+  file(mod.path,'wasm');versionParts(mod.version);
+  check(['helper/1','planner/1'].includes(mod.abi));count(mod.memoryPages,1024);
+  check(!modules.has(mod.path));modules.set(mod.path,mod);
+  for(const fn of list(mod.functions,32,1)){
+   shape(fn,['id','input','output','maxInput','maxOutput']);
+   match(fn.id,identifier);checkSchema(fn.input);checkSchema(fn.output);
+   count(fn.maxInput,16*1024*1024);count(fn.maxOutput,32*1024*1024);
+  }
+  unique(mod.functions.map(fn=>fn.id));
+ }
+ for(const a of list(m.actions,64,1)){
+  add(a,['name','version','entry','input','output','scopes','requires','optional'],['icon','helpers','origins']);
+  check(a.version===1&&typeof a.optional==='boolean');checkSchema(a.input);checkSchema(a.output);
+  choices(a.scopes,scopes);choices(a.requires,capabilities);
+  const type=files.get(a.entry);
+  check(type==='js'||(type==='wasm'&&modules.get(a.entry)?.abi==='planner/1'));file(a.entry,type);
+  const needsOrigin=a.scopes.some(scope=>['network.https','browser.external'].includes(scope));
+  check(needsOrigin===('origins' in a));
+  if(needsOrigin)for(const origin of unique(list(a.origins,8,1))){
+   check(typeof origin==='string'&&origin.length<=200&&origin.startsWith('https://')&&new URL(origin).origin===origin);
+  }
+  if('helpers' in a){
+   check(type==='js');
+   for(const helper of list(a.helpers,24,1)){
+    shape(helper,['module','function','required']);
+    const mod=c.modules.find(item=>item.id===helper.module);
+    check(mod?.abi==='helper/1'&&mod.functions.some(fn=>fn.id===helper.function)&&typeof helper.required==='boolean');
+   }
+   unique(a.helpers.map(h=>h.module+'.'+h.function));
+  }
+  const needs=[type,...a.requires,...a.scopes];
+  if(a.helpers?.some(h=>h.required))needs.push('wasm');
+  if(!needs.every(item=>available.has(item))){
+   check(a.optional,'compatibility');unavailable.push(a.id);
+  }
+  actions.set(a.id,a);
+ }
+ function action(id){check(actions.has(id));return actions.get(id);}
+ function references(items){unique(list(items,32,1)).forEach(action);}
+ for(const w of list(c.workbenches,8)){
+  add(w,['name','actions'],['icon']);references(w.actions);
+ }
+ for(const r of list(c.ribbon,64)){
+  add(r,['name','placement','target','priority','actions'],['icon']);
+  references(r.actions);count(r.priority,10000,0);
+  check(['button','menu','group','split'].includes(r.placement));
+  if(r.placement==='menu')check(['project.open','project.save'].includes(r.target));
+  else check(['project','model','operations','inspect','tools'].includes(r.target)||c.workbenches.some(w=>w.id===r.target));
+  if(['button','menu'].includes(r.placement))check(r.actions.length===1);
+  if(r.placement==='split')check(r.actions.length>=2);
+ }
+ for(const imp of list(c.importers,16)){
+  add(imp,['name','action','files','maxBytes']);
+  check(action(imp.action).input==='files');count(imp.maxBytes,16*1024*1024);
+  for(const f of list(imp.files,16,1)){
+   shape(f,['role','extensions','maxBytes']);match(f.role,identifier);count(f.maxBytes,imp.maxBytes);
+   for(const ext of unique(list(f.extensions,8,1)))match(ext,/^\.[a-z0-9]{1,10}$/);
+  }
+  unique(imp.files.map(f=>f.role));
+ }
+ for(const op of list(c.operations,24)){
+  add(op,['name','action','schema','algorithm','mode','family','mounts','unit','maxPoints']);
+  const a=action(op.action);
+  check(a.scopes.length===0&&a.output==='cuts'&&op.schema===1&&op.unit==='mm');
+  versionParts(op.algorithm);count(op.maxPoints,500000);
+  check(['xyz','rotary.indexed','rotary.cylinder'].includes(op.family));
+  const xyz=op.family==='xyz';
+  check(op.mode===(xyz?'xyz':'rotary')&&a.input===(xyz?'region':op.family==='rotary.indexed'?'faces':'cylinder'));
+  choices(op.mounts,xyz?[]:['A/X','B/Y'],xyz?0:1);
+  if(files.get(a.entry)==='wasm'){
+   const mod=modules.get(a.entry);
+   check(mod.functions.length===1&&mod.functions[0].input===a.input&&mod.functions[0].output===a.output);
+  }
+ }
+ check(m.actions.every(a=>(files.get(a.entry)!=='wasm'&&a.output!=='cuts')||c.operations.some(op=>op.action===a.id)));
+ check(used.size===files.size);
+ return {files,unavailable};
+}
+function decode(value,max){
+ check(typeof value==='string'&&value.length<=4*Math.ceil(max/3),'limit');
+ const raw=atob(value);check(raw.length<=max&&btoa(raw)===value,'file');
+ const bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+}
+async function hash(bytes){
+ const result=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+ return Array.from(result,n=>n.toString(16).padStart(2,'0')).join('');
+}
+// Recognition of a schema does not grant the capability. The host adds
+// operational capabilities only as their mediators become available.
+export async function verifyPackage(raw,edition,available=new Set(typeof WebAssembly==='object'?['js','wasm']:['js'])){
+ check(typeof raw==='string'&&raw.length<=PACKAGE_LIMIT&&encoder.encode(raw).length<=PACKAGE_LIMIT,'limit');
+ const p=JSON.parse(raw);
+ shape(p,['format','manifest','publicKey','signature','files']);
+ // A unique wire representation rejects duplicate or escaped object keys.
+ check(p.format==='ofplugin/1'&&JSON.stringify(p)===raw,'format');
+ const signed=encoder.encode('ofplugin/1\n'+JSON.stringify(p.manifest));
+ check(signed.length<=128*1024,'limit');
+ const {files,unavailable}=validateManifest(p.manifest,edition,available);
+ const spki=decode(p.publicKey,91),signature=decode(p.signature,64);
+ check(spki.length===91&&signature.length===64,'signature');
+ const key=await crypto.subtle.importKey('spki',spki,{name:'ECDSA',namedCurve:'P-256'},true,['verify']);
+ const normalized=new Uint8Array(await crypto.subtle.exportKey('spki',key));
+ check(normalized.length===spki.length&&normalized.every((n,i)=>n===spki[i]),'signature');
+ check(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,signature,signed),'signature');
+ list(p.files,files.size,files.size);
+ for(const [index,f] of p.files.entries()){
+  shape(f,['path','data']);
+  const declared=p.manifest.files[index];
+  check(f.path===declared.path,'file');
+  const bytes=decode(f.data,declared.size);
+  check(bytes.length===declared.size&&await hash(bytes)===declared.sha256,'file');
+  checkFile(files.get(f.path),bytes);
+ }
+ return {manifest:p.manifest,fingerprint:await hash(spki),identity:await hash(signed),unavailable};
+}

@@ -1,0 +1,196 @@
+import {PACKAGE_LIMIT,check,shape,checkPublisher,checkIdentity,versionParts,compareVersion,verifyPackage} from './plugin-package.js';
+
+const hex=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+const unique=items=>new Set(items).size===items.length;
+const empty=()=>({version:1,generation:0,token:'',safe:false,publishers:[],records:[]});
+function token(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');}
+function validateCatalog(c){
+ shape(c,['version','generation','token','safe','publishers','records']);
+ check(c.version===1&&typeof c.safe==='boolean'&&Number.isSafeInteger(c.generation)&&c.generation>0,'storage');
+ check(typeof c.token==='string'&&/^[0-9a-f]{32}$/.test(c.token),'storage');
+ for(const list of [c.publishers,c.records])check(Array.isArray(list)&&list.length<=256&&unique(list.map(item=>item.id)),'storage');
+ check(unique(c.publishers.map(item=>item.fingerprint)),'storage');
+ const publishers=new Map();
+ for(const p of c.publishers){
+  shape(p,['id','fingerprint','revoked']);checkPublisher(p.id);
+  check(hex(p.fingerprint)&&typeof p.revoked==='boolean','storage');
+  publishers.set(p.id,p);
+ }
+ let total=0,installed=0;
+ for(const row of c.records){
+  shape(row,['id','publisher','highest','identity','enabled','hidden','current','previous']);
+  checkIdentity(row.id,row.publisher);versionParts(row.highest);
+  check(publishers.has(row.publisher)&&hex(row.identity)&&typeof row.enabled==='boolean','storage');
+  check(Array.isArray(row.hidden)&&row.hidden.length<=64&&unique(row.hidden)&&row.hidden.every(id=>typeof id==='string'&&/^[a-z][a-z0-9-]{0,39}$/.test(id)),'storage');
+  if(!row.current)check(row.current===null&&!row.enabled&&row.previous===null&&!row.hidden.length,'storage');
+  else installed++;
+  for(const slot of [row.current,row.previous]){
+   if(slot===null)continue;
+   shape(slot,['raw','identity']);
+   check(typeof slot.raw==='string'&&slot.raw.length<=PACKAGE_LIMIT&&hex(slot.identity),'storage');
+   total+=slot.raw.length;
+  }
+ }
+ check(total<=24*1024*1024&&installed<=32,'limit');
+}
+function canInstall(c,verified){
+ const {manifest:m,fingerprint,identity}=verified;
+ const publisher=c.publishers.find(p=>p.id===m.publisher);
+ const owner=c.publishers.find(p=>p.fingerprint===fingerprint);
+ check(!publisher?.revoked&&!owner?.revoked,'revoked');
+ check(publisher===owner,'publisher');
+ const row=c.records.find(r=>r.id===m.id);
+ if(row){
+  const diff=compareVersion(m.version,row.highest);
+  check(diff>0||(diff===0&&row.identity===identity),'downgrade');
+ }
+ return {publisher,row};
+}
+function publicRecord(row,active,previous,owner,safe){
+ return {
+  id:row.id,publisher:row.publisher,fingerprint:owner.fingerprint,revoked:owner.revoked,
+  enabled:row.enabled,active:!!active&&!safe&&!owner.revoked&&row.enabled,
+  manifest:active?.manifest,unavailable:active?.unavailable??[],hidden:row.hidden,
+  previous:previous?.manifest,damaged:!active||!!row.previous&&!previous
+ };
+}
+export function pluginCatalog(store,verify=verifyPackage){
+ const {edition,forcedSafe=false}=store,cache=new Map(),views=new Set();
+ let currentToken,controller=new AbortController();
+ function invalidate(next){
+  if(next!==undefined&&next===currentToken)return;
+  currentToken=next;
+  const old=controller;controller=new AbortController();old.abort();
+ }
+ store.watch?.(async()=>{
+  const previous=currentToken;
+  try{
+   const c=await read();
+   if(previous===c.token)return;
+  }catch{} // read() already invalidated every outstanding lease.
+  for(const refresh of views)refresh();
+ });
+ async function verified(raw){
+  if(cache.has(raw))return cache.get(raw);
+  const value=await verify(raw,edition);
+  // Retain both slots for every installed plugin. Bound memory independently
+  // from the item count so repeated staging cannot grow the cache without limit.
+  let size=raw.length;
+  for(const key of cache.keys())size+=key.length;
+  while(cache.size>=68||size>30*1024*1024){
+   const first=cache.keys().next().value;
+   cache.delete(first);size-=first.length;
+  }
+  cache.set(raw,value);
+  return value;
+ }
+ async function read(expected){
+  let c;
+  try{
+   const result=await store.read();
+   if(result!=null)validateCatalog(result);
+   c=result??empty();
+  }catch(error){invalidate();throw error;}
+  invalidate(c.token);
+  // A late result from an old job must not cancel jobs on the new generation.
+  check(expected===undefined||expected===c.token,'conflict');
+  return c;
+ }
+ async function inspect(c,row){
+  const owner=c.publishers.find(p=>p.id===row.publisher);
+  async function verifySlot(slot){
+   if(!slot)return null;
+   try{
+    const v=await verified(slot.raw);
+    check(v.identity===slot.identity&&v.fingerprint===owner.fingerprint&&v.manifest.id===row.id);
+    const diff=compareVersion(v.manifest.version,row.highest);
+    check(diff<0||diff===0&&row.identity===v.identity);
+    return v;
+   }catch{return null;}
+  }
+  const active=await verifySlot(row.current),previous=await verifySlot(row.previous);
+  return publicRecord(row,active,previous,owner,c.safe||forcedSafe);
+ }
+ async function snapshot(expected){
+  const c=await read(expected),records=[];
+  for(const row of c.records)if(row.current)records.push(await inspect(c,row));
+  if(records.length)await read(c.token);
+  return structuredClone({token:c.token,generation:c.generation,safe:c.safe||forcedSafe,forcedSafe,edition,records,publishers:c.publishers});
+ }
+ async function commit(c){
+  const expected=c.token;
+  c.generation++;c.token=token();validateCatalog(c);
+  await store.commit(expected,c);
+  invalidate(c.token);
+  return snapshot(c.token);
+ }
+ async function stage(raw,expected){
+  const v=await verified(raw),c=await read(expected),{publisher,row}=canInstall(c,v);
+  const previous=row?.current?(await inspect(c,row)).manifest:null;
+  return structuredClone({token:c.token,manifest:v.manifest,unavailable:v.unavailable,previous,trusted:!!publisher});
+ }
+ async function install(raw,expected,independentFingerprint){
+  check(typeof expected==='string','conflict');
+  const v=await verified(raw),c=await read(expected),{publisher,row}=canInstall(c,v);
+  const {manifest:m,identity,fingerprint}=v;
+  if(!publisher){
+   check(typeof independentFingerprint==='string'&&independentFingerprint.trim().toLowerCase()===fingerprint,'fingerprint');
+   c.publishers.push({id:m.publisher,fingerprint,revoked:false});
+  }
+  const record=row??{id:m.id,publisher:m.publisher};
+  if(!row)c.records.push(record);
+  const old=row?.current?await inspect(c,row):null;
+  const previous=old?.manifest&&row.current.identity!==identity?row.current:old?.previous&&row.previous.identity!==identity?row.previous:null;
+  Object.assign(record,{highest:m.version,identity,current:{raw,identity},previous,enabled:old?old.enabled:true,hidden:old?.hidden.filter(id=>m.actions.some(a=>a.id===id))??[]});
+  return commit(c);
+ }
+ async function change(expected,command,id,value){
+  check(typeof expected==='string','conflict');
+  const c=await read(expected);
+  if(command==='safe'){
+   check(!forcedSafe&&typeof value==='boolean');c.safe=value;
+  }else if(command==='revoke'){
+   const p=c.publishers.find(p=>p.id===id);check(p);p.revoked=true;
+   for(const row of c.records)if(row.publisher===id)row.enabled=false;
+  }else{
+   const row=c.records.find(r=>r.id===id);check(row?.current,'missing');
+   const record=await inspect(c,row);
+   if(command==='remove')Object.assign(row,{current:null,previous:null,enabled:false,hidden:[]});
+   else if(command==='disable')row.enabled=false;
+   else{
+    check(!record.revoked,'revoked');
+    if(command==='rollback'){
+     check(record.previous,'missing');
+     row.current=row.previous;row.previous=null;row.hidden=[];
+    }else{
+     check(record.manifest,'file');
+     if(command==='enable')row.enabled=true;
+     else if(command==='configure'){
+      check(Array.isArray(value)&&value.every(key=>record.manifest.actions.some(a=>a.id===key)));
+      row.hidden=[...value];
+     }else throw Error('manifest');
+    }
+   }
+  }
+  return commit(c);
+ }
+ // Future isolated jobs get one abort signal and must call assertCurrent
+ // immediately before accepting any result, even after a suspended tab resumes.
+ async function lease(expected,id,action){
+  check(typeof expected==='string','conflict');
+  async function authorize(){
+   const c=await read(expected),row=c.records.find(r=>r.id===id);
+   check(row?.current,'denied');
+   const record=await inspect(c,row);
+   check(record.active&&record.manifest.actions.some(a=>a.id===action)&&!record.unavailable.includes(action),'denied');
+   await read(expected);
+   return c.generation;
+  }
+  const generation=await authorize();
+  const signal=controller.signal;
+  return {signal,generation,async assertCurrent(){
+   await authorize();check(!signal.aborted,'denied');
+  }};
+ }
+ return {snapshot,stage,install,change,lease,watch(callback){views.add(callback);return ()=>views.delete(callback);}};
+}

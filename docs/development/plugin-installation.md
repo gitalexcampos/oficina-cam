@@ -1,0 +1,33 @@
+# Plugin installation candidate
+
+The HTTPS build and Tauri desktop share one installation contract. Open **Settings → Plugins**, select a local `.ofplugin` file, review the publisher, version and requested access, and authorize the first installation using the publisher key fingerprint obtained through a separate trusted channel. The installer never displays the candidate fingerprint for copying. Obtain it directly from the publisher before installing. The author and display name are signed claims. The key fingerprint establishes which publisher key you accept.
+
+This stage supports installation only. No plugin action, imported module or initializer runs during installation, listing, recovery or project editing. Configuration controls the visibility of commands. It grants no permissions. The portable HTML omits installation.
+
+## Wire format
+
+The file is UTF-8, no BOM, no trailing newline. Its single object is serialized with JavaScript `JSON.stringify` and no extra whitespace. The decoder checks the exact round trip, including key order, escapes and number spellings. This rejects duplicate JSON keys. The envelope contains exactly these fields.
+
+| Field | Meaning |
+| --- | --- |
+| `format` | Literal `ofplugin/1` |
+| `manifest` | Signed object, with the schema in [plugin-package.js](../../src/plugins/plugin-package.js) |
+| `publicKey` | Base64 of canonical DER SubjectPublicKeyInfo for an uncompressed ECDSA P-256 public key |
+| `signature` | Base64 of the 64-byte IEEE P1363 ECDSA signature, SHA-256, over UTF-8 of `'ofplugin/1\n' + JSON.stringify(manifest)` |
+| `files` | Ordered list of `{path,data}` entries. Each `data` is standard, padded base64 of the exact bytes. |
+
+The independent fingerprint is SHA-256 of the DER public key, 64 hexadecimal digits. The manifest binds each file by path, decoded byte count and lowercase SHA-256 digest. File order must match. No links, compression, remote code, arbitrary extraction or native libraries are supported. The wire limit is 3 MiB, the signed data limit is 128 KiB and up to 48 files may contain a combined 2 MiB. Paths use lowercase ASCII with at most four directory components and a single extension. Only JS, Wasm, bounded PNG metadata and JSON translation dictionaries are recognized. Installation checks Wasm headers and declared interfaces. Future execution must independently validate modules and resource limits.
+
+The manifest requires a qualified publisher namespace and one local name for the package. Release versions are three nonnegative integer components. SDK 1 requires an inclusive integer SDK range and explicit editions. The external dependencies array must be empty. Every entry point, translation, icon and helper must resolve inside the inventory. IDs of contributions and actions are local to their package. Actions declare version, input, output, scopes, requirements and optionality. The host denies unsupported mandatory capabilities. Unsupported optional actions remain unavailable. Recognizing JS or Wasm as a package format never creates a runtime or a permission.
+
+[The installation tests](../../tests/auto/core/plugin-installation.test.mjs) generate ephemeral keys and signed packages. They include a minimal manifest and negative cases. Run them with `node --test tests/auto/core/plugin-installation.test.mjs`. Keep private signing keys outside source control and distributed packages.
+
+## Storage and recovery
+
+The web catalog lives in the origin's dedicated IndexedDB database `oficina-cam.plugins.v1`, object store `catalog`, key `current`. Keep your original packages. Browser quotas apply and clearing site data removes installations and trust records. Desktop stores `plugins-v1.json` under Tauri's per-user application data directory. Neither catalog belongs to a project or settings backup.
+
+The host verifies a candidate in a dedicated worker, then switches the active and rollback copies in a single compare-and-swap commit. IndexedDB uses one read-write transaction. Desktop writes, syncs and rereads a same-directory temporary file, checks the generation under a file lock and atomically replaces the catalog. A failed check leaves the prior generation in control. Reopen Settings after a storage failure or a concurrent change to inspect the committed state. A damaged package stays inactive. If a known-good previous copy exists, review it and explicitly roll back. No automatic downgrade occurs.
+
+Each update retains one valid previous copy. Manual rollback consumes it. Removing a package retains the publisher pin and highest accepted release identity, so older or modified releases cannot silently return. Revoking a publisher blocks all of its packages permanently in this profile. Review this action before confirming.
+
+Safe mode persists across restarts. For a single HTTPS session use `?plugins=off`. The host reads the catalog on demand and checks the persisted generation when resuming and before accepting effects. Future executors must use the catalog lease's abort signal and recheck `assertCurrent()` immediately before any effect, in addition to the separate per-action consent checks.
