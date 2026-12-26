@@ -41,8 +41,8 @@ jobs:
           node tests/auto/desktop/desktop.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: npm run desktop:prepare
-      - name: Resolve Rust dependencies
-        run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+      - name: Verify the committed Rust dependency graph
+        run: cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml
       - uses: actions/upload-artifact@v4
         with:
           name: oficina-cam-mcp-rust-lock
@@ -52,7 +52,7 @@ jobs:
       - name: Test native desktop commands
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - name: Compile application without publishing a release
-        run: npm run desktop:build -- --no-bundle
+        run: npm run desktop:build -- --no-bundle -- --locked
       - uses: actions/upload-artifact@v4
         with:
           name: oficina-cam-mcp-windows-test

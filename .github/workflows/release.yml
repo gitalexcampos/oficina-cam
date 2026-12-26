@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Versão a publicar (igual ao package.json, por exemplo v0.86.0)'
+        description: 'Tag da versão a publicar (v seguido da versão de package.json)'
         required: true
-        default: 'v0.86.0'
         type: string
       draft:
         description: 'Manter como rascunho para conferir os instaladores antes de publicar'
@@ -68,12 +67,23 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run desktop:prepare
+      - name: Verificar manuais localizados contra os hashes do desktop
+        run: |
+          node scripts/build/build-desktop-manuals.mjs release-manuals
+          node scripts/release/check-manuals.mjs desktop-dist/manual-editions.json desktop-dist/manual-editions.json release-manuals
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-manuals
+          path: |
+            desktop-dist/manual-editions.json
+            release-manuals/manual-*.html
+          if-no-files-found: error
+          retention-days: 14
       - run: npm run build
       - uses: dtolnay/rust-toolchain@stable
       - name: Fixar dependências Rust para todos os sistemas
         run: |
-          # Resolve once; every platform below uses this same lockfile with --locked.
-          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+          # Use the committed lockfile on every platform.
           cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml > /dev/null
       - uses: actions/upload-artifact@v4
         with:
@@ -135,6 +145,11 @@ jobs:
           key: ${{ matrix.target }}
       - run: npm ci
       - run: npm run desktop:prepare
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-manuals
+          path: verified-manuals
+      - run: node scripts/release/check-manuals.mjs verified-manuals/desktop-dist/manual-editions.json desktop-dist/manual-editions.json
       - name: Testes da integração nativa
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --target ${{ matrix.test_target || matrix.target }}
       - name: Compilar testes para Apple Silicon sem executá-los no host Intel
@@ -153,6 +168,8 @@ jobs:
           path: src-tauri/target/x86_64-pc-windows-msvc/release/oficina-cam.exe
           if-no-files-found: error
           retention-days: 14
+      - name: Revalidar os manuais após o empacotamento
+        run: node scripts/release/check-manuals.mjs verified-manuals/desktop-dist/manual-editions.json desktop-dist/manual-editions.json
       - name: Separar instaladores e calcular hashes
         run: node scripts/release/collect-desktop-artifacts.mjs ${{ matrix.id }} ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
@@ -183,6 +200,14 @@ jobs:
           node-version: '24'
       - name: Instalar verificador de assinaturas
         run: sudo apt-get update && sudo apt-get install -y minisign
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-manuals
+          path: verified-manuals
+      - name: Incluir somente os manuais verificados
+        run: |
+          cp verified-manuals/desktop-dist/manual-editions.json manual-editions.json
+          cp verified-manuals/release-manuals/manual-*.html release-assets/
       - name: Validar pacotes, assinaturas e manifesto de atualização
         env:
           RELEASE_VERSION: ${{ needs.verify.outputs.version }}
@@ -204,11 +229,14 @@ jobs:
           fi
           if gh release view "$RELEASE_TAG" --json isDraft > existing-release.json 2>/dev/null; then
             node -e "if(!JSON.parse(require('fs').readFileSync('existing-release.json')).isDraft)throw Error('Esta versão já foi publicada; use uma nova versão.')"
-            gh release edit "$RELEASE_TAG" --title "Oficina CAM $RELEASE_VERSION" --notes-file "$notes"
+            gh release edit "$RELEASE_TAG" --target "$RELEASE_SHA" --title "Oficina CAM $RELEASE_VERSION" --notes-file "$notes"
           else
             gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --title "Oficina CAM $RELEASE_VERSION" --notes-file "$notes" --draft
           fi
           gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          gh release download "$RELEASE_TAG" --dir uploaded
+          diff -qr release-assets uploaded
+          (cd uploaded && sha256sum --check SHA256SUMS.txt)
           if [ "$KEEP_DRAFT" != "true" ]; then
             gh release edit "$RELEASE_TAG" --draft=false
           fi

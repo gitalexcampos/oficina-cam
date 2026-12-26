@@ -1,0 +1,120 @@
+name: Installer comparison (no publication)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['development/v*']
+permissions:
+  contents: read
+concurrency:
+  group: installer-comparison-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    outputs:
+      baseline: ${{ steps.base.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pin the last main revision included in the candidate
+        id: base
+        run: |
+          base=$(git merge-base HEAD origin/main)
+          test -n "$base" && test "$base" != "$(git rev-parse HEAD)" || exit 1
+          echo "commit=$base" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:prepare
+      - run: node scripts/build/build-desktop-manuals.mjs localized
+      - run: node scripts/release/check-manuals.mjs desktop-dist/manual-editions.json desktop-dist/manual-editions.json localized
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validation-manuals
+          path: desktop-dist/manual-editions.json
+          if-no-files-found: error
+          retention-days: 7
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build && npm run portable && npm run test:portable
+  installers:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, id: windows-x64, target: x86_64-pc-windows-msvc, formats: 'nsis,msi'}
+          - {os: ubuntu-22.04, id: linux-x64, target: x86_64-unknown-linux-gnu, formats: 'deb,appimage'}
+          - {os: macos-15-intel, id: macos-x64, target: x86_64-apple-darwin, formats: 'app,dmg'}
+          - {os: macos-15, id: macos-arm64, target: aarch64-apple-darwin, formats: 'app,dmg'}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/compiled
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: baseline
+          ref: ${{ needs.verify.outputs.baseline }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: validation-manuals
+          path: reference
+      - name: Test and compare bundles on one machine without updater signing keys
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          PLATFORM: ${{ matrix.id }}
+          FORMATS: ${{ matrix.formats }}
+        run: |
+          set -euo pipefail
+          mkdir -p measurements
+          for tree in baseline candidate; do
+            (
+              cd "$tree"
+              npm ci
+              if [ "$tree" = candidate ]; then
+                npm run desktop:prepare
+                cargo test --locked --manifest-path src-tauri/Cargo.toml --target "$TARGET"
+              fi
+              npm run desktop:build -- --target "$TARGET" --bundles "$FORMATS" --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
+            )
+            (cd candidate && node scripts/release/measure-installers.mjs "../$tree" "$PLATFORM" "$TARGET" "../measurements/$tree.json")
+          done
+          cd candidate
+          node scripts/release/check-manuals.mjs ../reference/manual-editions.json desktop-dist/manual-editions.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sizes-${{ matrix.id }}
+          path: measurements/*.json
+          if-no-files-found: error
+          retention-days: 14

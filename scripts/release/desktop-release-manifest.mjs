@@ -4,6 +4,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {verifyManuals} from './check-manuals.mjs';
 
 const required={
  'windows-x64':{target:'x86_64-pc-windows-msvc',files:{'.exe':'windows-x86_64-nsis','.msi':'windows-x86_64-msi'}},
@@ -34,7 +35,7 @@ export function verifyReleaseSignature({file,signature,pubkey,version}){
  }
 }
 
-export function createDesktopReleaseManifest({directory,version,commit,pubkey,verifySignature=verifyReleaseSignature,date=new Date().toISOString()}){
+export function createDesktopReleaseManifest({directory,version,commit,pubkey,manuals,verifySignature=verifyReleaseSignature,date=new Date().toISOString()}){
  if(!/^\d+\.\d+\.\d+$/.test(version)||!commit||!pubkey)throw Error('Versão, commit ou chave pública ausentes.');
  const platforms={},checks=[],allowed=new Set(['latest.json','SHA256SUMS.txt']);let installerCount=0,verified=0;
  for(const [id,expected] of Object.entries(required)){
@@ -68,6 +69,12 @@ export function createDesktopReleaseManifest({directory,version,commit,pubkey,ve
   }
  }
  if(installerCount!==6||verified!==6||Object.keys(platforms).length!==6)throw Error('Esperados seis instaladores e seis destinos assinados.');
+ if(manuals){
+  for(const {name,sha256} of verifyManuals(manuals,manuals,version,directory)){
+   allowed.add(name);
+   checks.push(sha256+'  '+name);
+  }
+ }
  for(const name of fs.readdirSync(directory))if(!allowed.has(name))throw Error('Arquivo fora da lista pública: '+name);
  const releaseNotes=path.resolve(directory,'..','docs','releases','release-notes-'+version+'.md');
  const summary=fs.existsSync(releaseNotes)?fs.readFileSync(releaseNotes,'utf8').trim().split(/\r?\n\s*\r?\n/,1)[0]:'';
@@ -79,5 +86,6 @@ export function createDesktopReleaseManifest({directory,version,commit,pubkey,ve
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));
- console.log(JSON.stringify(createDesktopReleaseManifest({directory:path.resolve('release-assets'),version:process.env.RELEASE_VERSION,commit:process.env.RELEASE_SHA,pubkey:config.plugins?.updater?.pubkey})));
+ const manuals=JSON.parse(fs.readFileSync('manual-editions.json','utf8'));
+ console.log(JSON.stringify(createDesktopReleaseManifest({directory:path.resolve('release-assets'),version:process.env.RELEASE_VERSION,commit:process.env.RELEASE_SHA,pubkey:config.plugins?.updater?.pubkey,manuals})));
 }

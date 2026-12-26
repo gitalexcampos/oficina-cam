@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -47,6 +48,21 @@ try{
   if(target.startsWith('darwin'))assert.ok(item.url.endsWith('.app.tar.gz'));
  }
  assert.equal(fs.readdirSync(assets).length,20,'Only packages, signatures, per-platform manifests, hashes and latest.json ship');
+ const editions={};
+ for(const language of ['de','es','fr','it','pl','pt','tr']){
+  const bytes=Buffer.from('<html lang="'+language+'">Manual</html>');
+  fs.writeFileSync(path.join(assets,'manual-'+language+'.html'),bytes);
+  editions[language]={bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};
+ }
+ const manuals={version,editions};
+ assert.equal(createDesktopReleaseManifest({...options,manuals}).artifacts,21);
+ const sums=fs.readFileSync(path.join(assets,'SHA256SUMS.txt'),'utf8');
+ for(const [language,{sha256}] of Object.entries(editions))assert.ok(sums.includes(sha256+'  manual-'+language+'.html'));
+ assert.throws(()=>createDesktopReleaseManifest({...options,manuals:{...manuals,version:'0.0.0'}}),/version/);
+ fs.writeFileSync(path.join(assets,'manual-fr.html'),fs.readFileSync(path.join(assets,'manual-de.html')));
+ assert.throws(()=>createDesktopReleaseManifest({...options,manuals}),/manual-fr/);
+ for(const language of Object.keys(editions))fs.unlinkSync(path.join(assets,'manual-'+language+'.html'));
+ assert.throws(()=>createDesktopReleaseManifest({...options,manuals}),/manual-de/);
  assert.throws(()=>createDesktopReleaseManifest({...options,verifySignature(){throw Error('Invalid cryptographic signature');}}),/Invalid cryptographic signature/);
  assert.throws(()=>signatureText(signature('0.84.0'),version),/versão/);
  const damaged=path.join(assets,`Oficina-CAM_${version}_windows-x64.exe`),original=fs.readFileSync(damaged);
