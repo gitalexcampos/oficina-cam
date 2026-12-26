@@ -1,5 +1,5 @@
 import {nativeOperationDescriptor,validateOperationInput} from './operation-registry.js';
-import {stepHolesForModel,stepPocketFloorsForModel,stepPocketFloorAt,stepPocketEvidence,stepSelectionBody} from '../importers/step-profiles.js';
+import {stepHoleFaces,stepHolesForModel,stepPocketFloorsForModel,stepPocketFloorAt,stepPocketEvidence,stepSelectionBody} from '../importers/step-profiles.js';
 import {drillHoleFromProfile,suggestDrillingHeights,validateDrillGeometry} from '../cam/2d/drilling.js';
 import {resolveOrigin,resolveMachiningLimits,toWork,fromWork,validate} from '../cam/engine.js';
 import {stockMargins,stockBottom} from '../geometry/stock.js';
@@ -85,7 +85,7 @@ function candidates(s,id,origin){
    if(type!=='through'||!Number.isFinite(entryZ)||!Number.isFinite(bottomZ)||Math.abs(entryZ)>eps||Math.abs(bottomZ+model.size[2])>eps||
     profiles.some(other=>other!==profile&&same(other.circle.center,profile.circle.center)))return [];
    const {hole,work}=stepDrillCandidate(profile,origin);
-   return [{geometry:hole,profile,summary:{entry:work,diameter:2*hole.radius,exitZ:bottomZ-origin.position[2]}}];
+   return [{geometry:hole,profile,summary:{entry:work,diameter:2*hole.radius,exitZ:bottomZ-origin.position[2],depth:entryZ-bottomZ,faces:stepHoleFaces(profile)}}];
   });
  }
  const floors=stepPocketFloorsForModel(source,originalModel,model);
@@ -95,7 +95,10 @@ function candidates(s,id,origin){
   const {min,max}=floor.bounds,seed=min.map((x,i)=>(x+max[i])/2);
   const geometry=stepPocketFloorAt(floors,model,seed);
   if(geometry?.matchKey!==floor.matchKey)return [];
-  return [{geometry,...evidence,summary:{floor:toWork([...seed,floor.planeZ],origin)}}];
+  const a=toWork([...min,floor.planeZ],origin),b=toWork([...max,0],origin);
+  const bounds={min:a.map((x,i)=>Math.min(x,b[i])),max:a.map((x,i)=>Math.max(x,b[i]))};
+  return [{geometry,...evidence,summary:{floor:toWork([...seed,floor.planeZ],origin),minRadius:evidence.minRadius,
+   depth:-floor.planeZ,bounds,dimensions:bounds.max.map((x,i)=>x-bounds.min[i]),area:evidence.area,faces:[evidence.faceId]}}];
  });
 }
 
@@ -105,7 +108,7 @@ function candidates(s,id,origin){
 export function createNativeSelectionService({state,channel,mode,authorize},{projectId,setupId,expectedRevision}){
  const issued=new Map();
  let scope;
- function read(id,version){
+ function read(id,version,inspect=false){
   const descriptor=nativeOperationDescriptor(id,version);
   requireSelection(descriptor.preset&&descriptor.channels.includes(channel)&&mode===descriptor.mode&&authorize?.(descriptor)===true,'OPERATION_DENIED');
   const s=state(projectId,setupId);
@@ -114,7 +117,7 @@ export function createNativeSelectionService({state,channel,mode,authorize},{pro
   const {model,originalModel,source}=s;
   requireSelection(!s.rotary&&!s.assembly&&!model.assemblyParts&&!model.dxf&&source?.format==='step'&&source.step&&
    vector(s.rotation,3)&&same(s.rotation,model.orientation??[0,0,0])&&vector(model.size,3)&&model.size.every(v=>v>0),'UNSUPPORTED_SETUP');
-  const origin=confirmedOrigin(s);
+  const origin=inspect?resolveOrigin(s.model.size,s.setup):confirmedOrigin(s);
   const stamp=JSON.stringify([s.documentGeneration,s.modelRevision,s.geometryRevision,s.rotation,model.orientation,model.size,s.setup,
    source.key,source.step.translationMM,s.catalogGeneration,s.stockStamp,fabricationStamp(s.fabrication)]);
   const identity=[s.identity,model,originalModel,model.triangles,originalModel.triangles,source.step,source.step.data,stamp];
@@ -155,5 +158,10 @@ export function createNativeSelectionService({state,channel,mode,authorize},{pro
   }
   return {toolNumber,parameters:p};
  }
- return {list,resolve};
+ // Diagnostics can describe regions in an unconfirmed setup. They cannot
+ // issue selections or bypass the physical checks in list and resolve.
+ function inspect(id,version){
+  return read(id,version,true).regions.map(({summary})=>structuredClone(summary));
+ }
+ return {list,resolve,inspect};
 }

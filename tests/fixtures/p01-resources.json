@@ -1,0 +1,101 @@
+{
+  "stock": {
+    "material": "6061-T6",
+    "size": [
+      80,
+      50,
+      10
+    ]
+  },
+  "origin": {
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "axisX": "x+"
+  },
+  "support": {
+    "id": "support-1",
+    "bounds": [
+      0,
+      0,
+      80,
+      50
+    ],
+    "top": -10,
+    "maxPenetration": 2
+  },
+  "tools": [
+    {
+      "id": "T1",
+      "toolNumber": 1,
+      "tool": "flat",
+      "diameter": 6,
+      "flute": 20,
+      "reach": 30,
+      "flutes": 2,
+      "assemblyId": "A1"
+    },
+    {
+      "id": "T2",
+      "toolNumber": 2,
+      "tool": "drill",
+      "diameter": 5,
+      "drillAngle": 118,
+      "flute": 20,
+      "reach": 30,
+      "flutes": 2,
+      "assemblyId": "A2"
+    }
+  ],
+  "presets": [
+    {
+      "id": "R6",
+      "toolId": "T1",
+      "material": "6061-T6",
+      "operation": "contours2d",
+      "parameters": {
+        "safe": 8,
+        "resolution": 0.2,
+        "meshTolerance": 0.05,
+        "step": 1.5,
+        "depth": 2,
+        "feed": 1100,
+        "plunge": 250,
+        "rpm": 15000,
+        "direction": "x",
+        "contourMultiLayer": true,
+        "contourOrder": "cavity",
+        "limitBottomRef": "model-bottom",
+        "limitBottomOffset": 0
+      }
+    },
+    {
+      "id": "D5",
+      "toolId": "T2",
+      "material": "6061-T6",
+      "operation": "drill",
+      "parameters": {
+        "safe": 8,
+        "resolution": 0.2,
+        "meshTolerance": 0.05,
+        "drillCycle": "simple",
+        "drillRetract": 2,
+        "step": 1,
+        "feed": 300,
+        "rpm": 3000,
+        "limitBottomRef": "custom",
+        "limitBottomOffset": -11.7
+      }
+    }
+  ],
+  "machineId": "default-machine-xyza",
+  "postId": "mach3",
+  "rotation": [
+    0,
+    0,
+    0
+  ],
+  "fixtures": []
+}

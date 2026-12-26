@@ -34,10 +34,244 @@
     },
     {
       "name": "get_project",
-      "description": "Read a project summary, optionally by setupId and expectedRevision. Defaults to the selected setup in the requested tab. No mesh or private filesystem paths.",
+      "description": "Read a project summary, optionally by setupId and expectedRevision. Defaults to the selected setup in the requested tab. No mesh or private filesystem paths. V2: Read selected fields of an exact project or draft revision. For drafts expectedRevision is draftRevision.",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "projectId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              }
+            ]
+          },
+          "setupId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            ]
+          },
+          "expectedRevision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              }
+            ]
+          },
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "model",
+                "setup",
+                "stock",
+                "fixtures",
+                "resources",
+                "operations",
+                "pending"
+              ]
+            },
+            "maxItems": 7,
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              }
+            },
+            "required": [
+              "projectId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "model",
+                    "setup",
+                    "stock",
+                    "fixtures",
+                    "resources",
+                    "operations",
+                    "pending"
+                  ]
+                },
+                "maxItems": 7,
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "fields"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_libraries",
+      "description": "Read paginated tools, material presets and machines. These shared libraries are not edited through MCP. V2: Read locally approved draft resources and their catalog version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "tools",
+                  "presets",
+                  "machines"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "tools",
+                  "machines",
+                  "materials",
+                  "assemblies",
+                  "presets",
+                  "posts"
+                ]
+              }
+            ]
+          },
+          "offset": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            ]
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            ]
+          },
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
           "projectId": {
             "type": "string",
             "minLength": 1,
@@ -54,48 +288,135 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
-          }
-        },
-        "required": [
-          "projectId"
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "get_libraries",
-      "description": "Read paginated tools, material presets and machines. These shared libraries are not edited through MCP.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "kind": {
+          },
+          "draftId": {
             "type": "string",
-            "enum": [
-              "all",
-              "tools",
-              "presets",
-              "machines"
-            ]
+            "minLength": 1,
+            "maxLength": 80
           },
-          "offset": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000000
+          "machineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100
+          "materialId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           }
         },
         "required": [],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "tools",
+                  "presets",
+                  "machines"
+                ]
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tools",
+                  "machines",
+                  "materials",
+                  "assemblies",
+                  "presets",
+                  "posts"
+                ]
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "machineId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "materialId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "toolId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -192,7 +513,7 @@
     },
     {
       "name": "import_stl",
-      "description": "Import binary or ASCII STL bytes encoded as base64 (max25MiB). No filesystem path access. replaceExisting=true preserves operations and invalidates paths on geometry changes.",
+      "description": "Legacy input assumes millimeters (mm). Import binary or ASCII STL bytes encoded as base64 (max25MiB). No filesystem path access. replaceExisting=true preserves operations and invalidates paths on geometry changes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -239,113 +560,242 @@
     },
     {
       "name": "update_setup",
-      "description": "Update stock/G54, absolute XYZ part rotation, project name or selected machine. Geometry/setup changes invalidate dependent toolpaths.",
+      "description": "Update stock/G54, absolute XYZ part rotation, project name or selected machine. Geometry/setup changes invalidate dependent toolpaths. V2: Set stock dimensions (mm), XYZ rotation (degrees) and G54 origin. All margins and origin references are required.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "projectId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "Exact project ID from list_projects. Mutations target the active project only."
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              }
+            ]
           },
           "expectedRevision": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
-          },
-          "setup": {
-            "type": "object",
-            "properties": {
-              "marginX": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Extra stock per X side, mm"
-              },
-              "marginY": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Extra stock per Y side, mm"
-              },
-              "top": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Stock above model, mm"
-              },
-              "bottomMargin": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Stock below model, mm"
-              },
-              "originRef": {
-                "type": "string",
-                "enum": [
-                  "model",
-                  "stock",
-                  "custom"
-                ]
-              },
-              "originPoint": {
+            "anyOf": [
+              {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 8
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
               },
-              "originZ": {
-                "type": "string",
-                "enum": [
-                  "model-top",
-                  "stock-top",
-                  "bottom",
-                  "stock-bottom",
-                  "custom"
-                ]
-              },
-              "originAxis": {
-                "type": "string",
-                "enum": [
-                  "x+",
-                  "x-",
-                  "y+",
-                  "y-"
-                ]
-              },
-              "originX": {
-                "type": "number",
-                "minimum": -1000000,
-                "maximum": 1000000,
-                "description": "G54 X origin, mm"
-              },
-              "originY": {
-                "type": "number",
-                "minimum": -1000000,
-                "maximum": 1000000,
-                "description": "G54 Y origin, mm"
-              },
-              "originZValue": {
-                "type": "number",
-                "minimum": -1000000,
-                "maximum": 1000000,
-                "description": "G54 Z origin, mm"
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
               }
-            },
-            "required": [],
-            "additionalProperties": false
+            ]
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "marginX": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Extra stock per X side, mm"
+                  },
+                  "marginY": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Extra stock per Y side, mm"
+                  },
+                  "top": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Stock above model, mm"
+                  },
+                  "bottomMargin": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Stock below model, mm"
+                  },
+                  "originRef": {
+                    "type": "string",
+                    "enum": [
+                      "model",
+                      "stock",
+                      "custom"
+                    ]
+                  },
+                  "originPoint": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "originZ": {
+                    "type": "string",
+                    "enum": [
+                      "model-top",
+                      "stock-top",
+                      "bottom",
+                      "stock-bottom",
+                      "custom"
+                    ]
+                  },
+                  "originAxis": {
+                    "type": "string",
+                    "enum": [
+                      "x+",
+                      "x-",
+                      "y+",
+                      "y-"
+                    ]
+                  },
+                  "originX": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 X origin, mm"
+                  },
+                  "originY": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 Y origin, mm"
+                  },
+                  "originZValue": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 Z origin, mm"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "marginX": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Extra stock per X side, mm"
+                  },
+                  "marginY": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Extra stock per Y side, mm"
+                  },
+                  "top": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Stock above model, mm"
+                  },
+                  "bottomMargin": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Stock below model, mm"
+                  },
+                  "originRef": {
+                    "type": "string",
+                    "enum": [
+                      "model",
+                      "stock",
+                      "custom"
+                    ]
+                  },
+                  "originPoint": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "originZ": {
+                    "type": "string",
+                    "enum": [
+                      "model-top",
+                      "stock-top",
+                      "bottom",
+                      "stock-bottom",
+                      "custom"
+                    ]
+                  },
+                  "originAxis": {
+                    "type": "string",
+                    "enum": [
+                      "x+",
+                      "x-",
+                      "y+",
+                      "y-"
+                    ]
+                  },
+                  "originX": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 X origin, mm"
+                  },
+                  "originY": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 Y origin, mm"
+                  },
+                  "originZValue": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 Z origin, mm"
+                  }
+                },
+                "required": [
+                  "marginX",
+                  "marginY",
+                  "top",
+                  "bottomMargin",
+                  "originRef",
+                  "originPoint",
+                  "originZ",
+                  "originAxis"
+                ],
+                "additionalProperties": false
+              }
+            ]
           },
           "rotation": {
-            "type": "array",
-            "items": {
-              "type": "number",
-              "minimum": -360000,
-              "maximum": 360000,
-              "description": "Absolute XYZ angle, degrees"
-            },
-            "minItems": 3,
-            "maxItems": 3
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -360000,
+                  "maximum": 360000,
+                  "description": "Absolute XYZ angle, degrees"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -360000,
+                  "maximum": 360000,
+                  "description": "Degrees"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
           },
           "machineId": {
             "type": "string",
@@ -356,13 +806,352 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "stockSize": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "description": "mm"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "workOffset": {
+            "type": "string",
+            "enum": [
+              "G54"
+            ]
           }
         },
-        "required": [
-          "projectId",
-          "expectedRevision"
-        ],
-        "additionalProperties": false
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "setup": {
+                "type": "object",
+                "properties": {
+                  "marginX": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Extra stock per X side, mm"
+                  },
+                  "marginY": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Extra stock per Y side, mm"
+                  },
+                  "top": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Stock above model, mm"
+                  },
+                  "bottomMargin": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Stock below model, mm"
+                  },
+                  "originRef": {
+                    "type": "string",
+                    "enum": [
+                      "model",
+                      "stock",
+                      "custom"
+                    ]
+                  },
+                  "originPoint": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "originZ": {
+                    "type": "string",
+                    "enum": [
+                      "model-top",
+                      "stock-top",
+                      "bottom",
+                      "stock-bottom",
+                      "custom"
+                    ]
+                  },
+                  "originAxis": {
+                    "type": "string",
+                    "enum": [
+                      "x+",
+                      "x-",
+                      "y+",
+                      "y-"
+                    ]
+                  },
+                  "originX": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 X origin, mm"
+                  },
+                  "originY": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 Y origin, mm"
+                  },
+                  "originZValue": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 Z origin, mm"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "rotation": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -360000,
+                  "maximum": 360000,
+                  "description": "Absolute XYZ angle, degrees"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "machineId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "projectId",
+              "expectedRevision"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "setup": {
+                "type": "object",
+                "properties": {
+                  "marginX": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Extra stock per X side, mm"
+                  },
+                  "marginY": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Extra stock per Y side, mm"
+                  },
+                  "top": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Stock above model, mm"
+                  },
+                  "bottomMargin": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Stock below model, mm"
+                  },
+                  "originRef": {
+                    "type": "string",
+                    "enum": [
+                      "model",
+                      "stock",
+                      "custom"
+                    ]
+                  },
+                  "originPoint": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "originZ": {
+                    "type": "string",
+                    "enum": [
+                      "model-top",
+                      "stock-top",
+                      "bottom",
+                      "stock-bottom",
+                      "custom"
+                    ]
+                  },
+                  "originAxis": {
+                    "type": "string",
+                    "enum": [
+                      "x+",
+                      "x-",
+                      "y+",
+                      "y-"
+                    ]
+                  },
+                  "originX": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 X origin, mm"
+                  },
+                  "originY": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 Y origin, mm"
+                  },
+                  "originZValue": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "description": "G54 Z origin, mm"
+                  }
+                },
+                "required": [
+                  "marginX",
+                  "marginY",
+                  "top",
+                  "bottomMargin",
+                  "originRef",
+                  "originPoint",
+                  "originZ",
+                  "originAxis"
+                ],
+                "additionalProperties": false
+              },
+              "stockSize": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000,
+                  "description": "mm"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -360000,
+                  "maximum": 360000,
+                  "description": "Degrees"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "workOffset": {
+                "type": "string",
+                "enum": [
+                  "G54"
+                ]
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "policyId",
+              "intentId",
+              "setup",
+              "stockSize",
+              "rotation",
+              "workOffset"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
@@ -1350,20 +2139,116 @@
     },
     {
       "name": "get_job",
-      "description": "Read progress for a job in this session. Only a completed job publishes the entire requested set.",
+      "description": "Read progress for a job in this session. Only a completed job publishes the entire requested set. V2: Read an owned job. Use the submission revision for job requests, including after publication.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "jobId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
+          },
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           }
         },
-        "required": [
-          "jobId"
-        ],
-        "additionalProperties": false
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "jobId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "jobId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "jobId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "jobId"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -1374,20 +2259,138 @@
     },
     {
       "name": "cancel_job",
-      "description": "Cancel a calculation in this session. No partial results are applied. Existing toolpaths are preserved.",
+      "description": "Cancel a calculation in this session. No partial results are applied. Existing toolpaths are preserved. V2: Cancel an owned job by submission revision. The transport request and job lifetimes are independent.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "jobId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            ]
+          },
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           }
         },
-        "required": [
-          "jobId"
-        ],
-        "additionalProperties": false
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "jobId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "jobId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 2
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Exact project ID from list_projects. Mutations target the active project only."
+              },
+              "setupId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+              },
+              "draftId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "policyId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "intentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "jobId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "contractVersion",
+              "projectId",
+              "setupId",
+              "expectedRevision",
+              "draftId",
+              "policyId",
+              "intentId",
+              "jobId"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
@@ -1647,6 +2650,610 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_capabilities",
+      "description": "Negotiate contract 2 for this authenticated session. Use the returned policyId for draft changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "read",
+              "prepare"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "begin_draft",
+      "description": "Start a private draft from an exact live base. newProject starts empty without creating a tab.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "newProject": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "policyId",
+          "intentId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "import_model",
+      "description": "Request a local operator selection or reuse the current linked SolidCraft body. Only the operator picks files. STL requires unit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "sourceRef": {
+            "type": "string",
+            "enum": [
+              "local-picker",
+              "linked-body"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "step",
+              "stl"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "insert",
+              "replace"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "mm",
+              "in"
+            ]
+          },
+          "bodyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "policyId",
+          "intentId",
+          "sourceRef",
+          "format",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_resources",
+      "description": "Bind an exact local catalog version. This does not verify the installed machine or tool.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "catalogVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "machineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "materialId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20,
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "assemblyIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20,
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "policyId",
+          "intentId",
+          "catalogVersion",
+          "machineId",
+          "materialId",
+          "toolIds",
+          "assemblyIds",
+          "postId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_fixtures",
+      "description": "Replace the proposed fixtures in oriented model coordinates (mm). Boxes require width/depth, cylinders require diameter.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "frame": {
+            "type": "string",
+            "enum": [
+              "model"
+            ]
+          },
+          "fixtures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "box",
+                    "cylinder"
+                  ]
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000,
+                  "description": "Centre X"
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000,
+                  "description": "Centre Y"
+                },
+                "z": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000,
+                  "description": "Bottom Z"
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 10000,
+                  "description": "Width"
+                },
+                "depth": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 10000,
+                  "description": "Depth"
+                },
+                "diameter": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 10000,
+                  "description": "Diameter"
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 10000,
+                  "description": "Height"
+                },
+                "clearance": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Clearance"
+                },
+                "rotation": {
+                  "type": "number",
+                  "minimum": -360000,
+                  "maximum": 360000,
+                  "description": "Rotation around Z"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "x",
+                "y",
+                "z",
+                "height",
+                "clearance"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 64,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "policyId",
+          "intentId",
+          "frame",
+          "fixtures"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "analyze_geometry",
+      "description": "Analyze the current model from above. No toolpath is created.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "modelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "+Z"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "policyId",
+          "intentId",
+          "modelId",
+          "access"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_features",
+      "description": "Read a revision-bound page of regions. A mesh diagnosis cannot authorize automatic machining.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "modelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "through-hole",
+              "pocket",
+              "mesh"
+            ]
+          },
+          "cursor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "modelId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     }

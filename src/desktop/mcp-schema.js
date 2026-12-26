@@ -1,6 +1,9 @@
 import {postProcessors} from '../postprocessors/post-processors.js';
 import {nativeOperationDescriptor,sharedOperationFields,validateOperationInput} from '../application/operation-registry.js';
-export const validateMCPInput=validateOperationInput;
+export function validateMCPInput(value,schema,label){
+ const branch=schema.oneOf?.[Object.hasOwn(value??{},'contractVersion')?1:0]??schema;
+ return validateOperationInput(value,branch,label);
+}
 // Public MCP contract. Internal CAM names are stable across interface languages.
 const number=(description,minimum=-1000000,maximum=1000000)=>({type:'number',minimum,maximum,description});
 const integer=(minimum=0,maximum=1000000)=>({type:'integer',minimum,maximum});
@@ -42,7 +45,7 @@ export const MCP_TOOLS=[
  tool('get_operation_schema','Get supported parameters, units and defaults for a strategy. Existing strategy types cannot be changed.',{operation:choice(...MCP_STRATEGIES)},['operation']),
  tool('create_project','Create an independent unsaved project tab. Never replaces a project containing work.',{name:string()},['name'],false),
  tool('activate_project','Explicitly activate an existing tab; pending library edits or calculations prevent switching.',mutation,['projectId','expectedRevision'],false),
- tool('import_stl','Import binary or ASCII STL bytes encoded as base64 (max25MiB). No filesystem path access. replaceExisting=true preserves operations and invalidates paths on geometry changes.',{...mutation,name:string(255),dataBase64:{type:'string',minLength:1,maxLength:34952536},replaceExisting:bool},['projectId','expectedRevision','name','dataBase64'],false,true),
+ tool('import_stl','Legacy input assumes millimeters (mm). Import binary or ASCII STL bytes encoded as base64 (max25MiB). No filesystem path access. replaceExisting=true preserves operations and invalidates paths on geometry changes.',{...mutation,name:string(255),dataBase64:{type:'string',minLength:1,maxLength:34952536},replaceExisting:bool},['projectId','expectedRevision','name','dataBase64'],false,true),
  tool('update_setup','Update stock/G54, absolute XYZ part rotation, project name or selected machine. Geometry/setup changes invalidate dependent toolpaths.',{...mutation,setup:MCP_SETUP_SCHEMA,rotation:{type:'array',items:number('Absolute XYZ angle, degrees',-360000,360000),minItems:3,maxItems:3},machineId:string(100),name:string()},['projectId','expectedRevision'],false),
  tool('add_operation','Add a validated operation with pending toolpath. Defaults match the interface. Optional presetMaterial applies the matching tool/material/strategy preset, then parameters override it.',{...mutation,operation:choice(...MCP_STRATEGIES),name:string(80),toolNumber:integer(1,255),toolId:string(80),presetMaterial:string(80),parameters:allParameters},['projectId','expectedRevision','operation'],false),
  tool('update_operation','Edit an existing operation, preserving its strategy. Tool/preset changes affect this operation only. Recalculate afterward.',{...mutation,operationId,name:string(80),toolNumber:integer(1,255),toolId:string(80),presetMaterial:string(80),parameters:allParameters},['projectId','expectedRevision','operationId'],false),
@@ -60,3 +63,53 @@ export const MCP_TOOLS=[
  tool('show_simulation','Open software simulation for selected calculated operations. Optionally start playback. Does not execute a machine.',{...mutation,play:bool},['projectId','expectedRevision'],false),
  tool('close_simulation','Close simulation and restore the original model/stock view.',mutation,['projectId','expectedRevision'],false)
 ];
+
+// The legacy variants keep their original closed schemas. Versioned variants
+// cannot fall through to a live editor write when a draft field is omitted.
+const contractVersion=integer(2,2),id=string(80),setupId=string(100),draftId=id,policyId=id,intentId=id;
+const base={contractVersion,projectId,setupId,expectedRevision};
+const draft={...base,draftId},edit={...draft,policyId,intentId};
+const page={offset:integer(),limit:integer(1,100)},xyz={type:'array',items:number('mm'),minItems:3,maxItems:3};
+const fixture=object({id,type:choice('box','cylinder'),x:number('Centre X'),y:number('Centre Y'),z:number('Bottom Z'),
+ width:number('Width',.001,10000),depth:number('Depth',.001,10000),diameter:number('Diameter',.001,10000),
+ height:number('Height',.001,10000),clearance:number('Clearance',0,1000),rotation:number('Rotation around Z',-360000,360000)},
+ ['id','type','x','y','z','height','clearance']);
+export const inputTools=new Set();
+function input(name,description,required,optional={},readOnly=false){
+ const spec=tool(name,description,{...required,...optional},Object.keys(required),readOnly);
+ const legacy=MCP_TOOLS.find(t=>t.name===name);
+ if(legacy){
+  legacy.description+=' V2: '+description;
+  const properties={...legacy.inputSchema.properties,...spec.inputSchema.properties};
+  for(const key of Object.keys(spec.inputSchema.properties))if(Object.hasOwn(legacy.inputSchema.properties,key))
+   properties[key]={anyOf:[legacy.inputSchema.properties[key],spec.inputSchema.properties[key]]};
+  legacy.inputSchema={...object(properties),oneOf:[legacy.inputSchema,spec.inputSchema]};
+ }else{
+  inputTools.add(name);
+  MCP_TOOLS.push(spec);
+ }
+}
+input('get_capabilities','Negotiate contract 2 for this authenticated session. Use the returned policyId for draft changes.',
+ {contractVersion,scope:choice('read','prepare')},{},true);
+input('get_project','Read selected fields of an exact project or draft revision. For drafts expectedRevision is draftRevision.',
+ {...base,fields:{...array(choice('model','setup','stock','fixtures','resources','operations','pending'),7),minItems:1}},{draftId},true);
+input('begin_draft','Start a private draft from an exact live base. newProject starts empty without creating a tab.',
+ {...base,policyId,intentId},{newProject:bool});
+input('import_model','Request a local operator selection or reuse the current linked SolidCraft body. Only the operator picks files. STL requires unit.',
+ {...edit,sourceRef:choice('local-picker','linked-body'),format:choice('step','stl'),mode:choice('insert','replace')},{unit:choice('mm','in'),bodyId:id});
+input('get_libraries','Read locally approved draft resources and their catalog version.',
+ {...draft,kind:choice('tools','machines','materials','assemblies','presets','posts')},{...page,machineId:id,materialId:id,toolId:id},true);
+input('set_resources','Bind an exact local catalog version. This does not verify the installed machine or tool.',
+ {...edit,catalogVersion:id,machineId:id,materialId:id,toolIds:{...array(id),minItems:1},assemblyIds:{...array(id),minItems:1},postId:id});
+input('update_setup','Set stock dimensions (mm), XYZ rotation (degrees) and G54 origin. All margins and origin references are required.',
+ {...edit,setup:{...MCP_SETUP_SCHEMA,required:['marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originAxis']},
+ stockSize:xyz,rotation:{...xyz,items:number('Degrees',-360000,360000)},workOffset:choice('G54')});
+input('set_fixtures','Replace the proposed fixtures in oriented model coordinates (mm). Boxes require width/depth, cylinders require diameter.',
+ {...edit,frame:choice('model'),fixtures:array(fixture,64)});
+input('analyze_geometry','Analyze the current model from above. No toolpath is created.',{...edit,modelId:id,access:choice('+Z')});
+input('list_features','Read a revision-bound page of regions. A mesh diagnosis cannot authorize automatic machining.',
+ {...draft,modelId:id},{kind:choice('through-hole','pocket','mesh'),cursor:integer(),limit:page.limit},true);
+input('get_job','Read an owned job. Use the submission revision for job requests, including after publication.',
+ {...draft,jobId:id},{},true);
+input('cancel_job','Cancel an owned job by submission revision. The transport request and job lifetimes are independent.',
+ {...edit,jobId:id});

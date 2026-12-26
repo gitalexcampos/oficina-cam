@@ -418,6 +418,22 @@ for(const context of [readContext,writeContext]){
  assert.deepEqual([...h.states],before);assert.deepEqual(h.calls,beforeCalls);assert.equal(h.current().id,'p1');
 }
 
+// Native Option::None arrives as null on uninitialized legacy clients.
+// Initialized clients own independent artifacts, including after another read.
+{
+ const h=harness(),first={...readContext,owner:1,sessionExpiresAt:5000},second={...first,owner:2};
+ const legacy={...readContext,sessionExpiresAt:null};
+ const issued=[];
+ for(const context of [first,second,legacy])issued.push(success(await h.call('export_project',{projectId:'p1'},context)).artifactId);
+ for(const [i,context] of [first,second,legacy].entries()){
+  error(await h.call('read_artifact',{artifactId:issued[(i+1)%3]},context),'ARTIFACT_NOT_FOUND');
+  success(await h.call('read_artifact',{artifactId:issued[i]},context));
+ }
+ h.advance(4001);
+ error(await h.call('read_artifact',{artifactId:issued[0]},first),'REQUEST_EXPIRED');
+ success(await h.call('read_artifact',{artifactId:issued[2]},legacy));
+}
+
 // Calculation ownership and async outcomes: no synchronous fake success.
 {
  const h=harness();error(await h.call('calculate_operations',h.target()),'NO_OPERATIONS');await add(h);

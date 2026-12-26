@@ -1,6 +1,6 @@
 import {createCalculationJobs} from '../application/calculation-jobs.js';
 import {applyCuttingParameters,resolveNativeOperation} from '../application/operation-resolution.js';
-import {MCP_TOOLS,MCP_STRATEGIES,MCP_SETUP_SCHEMA,mcpOperationSchema,validateMCPInput} from './mcp-schema.js';
+import {inputTools,MCP_TOOLS,MCP_STRATEGIES,MCP_SETUP_SCHEMA,mcpOperationSchema,validateMCPInput} from './mcp-schema.js';
 import {parseSTL,validate,rotateModel,resolveOrigin} from '../cam/engine.js';
 import {setupOffsetLines} from '../postprocessors/setup-program.js';
 import {resolveOutputUnit} from '../ui/units.js';
@@ -76,6 +76,13 @@ const artifactErrors={
 export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=>Date.now()}={}){
  let mutating=false,confirming=false,artifactGeneration=0,artifactSession,artifactPolicy;
  const jobs=ports.jobs??createCalculationJobs({uuid,now}),artifacts=new Map();
+ let inputs,loading;
+ function inputError(code,revision=null){
+  if(inputs)return inputs.failure({code},revision);
+  if(!['REQUEST_EXPIRED','UNSUPPORTED_VERSION'].includes(code))code='INVALID_ARGUMENT';
+  return {code,field:code==='INVALID_ARGUMENT'?'arguments':'contractVersion',entityId:null,revision,retryable:false,
+   evidenceRef:null,action:'Check the session and contract version.'};
+ }
  function bindArtifacts({generation,session,allowChanges}){
   mcpAssert(session&&typeof session==='object'&&Number.isSafeInteger(generation)&&generation>0&&generation>=artifactGeneration,'REQUEST_EXPIRED','Refresh the MCP connection before requesting project artifacts.');
   if(generation!==artifactGeneration||session!==artifactSession||allowChanges!==artifactPolicy){
@@ -83,7 +90,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   }
  }
  const state=id=>{const s=ports.state(id);mcpAssert(s,'PROJECT_NOT_FOUND','Unknown projectId. Call list_projects.');return s;};
- const current=context=>context.isCurrent?.()!==false;
+ const current=context=>context.isCurrent?.()!==false&&!context.signal?.aborted&&now()<(context.sessionExpiresAt??Infinity);
  const ensure=context=>mcpAssert(current(context),'REQUEST_EXPIRED','The request expired or MCP access was changed. Read the project again before retrying.');
  function checkTarget(args,{active=true,revision=true}={}){const s=state(args.projectId);if(active)mcpAssert(s.active,'PROJECT_NOT_ACTIVE','Activate this project explicitly before changing it.');if(revision)mcpAssert(s.revision===args.expectedRevision,'REVISION_CONFLICT','Project changed. Call get_project and use its current revision.');return s;}
  function idle({simulation=false}={}){const reason=ports.busy({simulation});mcpAssert(!reason,'APP_BUSY',reason||'The application is busy.');}
@@ -134,8 +141,8 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   return {id:previous?.id??s.nextOperationId,name:args.name?.trim()||previous?.name||operationNames[strategy],toolNumber,selected:previous?.selected!==false,parameters:p,result:null,needsAreaReview:false,staleReason:'MCP: parâmetros alterados'};
  }
  function pruneArtifacts(){for(const [id,item]of artifacts)if(now()-item.createdAt>=artifactLifetime)artifacts.delete(id);}
- function artifactLease({generation,session,allowChanges}){
-  return ()=>generation===artifactGeneration&&session===artifactSession&&allowChanges===artifactPolicy;
+ function artifactLease({generation,session,allowChanges,signal,sessionExpiresAt}){
+  return ()=>generation===artifactGeneration&&session===artifactSession&&!signal?.aborted&&now()<(sessionExpiresAt??Infinity)&&allowChanges===artifactPolicy;
  }
  async function projectArtifact(args,context){
   idle({simulation:true});
@@ -159,8 +166,8 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   const bytes=new TextEncoder().encode(text);mcpAssert(bytes.length<=artifactLimit,'EXPORT_TOO_LARGE','Export exceeds64MiB. Use the application export dialog.');pruneArtifacts();
   let total=[...artifacts.values()].reduce((n,item)=>n+item.bytes.length,0);
   while(artifacts.size>=4||total+bytes.length>cacheLimit){const key=artifacts.keys().next().value;total-=artifacts.get(key).bytes.length;artifacts.delete(key);}
-  const item={artifactId:uuid(),kind:'ofcam',projectId,revision,name:safeFilename(name,'.ofcam'),mimeType:'application/json',byteLength:bytes.length,createdAt:now(),bytes};artifacts.set(item.artifactId,{...item,recheck});
-  const {bytes:_,...metadata}=item;return {...metadata,expiresAt:item.createdAt+artifactLifetime,nextOffset:0};
+  const item={artifactId:uuid(),kind:'ofcam',projectId,revision,name:safeFilename(name,'.ofcam'),mimeType:'application/json',byteLength:bytes.length,createdAt:now(),bytes};artifacts.set(item.artifactId,{...item,recheck,owner:context.owner??context.session});
+  const {bytes:_,...metadata}=item;return {...metadata,expiresAt:Math.min(item.createdAt+artifactLifetime,context.sessionExpiresAt??Infinity),nextOffset:0};
  }
  async function execute(name,args,context){
   if(name==='get_status')return {ready:true,activeProjectId:ports.activeProjectId(),busy:ports.busy({simulation:true})||null,softwareOnly:true};
@@ -179,7 +186,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   if(name==='get_job')return jobs.get(args.jobId,context);
   if(name==='cancel_job')return jobs.cancel(args.jobId,context);
   if(name==='read_artifact'){
-   pruneArtifacts();const item=artifacts.get(args.artifactId);mcpAssert(item,'ARTIFACT_NOT_FOUND','Artifact expired, was evicted or belongs to another application session. Export again.');
+   pruneArtifacts();const item=artifacts.get(args.artifactId);mcpAssert(item&&item.owner===(context.owner??context.session),'ARTIFACT_NOT_FOUND','Artifact expired, was evicted or belongs to another application session. Export again.');
    mcpAssert(item.kind==='ofcam'&&item.mimeType==='application/json','NC_ACCESS_DENIED',ncDenied);
    try{item.recheck();}catch{artifacts.delete(args.artifactId);throw failure('ARTIFACT_NOT_FOUND','Request a new project copy.');}
    const start=args.offset??0;let end=Math.min(item.bytes.length,start+(args.length??32768));mcpAssert(start<=item.bytes.length&&(start===item.bytes.length||(item.bytes[start]&0xc0)!==0x80),'INVALID_OFFSET','Use the nextOffset returned by the previous read.');
@@ -194,7 +201,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    mcpAssert(/\.stl$/i.test(args.name)&&!/[\\/]/.test(args.name),'INVALID_ARGUMENT','Use an STL filename without a filesystem path.');
    mcpAssert(args.replaceExisting===true||!s.source&&!s.entries.length,'MODEL_EXISTS','Use replaceExisting=true to update this project model, or create a new project.');
    mcpAssert(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(args.dataBase64),'INVALID_ARGUMENT','Invalid STL base64.');
-   const raw=atob(args.dataBase64);mcpAssert(raw.length<=25*1024*1024,'MODEL_TOO_LARGE','STL exceeds25MiB.');const bytes=Uint8Array.from(raw,char=>char.charCodeAt(0)),model=parseSTL(bytes.buffer);ensure(context);ports.importModel(model,args.name,bytes.length,args.replaceExisting===true,()=>current(context));return describeMCPProject(state(s.id));
+   const raw=atob(args.dataBase64);mcpAssert(raw.length<=25*1024*1024,'MODEL_TOO_LARGE','STL exceeds25MiB.');const bytes=Uint8Array.from(raw,char=>char.charCodeAt(0)),model=parseSTL(bytes.buffer);ensure(context);ports.importModel(model,args.name,bytes.length,args.replaceExisting===true,()=>current(context));return {...describeMCPProject(state(s.id)),sourceUnit:'mm',scaleToMm:1};
   }
   if(name==='update_setup'){
    const setup={...s.setup,...args.setup},rotation=args.rotation??s.rotation,model=args.rotation?rotateModel(s.originalModel,rotation):s.model;
@@ -241,14 +248,41 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
  }
  async function call(name,args={},context={}){
   let acquired=false;
+  const versioned=inputTools.has(name)||Object.hasOwn(args??{},'contractVersion')||Object.hasOwn(args??{},'draftId');
   try{
-   const tool=mcpTools.get(name);mcpAssert(tool,'UNKNOWN_TOOL','Unknown MCP tool.');ensure(context);
+   const tool=mcpTools.get(name);mcpAssert(tool,'UNKNOWN_TOOL','Unknown MCP tool.');
+   if(!versioned&&['get_job','cancel_job'].includes(name)&&context.signal?.aborted)throw failure('JOB_NOT_FOUND','Unknown or expired job.');
+   ensure(context);
    mcpAssert(name!=='export_gcode','NC_ACCESS_DENIED',ncDenied);
+   if(versioned){
+    if(args?.contractVersion!==undefined&&args.contractVersion!==2)throw failure('UNSUPPORTED_VERSION');
+    try{validateMCPInput(args,tool.inputSchema);}
+    catch{return {...output({error:inputError('INVALID_ARGUMENT')}),protocolError:true,isError:true};}
+    if(!inputs){
+     loading??=import('./mcp-model-input.js').then(module=>module.createDesktopInputHost(ports,{jobs,uuid,now}));
+     inputs=await loading;
+     ensure(context);
+    }
+    const result=inputs.dispatch(name,structuredClone(args),context);
+    ensure(context);
+    return output(result);
+   }
+   if(inputs?.negotiated(context)&&name==='list_projects'){
+    validateMCPInput(args,tool.inputSchema);
+    return output({projects:ports.projects().map(({projectId,revision,active,pendingEdits})=>
+     ({projectId,setupId:state(projectId).setupId,revision,active,pendingEdits}))});
+   }
+   if(inputs?.negotiated(context)&&name!=='get_status')
+    return {...output({error:inputError('POLICY_DENIED')}),isError:true};
    validateMCPInput(args,tool.inputSchema);
    if(name==='export_project'||name==='read_artifact')bindArtifacts(context);
    if(!tool.annotations.readOnlyHint){mcpAssert(context.allowChanges===true,'READ_ONLY','Enable Allow project changes in desktop MCP settings.');mcpAssert(!mutating,'APP_BUSY','Another MCP change is in progress.');mutating=true;acquired=true;}
    const value=await execute(name,args,context);ensure(context);return value?.content?value:output(value);
   }catch(error){
+   if(versioned){
+    const revision=Number.isSafeInteger(args?.expectedRevision)?args.expectedRevision:null;
+    return {...output({error:inputError(error?.code,revision)}),isError:true};
+   }
    // Serialization and post validation may include private data in exceptions.
    if(name==='get_project'||name==='export_project'||name==='export_gcode'||name==='read_artifact'){
     const code=typeof error?.code==='string'&&Object.hasOwn(artifactErrors,error.code)?error.code:'INVALID_ARGUMENT';

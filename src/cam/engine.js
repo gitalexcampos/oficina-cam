@@ -83,7 +83,7 @@ function prepareSourceMesh(ts){
   const a=j%3;lo[a]=Math.min(lo[a],t[j]);hi[a]=Math.max(hi[a],t[j]);
  }
  const extents=hi.map((v,i)=>v-lo[i]);
- return {size:extents.slice(),asMillimeters(scale=1){
+ return {size:extents.slice(),translation:[-lo[0],-lo[1],-hi[2]],asMillimeters(scale=1){
   const size=extents.map(x=>x*scale);
   if(size.some(x=>!Number.isFinite(x)||x<MODEL_MIN_DIMENSION_MM||x>MODEL_MAX_DIMENSION_MM))throw Error('Dimensões inválidas: use STL em mm, até '+MODEL_MAX_DIMENSION_MM+' mm.');
   return {triangles:ts.map(t=>t.map((v,i)=>(v-(i%3===2?hi[2]:lo[i%3]))*scale)),size};

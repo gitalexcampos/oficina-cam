@@ -29,7 +29,7 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
  function stamp(s){
   return JSON.stringify([s.documentGeneration,s.modelRevision,s.catalogGeneration,s.policyId,s.activeSetupId,s.workOffset,
    s.setup,s.rotation,s.model.orientation,s.model.size,s.geometryRevision,s.machine,s.fixtures,s.postProcessor,s.source?.key,
-   s.source?.step?.translationMM,s.stockStamp,fabricationStamp(s.fabrication),operationStockStamp(s.entries)]);
+   s.source?.step?.translationMM,s.source?.solidcraft,s.source?.format,s.stockStamp,fabricationStamp(s.fabrication),operationStockStamp(s.entries)]);
  }
  function check(ticket){
   requireDraft(!closed&&ticket?.draftId===draftId&&ticket.draftRevision===draftRevision&&ticket.projectId===projectId&&

@@ -1,0 +1,99 @@
+import {requireInput} from './input-resources.js';
+
+const fields={
+ REVISION_CONFLICT:'expectedRevision',REQUEST_EXPIRED:'policyId',POLICY_DENIED:'policyId',INTENT_CONFLICT:'intentId',
+ DRAFT_NOT_FOUND:'draftId',UNSUPPORTED_BODY:'bodyId',UNSUPPORTED_TOPOLOGY:'model',RESOURCE_MISMATCH:'resources',
+ RESOURCES_REQUIRED:'resources',LOCAL_PROFILE_REQUIRED:'catalogVersion',FIXTURE_INCOMPLETE:'fixtures',MESH_REVIEW_REQUIRED:'model',MODEL_REQUIRED:'modelId',
+ APP_BUSY:'jobId',TIME_LIMIT:'jobId',JOB_NOT_FOUND:'jobId',FILE_NOT_APPROVED:'sourceRef',SCALE_MISMATCH:'unit',
+ UNSUPPORTED_SETUP:'setup',GEOMETRY_REVIEW_REQUIRED:'model',INVALID_GEOMETRY:'model',STOCK_REQUIRED:'stockSize',
+ ORIGIN_REQUIRED:'setup',INVALID_ARGUMENT:'arguments',READ_ONLY:'scope',LIMIT_REACHED:'intentId',MODEL_EXISTS:'mode',
+ NEGOTIATION_REQUIRED:'contractVersion',UNSUPPORTED_VERSION:'contractVersion',ANALYSIS_REQUIRED:'modelId'
+};
+export function inputFailure(error,revision=null,entityId=null){
+ const code=Object.hasOwn(fields,error?.code)?error.code:'INVALID_ARGUMENT';
+ const retryable=['APP_BUSY','TIME_LIMIT','REVISION_CONFLICT'].includes(code);
+ const action=code==='REVISION_CONFLICT'?'Refresh the target revision.':code==='APP_BUSY'?'Wait for the active task.':
+  ['POLICY_DENIED','REQUEST_EXPIRED','NEGOTIATION_REQUIRED','UNSUPPORTED_VERSION'].includes(code)?'Negotiate capabilities again.':
+  code==='INTENT_CONFLICT'?'Use a new intent for different content.':'Review the indicated field with the local operator.';
+ return {code,field:fields[code],entityId,revision,retryable,evidenceRef:null,action};
+}
+
+// One bounded job table per authenticated owner. ACK grants permission to
+// start work, never to bypass the live policy or revision at publication.
+export function createInputJobs({jobs,uuid,now,signal,expiresAt}){
+ const records=new Map();
+ function lookup({jobId,draftId,projectId,setupId,expectedRevision}){
+  const job=records.get(jobId),info=job?.info;
+  requireInput(info&&info.draftId===draftId&&info.projectId===projectId&&info.setupId===setupId&&
+   info.expectedRevision===expectedRevision,'JOB_NOT_FOUND');
+  return job;
+ }
+ function get(args){return structuredClone(lookup(args).info);}
+ function cancel(args){
+  const job=lookup(args);
+  job.cancel?.();
+  return {jobId:args.jobId,state:job.info.state};
+ }
+ function start({draftId,projectId,setupId,expectedRevision},context,check,run,publish){
+  requireInput(records.size<32,'LIMIT_REACHED');
+  const startedAt=now(),deadline=Math.min(startedAt+120000,expiresAt),controller=new AbortController();
+  const progress={phase:'queued',completed:0,total:null,heartbeat:startedAt};
+  const info={jobId:uuid(),projectId,draftId,setupId,expectedRevision,state:'queued',startedAt,progress};
+  const record={info,cancel:stop};
+  const release=jobs.reserveInput(stop);
+  records.set(info.jobId,record);
+  const timer=setInterval(()=>{
+   if(now()>=deadline)return finish('failed',inputFailure({code:'TIME_LIMIT'},expectedRevision,draftId));
+   try{check();progress.heartbeat=now();}catch{finish('stale',inputFailure({code:'REVISION_CONFLICT'},expectedRevision,draftId));}
+  },1000);
+  timer.unref?.();
+  signal.addEventListener('abort',stop,{once:true});
+  function finish(state,error){
+   if(!record.cancel)return;
+   clearInterval(timer);signal.removeEventListener('abort',stop);
+   delete record.cancel;
+   info.finishedAt=progress.heartbeat=now();info.state=state;progress.phase='finished';
+   if(error)info.error=error;
+   release();controller.abort();
+  }
+  function stop(){
+   if(!record.cancel)return;
+   info.state='cancel_requested';
+   // All owned workers terminate synchronously when their signal fires.
+   finish('cancelled');
+  }
+  function phase(name,completed=0,total=null){
+   controller.signal.throwIfAborted();
+   requireInput(now()<deadline,'TIME_LIMIT');
+   check();Object.assign(progress,{phase:name,completed,total,heartbeat:now()});
+  }
+  async function acknowledge(ok){
+   if(!record.cancel||info.state!=='queued')return;
+   if(!ok){stop();return;}
+   info.state='running';
+   try{
+    phase('starting');
+    const value=await run(controller.signal,phase);
+    phase('publishing');
+    info.result=publish(value);
+    progress.completed=progress.total=1;
+    const code=info.result.pending?.[0];
+    if(value.needsInput)finish('needs_input',inputFailure({code},expectedRevision,draftId));
+    else finish('succeeded');
+   }catch(error){
+    if(!record.cancel)return;
+    try{check();}catch{error={code:'REVISION_CONFLICT'};}
+    const failure=inputFailure(error,expectedRevision,draftId);
+    const state=failure.code==='REVISION_CONFLICT'?'stale':['UNSUPPORTED_BODY','UNSUPPORTED_TOPOLOGY','FILE_NOT_APPROVED',
+     'SCALE_MISMATCH','LOCAL_PROFILE_REQUIRED','RESOURCE_MISMATCH','INVALID_GEOMETRY'].includes(failure.code)?'needs_input':'failed';
+    finish(state,failure);
+   }
+  }
+  try{
+   if(context.onAcknowledgement)context.onAcknowledgement(acknowledge);
+   else queueMicrotask(()=>acknowledge(true));
+  }catch(error){stop();throw error;}
+  return structuredClone(info);
+ }
+ return {get,cancel,start};
+}

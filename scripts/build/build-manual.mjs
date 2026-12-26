@@ -1,3 +1,4 @@
+import {mcpDraftGuide} from '../../docs/manual/shared/mcp-drafts.mjs';
 import {unitChapter,unitNote} from '../../docs/manual/shared/units.mjs';
 import {chamferGuide} from '../../docs/manual/shared/chamfer.mjs';
 import {rotaryMounting,rotaryMountingNote} from '../../docs/manual/shared/rotary-axis.mjs';
@@ -66,6 +67,7 @@ export function renderManual(language='pt'){
  const source=base.map(chapter=>{
   const chamfer=chapter.id==='contorno-externo'?chamferGuide(language):'';
   let html=chapter.html+chamfer+(links[chapter.id]??'');
+  if(chapter.id==='mcp-desktop')html+=mcpDraftGuide(language);
   if(['maquinas','gcode'].includes(chapter.id))html=rotaryMountingNote(language,chapter.id)+html;
   if(chapter.id==='interface'){
    const row='<tr><td>'+translateText('Ligações',language)+'</td><td><a href="#operacoes-ligacoes">'+linkingCopy[language].guide+'</a> · <a href="#operacoes-entre-passadas">'+translateText('Entre passadas',language)+'</a></td></tr>';

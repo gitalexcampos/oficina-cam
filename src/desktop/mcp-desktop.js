@@ -161,7 +161,7 @@ export function createMCPController({status,configure,rotate,listen,claim,comple
    publish({lastCall:{name:request.name,state:'pending'}});
    let result;
    try{
-    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,generation:request.generation,session,signal:lifetime.signal,expiresAt:request.expiresAt,isCurrent,
+    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,generation:request.generation,session,owner:request.owner??session,sessionExpiresAt:request.sessionExpiresAt,signal:lifetime.signal,expiresAt:request.expiresAt,isCurrent,
      onAcknowledgement:callback=>{acknowledge=callback;},
      confirmProjectCopy:request.name==='export_project'&&confirmProjectCopy?
       target=>confirmProjectCopy(target,{isCurrent,expiresAt:request.expiresAt}):undefined});

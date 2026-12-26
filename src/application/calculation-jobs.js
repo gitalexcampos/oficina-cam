@@ -67,7 +67,7 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
  function lookup(id,context){
   prune();
   const record=records.get(id);
-  assertJob(record&&owns(record,context)&&!context.signal?.aborted);
+  assertJob(record&&owns(record,context)&&!context.signal?.aborted&&now()<(record.expiresAt??Infinity));
   return record;
  }
  function get(id,context){return structuredClone(lookup(id,context).info);}
@@ -85,8 +85,8 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
   const operations=s.entries.filter(e=>operationId==null||e.id===operationId).map(e=>({id:e.id,state:'pending'}));
   const progress={state:'running',completed:0,total:operations.length,operations,heartbeat:startedAt,phase:'queued'};
   const info={jobId,projectId,setupId:s.setupId,revision,state:'running',startedAt,progress,attempt:++attempt};
-  const record={session,owner,generation,signal,info};
-  const current=()=>active===record&&!signal?.aborted&&context.allowChanges===true&&owns(record,context);
+  const record={session,owner,generation,signal,info,expiresAt:context.sessionExpiresAt??Infinity};
+  const current=()=>active===record&&!signal?.aborted&&now()<record.expiresAt&&context.allowChanges===true&&owns(record,context);
   let run,accepted=false,bytes=0,timer,draft;
   function budget(size){
    assertJob(Number.isSafeInteger(size)&&size>=0&&size+bytes<=maxBytes,'MEMORY_LIMIT');
@@ -175,7 +175,7 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
    }catch(error){finish('failed',error?.code);}
   }
   try{
-   timer=setTimeout(()=>finish('failed','TIME_LIMIT'),maxMs);
+   timer=setTimeout(()=>finish('failed','TIME_LIMIT'),Math.min(maxMs,record.expiresAt-startedAt));
    timer.unref?.();
    if(context.onAcknowledgement)context.onAcknowledgement(acknowledge);
    else acknowledge(true);
@@ -205,5 +205,13 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
   }
   return {current,stop,result};
  }
- return {start,get,cancel,beginWorker};
+ // An input worker shares the editor's single calculation slot. Manual
+ // work preempts it through the same cancellation hook as a pending batch.
+ function reserveInput(cancel){
+  assertJob(!active,'APP_BUSY');
+  const lease={cancel};
+  active=lease;
+  return ()=>{if(active===lease)active=null;};
+ }
+ return {start,get,cancel,beginWorker,reserveInput};
 }
