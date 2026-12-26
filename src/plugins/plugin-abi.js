@@ -88,7 +88,8 @@ export function compileGuest(bytes,mod){
  valid(pages&&exports.get(abi)===0&&exports.get('alloc')===1&&exports.get('result_ptr')===0&&exports.get('result_len')===0);
  valid(!exports.has(abi==='planner_abi'?'helper_abi':'planner_abi'));
  for(const fn of mod.functions){
-  valid(exports.get(fn.id)===2&&types.includes(fn.input)&&(types.includes(fn.output)||fn.output==='cuts'));
+  valid(exports.get(fn.id)===2&&(types.includes(fn.input)||['faces','cylinder'].includes(fn.input)&&fn.output==='cuts')&&
+   (types.includes(fn.output)||fn.output==='cuts'));
  }
  let code;
  try{code=new WebAssembly.Module(bytes);}catch{throw Error('invalid');}
@@ -98,9 +99,9 @@ export function compileGuest(bytes,mod){
 
 function encode(type,batch){
  if(type==='bytes')return Uint8Array.from(batch.values);
- const numbers=type==='region'?batch.points.flat():batch.values;
+ const numbers=batch.points?batch.points.flat():batch.values;
  const view=new DataView(new ArrayBuffer(4+8*numbers.length));
- view.setUint32(0,type==='region'?batch.points.length:numbers.length,true);
+ view.setUint32(0,batch.points?.length??numbers.length,true);
  numbers.forEach((n,i)=>view.setFloat64(4+i*8,n,true));
  return new Uint8Array(view.buffer);
 }

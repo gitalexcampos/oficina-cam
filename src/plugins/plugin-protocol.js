@@ -51,10 +51,10 @@ export function copyBatch(type,value,max=limits.points){
    return n;
   })};
  }
- const field=type==='region'?'points':'values';
+ const field=['region','faces','cylinder'].includes(type)?'points':'values';
  exact(value,['unit',field]);
  requirePlugin(value.unit==='mm');
- if(type==='region')return {unit:'mm',points:points(value.points,max)};
+ if(field==='points')return {unit:'mm',points:points(value.points,max)};
  requirePlugin(type==='measurements');
  return {unit:'mm',values:array(value.values,1,max,finite)};
 }
@@ -93,11 +93,12 @@ export function checkAction(action,input,contributions){
  if(js&&action.input==='none'&&action.output==='operation'){
   requirePlugin(input===null);return 0;
  }
- requirePlugin(cuts?action.input==='region':js&&action.output==='message','denied');
+ requirePlugin(cuts?['region','faces','cylinder'].includes(action.input):js&&action.output==='message','denied');
  let max=limits.points;
  if(cuts){
   const ops=contributions.operations.filter(op=>op.action===action.id);
-  requirePlugin(ops.length===1&&ops[0].family==='xyz','denied');
+  requirePlugin(ops.length===1&&ops[0].family===({region:'xyz',faces:'rotary.indexed',cylinder:'rotary.cylinder'})[action.input],'denied');
+  if(action.input!=='region')requirePlugin(!!ops[0].strategy,'denied');
   max=Math.min(max,ops[0].maxPoints);
  }
  if(action.input==='none')requirePlugin(input===null);

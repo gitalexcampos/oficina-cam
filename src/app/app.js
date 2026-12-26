@@ -3354,6 +3354,46 @@ function vectorView(drawing){
  return {drawing,paths,size:dxfStockModel(drawing).size};
 }
 const pluginProject={
+ rotary:{
+  engine:{loadRotary,validateMachineProfile,resolveOrigin,toWork,getPostProcessor,postRotaryLines,
+   validateControllerProgram,validateMach4Tools,cutterProfile,createProgram,gcodeLines,requiresToolChange,
+   Simulation,simulationTimingSummary,stoppedLinearMotionDuration,simulationMotionSegments,createFixtureCollisionQuery,stageLocalOutput},
+  context:()=>pluginProject.cuts.context(),
+  read(){
+   assertManualOutput();
+   if(!pluginProject.context()||modelSourceContext().imported||projectSource||rotary||assembly||currentSetupHistory()||
+    camWorkspace.currentWorkbench()!=='xyz'||entries.length||result||editingDirty||draftPending||simPlaying||
+    editingId!==null||worker||cavityWorker||recalculationRun)throw Error('setup');
+   unitUI?.check();
+   const {tabId,projectId}=pluginProject.context();
+   return {...localOutputState(),tabId,projectId,revision:candidateContentRevision()};
+  },
+  save(blob,check,authorize){
+   assertManualOutput();
+   return saveDownload(blob,'Rotary.nc',{kind:'gcode',check,authorize});
+  },
+  editors(){
+   assertManualOutput();
+   if(!pluginProject.context()||assembly||editingDirty||draftPending||editingId!==null||simPlaying||
+    worker||cavityWorker||recalculationRun||!selectedMachine.rotaryA||presetLibraryUI?.hasUnsavedChanges())return [];
+   const mode=camWorkspace.currentWorkbench(),post=getPostProcessor(selectedPostProcessor);
+   if(fixtureManager.getFixtures().length||rotaryUI?.pendingSetup()||currentSetupHistory())return [];
+   if(mode==='indexed'&&rotary&&post.indexed){
+    return ['face','contours2d','profile2d','adaptive3d','parallel','zContour','scallop','drill'].filter(supportsRibbonOperation);
+   }
+   return mode==='continuous'&&post.inverseTime?['rough','model','relief','trace'].filter(camWorkspace.rotaryActionAllowed):[];
+  },
+  async ready(){await indexedModule();},
+  mount:()=>selectedMachine.rotaryA?.orientation==='B'?'B/Y':'A/X',
+  open(id){
+   if(!this.editors().includes(id)||!projectTabCanLeave()||!rotaryUI)throw Error('setup');
+   if(rotary){
+    rotaryUI.ensureApplied();
+    startNewOperation(id,()=>camWorkspace.open('operation',undefined,{force:true}));
+   }else if(id==='trace')cylTrace.open();
+   else cylTrace.surface.open(id);
+  }
+ },
  // A single-use, host-only review. No candidate enters the native draft,
  // operation tree, project encoder, MCP selection or ordinary export target.
  cuts:{

@@ -216,7 +216,9 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   check(row?.current,'denied');
   const signal=controller.signal,record=await inspect(c,row);
   const entry=record.manifest?.actions.find(a=>a.id===action);
-  check(record.active&&entry&&!record.unavailable.includes(action)&&(!(entry.connector||['geometry','operation','cuts'].includes(entry.output))||!record.hidden.includes(action)),'denied');
+  const visible=entry?.connector||['geometry','operation','cuts'].includes(entry?.output)||
+   record.manifest?.contributions.operations.some(op=>op.action===action);
+  check(record.active&&entry&&!record.unavailable.includes(action)&&(!visible||!record.hidden.includes(action)),'denied');
   const {generation}=c,{raw,identity}=row.current;
   const {wireBytes}=await verified(raw);
   const paths=new Set([entry.entry]);
@@ -229,7 +231,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
    const next=await read(expected),active=next.records.find(r=>r.id===id);
    const owner=next.publishers.find(p=>p.id===record.publisher);
    check(!signal.aborted&&next.generation===generation&&!next.safe&&!forcedSafe&&active?.enabled&&
-    active.current?.raw===raw&&active.current.identity===identity&&(!(entry.connector||['geometry','operation','cuts'].includes(entry.output))||!active.hidden.includes(action))&&active.publisher===record.publisher&&
+    active.current?.raw===raw&&active.current.identity===identity&&(!visible||!active.hidden.includes(action))&&active.publisher===record.publisher&&
     active.highest===row.highest&&active.identity===row.identity&&!owner?.revoked&&owner?.fingerprint===record.fingerprint,'denied');
   }
   await assertCurrent();

@@ -13,14 +13,19 @@ export const cutterFields={
  diameter:[4,.1,25],shankDiameter:[4,.1,50],flute:[8,.1,100],reach:[20,.1,200],
  safe:[5,1,100],feed:[500,1,50000],plunge:[100,1,50000],rpm:[12000,1,100000]
 };
-export function cutContract(command,lease,context){
+export function operationContract(command,lease,context){
  const {operation,id,action,identity,generation,version}=command;
  const ops=lease.contributions.operations.filter(op=>op.action===action);
- guard(ops.length===1&&same(ops[0],operation)&&operation.family==='xyz'&&operation.strategy.kind==='orthogonal-raster/1'&&
-  operation.strategy.compensation==='tool-center/1'&&lease.entry.id===action&&lease.identity===identity&&
+ guard(ops.length===1&&same(ops[0],operation)&&lease.entry.id===action&&lease.identity===identity&&
   lease.generation===generation&&lease.version===version&&context&&!lease.signal.aborted,'stale');
  return structuredClone({packageId:id,identity,generation,version,operation,entry:lease.entry,
   modules:lease.contributions.modules,context});
+}
+export function cutContract(command,lease,context){
+ const {operation}=command;
+ guard(operation.family==='xyz'&&operation.strategy.kind==='orthogonal-raster/1'&&
+  operation.strategy.compensation==='tool-center/1','stale');
+ return operationContract(command,lease,context);
 }
 
 // Check the source edges too. The drawing reader can join endpoints within

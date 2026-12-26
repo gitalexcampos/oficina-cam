@@ -4,6 +4,8 @@ HTTPS and desktop execute the same signed [package](plugin-installation.md) insi
 
 See [Oficina PCB](plugin-vectors.md) for a signed file-pair importer, temporary highlights and native XYZ editor proposals.
 
+[Level 1 rotary operations](plugin-rotary.md) use signed `faces` or `cylinder` inputs and separate host review. A third capability proposes native rotary editors. These commands are local to the desktop and HTTPS editions.
+
 ## Build a local example
 
 Use Node.js 24 and Rust with the `wasm32-unknown-unknown` target already installed. The examples use no registry packages. Run these commands in an offline checkout with a new or empty destination under an existing directory.
@@ -45,10 +47,10 @@ Both commands check the signature, inventory, every declared edition and the sta
 
 ## Action and module contracts
 
-Use SDK 1 actions with empty scopes, version 1 and only `js` or `wasm` requirements. A JS action can consume `none` (null), `message`, `measurements`, `bytes` or `region` and return a message. The continuation protocol remains available to message actions. For a candidate, use exactly one signed XYZ operation per action with schema 1, mode and family `xyz`, unit `mm`, no mounts, explicit algorithm version and `maxPoints`. Set input to `region` and output to `cuts`. In this stage a region contains only one test polyline. No model, setup, tool, stock or privileged data is inferred.
+Use SDK 1 actions with empty scopes, version 1 and only `js` or `wasm` requirements. A JS action can consume `none` (null), `message`, `measurements`, `bytes` or `region` and return a message. The continuation protocol remains available to message actions. For the XYZ transfer example, use exactly one signed XYZ operation per action with schema 1, mode and family `xyz`, unit `mm`, no mounts, explicit algorithm version and `maxPoints`. Set input to `region` and output to `cuts`. The example region contains only one test polyline. The XYZ and rotary reviews define their own geometry and validation contracts.
 
 * A pure JS entry provides synchronous `function run({input,state,reply})`. Return plain data with enumerable own properties and dense arrays. Accessors, additional fields, promises and nonfinite coordinates fail closed.
-* A standalone planner declares one `planner/1` module whose path is the action entry. Declare exactly one processing export, with input `region` and output `cuts`. The host calls it directly in the worker without starting QuickJS.
+* A standalone planner declares one `planner/1` module whose path is the action entry. Declare exactly one processing export, with the operation's input schema and output `cuts`. The host calls it directly in the worker without starting QuickJS.
 * A hybrid action uses a JS entry and lists the individual functions it may call in `helpers`. Declare each signed module once in `contributions.modules`. The signed inventory binds its path to exact bytes. Every required function must complete at least once before the host accepts a final result.
 
 For example, these fragments grant inspection access to only one function of a two-function module.
@@ -99,6 +101,7 @@ All numbers are little-endian. Counts are unsigned 32-bit integers. Each scalar 
 | --- | --- | --- |
 | `measurements` | `{unit:'mm',values:[3,4]}` | Count followed by that many scalars |
 | `region` | `{unit:'mm',points:[[x,y,z],...]}` | Point count followed by XYZ triples |
+| `faces`, `cylinder` (input only) | `{unit:'mm',points:[[span,diameter,z],[length,stockDiameter,arc]]}` | Count and mm triples with [rotary semantics](plugin-rotary.md) |
 | `cuts` (output only) | `{kind:'cuts',unit:'mm',paths:[points,...]}` | Path count followed by one region encoding per ordered path |
 | `bytes` | `{values:[0,1,255]}` | Raw nonempty octet sequence without a count |
 

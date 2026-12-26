@@ -64,3 +64,30 @@ Reproduce with the [reference package and browser regression](../docs/developmen
 All nine reviews produced 25 strokes, 157.59 s, 673.69 mm³ and identical 2,499-byte English metric NC previews. The Edge download was intercepted in memory, compared byte for byte and required new consent afterwards. No machine transfer or desktop file picker was exercised. A separate analytic rectangle check across 21 fresh workers per variant found 295 mm of cuts and 0.1 mm minimum edge and island clearance. All workers exited. The host matched preview and staged bytes for 36 G54 point and axis combinations in each output unit. It rejected 24 program mutations and ten changes of context, including a changed holder or setup.
 
 During one playback per variant, 214–219 animation frames per run, the largest within-run P95 frame interval was 16.9 ms on desktop, 17 ms on Edge and 18 ms on Firefox. Earlier Firefox testing included an isolated 198 ms gap. Record animation frame timestamps from the simulation click through the removed-volume report. These smoke observations include startup and concurrent tests. They cannot establish an interaction latency guarantee. In the initial regression, camera changes closed the review. The final build kept the simulation active through drag, wheel and menu use on desktop and Edge, while the ordinary document revision still advanced for autosave.
+
+### P8 · Single-axis rotary reviews
+
+Follow the [rotary fixture procedure](../docs/development/plugin-rotary.md) in a disposable project. The Windows Tauri debug host with isolated storage, Edge 159 and Firefox 162.0.2 served the same frozen application logic. The web editions ran on local HTTPS. We signed the following application-independent releases after the build.
+
+| Package | SHA-256 |
+| --- | --- |
+| indexed-js | `3492f3235904c6fdeccfe19915d6173255bcccfd011c29fa85336bc13a7f532b` |
+| indexed-wasm | `1589ce068aa99896c6a30955bdd2690ad6817b381470de61f4c2254ed4150f59` |
+| indexed-hybrid | `363257ac06aeab8de524d7c96c16504e1909c5eca5dd4041b2c885779d46facb` |
+| cylinder-js | `a205da1af38dcece67bfe8ed0ecb63ab9bc8612f65b21c21ac770350d4e4e358` |
+| cylinder-wasm | `016a2deac933614d35205c44bdbd12c73f51e8de6c9f6edfb665b56fd9636976` |
+| cylinder-hybrid | `029b0926ab910d63e60273a0926ec2132c8717f0af3ef30e21b75f201acd216e` |
+
+We matched all 11 English Mach3 previews byte for byte across three hosts. Six A/X previews used the example mount and its export block. Two used a synthetic 38 mm jaw setting on B/Y, two used a reversed B/Y rotation addressed explicitly as A and one used a full turn on A/X. A positive limit of 59° blocked both families. The test intercepted Edge downloads in memory and observed one-use review. No code went to equipment.
+
+The six axial grooves took 158.36 simulated seconds and removed 775.65 mm³. The quarter turn reported 23.91 seconds and 331.94 mm³. The four G93 cutting blocks totalled 9.780545 seconds. An independent modal reader checked angular order, lifts, axial coordinates, radial depth, spindle state, inverse time and axis feed bounds. At the API boundary, 50 case combinations covered both signs, all quarter counts, implicit and explicit addresses. The checks rejected 1,310 invalid, stale or unconfirmed requests plus 96 limit, setup and collision cases including shank contact with a jaw and holder contact with the chuck. The cylinder test also rejected the 500,001st motion, a retract. The native chooser opened one host editor at a time for indexed facing, roughing, finishing, relief and tracing.
+
+For the latency check, run each host alone and alternate which signed JS command goes first on each of 30 pairs. Reopen each panel, start a requestAnimationFrame loop before Calculate, stop when the button is enabled and keep the longest inter-frame gap per calculation. Include the first load and replay each first result. On desktop and Edge also rotate, zoom and open a menu during playback. Calculation time includes input and result polling. The following P95 values are across 30 per-run maxima, in milliseconds.
+
+| Host | Indexed P95 | Indexed peak | Cylinder P95 | Cylinder peak |
+| --- | ---: | ---: | ---: | ---: |
+| Windows WebView2 159 | 25.7 | 30.6 | 19.8 | 19.9 |
+| Edge 159 | 22.5 | 25 | 19.9 | 20.2 |
+| Firefox 162.0.2 | 23 | 25 | 18 | 20 |
+
+Under concurrent test load a desktop first calculation had a 1,467.7 ms frame gap and one playback had a 366.7 ms gap. A separate XYZ smoke run timed out waiting for the menu during desktop preparation. Repeating after preparation passed, including the three prior signed XYZ versions on each host. These observations do not establish the cause of the stalls or a bound on other computers. The signed examples support constrained geometry. Real mounting, setup and machine limits need separate validation.

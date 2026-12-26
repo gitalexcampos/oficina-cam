@@ -148,9 +148,11 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate){
   const results=programs.flatMap(p=>p.operations?.map(e=>e.result)??[p]);
   // Never route a transient external operation through a saved, multi-setup,
   // automated or unverified output path. The adapter owns the full replay.
-  if(candidate||results.some(r=>r.external||r.p?.operation==='external')){
+  if(candidate||target?.external||results.some(r=>r.external||r.p?.operation==='external')){
+   const rotary=target.rotaryNC;
    requireOutput(candidate&&target===candidate.result&&target.external&&!jobs&&!review&&!s.entries.length&&
-    !target.operations&&post.id==='mach3'&&typeof candidate.verify==='function','OUTPUT_INCOMPLETE','External review required.');
+    (rotary?candidate.rotary===rotary&&s.rotary&&results.every(r=>r.external===target.external):
+     !target.operations&&!candidate.rotary)&&post.id==='mach3'&&typeof candidate.verify==='function','OUTPUT_INCOMPLETE','External review required.');
   }
   for(const program of programs){
    if(program.operations&&!program.rotaryNC)assertProgramMotion(program);

@@ -42,7 +42,8 @@ function vectorCommand(a){
  return a.input==='files'&&a.output==='geometry'||a.input==='none'&&a.output==='operation';
 }
 export function messageCommand(a,operation){
- if(operation)return operation.family==='xyz'&&operation.strategy.kind==='orthogonal-raster/1';
+ if(operation)return operation.strategy.kind===({xyz:'orthogonal-raster/1','rotary.indexed':'indexed-flutes/1',
+  'rotary.cylinder':'cylinder-band/1','rotary.native':'native-editor/1'})[operation.family];
  if(vectorCommand(a))return true;
  if(a.connector)return true;
  return !a.scopes.length&&a.requires.every(item=>item==='js'||item==='wasm')&&
