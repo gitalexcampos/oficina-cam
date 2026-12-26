@@ -17,9 +17,11 @@ Run `npm test` for all self-contained Node regressions. To check one area while 
 
 Add a regression as `tests/auto/<domain>/<feature>.test.mjs`. Node discovers it automatically. Each file runs in its own process. Some tests prepare the desktop frontend, so avoid building desktop artifacts in the same checkout during the suite. If a new domain is needed, add its focused command to `package.json`.
 
+[Shared helpers](tests/helpers) include isolated DOM doubles (`operation-dom.mjs`), extraction of real application functions and bindings (`app-source.mjs`), and an independent flat-tool sweep calculation (`flat-sweep.mjs`). Both storage adapters use `recovery-index-cases.mjs` for boundary cases. For portable tests, `portable-workers.mjs` reads the actual Blob parts from the generated HTML.
+
 | Check | Commands | Prerequisites |
 | --- | --- | --- |
-| Web and six manuals | `npm run build` | Installed npm dependencies |
+| Web and seven manuals | `npm run build` | Installed npm dependencies |
 | Portable HTML and manuals | `npm run portable` and `npm run manual` | Installed npm dependencies |
 | Portable regression tests | `npm run test:portable` | Current web and portable builds |
 | Browser smoke tests | `npm run desktop:prepare` then `npm run test:browser` | Current web and portable builds, Chromium and Playwright Core |
@@ -38,13 +40,15 @@ npm run desktop:prepare
 npm run test:browser
 ```
 
-Browser checks exercise startup, all six manuals, language changes, the OpenCV worker, default rotary setup, safety limits and on-demand loading. Screenshots and other evidence belong in ignored output directories. Use the individual scripts under [tests/browser](tests/browser) for scenarios that need specific projects.
+Browser checks exercise startup, all seven manuals, language changes, the OpenCV worker, default rotary setup, safety limits and on-demand loading. Screenshots and other evidence belong in ignored output directories. Use the individual scripts under [tests/browser](tests/browser) for scenarios that need specific projects.
 
 Before qualifying a combined desktop, web and portable candidate, run the [integration checklist and rollback drill](docs/development/integration-checklist.md).
 
 After editing Rust code in `cam-core/`, rebuild the embedded WebAssembly with `npm run build:cam-core` before running `npm run test:kernel` and the affected operation tests. See the [CAM Core notes](cam-core/README.md) for the toolchain, parity checks and benchmark methodology.
 
 ## Keep changes reproducible
+
+For audit #25, see the [baseline and acceptance criteria](benchmarks/audit-25-baseline.md) and [recorded results](benchmarks/audit-25-results.md).
 
 - Put small redistributable inputs in [tests/fixtures](tests/fixtures) and shared parsers or model builders in [tests/helpers](tests/helpers).
 - Keep tests requiring private projects in [tests/external](tests/external). For example, `node tests/external/coletor-adaptive.test.mjs "path/to/Suporte Coletor 60mm.stl"` requires the specific collector model. Run benchmarks separately from functional tests.
