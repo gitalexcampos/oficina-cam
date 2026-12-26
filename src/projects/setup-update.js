@@ -1,6 +1,6 @@
 import {leadGeometryKey,leadPositionRefs} from '../cam/leads/options.js';
 import {selectedCavities} from '../cam/3d/cavity.js';
-import {remapProjectRegions,revokeFinishingClearance,reviewChamferRimSides} from './project-regions.js';
+import {invalidateZRegion,remapProjectRegions,revokeFinishingClearance,reviewChamferRimSides} from './project-regions.js';
 import {chamferCADId} from '../cam/2d/chamfer-geometry.js';
 import {selectedCADProfiles} from '../cam/2d/profile-2d.js';
 import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
@@ -103,13 +103,8 @@ function rotateSelectedGeometry(previousModel,nextModel,parameters){
  }
  copy.areaFaces=[];copy.areaCavities=[];delete copy.areaCavity;
  let keptCount=0,lostCount=0;
- if(['zContour','scallop'].includes(copy.operation)){
-  copy.zPrecleared=false;
-  if(copy.zRegion||mode==='faces'&&parameters.areaCavities?.length){
-   delete copy.zRegion;
-   return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:1};
-  }
- }
+ const invalidated=invalidateZRegion(parameters,copy);
+ if(invalidated)return invalidated;
  if(['drill','bore','thread','screwSeat','tap'].includes(copy.operation)){
   if(copy.blankConfirmed)copy.blankConfirmed=false;
   const holes=copy.drillHoles??[];

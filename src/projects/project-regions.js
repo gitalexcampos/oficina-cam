@@ -16,6 +16,18 @@ export function revokeFinishingClearance(p){
  if(p.zPrecleared&&(p.scallopRefine||usesFinishingLinkOptimization(p)))p.zPrecleared=false;
 }
 
+// Both callers have cleared the copy's selections. Check the original for
+// cavities that bounded a face selection before continuing with face mapping.
+export function invalidateZRegion(parameters,copy){
+ if(!['zContour','scallop'].includes(copy.operation))return null;
+ copy.zPrecleared=false;
+ if(copy.zRegion||copy.areaMode==='faces'&&parameters.areaCavities?.length){
+  delete copy.zRegion;
+  return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:1};
+ }
+ return null;
+}
+
 // Both models use the same oriented, normalized coordinates. We deliberately
 // do not guess translations or scale changes when an STL's extents change.
 const projectRegionsEpsilon=1e-6,projectRegionsCache=new WeakMap();
@@ -135,13 +147,8 @@ function remapRegionSelections(previousModel,nextModel,parameters){
  if(previousModel!==nextModel)revokeFinishingClearance(copy);
  if(copy.operation==='contours2d'&&['stock','silhouette'].includes(mode)&&previousModel!==nextModel&&markLeadReview())
   return {parameters:copy,needsAreaReview:true,keptCount,lostCount};
- if(['zContour','scallop'].includes(copy.operation)){
-  copy.zPrecleared=false;
-  if(copy.zRegion||mode==='faces'&&parameters.areaCavities?.length){
-   delete copy.zRegion;
-   return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:1};
-  }
- }
+ const invalidated=invalidateZRegion(parameters,copy);
+ if(invalidated)return invalidated;
  if(mode==='dxf-profile'&&copy.operation==='chamfer'&&(!previousModel.dxf||!nextModel.dxf)){
   lostCount=copy.dxfProfileIds?.length??0;copy.dxfProfileIds=[];delete copy.chamferSides;
   return {parameters:copy,needsAreaReview:true,keptCount,lostCount};
