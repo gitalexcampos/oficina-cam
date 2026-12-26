@@ -1,3 +1,4 @@
+import {localOutputLines} from '../../../src/application/local-output.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -140,7 +141,7 @@ for(const post of postProcessors){
 const app=readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const controls={'post-english-field':{},'post-english':{},'post-english-note':{},'post-manual-pause':{checked:true}};
 const $=id=>controls[id],document={getElementById:$};
-const context={getLanguage,gcodeLines,programGcodeLines,ncTextChunks,selectedPostProcessor:'mach3',$};
+const context={getLanguage,localOutputLines,selectedMachine:machine,activeWorkOffset:()=>'G54',ncTextChunks,selectedPostProcessor:'mach3',$};
 vm.runInNewContext(app.slice(app.indexOf('function exportLines('),app.indexOf('async function checkedOutputTarget(')),context);
 const rotaryNC=createCylindricalProgram(continuous,machine,kit,engine,'pt','mach3');
 const before=getLanguage();

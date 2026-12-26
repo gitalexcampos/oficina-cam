@@ -8,6 +8,7 @@ import {previousSetupOperations} from './configuration-stock.js';
 import {isProjectWorkOffset,setupWorkOffsets} from './project.js';
 
 const messages={
+ TRAVEL_EXCEEDED:['O percurso excede o curso cadastrado da máquina.','The toolpath exceeds the configured machine travel.','La trayectoria supera el recorrido configurado de la máquina.','Die Werkzeugbahn überschreitet den eingestellten Verfahrweg der Maschine.','Il percorso supera la corsa configurata della macchina.','Le parcours dépasse la course configurée de la machine.','Траектория превышает заданный ход станка.','Takım yolu, tanımlanan tezgâh hareket sınırlarını aşıyor.'],
  incompatibleOffset:['O pós selecionado não aceita esta origem. Troque a origem ou o pós antes de exportar.',
  'This post does not support the work offset. Change the offset or post before exporting.',
  'Este posprocesador no admite este origen. Cambie el origen o el posprocesador antes de exportar.',

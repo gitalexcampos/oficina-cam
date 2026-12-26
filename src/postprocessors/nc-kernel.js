@@ -1,10 +1,24 @@
 import {camKernel} from '../cam/cam-kernel.js';
 
+// Only a synchronous private staging pass owns a slot. Tokens are never
+// read from project or post options. A callback returning a Promise closes
+// its slot immediately, before any continuation can borrow the instance.
+const idleNcKernels=new WeakMap();
+export function withNcBatch(run){
+ const token={};
+ idleNcKernels.set(token,null);
+ try{return run(token);}
+ finally{idleNcKernels.delete(token);}
+}
+
 // Keep queues local to an iterator. An export can pause while another
 // operation is previewed, preflighted or streamed to a different file.
-export function createNcKernel(post,origin,safe){
+export function createNcKernel(post,origin,safe,batch){
  if(typeof process!=='undefined'&&process.env?.OFICINA_NC_JS==='1')return null;
- const k=camKernel();
+ // Take before nc_init: an interrupted or reentrant iterator can never
+ // overwrite an active writer. nc_init replaces the entire Rust Writer.
+ let k=idleNcKernels.get(batch)??camKernel();
+ if(batch&&idleNcKernels.has(batch))idleNcKernels.set(batch,null);
  if(!k?.nc_init||typeof TextDecoder==='undefined')return null;
  const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]];
  const ptr=k.nc_init(post.id==='grbl'?1:post.id==='linuxcnc'?2:0,safe-origin.position[2]);
@@ -21,6 +35,10 @@ export function createNcKernel(post,origin,safe){
   return offset;
  }
  return {
+  recycle(){
+   if(k&&idleNcKernels.has(batch))idleNcKernels.set(batch,k);
+   k=events=null;
+  },
   rapidZ:z=>append(0,0,0,z),
   rapidXY:pt=>append(1,pt[0],pt[1],pt[2]),
   plunge:(z,feed)=>append(2,0,0,z,feed),

@@ -2,9 +2,8 @@ import {createCalculationJobs} from '../application/calculation-jobs.js';
 import {applyCuttingParameters,resolveNativeOperation} from '../application/operation-resolution.js';
 import {inputTools,MCP_TOOLS,MCP_STRATEGIES,MCP_SETUP_SCHEMA,mcpOperationSchema,validateMCPInput} from './mcp-schema.js';
 import {parseSTL,validate,rotateModel,resolveOrigin} from '../cam/engine.js';
-import {setupOffsetLines} from '../postprocessors/setup-program.js';
-import {resolveOutputUnit} from '../ui/units.js';
-import {createProgram,programGcodeLines,operationNames,invalidateMachiningDependencies} from '../postprocessors/program.js';
+import {localOutputReference,localOutputSelection} from '../application/local-output.js';
+import {createProgram,operationNames,invalidateMachiningDependencies} from '../postprocessors/program.js';
 import {validateOperationParameters} from '../projects/project.js';
 import {checkStockSequence,assistedStockHistory} from '../projects/configuration-work.js';
 import {createProjectAccess,describeProject,projectLabel} from '../application/project-access.js';
@@ -12,10 +11,6 @@ import {defaultToolForOperation} from '../tools/tool-library.js';
 import {presetProposal} from '../tools/preset-library.js';
 import {updateSetupParameters,rotateOperationRegions} from '../projects/setup-update.js';
 import {validateMachineProfile,machineHolderKey} from '../machines/machine-profile.js';
-import {getPostProcessor} from '../postprocessors/post-processors.js';
-import {validateFixtures,analyzeFixtureCollisions,assertFixtureClearance} from '../safety/fixtures.js';
-import {machineHolderResultMatches} from '../machines/machine-tool.js';
-import {simulationMotionSegments} from '../simulation/simulation.js';
 
 const mcpTools=new Map(MCP_TOOLS.map(tool=>[tool.name,tool]));
 const toolFields=['tool','diameter','flute','flutes','taperAngle','reach','shankDiameter','feed','plunge','rpm'];
@@ -26,34 +21,11 @@ function output(value){return {content:[{type:'text',text:JSON.stringify(value)}
 function safeFilename(name,extension){return (String(name).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').replace(/[.\s]+$/,'').slice(0,100)||'oficina-cam')+extension;}
 export const describeMCPProject=describeProject;
 
-function chosenEntries(s,args){const selected=args.operationIds===undefined?s.entries.filter(item=>item.selected!==false):s.entries.filter(item=>args.operationIds.includes(item.id));if(args.operationIds)mcpAssert(selected.length===args.operationIds.length,'OPERATION_NOT_FOUND','Unknown operation ID.');mcpAssert(selected.length,'NO_OPERATIONS','Select at least one calculated operation.');mcpAssert(selected.every(item=>item.result?.paths?.length&&!item.needsAreaReview),'PATHS_REQUIRED','Calculate the selected operations and review their geometry first.');return selected;}
-
-// Keep the existing program and safety checks available for local parity.
-// This function is deliberately outside the MCP dispatcher and artifact cache.
+// Internal software parity only. Never return this through a dispatcher or artifact.
 export function prepareLocalProgram(s,args={},language){
- mcpAssert(!s.pendingEdits,'APP_BUSY','Save or discard pending project edits before exporting.');
- // A prepared program may target an inactive tab. The active tab's busy
- // check alone cannot establish that the requested project uses XYZ only.
- mcpAssert(!s.rotary&&!s.entries.some(e=>e.result?.p?.rotaryFinish||e.parameters?.rotaryFinish||e.result?.p?.cylinderTrace||e.parameters?.cylinderTrace||e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined),'INDEXED_POST_REQUIRED','Export rotary programs from the application with a compatible A-axis post.');
- const post=getPostProcessor(args.postProcessor??s.postProcessor??'mach3'),program=createProgram(chosenEntries(s,args)),fixtures=validateFixtures(s.fixtures),lines=[];
- const fixtureFingerprint=JSON.stringify(fixtures);
- mcpAssert(program.operations.every(({result})=>fixtures.length?result.fixtureAvoidance?.version===1&&result.fixtureFingerprint===fixtureFingerprint:!result.fixtureFingerprint||result.fixtureFingerprint===fixtureFingerprint),'STALE_FIXTURE_PATH','Fixtures changed or toolpaths were calculated without fixture avoidance. Recalculate the selected operations before exporting.');
- // Inspect this exact selection, including transfers between operations. A
- // cached per-operation check cannot establish clearance for a new program.
- mcpAssert(machineHolderResultMatches(program,s.machine),'STALE_MACHINE_HOLDER','Machine holder geometry changed. Recalculate the selected operations.');
- const fixtureCheck=fixtures.length?analyzeFixtureCollisions(program,fixtures,{segments:simulationMotionSegments(program)}):null;
- if(fixtureCheck)assertFixtureClearance(fixtureCheck);
- const outputUnit=resolveOutputUnit(s.units);
- const source=programGcodeLines(program,{postProcessor:post.id,language,outputUnit,workOffset:s.workOffset??'G54'});
- let length=0;
- for(const line of post.custom?source:setupOffsetLines(source,s.workOffset,language,post.id)){
-  length+=line.length+1;
-  mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');
-  lines.push(line);
- }
- const text=lines.join('\n');
- mcpAssert(new TextEncoder().encode(text).length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');
- return {text,name:safeFilename(s.name,'.'+post.extension),projectId:s.id,postProcessor:post.name,postProcessorId:post.id,outputUnit,operationIds:program.operations.map(item=>item.id),softwareOnly:true,...(fixtureCheck?{fixtureCheck}: {})};
+ const {post,fixtureCheck,...output}=localOutputReference(s,{...args,language},artifactLimit);
+ return {...output,name:safeFilename(s.name,'.'+post.extension),projectId:s.id,postProcessor:post.name,
+  postProcessorId:post.id,softwareOnly:true,...(fixtureCheck?{fixtureCheck}:{})};
 }
 
 const ncDenied='NC output is local only. Review and export the program in Oficina CAM.';
@@ -239,7 +211,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   }
   if(name==='set_view'){ports.setView(args.view);return describeMCPProject(state(s.id));}
   if(name==='show_simulation'){
-   const chosen=chosenEntries(s,{});
+   const chosen=localOutputSelection(s);
    checkStockSequence(s.entries,assistedStockHistory(s),chosen);
    createProgram(chosen);ports.simulation(true,args.play===true);return describeMCPProject(state(s.id));
   }

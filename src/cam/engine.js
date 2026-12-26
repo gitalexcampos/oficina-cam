@@ -887,7 +887,7 @@ export function* plannedMotionEvents(result,makeWriter,inProgram=false,alongY=fa
 
 // Shared low-level iterator for program preflight/streaming. Public exports
 // preflight every operation before yielding any part of a new-controller file.
-export function* postOperationLines(result,options={},inProgram=false){
+export function* postOperationLines(result,options={},inProgram=false,ncBatch){
  assertFormStage(result,inProgram);
  if(result.jointProgram)throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
  assertThreeAxisExport(result);
@@ -940,7 +940,7 @@ export function* postOperationLines(result,options={},inProgram=false){
  const arcMode=radius?'radius':post.ddcs||linearHelix||options.linearArcs===true?'none':post.id==='estlcam'?'xy':'all';
  // The native writer has no positive-radius dialect.
  const alongY=options.indexed===true&&options.rotaryOrientation==='B';
- const native=radius||dwellBlock||format.inch?null:indexedNcWriter(frame=>createNcKernel(post,frame,result.p.safe),origin,alongY);
+ const native=radius||dwellBlock||format.inch?null:indexedNcWriter(frame=>createNcKernel(post,frame,result.p.safe,ncBatch),origin,alongY);
  function* source(){
   yield* ncHeaderLines(gcodeHeader(result,origin,stops,inProgram?options:{...options,drillDwellUnit:undefined}),post,options.language);
   if(!native)yield* ncMotionLines(result,origin,stops,indexedNcWriter(frame=>ncReferenceWriter(frame,result.p.safe,format),origin,alongY),arcMode,dwellBlock);
@@ -962,7 +962,10 @@ export function* postOperationLines(result,options={},inProgram=false){
   yield* adapt(combined(),false);return;
  }
  if(post.id==='mach3')yield* lines;else yield* adapt(lines,radius);
- if(native)yield* ncMotionLines(result,origin,stops,native,arcMode);
+ if(native){
+  yield* ncMotionLines(result,origin,stops,native,arcMode);
+  if(ncBatch)native.recycle();
+ }
 }
 export function* gcodeLines(result,options={}){
  if(result.jointProgram||result.formProgram){yield* programGcodeLines(result,options);return;}

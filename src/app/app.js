@@ -21,11 +21,10 @@ import {chooseOBJUnit} from '../importers/obj-import-ui.js';
 import {getPostProcessor,postRotaryLines} from '../postprocessors/post-processors.js';
 import {customErrorText} from '../postprocessors/custom-editor-i18n.js';
 import {bindCustomPosts,refreshCustomPosts} from '../postprocessors/custom-ui.js';
-import {customRotaryLines,cpsTargetLines} from '../postprocessors/custom-program.js';
+import {localOutputLines,stageLocalOutput} from '../application/local-output.js';
 import {showCpsReport,cpsReportNode} from '../postprocessors/cps-editor.js';
 import {ncArchive} from '../postprocessors/nc-archive.js';
-import {toolFilePrograms} from '../postprocessors/program.js';
-import {bindToolFilePanel,prepareToolFiles,showToolFilePreview,toolFileError,toolFileText} from '../postprocessors/tool-files.js';
+import {bindToolFilePanel,showToolFilePreview,toolFileError,toolFileText} from '../postprocessors/tool-files.js';
 import {renderPostProcessorUI,renderPostLanguageUI,renderMassoMotionUI} from '../postprocessors/post-processor-ui.js';
 import {bindRetractPanel} from '../postprocessors/retract-ui.js';
 import {getDesktop,appStorage,saveDownload,saveGcodeFiles,connectDesktopProjectLaunches} from '../desktop/desktop.js';
@@ -34,9 +33,8 @@ import {initWebVersionUI} from './web-version.js';
 import {initHelpMenu} from '../ui/help-menu.js';
 import {initSpaceMouseAutoConnect} from '../ui/spacemouse-auto.js';
 import {initStartupUI} from './startup.js';
-import {setupProgramLines,setupOffsetLines,cpsSetupLines} from '../postprocessors/setup-program.js';
 import {setupStockSeed} from '../projects/configuration-stock.js';
-import {updatedSetupBook,configurationWorkMessage,setupOutputJobs,setupHistory,projectStockStamp,markSetupResult,invalidateStockSessions} from '../projects/configuration-work.js';
+import {updatedSetupBook,configurationWorkMessage,setupHistory,projectStockStamp,markSetupResult,invalidateStockSessions} from '../projects/configuration-work.js';
 import {initConfigurationMachining} from '../ui/configuration-machining.js';
 import {initConfigurationTree} from '../ui/configuration-tree.js';
 import {createConfigurationBook,hasNamedConfigurations,configurationDocument,configurationRows,changeConfiguration,configurationSession} from '../projects/project-configurations.js';
@@ -129,7 +127,7 @@ import {initMachineLibraryUI} from '../machines/machine-library-ui.js';
 import {readMachineLibrary} from '../machines/machine-library.js';
 import {createMCPApplication} from '../desktop/mcp-app.js';
 import {initI18n,setDisplayWorkOffset,getLanguage,translateText,subscribeLanguage,setLanguage,selectedOperationsLabel} from '../i18n/i18n.js';
-import {createProgram,validateControllerProgram,validateMach4Tools,programGcodeLines,snapshotOperationResult,operationNames,toolSignature,requiresToolChange,usesMachiningDependencies,withPreviousPlanarHeight,prepareMachiningContext,invalidateMachiningDependencies} from '../postprocessors/program.js';
+import {createProgram,validateControllerProgram,validateMach4Tools,snapshotOperationResult,operationNames,toolSignature,requiresToolChange,usesMachiningDependencies,withPreviousPlanarHeight,prepareMachiningContext,invalidateMachiningDependencies} from '../postprocessors/program.js';
 // Complete any interrupted library transaction before default migrations run.
 try{recoverAppSettingsImport(appStorage());}catch(error){
  if(error.settingsRecoveryPending){
@@ -731,17 +729,19 @@ function fixtureTargetIdentity(){
  return [activeProjectTabId,editingDirty,rotationPending,...targets.map(value=>{if(!value)return 'pending';if(!fixtureResultIds.has(value))fixtureResultIds.set(value,fixtureNextResultId++);return fixtureResultIds.get(value);})].join(':');
 }
 function exportTarget(){
+ // During NC staging the shared service assembles XYZ directly from the checked rows.
+ const rotaryOnly=arguments[0]?.rotaryOnly===true;
  const indexed=typeof rotary!=='undefined'&&rotary;
  if(indexed)rotaryUI.ensureApplied();
  if(rotationPending)throw Error('Aplique a orientação e recalcule os percursos antes de simular ou exportar.');if(entries.length){if(editingDirty)throw Error('Atualize ou descarte a edição antes de exportar a sequência.');const chosen=selectedEntries();if(!chosen.length)throw Error('Selecione pelo menos uma operação na árvore.');if(!programReady(chosen))throw Error('Recalcule as operações selecionadas antes de simular ou exportar.');if(typeof isWrapped==='function'&&chosen.some(isWrapped))return wrappedTarget(chosen);
-  if(!indexed)return createProgram(chosen);
+  if(!indexed)return rotaryOnly?null:createProgram(chosen);
   // Freeze exactly the selected groups before the asynchronous export checks.
   const rotaryNC=rotaryUI.program(chosen);
   return {rotaryNC,operations:rotaryNC.groups.flatMap(g=>g.program.operations)};
  }
  if(!result)throw Error('Calcule uma operação ou adicione operações à sequência.');if(!machineHolderResultMatches(result,selectedMachine))throw Error('Porta-ferramenta da máquina alterado. Recalcule o percurso.');
  if(result.p?.cylinderTrace||result.p?.rotaryFinish)return wrappedTarget([indexedEntry(result)]);
- if(!indexed)return result;
+ if(!indexed)return rotaryOnly?null:result;
  const rows=rotaryUI.batchRows(indexedEntry(result)),rotaryNC=rotaryUI.program(rows);
  return rows.length===1?{...result,rotaryNC}:{rotaryNC,operations:rotaryNC.groups.flatMap(g=>g.program.operations)};
 }
@@ -757,23 +757,8 @@ function setProjectPostProcessor(id,{dirty=true}={}){
 }
 $('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);renderProgram();}catch(error){renderPostProcessorUI(document,selectedPostProcessor);unitUI?.renderOutput();status(error.message,'error');}};
 function exportLines(r,options=postExportOptions()){
- if(r.tapping||r.operations?.some(entry=>entry.result?.tapping))options.machine=selectedMachine;
- if(r.rotaryNC){
-  if(r.rotaryNC.postProcessor!==selectedPostProcessor)throw Error('Pós-processador alterado. Tente exportar novamente.');
-  if(selectedPostProcessor.startsWith('custom-'))return customRotaryLines(r.rotaryNC,getPostProcessor(selectedPostProcessor).profile,options);
-  return r.rotaryNC.lines(options);
- }
- if(selectedPostProcessor.startsWith('custom-')){
-  options.workOffset=activeWorkOffset();
-  options.toolNumber=Number($('tool-number').value);
-  options.operationName=$('operation-name').value||r.p.operation;
-  return r.operations?programGcodeLines(r,options):gcodeLines(r,options);
- }
- if(!r.operations&&options.estlcamChange&&options.estlcamChange!=='off'){
-  r=createProgram([{result:r,toolNumber:Number($('tool-number').value),name:$('operation-name').value}]);
- }
- const lines=r.operations?programGcodeLines(r,options):gcodeLines(r,options);
- return typeof setupOffsetLines==='function'?setupOffsetLines(lines,activeWorkOffset(),options.language,options.postProcessor):lines;
+ return localOutputLines(r,{...options,machine:selectedMachine,workOffset:activeWorkOffset(),
+  toolNumber:Number($('tool-number')?.value),operationName:$('operation-name')?.value||r.p?.operation});
 }
 function postExportOptions(){
  return {postProcessor:selectedPostProcessor,...(typeof unitUI!=='undefined'&&unitUI?unitUI.exportOptions():{}),language:$('post-english').checked?'en':getLanguage(),
@@ -786,54 +771,47 @@ function postExportOptions(){
   coolant:$('post-coolant')?.value??'off',ddcsArcs:$('post-ddcs-arcs')?.checked===true};
 }
 function previewCode(r,lines){let text='';for(const chunk of ncTextChunks(lines??exportLines(r))){text+=chunk;if(text.length>180000)return {text:text.slice(0,180000),limited:true};}return {text,limited:false};}
-// Preview and download check the same NC records. Advisories stay in the UI.
-async function checkedOutputTarget(preview){
- if(typeof unitUI!=='undefined')unitUI?.check();
- if(typeof showCpsReport==='function')showCpsReport(document,null,getLanguage());
- if(typeof toolFilesPanel!=='undefined')toolFilesPanel?.message();
- const r=exportTarget();
- const identity=()=>JSON.stringify([fixtureTargetIdentity(),projectRevision,selectedMachine,postExportOptions(),$('tool-number')?.value]);
- const key=identity();
- function check(){
-  if(key!==identity())throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
- }
- async function checked(){
-  const profile=selectedPostProcessor.startsWith('custom-')&&getPostProcessor(selectedPostProcessor).profile;
-  const options=postExportOptions();
-  const post=getPostProcessor(selectedPostProcessor);
-  const batch=r.operations&&!r.rotaryNC&&toolFilePrograms(r,post,options);
-  async function generate(target){
-   if(!profile?.cps)return {lines:exportLines(target,{...options})};
-   let report;
-   const lines=await cpsTargetLines(target,profile,{...options,workOffset:activeWorkOffset(),toolNumber:Number($('tool-number').value),
-    onCpsReport:value=>{report=value;},fixtures:fixtureManager?.getFixtures()??[],machine:selectedMachine,uiLanguage:getLanguage(),
-    operationName:$('operation-name').value||target.p?.operation});
-   check();
-   const notice=batch?cpsReportNode(document,report,getLanguage()):showCpsReport(document,report,getLanguage());
-   return {lines,notice};
+function localOutputState(){
+ const tab=activeProjectTab(),book=tab?.configurationBook,setup={};
+ // Reading the full draft clones potentially large selections and tool profiles.
+ for(const id of setupIds)setup[id]=id==='flip-origin-axes'?$(id)?.checked:$(id)?.value;
+ return {id:activeProjectTabId,identity:book??tab,setupId:book?.activeId??activeProjectTabId,
+  activeSetupId:book?.activeId??activeProjectTabId,setups:book?.items,book,revision:projectRevision,
+  documentGeneration:projectSessionVersion,modelRevision:version,model,originalModel,source:projectSource,
+  rotation:appliedRotation,setup,
+  entries,result,rotary:rotary?.config,stockHistory:currentSetupHistory,
+  appVersion:document.querySelector?.('meta[name="application-version"]')?.content,
+  pendingEdits:rotationPending||editingDirty&&entries.length>0,busy:projectRestoring||projectTabsBusy||projectTabNavigationBusy(),
+  machine:selectedMachine,fixtures:fixtureManager.getFingerprint?.()==='[]'?[]:fixtureManager.getFixtures(),workOffset:activeWorkOffset(),
+  postProcessor:selectedPostProcessor,options:postExportOptions(),uiLanguage:getLanguage(),units:unitUI?.snapshot(),
+  toolNumber:Number($('tool-number').value),operationName:$('operation-name').value,
+  live:()=>({document:captureProjectState(true),entries})};
+}
+// Preview and download share the complete staged iterator, including late errors.
+async function checkedOutputTarget(preview,setupIds){
+ unitUI?.check();
+ showCpsReport(document,null,getLanguage());
+ toolFilesPanel?.message();
+ const output=await stageLocalOutput(localOutputState,{rotaryTarget:setupIds?null:exportTarget({rotaryOnly:true}),setupIds,preview,
+  // With no fixtures the service already verifies the empty fingerprint.
+  assertFixtures:fixtureManager.getFingerprint?.()==='[]'?undefined:r=>fixtureManager.assertExport(r),
+  confirmRotary:async plan=>{
+   const decision=await rotaryUI.confirmOutput(preview,plan);
+   if(decision==='review')camWorkspace.open('setup','machine',{force:true});
+   return decision==='proceed';
+  }});
+ if(!output)return;
+ if(output.post.profile?.cps)output.check();
+ if(output.notice)output.notice=showCpsReport(document,output.notice,getLanguage());
+ if(output.files&&output.post.profile?.cps){
+  const host=$('cps-report');
+  for(const file of output.files)if(file.notice){
+   file.notice=cpsReportNode(document,file.notice,getLanguage());
+   const label=document.createElement('strong');label.textContent=file.name;
+   host.append(label,file.notice);host.hidden=false;
   }
-  if(!batch)return {r,...(profile?.cps?await generate(r):{})};
-  const files=await prepareToolFiles(batch,post,options.language,preview,generate,check);
-  if(profile?.cps){
-   const host=$('cps-report');
-   for(const file of files)if(file.notice){
-    const label=document.createElement('strong');label.textContent=file.name;
-    host.append(label,file.notice);host.hidden=false;
-   }
-  }
-  return {r,files,check,isCurrent:()=>key===identity()};
  }
- if(typeof verifyCurrentStock==='function')verifyCurrentStock(r);
- await fixtureManager?.assertExport(r);
- if(!r.rotaryNC){
-  if(key!==identity())throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
-  return checked();
- }
- const decision=await rotaryUI.confirmOutput(preview,r.rotaryNC);
- if(decision==='cancel')return;
- if(key!==identity())throw Error(rotaryUI.tr('outputChanged'));
- if(decision==='review')camWorkspace.open('setup','machine',{force:true});
- if(decision==='proceed')return checked();
+ return output;
 }
 $('export').onclick=async()=>{
  if($('export').dataset.busy)return;
@@ -841,14 +819,12 @@ $('export').onclick=async()=>{
  try{
   const output=await checkedOutputTarget(false);
   if(!output)return;
-  const {r,lines}=output;
-  const post=getPostProcessor(selectedPostProcessor);
+  const {r,post,check}=output;
   if(output.files){
-   const {files,check}=output;
+   const {files}=output;
    const desktop=getDesktop(),archive=desktop?null:await ncArchive(files);
-   check();
    const zipName='oficina-'+post.id+'-NC.zip';
-   const destination=desktop?await saveGcodeFiles(files):await saveDownload(archive,zipName)&&zipName;
+   const destination=desktop?await saveGcodeFiles(files,{check}):await saveDownload(archive,zipName,{check})&&zipName;
    if(destination&&output.isCurrent()){
     const text=toolFileText('saved',getLanguage())+' ('+files.length+') · '+destination;
     toolFilesPanel.message(text,'success');status(text,'success');
@@ -856,8 +832,7 @@ $('export').onclick=async()=>{
    return;
   }
   const name=(r.operations?'oficina-operacoes-selecionadas':'oficina-'+r.p.operation)+'-'+post.id+'.'+post.extension;
-  const blob=new Blob(Array.from(ncTextChunks(lines??exportLines(r))),{type:'text/plain'});
-  if(await saveDownload(blob,name,{kind:'gcode'}))status('G-code salvo: '+name,'success');
+  if(await saveDownload(output.blob,name,{kind:'gcode',check})&&output.isCurrent())status('G-code salvo: '+name,'success');
  }catch(e){
   const text=selectedPostProcessor.startsWith('custom-')?customErrorText(e,getLanguage()):e.message;
   if(typeof toolFilesPanel!=='undefined'&&toolFilesPanel)toolFilesPanel.error(e,text);
@@ -870,7 +845,8 @@ $('code').onclick=async()=>{
  try{
   const output=await checkedOutputTarget(true);
   if(!output)return;
-  const {r,lines}=output;
+  output.check();
+  const {r}=output;
   if(output.files){
    showToolFilePreview(document,output.files,getPostProcessor(selectedPostProcessor),getLanguage());
    status(toolFileText('files',getLanguage())+' ('+output.files.length+')');
@@ -879,7 +855,7 @@ $('code').onclick=async()=>{
   $('modalbody').replaceChildren();
   const h=document.createElement('h2');
   h.textContent=(r.operations?selectedOperationsLabel(r.operations.filter(e=>e.result?.jointStage!=='rough'&&e.result?.formStage!=='rough').length):'Operação atual')+' · '+getPostProcessor(selectedPostProcessor).name;
-  const pre=document.createElement('pre'),preview=previewCode(r,lines);
+  const pre=document.createElement('pre'),preview=output;
   pre.textContent=preview.text;$('modalbody').append(h);
   if(output.notice)$('modalbody').append(output.notice.cloneNode(true));
   if(preview.limited){const note=document.createElement('p');note.className='hint';note.textContent='Prévia limitada. O arquivo exportado contém todo o código.';$('modalbody').append(note);}
@@ -3506,7 +3482,7 @@ toolFilesPanel=bindToolFilePanel(document,()=>({
  options:postExportOptions()
 }),subscribeLanguage,renderProgram);
 toolFilesPanel.error=(error,message)=>{
- const text=toolFileError(error,getLanguage())||translateText(message);
+ const text=toolFileError(error,getLanguage())||configurationWorkMessage({code:error.code,message},getLanguage(),translateText);
  toolFilesPanel.message(text);status(text,'error');
 };
 initContextHelp();
@@ -3810,37 +3786,23 @@ async function outputSetups(ids,preview){
  if(!book||projectRestoring||projectTabsBusy||projectTabNavigationBusy())throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
  try{
   invalidateStockSessions(book,entries);
-  const live={document:captureProjectState(true),entries};
-  if(typeof unitUI!=='undefined')unitUI?.check();
-  const jobs=setupOutputJobs(book,live,ids,selectedPostProcessor,selectedMachine);
-  const post=getPostProcessor(selectedPostProcessor);
-  const options=postExportOptions();
-  const revision=projectRevision,exportKey=JSON.stringify(options);
-  let report;
-  if(post.profile?.cps)showCpsReport(document,null,getLanguage());
-  const lines=post.profile?.cps?await cpsSetupLines(jobs,{...options,onCpsReport:value=>{report=value;}}):setupProgramLines(jobs,options);
-  if(post.profile?.cps&&(revision!==projectRevision||activeProjectTab()?.configurationBook!==book||selectedPostProcessor!==post.id||projectTabsBusy||projectRestoring||exportKey!==JSON.stringify(postExportOptions())))
-   throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
-  const notice=report&&showCpsReport(document,report,getLanguage());
-  const chunks=ncTextChunks(lines);
+  const output=await checkedOutputTarget(preview,ids);
+  if(!output)return;
+  const {check,jobs,post,notice}=output;
   if(preview){
+   check();
    const title=document.createElement('h2'),pre=document.createElement('pre');
    title.dataset.i18nSkip='';title.textContent=post.name+' · '+jobs.map(job=>job.workOffset+' '+job.name).join(' → ');
    const body=$('modalbody');body.replaceChildren(title);
    if(notice)body.append(notice.cloneNode(true));
-   let code='';
-   for(const chunk of chunks){
-    code+=chunk;
-    if(code.length>180000){
-     code=code.slice(0,180000);
-     const note=document.createElement('p');note.className='hint';note.textContent='Prévia limitada. O arquivo exportado contém todo o código.';body.append(note);break;
-    }
+   const code=output.text;
+   if(output.limited){
+    const note=document.createElement('p');note.className='hint';note.textContent='Prévia limitada. O arquivo exportado contém todo o código.';body.append(note);
    }
    pre.textContent=code;body.append(pre);$('modal').showModal();
   }else{
    const name='oficina-'+jobs.map(job=>job.workOffset).join('-')+'-'+post.id+'.'+post.extension;
-   const blob=new Blob(Array.from(chunks),{type:'text/plain'});
-   if(await saveDownload(blob,name,{kind:'gcode'})&&book===activeProjectTab()?.configurationBook)status('G-code salvo: '+name,'success');
+   if(await saveDownload(output.blob,name,{kind:'gcode',check})&&output.isCurrent())status('G-code salvo: '+name,'success');
   }
  }catch(error){throw setupFailure(error);}
 }

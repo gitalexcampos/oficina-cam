@@ -47,7 +47,7 @@ export function createDesktopBridge(host){
  const record=handle=>handle?.nativePath?{path:handle.nativePath,name:handle.name}:null;
  async function pick(kind,save=false,suggestedName){const choice=await invoke(save?'pick_save':'pick_open',{kind,...(save?{suggestedName}:{}),language:dialogLanguage()});if(!choice)throw Object.assign(new Error('Seleção cancelada.'),{name:'AbortError'});return handle(choice);}
  let savingBatch=false;
- async function saveBatch(files){
+ async function saveBatch(files,check){
   if(savingBatch)throw Object.assign(Error('batchWriteFailed'),{code:'batchWriteFailed'});
   savingBatch=true;
   let ticket;
@@ -59,9 +59,11 @@ export function createDesktopBridge(host){
     return {name,blob};
    });
    // Rust checks every proposed filename before displaying the folder picker.
+   check?.();
    ticket=await invoke('begin_gcode_batch',{files:items.map(({name,blob})=>({name,size:blob.size})),language:dialogLanguage()});
    if(ticket===null)return false;
    if(!ticket||typeof ticket!=='string')throw Error('batchWriteFailed');
+   check?.();
    // Only one bounded slice crosses the IPC bridge at a time, in NC order.
    const chunk=768*1024;
    for(const [index,{blob}] of items.entries()){
@@ -70,11 +72,13 @@ export function createDesktopBridge(host){
      await invoke('write_gcode_chunk',{ticket,index,offset,bytesBase64:desktopEncode(bytes)});
     }
    }
+   check?.();
    const folder=await invoke('end_gcode_batch',{ticket,commit:true});
    if(!folder||typeof folder!=='string')throw Error('batchWriteFailed');
    return folder;
   }catch(cause){
    if(ticket)await invoke('end_gcode_batch',{ticket,commit:false}).catch(()=>{});
+   if(cause.code==='OUTPUT_CHANGED')throw cause;
    if(cause.name==='AbortError'&&!ticket)return false;
    const code=['batchInvalid','batchTooLarge'].includes(cause.message)?cause.message:'batchWriteFailed';
    throw Object.assign(new Error(code,{cause}),{code});
@@ -148,7 +152,17 @@ export function createDesktopBridge(host){
   setSolidCraftController:controller=>{solidCraftController=controller;},getSolidCraftController:()=>solidCraftController,
   mcpStatus:()=>invoke('mcp_status'),mcpConfigure:options=>invoke('mcp_configure',{enabled:options.enabled,port:options.port,allowChanges:options.allowChanges}),mcpRotateToken:()=>invoke('mcp_rotate_token'),mcpClaim:requestId=>invoke('mcp_claim',{requestId}),mcpComplete:(requestId,result)=>invoke('mcp_complete',{requestId,result}),onMCPToolCall:callback=>host.__TAURI__.event.listen('mcp-tool-call',event=>callback(event.payload)),
   setMCPHandlers:handlers=>{mcpHandlers=handlers;},getMCPHandlers:()=>mcpHandlers,
-  async save(value,name,kind='export'){const file=await pick(kind,true,name),writer=await file.createWritable();await writer.write(value);await writer.close();return file.name;}
+  async save(value,name,kind='export',check){
+   check?.();
+   const file=await pick(kind,true,name);
+   check?.();
+   const writer=await file.createWritable();
+   await writer.write(value);
+   // Blob decoding and the native picker can both yield to an editor change.
+   check?.();
+   await writer.close();
+   return file.name;
+  }
  };
 }
 export function appStorage(environment=globalThis){return getDesktop(environment)?.storage??desktopHost(environment)?.localStorage;}
@@ -178,12 +192,13 @@ export async function connectDesktopProjectLaunches(desktop,{canOpen,open,report
  wake();
 }
 export async function initializeDesktop(environment=globalThis){const desktop=getDesktop(environment);if(desktop)await desktop.initialize();return desktop;}
-export async function saveGcodeFiles(files,{environment=globalThis}={}){
+export async function saveGcodeFiles(files,{environment=globalThis,check}={}){
  const desktop=getDesktop(environment);
  if(!desktop)throw Object.assign(Error('batchWriteFailed'),{code:'batchWriteFailed'});
- return desktop.saveBatch(files);
+ return desktop.saveBatch(files,check);
 }
-export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis}={}){
- const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}
+export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis,check}={}){
+ const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind,check);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}
+ check?.();
  const blob=value instanceof Blob?value:new Blob([value],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;
 }
