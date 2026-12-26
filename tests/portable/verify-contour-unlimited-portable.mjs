@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import {readPortableWorkers} from '../helpers/portable-workers.mjs';
 import {createHash} from 'node:crypto';
 import {generate,validate} from '../../src/cam/engine.js';
+import {plungeReview} from '../../src/application/plunge-review.js';
 import {manualFacing} from '../helpers/cam-reference.mjs';
 import assert from 'node:assert/strict';
 
@@ -58,26 +59,39 @@ const cancel=handler("$('cancel-calc').onclick=",'function rotationInputs(');
 const calculateStart=script.indexOf("$('generate').onclick=()=>{"),calculateEnd=script.indexOf('function exportTarget()',calculateStart);
 assert.ok(invalidate&&cancel&&calculateStart>=0&&calculateEnd>calculateStart);
 const calculate=script.slice(calculateStart,calculateEnd);
-// The packaged editor resolves XYZ facing before creating its worker. Include
-// all three scoped modules and exercise that path with the frozen manual fixture.
-const modules=script.match(/^const \{[^}\n]*\b(?:createCalculationJobs|nativeOperationDescriptor|resolveNativeOperation)\b[^}\n]*\}=\(\(\)=>\{[\s\S]*?^\}\)\(\);/gm);
-assert.equal(modules?.length,3);
+// Use the packaged operation resolver, calculation jobs and their real axial
+// checks. Vertical profile validation is bundled at script scope.
+const profileChecks=handler('function isVerticalProfile(','function verticalProfileStamp(');
+const modules=script.match(/^const \{[^}\n]*\b(?:createCalculationJobs|nativeOperationDescriptor|resolveNativeOperation|PlungeChoices|validateFlatDrillIntent)\b[^}\n]*\}=\(\(\)=>\{[\s\S]*?^\}\)\(\);/gm);
+assert.equal(modules?.length,5);
 const face=manualFacing();
-for(const operation of ['adaptive3d','parallel','rough','face','contours2d']){
+const axial={
+ drill:{...face.p,operation:'drill',feed:face.p.plunge,drillCycle:'simple',drillAngle:180,drillRetract:2,
+  limitBottomRef:'custom',limitBottomOffset:-3,drillHoles:[{kind:'manual',xy:[5,6]}]},
+ profile2d:{...face.p,operation:'profile2d',areaMode:'silhouette',profilePassMode:'vertical',profileWidth:0,
+  limitBottomRef:'custom',limitBottomOffset:-3}
+};
+for(const operation of ['adaptive3d','parallel','rough','face','contours2d',...Object.keys(axial)]){
  const nodes=new Map(),timers=[],workers=[],messages=[];
  const context={operation,operationNames:{[operation]:operation},projectIOBusy:false,draftNeedsAreaReview:false,projectRestoring:false,
   projectDefaultParameters:null,fixtureManager:null,entries:[],selectedMachine:null,withPreviousPlanarHeight:p=>p,prepareMachiningContext:()=>({}),
   status:(message,kind)=>messages.push({message,kind}),version:0,worker:null,cavityWorker:null,result:null,calculationTimer:0,editingId:null,editingDirty:false,pickingZero:false,rotationPending:false,workerURL:'test-worker',model:{},
   $(id){if(!nodes.has(id))nodes.set(id,{hidden:true,disabled:false,textContent:'',scrollIntoView(){}});return nodes.get(id);},
-  readParameters:()=>operation==='face'?{...face.p,allowance:1}:{operation,areaMode:'stock'},
+  readParameters:()=>operation==='face'?{...face.p,allowance:1}:axial[operation]??{operation,areaMode:'stock'},
   setTimeout(callback,delay){timers.push({callback,delay,active:true});return timers.length;},
   clearTimeout(id){if(timers[id-1])timers[id-1].active=false;},
   Worker:class{constructor(){this.messages=[];this.terminated=false;workers.push(this);}postMessage(data){this.messages.push(data);}terminate(){this.terminated=true;}}
  };
  for(const name of ['cancelProgramRecalculation','markProjectChanged','cancelCavityDetection','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','updateAreaUI','renderProgram','draw','validate','setAreaPicking','prepareSimulation'])context[name]=()=>{};
  if(operation==='face')Object.assign(context,{model:face.model,structuredClone,validate});
- vm.runInNewContext([...modules,'const calculationJobs=createCalculationJobs();',invalidate,cancel,calculate].join('\n'),context);
+ vm.runInNewContext([profileChecks,...modules,'const calculationJobs=createCalculationJobs(),plungeChoices=new PlungeChoices();',invalidate,cancel,calculate].join('\n'),context);
  context.$('generate').onclick();
+ if(axial[operation]){
+  assert.equal(workers.length,0,'an unreviewed axial operation cannot reach the packaged worker');
+  assert.equal(messages.at(-1).kind,'error');
+  assert.ok(messages.at(-1).message.endsWith(plungeReview(axial[operation]).error),messages.at(-1).message);
+  continue;
+ }
  assert.equal(workers.length,1);assert.equal(workers[0].messages[0].p.operation,operation);
  if(operation==='face'){
   const {p}=workers[0].messages[0];
