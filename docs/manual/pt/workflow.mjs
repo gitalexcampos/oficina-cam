@@ -287,6 +287,7 @@ export const workflowChapters = [
 <li>Clique no canto, meio ou centro desejado. A referência XY passa a ser o bloco e a referência Z muda automaticamente para o topo ou a base escolhida.</li>
 <li>Confira as setas e o resumo G54 antes de recalcular.</li>
 </ol>
+<p><strong>G54 no centro de um furo.</strong> Em três eixos, use o mesmo comando e aponte para a borda azul-clara de um furo circular na face mais alta da peça. Confira o centro e as setas dos eixos. Clique na borda para definir apenas XY ou pressione Esc para cancelar. Na tela sensível ao toque, toque uma vez para visualizar e outra para confirmar. A referência Z e a direção dos eixos são mantidas. Se o contorno da malha estiver incompleto ou o centro for incerto, informe XY manualmente. O projeto salva as coordenadas personalizadas, sem vínculo com o furo. Após girar, mover ou atualizar a peça, confira o centro e selecione-o de novo se necessário. Recalcule os percursos antes de exportar.</p>
 <p>No exemplo do bloco anterior, escolher o canto mínimo do topo coloca o zero no modelo em X−2, Y−3, Z+1. O topo do STL passa a estar em G54 Z−1. Escolher a base do bloco coloca Z0 em −14 no modelo e o topo do STL passa a G54 Z+14. A peça não se move: o referencial muda.</p>
 <p>A mesma referência precisa ser definida na máquina. O aplicativo calcula e exporta coordenadas, mas não mede nem configura automaticamente G54 no controlador. Veja <a href="#alturas">Alturas e limites</a> para separar zero, plano de corte e Z seguro.</p>`
   },

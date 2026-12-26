@@ -1,3 +1,4 @@
+import {originHoles,projectedOriginRims} from '../geometry/origin-holes.js';
 import {createCameraRedraw,createProgressRedraw} from '../ui/camera-redraw.js';
 import {calculationNotice,createCalculationJobs} from '../application/calculation-jobs.js';
 import {createProjectDraft} from '../application/project-draft.js';
@@ -2635,14 +2636,71 @@ function pathPreviewView(){
 }
 const sourceCanvasText=ctx.fillText.bind(ctx);ctx.fillText=(text,...args)=>sourceCanvasText(translateText(String(text)),...args);
 const zeroPointNames=['canto X mínimo, Y mínimo','meio da borda Y mínimo','canto X máximo, Y mínimo','meio da borda X mínimo','centro do bloco','meio da borda X máximo','canto X mínimo, Y máximo','meio da borda Y máximo','canto X máximo, Y máximo'];
-const zeroHandleButtons=['stock-top','stock-bottom'].flatMap(zRef=>zeroPointNames.map((name,point)=>{const b=document.createElement('button'),plane=zRef==='stock-top'?'Topo do bloco':'Base do bloco';b.type='button';b.className='zero-handle';b.dataset.zeroPlane=zRef;b.dataset.zeroPoint=String(point);b.textContent=point===4?'◎':zRef==='stock-top'?'●':'◆';b.setAttribute('aria-label',plane+': definir zero no '+name);b.title=plane+' · '+name;b.onclick=()=>chooseZeroOnBlock(point,zRef);$('zero-handles').append(b);return b;}));
+const zeroHandleButtons=['stock-top','stock-bottom'].flatMap(zRef=>zeroPointNames.map((name,point)=>{const b=document.createElement('button'),plane=zRef==='stock-top'?'Topo do bloco':'Base do bloco';b.type='button';b.className='zero-handle';b.dataset.zeroPlane=zRef;b.dataset.zeroPoint=String(point);b.textContent=point===4?'◎':zRef==='stock-top'?'●':'◆';b.setAttribute('aria-label',plane+': definir zero no '+name);b.title=plane+' · '+name;b.onclick=event=>chooseZeroOnBlock(point,zRef,event);$('zero-handles').append(b);return b;}));
+let zeroPick=null;
+function zeroPickHint(){
+ return zeroPick.holes.length?'Escolha o topo (●) ou a base (◆) do bloco para definir XYZ. Para definir só XY, aponte para a borda destacada de um furo.':'Escolha o zero no topo (●) ou na base (◆) do bloco. XY e Z serão atualizados.';
+}
 function setZeroPicking(active){
  if(active&&typeof rotary!=='undefined'&&rotary)return;
  if(active){if(typeof leadUI!=='undefined')leadUI?.stop();cancelCavityDetection();pickingArea=false;pickingProfileTabs=false;updateAreaUI();if(Math.abs(Math.cos(pitch))<.12){yaw=-.65-workAxisAngle();pitch=.8;roll=0;}}
+ zeroPick=active?{model,holes:simActive||simulationPanelOpen?[]:originHoles(projectSource,originalModel,model,assembly),rims:[],preview:null}:null;
  pickingZero=active;$('zero-handles').hidden=!active;$('pick-zero').setAttribute('aria-pressed',String(active));$('pick-zero').textContent=active?'✕ Cancelar':'⊙ Definir zero';$('view').parentElement.classList.toggle('picking-zero',active);
- if(active){simPlaying=false;if(sim){simTarget=sim.time;updateSimulationUI();}$('zero-pick-message').hidden=false;$('zero-pick-message').textContent='Escolha o zero no topo (●) ou na base (◆) do bloco. XY e Z serão atualizados.';}else $('zero-pick-message').hidden=true;
+ if(active){simPlaying=false;if(sim){simTarget=sim.time;updateSimulationUI();}$('zero-pick-message').hidden=false;$('zero-pick-message').textContent=zeroPickHint();}else $('zero-pick-message').hidden=true;
 }
-function chooseZeroOnBlock(point,zRef){
+function zeroRimDistance(rim,x,y){
+ return profileNearestPoint([x,y],[rim.points]).distance;
+}
+function zeroHoleOrigin(hole){
+ const [originX,originY]=hole.center;
+ return resolveOrigin(model.size,{...readParameters(),originRef:'custom',originX,originY});
+}
+function zeroRimHits(x,y){
+ return zeroPick.rims.filter(rim=>Math.hypot(x-rim.center[0],y-rim.center[1])<=rim.radius+7&&zeroRimDistance(rim,x,y)<=7);
+}
+function pointAtZeroHole(x,y,confirm=false){
+ if(!zeroPick||zeroPick.model!==model||projectIOBusy||recalculationRun)return;
+ const hits=zeroRimHits(x,y);
+ const hole=hits.length===1?hits[0].hole:null,message=$('zero-pick-message');
+ if(!confirm&&hole===zeroPick.preview&&(!hits.length||hole))return;
+ if(hole){
+  try{zeroHoleOrigin(hole);}catch(error){message.textContent=error.message;return;}
+  if(confirm&&zeroPick.preview===hole){
+   $('originRef').value='custom';
+   $('originX').value=String(hole.center[0]);$('originY').value=String(hole.center[1]);
+   setZeroPicking(false);setupChanged();
+   message.hidden=false;message.textContent='Centro do furo definido como zero XY. Referência Z mantida. Recalcule os percursos.';
+   $('pick-zero').focus({preventScroll:true});return;
+  }
+  message.textContent='Confira o centro e os eixos. Clique na borda do furo para confirmar XY e manter a referência Z.';
+ }else if(hits.length>1)message.textContent='Seleção imprecisa. Aproxime a vista e aponte para uma única borda circular destacada.';
+ else message.textContent=confirm?'Não foi possível confirmar um furo circular no topo. Use Posição personalizada para informar XY.':zeroPickHint();
+ if(zeroPick.preview!==hole){zeroPick.preview=hole;draw();}
+}
+function paintZeroRims(project,scale){
+ if(!zeroPick)return;
+ if(zeroPick.model!==model){setZeroPicking(false);return;}
+ zeroPick.rims=projectedOriginRims(zeroPick.holes,project,scale,pitch);
+ if(!zeroPick.rims.length)zeroPick.preview=null;
+ for(const {hole,points,center:[x,y]} of zeroPick.rims){
+  const highlighted=hole===zeroPick.preview;
+  ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
+  for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
+  ctx.strokeStyle=highlighted?'#ffdc75':'#49e8ff';ctx.lineWidth=highlighted?4:2;ctx.stroke();
+  if(highlighted){
+   ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x+7,y);ctx.moveTo(x,y-7);ctx.lineTo(x,y+7);
+   ctx.lineWidth=2;ctx.stroke();
+  }
+ }
+}
+function chooseZeroOnBlock(point,zRef,event){
+ if(!pickingZero||projectIOBusy||recalculationRun)return;
+ // In a crowded or zoomed view a stock button can still overlap a rim.
+ // Never let a pointer click there silently change the Z reference.
+ if(event?.detail&&zeroPick.rims.length){
+  const r=canvas.getBoundingClientRect(),x=event.clientX-r.left,y=event.clientY-r.top;
+  if(zeroRimHits(x,y).length){pointAtZeroHole(x,y,true);return;}
+ }
  $('originRef').value='stock';$('originPoint').value=String(point);$('originZ').value=zRef;
  document.querySelectorAll('[data-origin-point]').forEach(b=>{const selected=Number(b.dataset.originPoint)===point;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
  setZeroPicking(false);setupChanged();const zero=currentOrigin();$('zero-pick-message').hidden=false;$('zero-pick-message').textContent='XY: '+zeroPointNames[point]+'. Z: '+(zero?.zLabel??'confira o painel')+'. Recalcule o percurso.';status('Zero definido na vista 3D: '+(zRef==='stock-top'?'topo':'base')+' do bloco. Calcule novamente o percurso.');$('pick-zero').focus({preventScroll:true});
@@ -2651,11 +2709,29 @@ function updateZeroHandles(project,box,top,bottom){
  if(!pickingZero)return;
  const [w,d]=model.size,mx=Number($('marginX').value)||0,my=Number($('marginY').value)||0;
  for(const [z,color] of [[bottom,'#8bc9ff'],[top,'#b9ed83']]){const plane=box.map(p=>project([...p,z]));ctx.beginPath();plane.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=color+'15';ctx.fill();ctx.strokeStyle=color+'bb';ctx.lineWidth=1.5;ctx.stroke();}
+ // Give small holes under a stock handle a clickable rim. Keep the leader
+ // attached to the original block position and retain both stock heights.
+ const occupied=[];
+ function obstructed(x,y){
+  return zeroPick.rims.some(rim=>{
+   const d=Math.hypot(x-rim.center[0],y-rim.center[1]);
+   return d<23||d<rim.radius+23&&zeroRimDistance(rim,x,y)<23;
+  });
+ }
  zeroHandleButtons.forEach(b=>{
   const point=Number(b.dataset.zeroPoint),zRef=b.dataset.zeroPlane,isTop=zRef==='stock-top',x=-mx+(w+2*mx)*(point%3)/2,y=-my+(d+2*my)*Math.floor(point/3)/2,q=project([x,y,isTop?top:bottom]),other=project([x,y,isTop?bottom:top]);
   // Keep both heights clickable when a nearly top-down view projects them
   // onto the same spot. The leader still marks the exact physical origin.
-  let sx=q[0],sy=q[1];if(Math.hypot(q[0]-other[0],q[1]-other[1])<34){sx+=isTop?-19:19;ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(sx,sy);ctx.strokeStyle=isTop?'#b9ed83':'#8bc9ff';ctx.lineWidth=1.5;ctx.stroke();}
+  let sx=q[0],sy=q[1];
+  if(Math.hypot(q[0]-other[0],q[1]-other[1])<34)sx+=isTop?-19:19;
+  if(obstructed(sx,sy)){
+   const shifts=[36,72].flatMap(d=>[[0,-d],[0,d],[-d,0],[d,0]]);
+   const free=shifts.map(([dx,dy])=>[sx+dx,sy+dy]).find(([x,y])=>
+    x>=16&&x<=W-16&&y>=16&&y<=H-16&&!obstructed(x,y)&&occupied.every(([u,v])=>Math.hypot(x-u,y-v)>=32));
+   if(free)[sx,sy]=free;
+  }
+  occupied.push([sx,sy]);
+  if(sx!==q[0]||sy!==q[1]){ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(sx,sy);ctx.strokeStyle=isTop?'#b9ed83':'#8bcfff';ctx.lineWidth=1.5;ctx.stroke();}
   b.style.left=sx+'px';b.style.top=sy+'px';b.hidden=sx<16||sx>W-16||sy<16||sy>H-16;
   const selected=$('originRef').value==='stock'&&Number($('originPoint').value)===point&&$('originZ').value===zRef;b.setAttribute('aria-pressed',String(selected));
  });
@@ -2824,8 +2900,16 @@ if(typeof vectorHighlight!=='undefined'&&vectorHighlight&&vectorHighlight.drawin
  if(vectorHighlight.measure)line(...vectorHighlight.measure.map(point=>[...point,0]),'#ffce55',2);
 }
 if(typeof leadUI!=='undefined'&&leadUI&&!simActive&&!simulationPanelOpen&&!pickingZero)leadUI.paint(ctx,project,result,Number($('top').value)||0);
+if(pickingZero)paintZeroRims(project,scale);
 updateZeroHandles(project,box,top,blockBottom);
-const zero=radial?null:currentOrigin(true);if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o);ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText((typeof activeWorkOffset==='function'?activeWorkOffset():'G54')+' · '+(getLanguage()==='tr'?translateText('ORIGEM'):'ZERO'),q[0]+9,q[1]+14);}
+let zero=radial?null:currentOrigin(true);
+if(zeroPick?.preview&&!radial){
+ try{
+  zero=zeroHoleOrigin(zeroPick.preview);
+  ctx.setLineDash([3,4]);line([...zeroPick.preview.center,zeroPick.preview.z],zero.position,'#ffdc75',1.5);ctx.setLineDash([]);
+ }catch{zeroPick.preview=null;}
+}
+if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o);ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText((typeof activeWorkOffset==='function'?activeWorkOffset():'G54')+' · '+(getLanguage()==='tr'?translateText('ORIGEM'):'ZERO'),q[0]+9,q[1]+14);}
 }
 // Use the same clearance as the selected program, in G54. During playback
 // the posted sequence already carries the common lift and current setup.
@@ -3155,7 +3239,13 @@ canvas.onpointerdown=e=>{
  drag={id:e.pointerId,mode:e.button===2?'pan':'rotate',x:e.clientX,y:e.clientY,moved:false};
  canvas.classList.add(drag.mode==='pan'?'is-panning':'is-rotating');canvas.setPointerCapture(e.pointerId);
 };
+canvas.onpointerleave=e=>{
+ if(!drag&&zeroPick?.preview&&e.pointerType!=='touch')pointAtZeroHole(-Infinity,-Infinity);
+};
 canvas.onpointermove=e=>{
+ if(!drag&&pickingZero&&e.pointerType!=='touch'){
+  const r=canvas.getBoundingClientRect();pointAtZeroHole(e.clientX-r.left,e.clientY-r.top);
+ }
  if(!drag&&(operation==='chamfer'||operation==='profile2d'||canvas.dataset.lineArrow)){
   const r=canvas.getBoundingClientRect();
   const x=e.clientX-r.left,y=e.clientY-r.top;
@@ -3169,6 +3259,7 @@ canvas.onpointermove=e=>{
  if(e.buttons!==(drag.mode==='pan'?2:1)){endViewDrag();return;}
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>=5)drag.moved=true;
+ if(drag.moved&&zeroPick?.preview){zeroPick.preview=null;$('zero-pick-message').textContent=zeroPickHint();}
  if(drag.mode==='pan'){panX+=dx;panY+=dy;}
  else{yaw+=dx*.006;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+dy*.006));}
  drag.x=e.clientX;drag.y=e.clientY;cameraRedraw.request();
@@ -3185,6 +3276,9 @@ canvas.onpointerup=e=>{
  endViewDrag();if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
  if(recalculationRun)return;
  if(assembly&&arrangingAssembly()){const r=canvas.getBoundingClientRect();assemblyUI.pointerUp(e.clientX-r.left,e.clientY-r.top,e.pointerId,!select);return;}
+ if(select&&pickingZero){
+  const r=canvas.getBoundingClientRect();pointAtZeroHole(e.clientX-r.left,e.clientY-r.top,true);return;
+ }
  if(select&&operation==='profile2d'&&!simActive&&!simulationPanelOpen&&!pickingZero&&!assemblyTargets?.picking()){
   const r=canvas.getBoundingClientRect(),arrow=profileArrowAt(e.clientX-r.left,e.clientY-r.top);
   if(arrow){invertProfileArrow(arrow.id);return;}

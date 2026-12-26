@@ -128,6 +128,7 @@ export const workflowChapters = [
 <p>Wybierz odniesienie do modelu lub półfabrykatu, narożnik albo środek oraz górną lub dolną ścianę Z. Ustaw zero przedmiotu na maszynie w tym samym fizycznym punkcie. W obróbce obrotowej używany jest <a href="#zeramento-a">środek osi</a>.</p>
 <h2 id="bloco-origem-clique">Wybór zera w widoku</h2>
 <p>Otwórz polecenie ustawiania zera i kliknij oznaczony punkt. Na podstawie symbolu G54 sprawdź wartości górne i dolne. Dla cięcia na wylot zapoznaj się z <a href="#contorno-externo-placa">ustawieniem płyty ofiarnej</a>.</p>
+<p><strong>G54 w środku otworu.</strong> W trybie trójosiowym użyj tego samego polecenia i wskaż jasnoniebieską krawędź okrągłego otworu na najwyższej powierzchni części. Sprawdź środek i strzałki osi. Kliknij krawędź, aby ustawić tylko XY, lub naciśnij Esc, aby anulować. Na ekranie dotykowym dotknij krawędzi raz, aby wyświetlić podgląd, i ponownie, aby potwierdzić. Odniesienie Z i kierunki osi pozostaną bez zmian. Jeśli krawędź w siatce jest niepełna lub środek jest niepewny, wpisz XY ręcznie. Projekt zapisuje współrzędne bez powiązania z otworem. Po obróceniu, przesunięciu lub aktualizacji części sprawdź środek i w razie potrzeby wybierz go ponownie. Przed eksportem ponownie oblicz ścieżki narzędzia.</p>
 `
  },
  {

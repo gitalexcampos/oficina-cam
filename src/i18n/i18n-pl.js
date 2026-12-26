@@ -1,5 +1,10 @@
 // Polish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_PL = {
+ "Escolha o topo (●) ou a base (◆) do bloco para definir XYZ. Para definir só XY, aponte para a borda destacada de um furo.":"Wskaż górę (●) lub spód (◆) półfabrykatu, aby ustawić XYZ. Aby ustawić tylko XY, wskaż wyróżnioną krawędź otworu.",
+ "Confira o centro e os eixos. Clique na borda do furo para confirmar XY e manter a referência Z.":"Sprawdź środek i osie. Kliknij krawędź otworu, aby zatwierdzić XY i zachować odniesienie Z.",
+ "Centro do furo definido como zero XY. Referência Z mantida. Recalcule os percursos.":"Zero XY ustawiono w środku otworu. Odniesienie Z pozostało bez zmian. Przelicz ścieżki.",
+ "Seleção imprecisa. Aproxime a vista e aponte para uma única borda circular destacada.":"Wybór jest niejednoznaczny. Powiększ widok i wskaż jedną wyróżnioną okrągłą krawędź.",
+ "Não foi possível confirmar um furo circular no topo. Use Posição personalizada para informar XY.":"Nie udało się potwierdzić okrągłego otworu na górnej powierzchni. Wpisz XY w pozycji niestandardowej.",
  "Fios por polegada · TPI":"Zwoje na cal · TPI",
  "TPI mínimo":"Minimalne TPI",
  "TPI máximo":"Maksymalne TPI",
@@ -2368,7 +2373,7 @@ export const I18N_PL = {
  "Restaurar orientação original":"Przywróć oryginalną orientację",
  "Volta aos ângulos zero do STL importado, mesmo com operações salvas. Todos os percursos ficam pendentes; confira as seleções, o zero e as alturas e use Recalcular operações.":"Przywraca zerowe kąty zaimportowanego STL, także przy zapisanych operacjach. Wszystkie ścieżki narzędzia oczekują na przeliczenie; sprawdź wybory, zero i wysokości, a następnie użyj Przelicz operacje ponownie.",
  "Escolher o zero na peça":"Wybierz zero na części",
- "Mostra pontos nos cantos, meios das bordas e centro do topo e da base do bloco. O clique define XY pelos limites do bloco e muda Referência Z para o topo ou a base escolhida.":"Pokazuje punkty w narożach, środkach krawędzi i środku góry oraz spodu półfabrykatu. Kliknięcie ustala XY według granic półfabrykatu i zmienia Odniesienie Z na wybraną górę lub spód.",
+ "Os pontos no topo e na base do bloco definem XYZ. Em três eixos, a borda destacada de um furo circular no topo da peça permite definir só XY pelo centro. Confira os eixos antes de clicar.":"Punkty na górze i spodzie półfabrykatu wyznaczają zero XYZ. W trybie trójosiowym użyj wyróżnionej krawędzi okrągłego otworu na górnej powierzchni części, aby ustawić w jego środku tylko XY. Przed kliknięciem sprawdź osie.",
  "Referência XY do zero":"Odniesienie XY zera",
  "Escolhe se os pontos do zero XY seguem os limites do bloco (padrão), os limites do STL ou uma posição digitada. A escolha muda as coordenadas exportadas, sem deslocar o corte em relação à peça.":"Określa, czy punkty zera XY odpowiadają granicom półfabrykatu (domyślnie), granicom STL czy wpisanemu położeniu. Wybór zmienia eksportowane współrzędne, nie przesuwając skrawania względem części.",
  "Posição XY do zero":"Położenie XY punktu zerowego",
@@ -2577,7 +2582,7 @@ export const I18N_PL = {
  "Limitar por cavidade":"Ogranicz według kieszeni",
  "Na aba Geometria da operação, ative este botão e clique dentro de cada abertura para acrescentar seu contorno. As ilhas internas são preservadas. Clique novamente na mesma cavidade para retirá-la; Concluir ou Esc encerra a seleção.":"Na karcie Geometria operacji włącz ten przycisk i kliknij wewnątrz każdego otwarcia, aby dodać jego kontur. Wewnętrzne wyspy są zachowywane. Kliknij ponownie tę samą kieszeń, aby ją usunąć; Zakończ lub Esc kończy wybór.",
  "Selecionar zero na vista":"Wybierz punkt zerowy w widoku",
- "Mostra os pontos de seleção no topo e na base do bloco. Clique em um canto, meio de borda ou centro para definir XY e mudar Referência Z para o plano escolhido.":"Pokazuje punkty wyboru na górze i na spodzie półfabrykatu. Kliknij narożnik, środek krawędzi lub środek, aby ustawić XY i zmienić Odniesienie Z na wybraną płaszczyznę.",
+ "Clique em um ponto do bloco para definir XYZ. Para manter Z, aponte para a borda destacada de um furo no topo da peça. Confira o centro e clique na borda para definir XY. Esc cancela.":"Kliknij punkt półfabrykatu, aby ustawić XYZ. Aby zachować Z, wskaż wyróżnioną krawędź otworu na górnej powierzchni części. Sprawdź środek i kliknij krawędź, aby ustawić XY. Naciśnij Esc, aby anulować.",
  "3D":"3D",
  "Vista isométrica":"Widok izometryczny",
  "Mostra a peça em perspectiva inclinada para enxergar topo e laterais. Muda somente a câmera, sem alterar a orientação de usinagem.":"Pokazuje część w pochylonej perspektywie, aby widać było górę i boki. Zmienia tylko kamerę, bez zmiany orientacji obróbki.",

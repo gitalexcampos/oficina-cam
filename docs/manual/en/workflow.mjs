@@ -287,6 +287,7 @@ export const workflowChapters = [
 <li>Click the desired corner, midpoint or center. XY reference becomes the stock, and Z reference automatically changes to the chosen top or bottom.</li>
 <li>Check the arrows and G54 summary before recalculating.</li>
 </ol>
+<p><strong>G54 at a hole center.</strong> In three-axis mode, use the same command and point to the light blue rim of a circular hole on the topmost face of the part. Check the center and axis arrows. Click the rim to set XY only or press Esc to cancel. On a touchscreen, tap once to preview and again to confirm. The Z reference and axis directions stay unchanged. If the mesh rim is incomplete or the center is uncertain, enter XY manually. The project saves custom coordinates without a link to the hole. After rotating, moving or updating the part, check the center and select it again if needed. Recalculate the toolpaths before exporting.</p>
 <p>In the preceding stock example, selecting the minimum top corner places zero in the model at X−2, Y−3, Z+1. The STL top is then at G54 Z−1. Selecting the stock bottom puts Z0 at −14 in model coordinates, making the STL top G54 Z+14. The part does not move: the reference changes.</p>
 <p>Set the same reference on the machine. The app calculates and exports coordinates, but does not measure or automatically configure G54 in the controller. See <a href="#alturas">Heights and limits</a> to distinguish zero, the cutting plane and safe Z.</p>`
 },

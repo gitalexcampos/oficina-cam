@@ -16,7 +16,7 @@ const handlers=[
  between('function draftFaceOutline(','function updateAreaUI('),
  between('function updateAreaUI(','for(const id of [\'cavity-height-mode\''),
  between('function pickCavityAt(','document.addEventListener(\'keydown\''),
- between('function setZeroPicking(','function chooseZeroOnBlock(')
+ between('function zeroPickHint(','function chooseZeroOnBlock(')
 ].join('\n');
 const plain=value=>JSON.parse(JSON.stringify(value));
 function node(){return {value:'',checked:false,disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},style:{},
@@ -24,7 +24,7 @@ function node(){return {value:'',checked:false,disabled:false,hidden:false,textC
  parentElement:{classList:{toggle(){}}}};}
 function harness(){
  const nodes=new Map(),workers=[],messages=[];
- const context={fixtureManager:null,projectSource:null,cadProfileSelections:[],
+ const context={zeroPick:null,simActive:false,simulationPanelOpen:false,originHoles:()=>[],originalModel:null,assembly:null,fixtureManager:null,projectSource:null,cadProfileSelections:[],
   operation:'parallel',profileTabPoints:[],pickingProfileTabs:false,
   cavitySelections:[],cavityWorker:null,pickingArea:true,pickingZero:false,selectedFaces:new Set(),
   faceProjection:([x,y,z])=>[20+2*x,100-2*y,z],pitch:Math.PI/2,yaw:0,

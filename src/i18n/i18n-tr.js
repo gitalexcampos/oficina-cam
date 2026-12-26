@@ -1,5 +1,12 @@
 // Turkish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_TR = {
+ "Escolha o topo (●) ou a base (◆) do bloco para definir XYZ. Para definir só XY, aponte para a borda destacada de um furo.":"XYZ için kütüğün üstünü (●) veya altını (◆) seçin. Yalnızca XY için vurgulanan delik kenarını işaret edin.",
+ "Confira o centro e os eixos. Clique na borda do furo para confirmar XY e manter a referência Z.":"Merkezi ve eksenleri kontrol edin. XY konumunu onaylamak ve Z referansını korumak için delik kenarına tıklayın.",
+ "Centro do furo definido como zero XY. Referência Z mantida. Recalcule os percursos.":"XY sıfırı delik merkezine ayarlandı. Z referansı korundu. Takım yollarını yeniden hesaplayın.",
+ "Seleção imprecisa. Aproxime a vista e aponte para uma única borda circular destacada.":"Seçim belirsiz. Yakınlaştırın ve vurgulanan tek bir dairesel kenarı işaret edin.",
+ "Não foi possível confirmar um furo circular no topo. Use Posição personalizada para informar XY.":"Üst yüzde dairesel bir delik doğrulanamadı. XY değerlerini Özel konum ile girin.",
+ "Os pontos no topo e na base do bloco definem XYZ. Em três eixos, a borda destacada de um furo circular no topo da peça permite definir só XY pelo centro. Confira os eixos antes de clicar.":"Kütüğün üst ve alt yüzeylerindeki noktalar XYZ sıfırını belirler. Üç eksen modunda yalnızca XY sıfırını delik merkezine ayarlamak için parçanın üst yüzeyindeki dairesel deliğin vurgulanan kenarını kullanın. Tıklamadan önce eksenleri kontrol edin.",
+ "Clique em um ponto do bloco para definir XYZ. Para manter Z, aponte para a borda destacada de um furo no topo da peça. Confira o centro e clique na borda para definir XY. Esc cancela.":"XYZ sıfırını ayarlamak için kütükte bir noktaya tıklayın. Z referansını korumak için işaretçiyi parçanın üst yüzeyindeki vurgulanan delik kenarına getirin. Merkezi kontrol edip XY sıfırını ayarlamak için kenara tıklayın. Esc ile iptal edebilirsiniz.",
  "Fios por polegada · TPI":"İnç başına diş · TPI",
  "TPI mínimo":"En düşük TPI",
  "TPI máximo":"En yüksek TPI",
@@ -2368,7 +2375,6 @@ export const I18N_TR = {
  "Restaurar orientação original":"İlk yönü geri yükle",
  "Volta aos ângulos zero do STL importado, mesmo com operações salvas. Todos os percursos ficam pendentes; confira as seleções, o zero e as alturas e use Recalcular operações.":"Kayıtlı operasyonlar olsa bile içe aktarılan STL modelinin açılarını sıfırlar. Tüm takım yolları beklemeye alınır. Seçimleri, sıfırı ve yükseklikleri kontrol edip Operasyonları yeniden hesapla seçeneğini kullanın.",
  "Escolher o zero na peça":"Parça sıfırını seç",
- "Mostra pontos nos cantos, meios das bordas e centro do topo e da base do bloco. O clique define XY pelos limites do bloco e muda Referência Z para o topo ou a base escolhida.":"Ham parçanın üst ve alt yüzeylerinde köşe, kenar orta noktası ve merkez noktalarını gösterir. Tıklama XY konumunu ham parça sınırlarına göre belirler ve Z referansını seçilen üst veya alt yüzeye taşır.",
  "Referência XY do zero":"XY sıfır referansı",
  "Escolhe se os pontos do zero XY seguem os limites do bloco (padrão), os limites do STL ou uma posição digitada. A escolha muda as coordenadas exportadas, sem deslocar o corte em relação à peça.":"XY sıfır noktaları için ham parça sınırlarını (varsayılan), STL sınırlarını veya girilen koordinatları seçin. Bu seçim, kesimi parçaya göre kaydırmadan dışa aktarılan koordinatları değiştirir.",
  "Posição XY do zero":"XY sıfır konumu",
@@ -2577,7 +2583,6 @@ export const I18N_TR = {
  "Limitar por cavidade":"Ceple sınırla",
  "Na aba Geometria da operação, ative este botão e clique dentro de cada abertura para acrescentar seu contorno. As ilhas internas são preservadas. Clique novamente na mesma cavidade para retirá-la; Concluir ou Esc encerra a seleção.":"Operasyonun Geometri sekmesinde bu düğmeyi etkinleştirin. Her açıklığın içine tıklayarak konturunu ekleyin. İç adalar korunur. Çıkarmak için aynı cebe tekrar tıklayın. Bitti veya Esc ile seçimi sonlandırın.",
  "Selecionar zero na vista":"Görünümde sıfır noktası seç",
- "Mostra os pontos de seleção no topo e na base do bloco. Clique em um canto, meio de borda ou centro para definir XY e mudar Referência Z para o plano escolhido.":"Ham parçanın üst ve alt yüzlerindeki seçim noktalarını gösterir. XY konumunu ayarlamak ve Z referansını o düzleme taşımak için bir köşeye, kenar ortasına veya merkeze tıklayın.",
  "3D":"3B",
  "Vista isométrica":"İzometrik görünüm",
  "Mostra a peça em perspectiva inclinada para enxergar topo e laterais. Muda somente a câmera, sem alterar a orientação de usinagem.":"Üst ve yan yüzleri görebilmeniz için parçayı açılı gösterir. Yalnızca kamerayı değiştirir. İşleme yönü aynı kalır.",

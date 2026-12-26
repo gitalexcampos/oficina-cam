@@ -1,3 +1,4 @@
+import {originHoles,projectedOriginRims} from '../../../src/geometry/origin-holes.js';
 import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import {setMeasureReadout} from '../../../src/ui/unit-display.js';
@@ -31,7 +32,7 @@ const oldResult=generate(original,base);
 const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min:[1,1],max:[5,5]}};
 function harness(){
  const nodes=new Map(),workers=[],messages=[],calls=[];
- const c={calculationJobs:createCalculationJobs(),setMeasureReadout,fixtureManager:null,projectFileHandle:null,projectAutosaveEnabled:false,
+ const c={originHoles,projectedOriginRims,zeroPick:null,assembly:null,calculationJobs:createCalculationJobs(),setMeasureReadout,fixtureManager:null,projectFileHandle:null,projectAutosaveEnabled:false,
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:9,result:null,worker:null,cavityWorker:null,
   projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectRecovery:null,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:structuredClone(base),originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
@@ -56,7 +57,7 @@ function harness(){
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=2;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
  Object.assign(c,{machineHolderResultMatches,remapConfigurationRegions,planarWallWarning,translateText,selectedOperationsLabel,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
  const names=['updateProjectUI','rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
- vm.runInContext([...names,'currentModelName','setModelNameLabels','stlFingerprint','sameSTLGeometry','currentOrigin','workAxisAngle','setZeroPicking','chooseZeroOnBlock','updateZeroHandles'].map(appFunction).join('\n'),c);
+ vm.runInContext([...names,'currentModelName','setModelNameLabels','stlFingerprint','sameSTLGeometry','currentOrigin','workAxisAngle','zeroPickHint','profileNearestPoint','zeroRimDistance','zeroRimHits','zeroHoleOrigin','pointAtZeroHole','paintZeroRims','setZeroPicking','chooseZeroOnBlock','updateZeroHandles'].map(appFunction).join('\n'),c);
  vm.runInContext(source.split('\n').filter(line=>line.startsWith('const zeroPointNames=')||line.startsWith('const zeroHandleButtons=')||line.startsWith("$('pick-zero').onclick=")||line.startsWith("$('pick-zero-from-panel').onclick=")).join('\n'),c);
  vm.runInContext(parameterInputBinding(),c);
  const rotationHandlers=source.split('\n').find(line=>line.startsWith('for(const id of rotationIds)'));assert.ok(rotationHandlers,'orientation input bindings exist');vm.runInContext(rotationHandlers,c);
@@ -130,6 +131,48 @@ for(const mode of ['success','stale','cancel','crash','messageerror','malformed'
   assert.equal(c.$('originZ').value,'stock-top');assert.deepEqual(plain(c.currentOrigin().position),[-1,-2,2]);assert.ok(c.entries.every(e=>e.parameters.originZ==='stock-top'));
  }
  assert.match(source,/updateZeroHandles\(project,box,top,blockBottom\)/,'the render loop passes the bottom including the stock margin');
+}
+
+// The viewport previews a rim without changing any saved state. Touching it
+// without a prior hover previews it first, and ambiguity cannot commit a zero.
+for(const touch of [false,true]){
+ const {c}=harness();populate(c);c.result=oldResult;
+ const hole={center:[3.125,4.675],radius:1,z:0},second={center:[5.725,4.675],radius:1.2,z:0};
+ c.originHoles=()=>[hole,second];c.pitch=Math.PI/2;
+ c.$('originAxis').value='y-';c.$('originZ').value='custom';c.$('originZValue').value='-2.375';
+ c.$('pick-zero').click();c.pitch=Math.PI/2;
+ const project=([x,y,z])=>[x*20,y*20,z];
+ c.ctx={beginPath(){},moveTo(){},lineTo(){},stroke(){}};
+ c.draw=()=>c.paintZeroRims(project,20);
+ c.draw();const before=plain(c.currentOrigin());
+ c.canvas={getBoundingClientRect:()=>({left:10,top:20})};
+ const stockButton=c.$('zero-handles').children[0];
+ stockButton.onclick({detail:1,clientX:96,clientY:113.5});
+ assert.deepEqual(plain(c.currentOrigin()),before,'an overlapping stock handle cannot steal an ambiguous rim click');
+ assert.match(c.$('zero-pick-message').textContent,/imprecisa/);
+ assert.equal(c.zeroPick.preview,null);assert.equal(c.result,oldResult);
+ c.pointAtZeroHole(0,0,true);
+ assert.match(c.$('zero-pick-message').textContent,/Posição personalizada/);
+ c.pointAtZeroHole(42.5,93.5,touch);
+ assert.equal(c.zeroPick.preview,hole);assert.deepEqual(plain(c.currentOrigin()),before);assert.equal(c.projectDirty,false);
+ assert.deepEqual(plain(c.zeroHoleOrigin(hole).position),[3.125,4.675,-2.375]);
+ assert.equal(c.zeroHoleOrigin(hole).axisX,'y-');
+ if(!touch){
+  c.$('pick-zero').click();assert.equal(c.zeroPick,null);assert.equal(c.result,oldResult);
+  assert.deepEqual(plain(c.currentOrigin()),before);
+  c.$('pick-zero').click();c.pitch=Math.PI/2;c.draw();c.pointAtZeroHole(42.5,93.5);
+ }
+ c.pointAtZeroHole(42.5,93.5,true);
+ assert.equal(c.pickingZero,false);assert.equal(c.result,null);assert.equal(c.projectDirty,true);
+ assert.equal(c.$('originRef').value,'custom');assert.equal(c.$('originAxis').value,'y-');
+ assert.deepEqual(plain(c.currentOrigin().position),[3.125,4.675,-2.375]);
+ assert.equal(c.draftPending,false);assert.deepEqual(c.entries.map(e=>e.parameters.feed),[700,900]);
+ for(const e of c.entries){
+  assert.equal(e.result,null);assert.equal(e.parameters.originRef,'custom');assert.equal(e.parameters.originAxis,'y-');
+  assert.equal(e.parameters.originX,3.125);assert.equal(e.parameters.originY,4.675);
+  assert.equal(e.parameters.originZ,'custom');assert.equal(e.parameters.originZValue,-2.375);
+ }
+ assert.throws(()=>c.exportTarget(),/Recalcule/);assert.equal(c.$('export-program').disabled,true);
 }
 
 // Shared setup work is not an operation draft, even before the first saved

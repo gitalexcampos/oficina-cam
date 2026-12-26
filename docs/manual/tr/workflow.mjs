@@ -128,6 +128,7 @@ export const workflowChapters = [
 <p>Model veya ham parça referansını, köşeyi ya da merkezi ve üst veya alt Z yüzünü seçin. İş parçası sıfırını tezgâhta aynı fiziksel noktada ayarlayın. Döner işleme için <a href="#zeramento-a">eksen merkezi</a> kullanılır.</p>
 <h2 id="bloco-origem-clique">Görünüşte sıfır seçimi</h2>
 <p>Sıfır belirleme komutunu açın ve işaretli noktaya tıklayın. G54 simgesiyle üst ve alt değerleri doğrulayın. Boydan boya kesim için <a href="#contorno-externo-placa">altlık ayarını</a> inceleyin.</p>
+<p><strong>Delik merkezinde G54.</strong> Üç eksen modunda aynı komutu açın ve işaretçiyi parçanın en üst yüzeyindeki dairesel deliğin açık mavi kenarına getirin. Merkezi ve eksen oklarını kontrol edin. Yalnızca XY sıfırını ayarlamak için kenara tıklayın veya iptal etmek için Esc tuşuna basın. Dokunmatik ekranda önizleme için bir kez, onaylamak için tekrar dokunun. Z referansı ve eksen yönleri korunur. Ağdaki kenar eksikse veya merkez güvenilir biçimde belirlenemiyorsa XY değerlerini elle girin. Proje özel koordinatları kaydeder. Bu değerler deliği otomatik olarak izlemez. Parçayı döndürdükten, taşıdıktan veya güncelledikten sonra merkezi kontrol edin ve gerekirse yeniden seçin. Dışa aktarmadan önce takım yollarını yeniden hesaplayın.</p>
 `
  },
  {

@@ -71,7 +71,7 @@ function outsideRim(triangle,rim){
  });
 }
 
-function boreCap(model,selected,plane,{xy,r,bottoms,faces},budget){
+function boreRim(model,selected,plane,{xy,r,bottoms,faces},budget,checkDepth){
  const onRim=v=>v[2]===plane&&Math.abs(Math.hypot(v[0]-xy[0],v[1]-xy[1])-r)<=radialTolerance;
  const edges=new Map(),rim=[],nearby=[];
  const key=(a,b)=>[a.join(','),b.join(',')].sort().join('|');
@@ -123,7 +123,7 @@ function boreCap(model,selected,plane,{xy,r,bottoms,faces},budget){
   bottom??=c[2];through??=cross(a,b,base)>0;
   if(bottom!==c[2]||through!==(cross(a,b,base)>0))return;
  }
- if(!bottoms.some(z=>through?z<=bottom+.001:Math.abs(z-bottom)<=.001))return;
+ if(!checkDepth(bottoms,through,bottom))return;
  let floorArea=0;
  for(const triangle of nearby){
   if(outsideRim(triangle,rim))continue;
@@ -137,7 +137,7 @@ function boreCap(model,selected,plane,{xy,r,bottoms,faces},budget){
   floorArea+=area;
  }
  if(!through&&Math.abs(floorArea+rim.reduce((sum,{a,b})=>sum+cross(a,b,xy),0))>r*r*1e-8)return;
- return rim.map(({a,b})=>[...xy,plane,...b,...a]);
+ return rim;
 }
 
 // Only the projected selection receives these triangles. Stock replay,
@@ -154,20 +154,31 @@ export function futureDrillCaps(model,p,limits,drills,check){
   if(!Number.isInteger(i)||!t||t[2]!==plane||t[5]!==plane||t[8]!==plane)return;
  }
  const holes=drillCandidates(p,plane,drills,check);
- if(!holes.length)return;
+ const matchDepth=(bottoms,through,bottom)=>bottoms.some(z=>through?z<=bottom+.001:Math.abs(z-bottom)<=.001);
+ const triangles=[];
+ for(const {xy,rim} of verifiedMeshBores(model,selected,plane,holes,matchDepth)){
+  for(const {a,b} of rim)triangles.push([...xy,plane,...b,...a]);
+ }
+ if(triangles.length)return {plane,triangles};
+}
+
+// Origin picking needs the same geometric proof, without a future operation.
+// Each candidate owns a fresh faces array for this bounded query.
+export function verifiedMeshBores(model,selected,plane,holes,checkDepth=()=>true){
+ if(!holes.length)return [];
  // Limit both index fan-out and the subsequent facet × edge proof. On
- // exhaustion discard the whole optimization, including any earlier caps.
+ // exhaustion discard the whole result, including any earlier matches.
  const budget={visits:25000000,facets:250000,tests:25000000};
  const visit=candidateIndex(holes,budget),e=radialTolerance;
  for(const [i,t] of model.triangles.entries()){
   if(!visit(i,Math.min(t[0],t[3],t[6])-e,Math.max(t[0],t[3],t[6])+e,
-    Math.min(t[1],t[4],t[7])-e,Math.max(t[1],t[4],t[7])+e))return;
+    Math.min(t[1],t[4],t[7])-e,Math.max(t[1],t[4],t[7])+e))return [];
  }
- const triangles=[];
+ const verified=[];
  for(const hole of holes){
-  const cap=boreCap(model,selected,plane,hole,budget);
-  if(budget.tests<0)return;
-  if(cap)triangles.push(...cap);
+  const rim=boreRim(model,selected,plane,hole,budget,checkDepth);
+  if(budget.tests<0)return [];
+  if(rim)verified.push({xy:hole.xy,r:hole.r,rim});
  }
- if(triangles.length)return {plane,triangles};
+ return verified;
 }
