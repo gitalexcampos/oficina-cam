@@ -98,7 +98,7 @@ import {cadFaceIdAt,cadFaceSelection,cadFaceOutline} from '../geometry/selection
 import {updateSetupParameters,rotateOperationRegions} from '../projects/setup-update.js';
 import {demoFaces,faceOutline} from '../cam/2d/area.js';
 import {curvedFace} from '../geometry/curved-faces.js';
-import {generate,parseSTL,readSTLSource,demo,gcodeLines,ncTextChunks,resolveOrigin,resolveMachiningLimits,resolveFacePasses,adaptive2DProtectionCutoff,validate,rotateModel,toWork,fromWork,workAxes,indexedWorkOrigin} from '../cam/engine.js';
+import {generate,parseSTL,readSTLSource,demo,gcodeLines,resolveOrigin,resolveMachiningLimits,resolveFacePasses,adaptive2DProtectionCutoff,validate,rotateModel,toWork,fromWork,workAxes,indexedWorkOrigin} from '../cam/engine.js';
 import {Simulation,simulationTimingSummary,simulationMotionSegments} from '../simulation/simulation.js';
 import {stoppedLinearMotionDuration} from '../machines/machine-motion.js';
 import {stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps} from '../simulation/stock-materials.js';
@@ -817,7 +817,6 @@ function postExportOptions(){
   massoCycles:selectedPostProcessor==='masso'&&$('post-masso-cycles')?.checked===true,
   coolant:$('post-coolant')?.value??'off',ddcsArcs:$('post-ddcs-arcs')?.checked===true};
 }
-function previewCode(r,lines){assertManualOutput();let text='';for(const chunk of ncTextChunks(lines??exportLines(r))){text+=chunk;if(text.length>180000)return {text:text.slice(0,180000),limited:true};}return {text,limited:false};}
 function localOutputState(){
  const tab=activeProjectTab(),book=tab?.configurationBook,setup={};
  // Reading the full draft clones potentially large selections and tool profiles.

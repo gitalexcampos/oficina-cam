@@ -1,11 +1,11 @@
-import {localOutputLines} from '../../../src/application/local-output.js';
+import {localOutputLines,stageLocalOutput} from '../../../src/application/local-output.js';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {appFunction} from '../../helpers/app-source.mjs';
 import vm from 'node:vm';
 import {INTERFACE_LANGUAGES,getLanguage,setLanguage,subscribeLanguage,translateText} from '../../../src/i18n/i18n.js';
-import {generate,rotateModel,gcodeLines,ncTextChunks,resolveOrigin} from '../../../src/cam/engine.js';
+import {generate,rotateModel,gcodeLines,resolveOrigin} from '../../../src/cam/engine.js';
 import {createProgram,programGcodeLines,requiresToolChange,validateControllerProgram,validateMach4Tools} from '../../../src/postprocessors/program.js';
-import {postProcessors,getPostProcessor,postRotaryLines} from '../../../src/postprocessors/post-processors.js';
+import {postProcessors,getPostProcessor,postRotaryLines,assertNcUnits} from '../../../src/postprocessors/post-processors.js';
 import {renderPostLanguageUI} from '../../../src/postprocessors/post-processor-ui.js';
 import {ncHeaderMessages} from '../../../src/cam/nc-header-messages.js';
 import {ncControllerMessages} from '../../../src/postprocessors/nc-controller-messages.js';
@@ -19,6 +19,9 @@ import * as collisions from '../../../src/cam/rotary/rotary-collisions.js';
 import {cutterProfile} from '../../../src/tools/cutter.js';
 import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
+import {externalDependency} from '../../../src/projects/plugin-recipe.js';
+import {resolveOutputUnit} from '../../../src/ui/units.js';
 import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
 
 // Missing substitutions can drop dimensions or tool numbers without
@@ -138,17 +141,42 @@ for(const post of postProcessors){
 
 // Exercise the actual preview and download iterator with the same calculation
 // after changing the current UI language, without reopening a project.
-const app=readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
-const controls={'post-english-field':{},'post-english':{},'post-english-note':{},'post-manual-pause':{checked:true}};
+const controls={'post-english-field':{},'post-english':{},'post-english-note':{},'post-manual-pause':{checked:true},
+ 'tool-number':{value:'3'},'operation-name':{value:''}};
 const $=id=>controls[id],document={getElementById:$};
-const tab={};
-const context={getLanguage,activeProjectTab:()=>tab,localOutputLines,selectedMachine:machine,activeWorkOffset:()=>'G54',ncTextChunks,selectedPostProcessor:'mach3',$};
-vm.runInNewContext(app.slice(app.indexOf('function assertManualOutput('),app.indexOf('async function checkedOutputTarget(')),context);
-tab.configurationBook={assisted:true};
-assert.throws(()=>context.exportLines(result),{code:'NC_ACCESS_DENIED'});
-assert.throws(()=>context.previewCode(result,['test']),{code:'NC_ACCESS_DENIED'});
-delete tab.configurationBook;
 const rotaryNC=createCylindricalProgram(continuous,machine,kit,engine,'pt','mach3');
+const tab={},units={display:'mm',output:'project'};
+const context={document,$,getLanguage,localOutputLines,stageLocalOutput,createProgram,machineHolderResultMatches,externalDependency,
+ activeProjectTab:()=>tab,activeProjectTabId:'A',activeWorkOffset:()=>'G54',selectedMachine:machine,selectedPostProcessor:'mach3',
+ setupIds:[],projectRevision:1,projectSessionVersion:1,version:1,model,originalModel:model,projectSource:null,appliedRotation:[0,0,0],
+ entries:[],result,rotary:null,currentSetupHistory:null,rotationPending:false,editingDirty:false,projectRestoring:false,
+ projectTabsBusy:false,projectTabNavigationBusy:()=>false,fixtureManager:{getFingerprint:()=>'[]'},toolFilesPanel:null,showCpsReport:()=>{},
+ unitUI:{snapshot:()=>units,exportOptions:()=>({outputUnit:resolveOutputUnit(units),uiLanguage:getLanguage()}),
+  check(){assertNcUnits(getPostProcessor(context.selectedPostProcessor),this.exportOptions());}},
+ cylTrace:{program:()=>rotaryNC},rotaryUI:{confirmOutput:async()=>'proceed'}};
+vm.runInNewContext(['assertManualOutput','exportLines','postExportOptions','localOutputState','checkedOutputTarget',
+ 'exportTarget','selectedEntries','programReady','isWrapped','wrappedTarget'].map(appFunction).join('\n'),context);
+for(const book of [{assisted:true},{activeId:'A',items:[{id:'A',externalOperation:{}}]}]){
+ tab.configurationBook=book;
+ assert.throws(()=>context.exportLines(result),{code:'NC_ACCESS_DENIED'});
+ await assert.rejects(context.checkedOutputTarget(true),{code:'NC_ACCESS_DENIED'});
+}
+delete tab.configurationBook;
+async function checkPreview(entries,expected){
+ context.entries=entries.map((entry,i)=>({...entry,id:i+1}));
+ const preview=await context.checkedOutputTarget(true);
+ preview.check();
+ assert.equal(preview.limited,false);
+ assert.equal(preview.blob,null);
+ assert.equal(preview.text,[...expected].join('\n'),getLanguage()+' app preview');
+ assert.equal([...context.exportLines(context.exportTarget())].join('\n'),preview.text,getLanguage()+' export matches preview');
+ return preview.text;
+}
+async function checkLanguage(options){
+ await checkPreview([],gcodeLines(result,options));
+ await checkPreview([first,second],programGcodeLines(multi,options));
+ await checkPreview(continuous,rotaryNC.lines(options));
+}
 const before=getLanguage();
 const render=language=>renderPostLanguageUI(document,language),unsubscribe=subscribeLanguage(render);
 render(before);
@@ -161,21 +189,52 @@ try{
   assert.equal($('post-english-note').hidden,!['ru','tr'].includes(language));
   if(language!=='pt')assert.notEqual(translateText('Comentários em inglês'),'Comentários em inglês');
   const opts={language,manualPause:true};
-  for(const [target,expected] of [[result,gcodeLines(result,opts)],[multi,programGcodeLines(multi,opts)],[{rotaryNC},rotaryNC.lines(opts)]]){
-   const download=[...context.exportLines(target)].join('\n');
-   assert.equal(download,[...expected].join('\n'),language+' app passes current locale to export');
-   assert.equal(context.previewCode(target).text,download,language+' preview matches download');
-  }
+  await checkLanguage(opts);
   if(!['en','ru','tr'].includes(language)){
    $('post-english').checked=true;
-   const override={...opts,language:'en'};
-   for(const [target,expected] of [[result,gcodeLines(result,override)],[multi,programGcodeLines(multi,override)],[{rotaryNC},rotaryNC.lines(override)]]){
-    const english=[...expected].join('\n');
-    assert.equal(context.previewCode(target).text,english);
-    assert.equal([...context.exportLines(target)].join('\n'),english);
-   }
+   await checkLanguage({...opts,language:'en'});
    assert.equal(getLanguage(),language,'English comments do not change the UI language');
   }
  }
+ setLanguage('pt',{persist:false});
+ $('post-english').checked=false;
+ for(const [postProcessor,outputUnit] of [['linuxcnc','mm'],['linuxcnc','in'],['mach3','in'],['mach3','mm']]){
+  context.selectedPostProcessor=postProcessor;
+  units.output=outputUnit;
+  const text=await checkPreview([first,second],programGcodeLines(multi,{postProcessor,language:'pt',manualPause:true,outputUnit}));
+  assert.match(text,outputUnit==='in'?/^G20\b/m:/^G21\b/m);
+ }
+ // The dialog may show only the prefix, but even its last retract must validate.
+ context.entries=continuous;
+ const prefix='X'.repeat(180000);
+ let decision='cancel',confirmations=0,passes=0,fail=false;
+ const longPlan={...rotaryNC,*lines(){
+  passes++;
+  yield prefix+'Y';
+  if(fail)throw Error('invalid final retract');
+  yield 'M30';
+ }};
+ context.cylTrace.program=()=>longPlan;
+ context.rotaryUI.confirmOutput=async(preview,plan)=>{
+  confirmations++;
+  assert.equal(preview,true);
+  assert.equal(plan,longPlan);
+  return decision;
+ };
+ assert.equal(await context.checkedOutputTarget(true),undefined);
+ assert.equal(confirmations,1);
+ assert.equal(passes,0,'cancel before iterating');
+ decision='proceed';
+ const limited=await context.checkedOutputTarget(true);
+ assert.equal(limited.limited,true);
+ assert.equal(limited.text,prefix);
+ fail=true;
+ await assert.rejects(context.checkedOutputTarget(true),error=>{
+  assert.match(error.message,/invalid final retract/);
+  assert.equal(error.outputReport.items,undefined);
+  return true;
+ });
+ assert.equal(confirmations,3);
+ assert.equal(passes,2);
 }finally{unsubscribe();setLanguage(before,{persist:false});}
 console.log('PASS:',exportsChecked,'localized exports,',postProcessors.length,'posts,',INTERFACE_LANGUAGES.length,'UI languages, unchanged XYZ, indexed and simultaneous commands.');
