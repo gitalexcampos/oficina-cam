@@ -1,3 +1,11 @@
+// Bound one lateral sweep at a time, never the whole job or its helix points.
+// Check both the estimate and the actual offsets: floating-point addition
+// can stop advancing or require more steps than the quotient predicts.
+export function checkRoughingSteps(count,advances=true){
+ if(!advances||!Number.isSafeInteger(count)||count>1500000)
+  throw Error('A área excede o limite de cálculo. Reduza a área ou aumente o espaçamento.');
+}
+
 // Keep offset dependencies, but finish nearby independent contour branches
 // before travelling across the stock for the next fragment of the same ring.
 export function visitAdaptiveFronts(groups,getPosition,visit,padding=0){

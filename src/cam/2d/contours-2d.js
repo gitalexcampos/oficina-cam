@@ -8,7 +8,7 @@ import {selectedCavities,createCavityGeometry,cavityOpeningGroups} from '../3d/c
 import {profileSilhouetteLoops,resolveProfileGeometry,closedProfileSeed} from './profile-2d.js';
 import {stockMargins} from '../../geometry/stock.js';
 import {buildArea} from './area.js';
-import {visitAdaptiveFronts} from '../adaptive/adaptive-order.js';
+import {checkRoughingSteps,visitAdaptiveFronts} from '../adaptive/adaptive-order.js';
 import {fitMach3Arcs,validatedPathArcs,mach3ArcSamples} from '../arc-motion.js';
 import {createPlanarWallClearance} from './planar-wall-clearance.js';
 function contourRounded(point,origin){const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]],delta=point.map((v,i)=>v-origin.position[i]),work=axes.map(axis=>Number(axis.reduce((sum,v,i)=>sum+v*delta[i],0).toFixed(3)));return origin.position.map((v,i)=>v+work.reduce((sum,n,j)=>sum+n*axes[j][i],0));}
@@ -248,10 +248,14 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  // Distance samples can overestimate distance between grid nodes. Two cell
  // diagonals conservatively cover interpolation, cell size and NC rounding.
  const extra=Math.SQRT2*h+.003,start=cutRadius+p.allowance+extra,paths=[],groups=[];let actualPasses=0;
- const passCount=Math.ceil((maximum-start)/p.step);
+ const passCount=Math.ceil(Math.max(0,maximum-start)/p.step);
+ checkRoughingSteps(passCount);
+ let previousLevel=-Infinity;
  for(let pass=0;start+pass*p.step<maximum;pass++){
   if(pass%Math.max(1,Math.ceil(passCount/50))===0)report(.2+.5*pass/passCount);
   const level=start+pass*p.step;
+  checkRoughingSteps(pass+1,level>previousLevel);
+  previousLevel=level;
   const loops=pocket?pocket.level(level,area.x0,area.y0):contourIsolines(field,nx,ny,h,level).map(loop=>loop.map(([x,y])=>[x+(area.x0??0),y+(area.y0??0)]));
   if(!loops.length)break;actualPasses++;
   const fronts=[];groups.push({offset:pass*p.step,fronts});

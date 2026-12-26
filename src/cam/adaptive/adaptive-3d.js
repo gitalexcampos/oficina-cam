@@ -9,7 +9,7 @@ import {cutterProfile,validateSpecialMill} from '../../tools/cutter.js';
 import {createEngagementRoughing,validateEngagementRoughing} from './adaptive-3d-load.js';
 import {planHybridLevel} from './adaptive-hybrid.js';
 import {createAdaptiveGeometry} from './adaptive-geometry.js';
-import {visitAdaptiveFronts} from './adaptive-order.js';
+import {checkRoughingSteps,visitAdaptiveFronts} from './adaptive-order.js';
 import {fitMach3Arcs} from '../arc-motion.js';
 import {refineAdaptiveContour} from './adaptive-contour-refinement.js';
 import {compactAdaptiveAirMoves} from './adaptive-links.js';
@@ -258,6 +258,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
    const points=[row[0]],keep=[];
    for(let i=1;i<row.length;i++){
     const a=row[i-1],b=row[i],parts=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.min(h,core/2,p.adaptiveLoad)));
+    checkRoughingSteps(parts);
     for(let k=1;k<=parts;k++){const point=a.map((v,axis)=>v+(b[axis]-v)*k/parts),needed=restNeedsCut(points.at(-1),point);keep.push(needed);points.push(point);restStats[needed?'retainedSegments':'omittedSegments']++;}
    }
    if(keep.every(Boolean))return [{row,closed}];
@@ -408,8 +409,12 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
    // radius; this covers square and narrow rectangular cores without making
    // a point plunge or dropping an uncleared center strip.
    const finishOffset=Math.max(start,half-Math.min(core*.5,half/2));
+   if(component)checkRoughingSteps(1+Math.ceil(Math.max(0,finishOffset-1e-8-start)/p.adaptiveLoad));
+   let previousOffset=-Infinity,pass=0;
    if(component&&!restStock){const entry=[stockMinX-r-.01,stockMinY-r-.01,z];append([entry],p.feed,z+.5);}
    if(component)for(let offset=start;;offset=Math.min(finishOffset,offset+p.adaptiveLoad)){
+    checkRoughingSteps(++pass,offset>previousOffset);
+    previousOffset=offset;
     const x1=stockMinX+offset,x2=stockMaxX-offset,y1=stockMinY+offset,y2=stockMaxY-offset,xy=dense([[x1,y1],[x2,y1],[x2,y2],[x1,y2],[x1,y1]]),front={points:xy,closed:true,finishCore:(level.kind==='main'||!sameFineGeometry)&&offset>=finishOffset-1e-8};
     if(!emitContour(front,component)){
      const entry=[stockMinX-r-.01,stockMinY-r-.01,z];if(diskCleared(entry[0],entry[1],r+.004,z))append([entry],p.feed,z+.5);
@@ -418,7 +423,14 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
    }
   }else{const pending=components.slice();while(pending.length){const last=paths.at(-1)?.at(-1);let closest=0;if(last)for(let i=1;i<pending.length;i++)if(Math.hypot(pending[i].seed[0]-last[0],pending[i].seed[1]-last[1])<Math.hypot(pending[closest].seed[0]-last[0],pending[closest].seed[1]-last[1]))closest=i;const component=pending.splice(closest,1)[0];
    const start=component.external?component.max+r+p.adaptiveLoad:Math.max(minOffset,component.max-orbit*.75),offsets=[];
-   for(let offset=start;offset>minOffset+.001;offset-=p.adaptiveLoad)offsets.push(offset);offsets.push(minOffset);
+   const stop=minOffset+.001;
+   // Reserve the final pass at minOffset, even when there are no outer rings.
+   checkRoughingSteps(1+Math.ceil(Math.max(0,start-stop)/p.adaptiveLoad));
+   for(let offset=start;offset>stop;offset-=p.adaptiveLoad){
+    checkRoughingSteps(offsets.length+2,!offsets.length||offset<offsets.at(-1));
+    offsets.push(offset);
+   }
+   offsets.push(minOffset);
    const groups=[];
    for(const offset of offsets){if(meshAdaptive&&sameFineGeometry&&offset>minOffset+2*diag+p.adaptiveLoad)continue;const fronts=(native?native.fronts(offset):adaptiveFrontIsolines(distance,nx,ny,h,offset,x0+h/2,y0+h/2)).filter(front=>front.points.length&&componentAt(front.points[0][0],front.points[0][1])===component.id);groups.push({offset,fronts,target:meshAdaptive?offset-minOffset+r+p.allowance+meshTolerance*.5+.004:undefined});}
    links.orderedContours+=visitAdaptiveFronts(groups,()=>paths.at(-1)?.at(-1),(front,targetDistance)=>{if(!emitContour(front,component,targetDistance))unreachableContours++;},2*diag+.008);
