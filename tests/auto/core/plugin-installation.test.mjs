@@ -1,31 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash,generateKeyPairSync,sign} from 'node:crypto';
+import {fixture,id,publisher} from '../../helpers/plugin-fixture.mjs';
 import {verifyPackage,PACKAGE_LIMIT} from '../../../src/plugins/plugin-package.js';
 import {pluginCatalog} from '../../../src/plugins/plugin-catalog.js';
 import {pluginStore} from '../../../src/plugins/plugin-store.js';
 
-const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const id='org.example.inspection',publisher='org.example';
-function fixture(){
- const keys=generateKeyPairSync('ec',{namedCurve:'P-256'});
- const key=keys.publicKey.export({type:'spki',format:'der'});
- function pack(version='1.0.0',edit=()=>{}){
-  const bytes=Buffer.from('globalThis.ofpluginInstallExecuted=true; throw Error("must never run");');
-  const manifest={
-   id,publisher,author:'Example',name:'Inspection',version,sdk:{min:1,max:1},
-   editions:['desktop','web'],dependencies:[],capabilities:[],
-   files:[{path:'main.js',size:bytes.length,sha256:sha(bytes)}],
-   actions:[{id:'inspect',name:'Inspect',entry:'main.js',version:1,input:'none',output:'message',scopes:[],requires:[],optional:false}],
-   contributions:{workbenches:[],ribbon:[],importers:[],operations:[],modules:[]}
-  };
-  const files=[{path:'main.js',data:bytes.toString('base64')}];
-  edit(manifest,files);
-  const signature=sign('sha256',Buffer.from('ofplugin/1\n'+JSON.stringify(manifest)),{key:keys.privateKey,dsaEncoding:'ieee-p1363'});
-  return JSON.stringify({format:'ofplugin/1',manifest,publicKey:key.toString('base64'),signature:signature.toString('base64'),files});
- }
- return {pack,pin:sha(key)};
-}
 function storage(edition='web'){
  let saved;
  const observers=[];
@@ -153,6 +132,20 @@ for(const edition of ['web','desktop'])test(edition+' pins independent key, comm
  await assert.rejects(api.install(next,view.token,pin),/conflict/);
  await assert.rejects(api.install(next,''),/fingerprint/);
  assert.equal(globalThis.ofpluginInstallExecuted,undefined);
+});
+test('an outstanding catalog read cannot revoke a newer lease after a settings change',async()=>{
+ const {pack,pin}=fixture(),store=storage(),api=pluginCatalog(store);
+ const before=await api.install(pack(),'',pin),saved=store.read();
+ const read=store.read,old=Promise.withResolvers();
+ store.read=()=>old.promise;
+ const pending=api.lease(before.token,id,'inspect');
+ store.read=read;
+ const next=await api.change(before.token,'configure',id,['inspect']);
+ const lease=await api.lease(next.token,id,'inspect');
+ old.resolve(saved);
+ await assert.rejects(pending,/conflict/);
+ await lease.assertCurrent();
+ assert.equal(lease.signal.aborted,false);
 });
 test('HTTP and blocked IDB writes fail closed, including a late success callback',async()=>{
  assert.throws(()=>pluginStore({location:{protocol:'http:'}}),/storage/);

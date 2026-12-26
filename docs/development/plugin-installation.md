@@ -2,7 +2,7 @@
 
 The HTTPS build and Tauri desktop share one installation contract. Open **Settings → Plugins**, select a local `.ofplugin` file, review the publisher, version and requested access, and authorize the first installation using the publisher key fingerprint obtained through a separate trusted channel. The installer never displays the candidate fingerprint for copying. Obtain it directly from the publisher before installing. The author and display name are signed claims. The key fingerprint establishes which publisher key you accept.
 
-This stage supports installation only. No plugin action, imported module or initializer runs during installation, listing, recovery or project editing. Configuration controls the visibility of commands. It grants no permissions. The portable HTML omits installation.
+Settings supports installation and management only. No plugin action, imported module or initializer runs during installation, listing, recovery or project editing. Configuration controls the visibility of commands. It grants no permissions. The [internal isolation candidate](plugin-isolation.md) can run signed, scope-free message actions on explicit host requests. The portable HTML omits installation and execution.
 
 ## Wire format
 
@@ -30,4 +30,4 @@ The host verifies a candidate in a dedicated worker, then switches the active an
 
 Each update retains one valid previous copy. Manual rollback consumes it. Removing a package retains the publisher pin and highest accepted release identity, so older or modified releases cannot silently return. Revoking a publisher blocks all of its packages permanently in this profile. Review this action before confirming.
 
-Safe mode persists across restarts. For a single HTTPS session use `?plugins=off`. The host reads the catalog on demand and checks the persisted generation when resuming and before accepting effects. Future executors must use the catalog lease's abort signal and recheck `assertCurrent()` immediately before any effect, in addition to the separate per-action consent checks.
+Safe mode persists across restarts. For a single HTTPS session use `?plugins=off`. The host reads the catalog on demand and checks the persisted generation when resuming and before accepting effects. Executors use the catalog lease's abort signal and recheck `assertCurrent()` immediately before accepting a result. Privileged actions will also need separate per-action consent checks.

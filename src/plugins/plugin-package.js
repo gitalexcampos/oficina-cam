@@ -197,7 +197,9 @@ async function hash(bytes){
 // Recognition of a schema does not grant the capability. The host adds
 // operational capabilities only as their mediators become available.
 export async function verifyPackage(raw,edition,available=new Set(typeof WebAssembly==='object'?['js','wasm']:['js'])){
- check(typeof raw==='string'&&raw.length<=PACKAGE_LIMIT&&encoder.encode(raw).length<=PACKAGE_LIMIT,'limit');
+ check(typeof raw==='string'&&raw.length<=PACKAGE_LIMIT,'limit');
+ const wireBytes=encoder.encode(raw).length;
+ check(wireBytes<=PACKAGE_LIMIT,'limit');
  const p=JSON.parse(raw);
  shape(p,['format','manifest','publicKey','signature','files']);
  // A unique wire representation rejects duplicate or escaped object keys.
@@ -220,5 +222,5 @@ export async function verifyPackage(raw,edition,available=new Set(typeof WebAsse
   check(bytes.length===declared.size&&await hash(bytes)===declared.sha256,'file');
   checkFile(files.get(f.path),bytes);
  }
- return {manifest:p.manifest,fingerprint:await hash(spki),identity:await hash(signed),unavailable};
+ return {manifest:p.manifest,fingerprint:await hash(spki),identity:await hash(signed),unavailable,wireBytes};
 }

@@ -1,21 +1,7 @@
-import {pluginStore} from './plugin-store.js';
-import {pluginCatalog} from './plugin-catalog.js';
+import {installedPlugins,bindPluginContext} from './plugin-service.js';
 import {PACKAGE_LIMIT,check} from './plugin-package.js';
 import {pluginText} from './plugin-labels.js';
 
-function verifyInWorker(raw,edition){
- return new Promise((resolve,reject)=>{
-  const worker=new Worker('./plugin-verifier-worker.js',{type:'module'});
-  const timer=setTimeout(()=>finish(null,'timeout'),15000);
-  function finish(value,error){
-   clearTimeout(timer);worker.terminate();
-   if(error)reject(Error(error));else resolve(value);
-  }
-  worker.onmessage=({data})=>finish(data.verified,data.failure);
-  worker.onerror=()=>finish(null,'verifier');
-  worker.postMessage({raw,edition});
- });
-}
 function node(parent,tag,text,id){
  const item=document.createElement(tag);
  if(text)item.textContent=text;
@@ -46,7 +32,8 @@ function review(parent,m,previous,unavailable,t){
   if(unavailable.includes(action.id))node(line,'strong',' · '+t('unavailable'));
  }
 }
-export function openPluginSettings(root,{getLanguage,subscribeLanguage}){
+export function openPluginSettings(root,{getLanguage,subscribeLanguage,pluginContext}){
+ bindPluginContext(pluginContext);
  const t=key=>pluginText(getLanguage(),key);
  root.setAttribute('data-i18n-skip','');
  let service,view,busy=false,pendingRefresh=false,preview=null,prompt=null;
@@ -79,7 +66,7 @@ export function openPluginSettings(root,{getLanguage,subscribeLanguage}){
   if(busy){pendingRefresh=true;return;}
   return run(async()=>{
    if(!service){
-    service=pluginCatalog(pluginStore(window),verifyInWorker);
+    service=installedPlugins();
     service.watch(()=>{if(root.getClientRects().length)void refresh();});
    }
    const next=await service.snapshot();

@@ -85,14 +85,17 @@ export function pluginCatalog(store,verify=verifyPackage){
   return value;
  }
  async function read(expected){
+  const epoch=controller;
   let c;
   try{
    const result=await store.read();
    if(result!=null)validateCatalog(result);
    c=result??empty();
-  }catch(error){invalidate();throw error;}
+  }catch(error){if(epoch===controller)invalidate();throw error;}
+  // A delayed read started on another generation cannot invalidate leases
+  // already issued on the new one. Never publish its result either.
+  check(epoch===controller||c.token===currentToken,'conflict');
   invalidate(c.token);
-  // A late result from an old job must not cancel jobs on the new generation.
   check(expected===undefined||expected===c.token,'conflict');
   return c;
  }
@@ -174,23 +177,27 @@ export function pluginCatalog(store,verify=verifyPackage){
   }
   return commit(c);
  }
- // Future isolated jobs get one abort signal and must call assertCurrent
- // immediately before accepting any result, even after a suspended tab resumes.
+ // A lease pins the exact verified envelope. Neither the caller's view of
+ // the manifest nor an action supplied by a package can select other bytes.
  async function lease(expected,id,action){
   check(typeof expected==='string','conflict');
-  async function authorize(){
-   const c=await read(expected),row=c.records.find(r=>r.id===id);
-   check(row?.current,'denied');
-   const record=await inspect(c,row);
-   check(record.active&&record.manifest.actions.some(a=>a.id===action)&&!record.unavailable.includes(action),'denied');
-   await read(expected);
-   return c.generation;
+  const c=await read(expected),row=c.records.find(r=>r.id===id);
+  check(row?.current,'denied');
+  const signal=controller.signal,record=await inspect(c,row);
+  const entry=record.manifest?.actions.find(a=>a.id===action);
+  check(record.active&&entry&&!record.unavailable.includes(action),'denied');
+  const {generation}=c,{raw,identity}=row.current;
+  const {wireBytes}=await verified(raw);
+  const sourceBytes=record.manifest.files.find(f=>f.path===entry.entry).size;
+  async function assertCurrent(){
+   const next=await read(expected),active=next.records.find(r=>r.id===id);
+   const owner=next.publishers.find(p=>p.id===record.publisher);
+   check(!signal.aborted&&next.generation===generation&&!next.safe&&!forcedSafe&&active?.enabled&&
+    active.current?.raw===raw&&active.current.identity===identity&&active.publisher===record.publisher&&
+    active.highest===row.highest&&active.identity===row.identity&&!owner?.revoked&&owner?.fingerprint===record.fingerprint,'denied');
   }
-  const generation=await authorize();
-  const signal=controller.signal;
-  return {signal,generation,async assertCurrent(){
-   await authorize();check(!signal.aborted,'denied');
-  }};
+  await assertCurrent();
+  return {signal,generation,assertCurrent,raw,identity,edition,wireBytes,sourceBytes,entry:structuredClone(entry)};
  }
  return {snapshot,stage,install,change,lease,watch(callback){views.add(callback);return ()=>views.delete(callback);}};
 }
