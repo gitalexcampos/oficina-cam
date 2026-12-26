@@ -40,7 +40,7 @@ test('publisher review labels exist for every supported UI language',()=>{
  for(const key of reviewKeys){
   const english=pluginText('en',key).trim();
   assert.ok(english,key);
-  for(const language of ['pt','es','de','it','fr','ru','tr']){
+  for(const language of ['pt','es','de','it','fr','ru','tr','pl']){
    const text=pluginText(language,key).trim();
    assert.ok(text,key+' '+language);
    assert.notEqual(text,english,key+' '+language+' fell back to English');

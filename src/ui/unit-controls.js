@@ -16,7 +16,7 @@ const strings={
  it:['Unità del progetto','Unità predefinita per nuovi progetti','Millimetri','Pollici','Unità del G-code','Unità del progetto','Uscita','Chiedi l’unità STL anche nei progetti metrici','Unità di origine STL','Dimensioni del pezzo','Inserisci un valore nell’unità attiva, una frazione (1/4) o un valore con unità (6 mm).','Impossibile salvare la preferenza per l’unità.'],
  fr:['Unité du projet','Unité par défaut des nouveaux projets','Millimètres','Pouces','Unité du G-code','Unité du projet','Sortie','Demander l’unité STL aussi pour les projets métriques','Unité du fichier STL','Dimensions de la pièce','Entrez une valeur dans l’unité active, une fraction (1/4) ou une valeur avec unité (6 mm).','Impossible d’enregistrer la préférence d’unité.'],
  ru:['Единицы проекта','Единицы новых проектов','Миллиметры','Дюймы','Единицы G-кода','Единицы проекта','Вывод','Запрашивать единицы STL и в метрических проектах','Единицы файла STL','Размеры детали','Введите значение в текущих единицах, дробь (1/4) или значение с единицей (6 mm).','Не удалось сохранить выбор единиц.'],
- tr:['Proje birimi','Yeni projeler için varsayılan birim','Milimetre','İnç','G kodu birimi','Proje birimi','Çıkış','Metrik projelerde de STL birimini sor','STL kaynak birimi','Parça boyutları','Etkin birimde bir değer, kesir (1/4) veya birimli bir değer (6 mm) girin.','Birim tercihi kaydedilemedi.']
+ tr:['Proje birimi','Yeni projeler için varsayılan birim','Milimetre','İnç','G kodu birimi','Proje birimi','Çıkış','Metrik projelerde de STL birimini sor','STL kaynak birimi','Parça boyutları','Etkin birimde bir değer, kesir (1/4) veya birimli bir değer (6 mm) girin.','Birim tercihi kaydedilemedi.'],pl:['Jednostki projektu','Domyślne jednostki nowych projektów','Milimetry','Cale','Jednostki G-code','Jednostki projektu','Wyjście','Pytaj o jednostki STL także w projektach metrycznych','Jednostki źródłowe STL','Wymiary części','Podaj wartość w aktywnej jednostce, ułamek (1/4) lub wartość z jednostką (6 mm).','Nie udało się zapisać preferencji jednostek.']
 };
 const estlcamLabels={
  pt:'Configurei o Estlcam em polegadas e o avanço em in/min. O arquivo não muda essas opções no controlador.',
@@ -26,7 +26,7 @@ const estlcamLabels={
  it:'Ho impostato Estlcam in pollici e in/min. Il file non modifica queste impostazioni.',
  fr:'J’ai réglé Estlcam en pouces et en in/min. Le fichier ne change pas ces réglages.',
  ru:'Я настроил Estlcam на дюймы и дюймы/мин. Файл не меняет эти настройки.',
- tr:'Estlcam’i inç ve inç/dk olarak ayarladım. Dosya bu ayarları değiştirmez.'
+ tr:'Estlcam’i inç ve inç/dk olarak ayarladım. Dosya bu ayarları değiştirmez.',pl:'Potwierdzam, że Estlcam jest ustawiony na cale, a posuw na in/min. Plik nie zmienia tych opcji w sterowniku.'
 };
 function words(){return strings[getLanguage()]??strings.en;}
 function stored(key){try{return appStorage()?.getItem(key);}catch{return null;}}

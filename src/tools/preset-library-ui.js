@@ -6,7 +6,7 @@ import {tapFeed} from './tap-tool.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 
 const presetLibraryUIMaterials={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite',steel:'Aço baixo carbono'};
-const presetLibraryHardwoodNames={pt:'Madeira dura',en:'Hardwood',tr:'Sert ahşap',de:'Hartholz',it:'Legno duro',fr:'Bois dur',es:'Madera dura',ru:'Твёрдая древесина'};
+const presetLibraryHardwoodNames={pt:'Madeira dura',en:'Hardwood',tr:'Sert ahşap',pl:'Drewno twarde',de:'Hartholz',it:'Legno duro',fr:'Bois dur',es:'Madera dura',ru:'Твёрдая древесина'};
 function presetLibraryFactoryText(name){
  const prefix='Madeira dura · ';
  return name.startsWith(prefix)?presetLibraryHardwoodNames[getLanguage()]+' · '+translateText(name.slice(prefix.length)):translateText(name);

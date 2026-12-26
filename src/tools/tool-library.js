@@ -263,6 +263,7 @@ export function libraryDisplayField(input){
 }
 function libraryNotesText(notes){
  if(getLanguage()==='tr'&&notes==='WC · 1/8″ · Photo V-Carve')return 'WC · 1/8″ · Fotoğraf V Oyma';
+ if(getLanguage()==='pl'&&notes==='WC · 1/8″ · Photo V-Carve')return 'WC · 1/8″ · Fotograwerowanie V';
  return translateText(notes);
 }
 export function seedDefaultTools(storage){

@@ -42,7 +42,7 @@ for(const catalog of [ncHeaderMessages,ncControllerMessages,ncProgramMessages]){
 const commands=lines=>lines.filter(line=>!line.startsWith('(')).join('\n');
 // The controller tokens in a name belong to the user, even on DDCS 3.1.
 const custom='Lote 27 - Desbaste 3D MACH3 G49';
-const names={pt:'Paralelo 3D',en:'3D Parallel',es:'Paralelo 3D',de:'3D-Parallelfrasen',it:'Parallelo 3D',fr:'Parallele 3D',ru:'3D Parallel',tr:'3D Parallel'};
+const names={pt:'Paralelo 3D',en:'3D Parallel',es:'Paralelo 3D',de:'3D-Parallelfrasen',it:'Parallelo 3D',fr:'Parallele 3D',ru:'3D Parallel',tr:'3D Parallel',pl:'3D Parallel'};
 let exportsChecked=0;
 function check(post,mode,emit,manualPause=false){
  const options={postProcessor:post.id,manualPause};
@@ -80,9 +80,9 @@ function check(post,mode,emit,manualPause=false){
   if(manualPause||!post.supportsToolChanges)assert.doesNotMatch(text,/\bM6\b/,test);
   if(post.id==='fluidnc'||post.ddcs||post.id==='grbl')assert.doesNotMatch(text,/\bG6[14]\b/,test);
   if(language!=='pt')assert.doesNotMatch(text,/CONFIGURAR G54|TROCAR MANUALMENTE|VALIDAR ANTES DE USINAR|SEM VERIFICACAO|ABERTURA DA CAVIDADE|PASSO LATERAL XY|PONTOS PROTEGIDOS/,test);
-  if(!['en','ru','tr'].includes(language))assert.doesNotMatch(text,/MANUAL CHANGE TO|CHUCK AND JAWS NOT CHECKED|VERIFY CLEARANCES|CHECK CONTROLLER BLENDING|STOP AND TOUCH OFF/,test);
+  if(!['en','ru','tr','pl'].includes(language))assert.doesNotMatch(text,/MANUAL CHANGE TO|CHUCK AND JAWS NOT CHECKED|VERIFY CLEARANCES|CHECK CONTROLLER BLENDING|STOP AND TOUCH OFF/,test);
  }
- for(const language of ['ru','tr'])assert.equal(translations.get(language),translations.get('en'),label+' '+language+' uses English throughout');
+ for(const language of ['ru','tr','pl'])assert.equal(translations.get(language),translations.get('en'),label+' '+language+' uses English throughout');
  assert.equal(new Set(translations.values()).size,6,label+' distinct output languages');
  assert.deepEqual([...emit(options)],original,label+' no change to cached paths or default output');
  return translations;
@@ -184,13 +184,13 @@ try{
  for(const language of INTERFACE_LANGUAGES){
   setLanguage(language,{persist:false});
   assert.equal($('post-english-field').hidden,language==='en');
-  assert.equal($('post-english').disabled,['ru','tr'].includes(language));
-  assert.equal($('post-english').checked,['ru','tr'].includes(language));
-  assert.equal($('post-english-note').hidden,!['ru','tr'].includes(language));
+  assert.equal($('post-english').disabled,['ru','tr','pl'].includes(language));
+  assert.equal($('post-english').checked,['ru','tr','pl'].includes(language));
+  assert.equal($('post-english-note').hidden,!['ru','tr','pl'].includes(language));
   if(language!=='pt')assert.notEqual(translateText('Comentários em inglês'),'Comentários em inglês');
   const opts={language,manualPause:true};
   await checkLanguage(opts);
-  if(!['en','ru','tr'].includes(language)){
+  if(!['en','ru','tr','pl'].includes(language)){
    $('post-english').checked=true;
    await checkLanguage({...opts,language:'en'});
    assert.equal(getLanguage(),language,'English comments do not change the UI language');

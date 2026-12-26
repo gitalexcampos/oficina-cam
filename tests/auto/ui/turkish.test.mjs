@@ -8,7 +8,7 @@ test('Türkçe covers the core and operation catalogs including multiline tips a
  const directory=new URL('../../../src/i18n/',import.meta.url);
  const phrases=new Set();
  for(const file of readdirSync(directory)){
-  if(!file.endsWith('.js')||['i18n-tr.js','i18n-ru.js','i18n-europe.js'].includes(file))continue;
+  if(!file.endsWith('.js')||['i18n-tr.js','i18n-pl.js','i18n-ru.js','i18n-europe.js'].includes(file))continue;
   for(const [name,rows] of Object.entries(await import(new URL(file,directory)))){
    if(name.startsWith('I18N_'))for(const phrase of Object.keys(rows))phrases.add(phrase);
   }

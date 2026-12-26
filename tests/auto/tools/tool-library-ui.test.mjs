@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
+import {I18N_PL} from '../../../src/i18n/i18n-pl.js';
 import {INTERFACE_LANGUAGES,translateText,setLanguage} from '../../../src/i18n/i18n.js';
 import {I18N_DOVETAIL} from '../../../src/i18n/dovetail.js';
 import {initToolLibrary,defaultLibraryTools,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from '../../../src/tools/tool-library.js';
@@ -316,7 +317,7 @@ console.log('PASS: T-slot and Keyhole shape, cutting permissions, operation filt
 
 for(const [pt,translations] of Object.entries(I18N_DOVETAIL)){
  for(const lang of INTERFACE_LANGUAGES){
-  const expected=lang==='pt'?pt:lang==='tr'?I18N_TR[pt]:translations[lang];
+  const expected=lang==='pt'?pt:lang==='tr'?I18N_TR[pt]:lang==='pl'?I18N_PL[pt]:translations[lang];
   assert.ok(expected?.trim(),lang+' missing for '+pt);
   assert.equal(translateText(pt,lang),expected);
   assert.ok(translateText('Não foi possível calcular: '+pt,lang).endsWith(expected));

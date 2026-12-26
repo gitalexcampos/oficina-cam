@@ -15,7 +15,7 @@
  const messages={
   de:['Arbeitsbereich wird geladen…','Das Öffnen dauert länger als üblich.','Oficina CAM konnte nicht gestartet werden.','Neu laden'],
   it:['Caricamento dell’area di lavoro…','L’apertura richiede più tempo del solito.','Impossibile avviare Oficina CAM.','Ricarica'],
-  tr:['Çalışma alanı yükleniyor…','Uygulamanın açılması normalden uzun sürüyor.','Oficina CAM başlatılamadı.','Yeniden yükle'],
+  tr:['Çalışma alanı yükleniyor…','Uygulamanın açılması normalden uzun sürüyor.','Oficina CAM başlatılamadı.','Yeniden yükle'],pl:['Wczytywanie obszaru roboczego…','Otwieranie trwa dłużej niż zwykle.','Nie udało się uruchomić Oficina CAM.','Wczytaj ponownie'],
   ru:['Загрузка рабочей области…','Загрузка занимает больше времени, чем обычно.','Не удалось запустить Oficina CAM.','Перезагрузить'],
   fr:['Chargement de l’espace de travail…','L’ouverture prend plus de temps que d’habitude.','Impossible de démarrer Oficina CAM.','Recharger'],
   en:['Loading workspace…','Opening is taking longer than usual.','Oficina CAM could not start.','Reload'],

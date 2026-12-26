@@ -29,9 +29,9 @@ struct SelectedFile { path: String, name: String }
 struct FileContents { bytes_base64: String, name: String, last_modified: u64 }
 
 // Same locale order for the file filters, titles and unsaved-work dialog.
-type DialogLabels = [&'static str; 8];
+type DialogLabels = [&'static str; 9];
 
-fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr, ru, tr]: DialogLabels) -> &'static str {
+fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr, ru, tr, pl]: DialogLabels) -> &'static str {
     match language {
         Some("pt") => pt,
         Some("es") => es,
@@ -40,21 +40,24 @@ fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr, ru, tr]: DialogL
         Some("fr") => fr,
         Some("ru") => ru,
         Some("tr") => tr,
+        Some("pl") => pl,
         _ => en,
     }
 }
 
 fn file_title(language: Option<&str>, label: &str, save: bool) -> String {
     let action = if save {
-        dialog_text(language, ["Save", "Salvar", "Guardar", "speichern", "Salva", "Enregistrer", "Сохранить", "kaydet"])
+        dialog_text(language, ["Save", "Salvar", "Guardar", "speichern", "Salva", "Enregistrer", "Сохранить", "kaydet", "Zapisz"])
     } else {
-        dialog_text(language, ["Open", "Abrir", "Abrir", "öffnen", "Apri", "Ouvrir", "Открыть", "aç"])
+        dialog_text(language, ["Open", "Abrir", "Abrir", "öffnen", "Apri", "Ouvrir", "Открыть", "aç", "Otwórz"])
     };
-    // The Russian filter uses the nominative, the verb in the title takes the accusative.
+    // The Russian and Polish filters use the nominative, the verb in the title takes the accusative.
     let label = match (language, label) {
         (Some("ru"), "карта высот PNG") => "карту высот PNG",
         (Some("ru"), "программа ЧПУ") => "программу ЧПУ",
         (Some("ru"), "библиотека инструментов") => "библиотеку инструментов",
+        (Some("pl"), "mapa wysokości PNG") => "mapę wysokości PNG",
+        (Some("pl"), "biblioteka narzędzi") => "bibliotekę narzędzi",
         _ => label,
     };
     if matches!(language, Some("de" | "tr")) { format!("{label} {action}") } else { format!("{action} {label}") }
@@ -62,17 +65,17 @@ fn file_title(language: Option<&str>, label: &str, save: bool) -> String {
 
 fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'static [&'static str]), String> {
     let (labels, extensions): (DialogLabels, &'static [&'static str]) = match kind {
-        "model" => (["CAD model", "Modelo CAD", "Modelo CAD", "CAD-Modell", "modello CAD", "modèle CAO", "модель CAD", "CAD modeli"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
-        "step" => (["STEP model", "Modelo STEP", "Modelo STEP", "STEP-Modell", "modello STEP", "modèle STEP", "модель STEP", "STEP modeli"], &["step", "stp", "ste"]),
-        "stl" => (["STL model", "Modelo STL", "Modelo STL", "STL-Modell", "modello STL", "modèle STL", "модель STL", "STL modeli"], &["stl"]),
-        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG", "карта высот PNG", "PNG yükseklik haritası"], &["png"]),
-        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM", "проект Oficina CAM", "Oficina CAM projesi"], &["ofcam", "json"]),
-        "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC", "программа ЧПУ", "CNC programı"], &["tap", "nc", "ngc", "gcode"]),
-        "ofpost" => (["post-processor", "pós-processador", "posprocesador", "Postprozessor", "post-processore", "post-processeur", "постпроцессор", "Son işlemci"], &["ofpost"]),
-        "cps" => (["CPS source", "código CPS", "código CPS", "CPS-Quelltext", "sorgente CPS", "code source CPS", "исходный код CPS", "CPS kaynak kodu"], &["cps"]),
-        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils", "библиотека инструментов", "Takım kütüphanesi"], &["json"]),
-        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage", "наборы параметров обработки", "İşleme ön ayarları"], &["json"]),
-        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM", "файл Oficina CAM", "Oficina CAM dosyası"], &["stl", "tap", "ofcam", "json"]),
+        "model" => (["CAD model", "Modelo CAD", "Modelo CAD", "CAD-Modell", "modello CAD", "modèle CAO", "модель CAD", "CAD modeli", "model CAD"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
+        "step" => (["STEP model", "Modelo STEP", "Modelo STEP", "STEP-Modell", "modello STEP", "modèle STEP", "модель STEP", "STEP modeli", "model STEP"], &["step", "stp", "ste"]),
+        "stl" => (["STL model", "Modelo STL", "Modelo STL", "STL-Modell", "modello STL", "modèle STL", "модель STL", "STL modeli", "model STL"], &["stl"]),
+        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG", "карта высот PNG", "PNG yükseklik haritası", "mapa wysokości PNG"], &["png"]),
+        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM", "проект Oficina CAM", "Oficina CAM projesi", "projekt Oficina CAM"], &["ofcam", "json"]),
+        "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC", "программа ЧПУ", "CNC programı", "program CNC"], &["tap", "nc", "ngc", "gcode"]),
+        "ofpost" => (["post-processor", "pós-processador", "posprocesador", "Postprozessor", "post-processore", "post-processeur", "постпроцессор", "Son işlemci", "postprocesor"], &["ofpost"]),
+        "cps" => (["CPS source", "código CPS", "código CPS", "CPS-Quelltext", "sorgente CPS", "code source CPS", "исходный код CPS", "CPS kaynak kodu", "kod źródłowy CPS"], &["cps"]),
+        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils", "библиотека инструментов", "Takım kütüphanesi", "biblioteka narzędzi"], &["json"]),
+        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage", "наборы параметров обработки", "İşleme ön ayarları", "presety obróbki"], &["json"]),
+        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM", "файл Oficina CAM", "Oficina CAM dosyası", "plik Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
         _ => return Err(error("DataError", "Tipo de arquivo inválido.")),
     };
     Ok((dialog_text(language, labels), extensions))
@@ -212,6 +215,7 @@ fn close_prompt(language: Option<&str>) -> (&'static str, &'static str) {
         "Oficina CAM schließen?", "Chiudere Oficina CAM?", "Fermer Oficina CAM ?",
         "Закрыть Oficina CAM?",
         "Oficina CAM kapatılsın mı?",
+        "Zamknąć Oficina CAM?",
     ]);
     let description = dialog_text(language, [
         "You have unsaved changes. Close Oficina CAM without saving them?",
@@ -222,6 +226,7 @@ fn close_prompt(language: Option<&str>) -> (&'static str, &'static str) {
         "Des modifications n’ont pas été enregistrées. Fermer Oficina CAM sans les enregistrer ?",
         "Есть несохранённые изменения. Закрыть Oficina CAM без сохранения?",
         "Kaydedilmemiş değişiklikler var. Oficina CAM kaydetmeden kapatılsın mı?",
+        "Masz niezapisane zmiany. Zamknąć Oficina CAM bez ich zapisywania?",
     ]);
     (title, description)
 }
@@ -384,8 +389,17 @@ mod tests {
     }
 
     #[test]
+    fn polish_file_dialogs() {
+        let pl = Some("pl");
+        assert_eq!(file_title(pl, file_kind("gcode", pl).unwrap().0, true), "Zapisz program CNC");
+        assert_eq!(file_title(pl, file_kind("tools", pl).unwrap().0, false), "Otwórz bibliotekę narzędzi");
+        assert_eq!(file_kind("tools", pl).unwrap().0, "biblioteka narzędzi");
+        assert!(close_prompt(pl).1.contains("niezapisane"));
+    }
+
+    #[test]
     fn post_import_and_export_filters() {
-        for lang in ["en", "pt", "es", "de", "it", "fr", "ru", "tr"] {
+        for lang in ["en", "pt", "es", "de", "it", "fr", "ru", "tr", "pl"] {
             assert_eq!(open_file_kind("ofpost", Some(lang)).unwrap().1, &["ofpost", "cps"]);
             assert_eq!(file_kind("ofpost", Some(lang)).unwrap().1, &["ofpost"]);
             assert_eq!(file_kind("cps", Some(lang)).unwrap().1, &["cps"]);

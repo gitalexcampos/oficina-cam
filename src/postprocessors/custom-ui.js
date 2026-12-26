@@ -12,7 +12,7 @@ const notices=[
  'Post sperimentale. Verifica comandi, origini, correttori e cambi utensile prima della lavorazione.',
  'Post expérimental. Vérifiez les commandes, origines, correcteurs et changements d’outil avant usinage.',
  'Экспериментальный постпроцессор. Проверьте команды, смещения, корректоры и смену инструмента до обработки.',
- 'Deneysel son işlemci. İşlemeden önce komutları, iş parçası sıfırlarını, takım ofsetlerini ve değişimlerini tezgâhta kontrol edin.'
+ 'Deneysel son işlemci. İşlemeden önce komutları, iş parçası sıfırlarını, takım ofsetlerini ve değişimlerini tezgâhta kontrol edin.','Postprocesor eksperymentalny. Przed obróbką sprawdź na maszynie polecenia, bazy, korekcje narzędzi i wymiany.'
 ];
 export function refreshCustomPosts(doc,post,language=doc.documentElement?.lang?.slice(0,2)??'en'){
  const selector=doc.getElementById('post-processor'),button=doc.getElementById('custom-post-library');
@@ -34,7 +34,7 @@ export function refreshCustomPosts(doc,post,language=doc.documentElement?.lang?.
  const note=doc.getElementById('custom-post-notice');
  if(note){
   note.hidden=!post.custom;
-  note.textContent=cpsMachineNotice(post.profile,language,doc.getElementById('output-unit')?.value==='project'?doc.getElementById('project-unit')?.value:doc.getElementById('output-unit')?.value)||notices[['pt','en','es','de','it','fr','ru','tr'].indexOf(language)]||notices[1];
+  note.textContent=cpsMachineNotice(post.profile,language,doc.getElementById('output-unit')?.value==='project'?doc.getElementById('project-unit')?.value:doc.getElementById('output-unit')?.value)||notices[['pt','en','es','de','it','fr','ru','tr','pl'].indexOf(language)]||notices[1];
  }
 }
 export function bindCustomPosts(doc,current,language,subscribe,report){

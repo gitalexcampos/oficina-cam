@@ -120,6 +120,7 @@ pub async fn begin_gcode_batch(files: Vec<ProgramFile>, language: Option<String>
         "Scegli una cartella per i programmi CNC", "Choisir un dossier pour les programmes CNC",
         "Выберите папку для программ ЧПУ",
         "CNC programları için bir klasör seçin",
+        "Wybierz folder na programy CNC",
     ]);
     let Some(folder) = rfd::AsyncFileDialog::new().set_title(title).pick_folder().await else { return Ok(None) };
     let batch = Batch::new(folder.path(), files)?;

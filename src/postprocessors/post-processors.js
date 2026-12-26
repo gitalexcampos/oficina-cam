@@ -45,13 +45,13 @@ export function supportsInchOutput(postOrId,{rotary=false}={}){
 }
 export function assertNcUnits(post,options={},rotary=false){
  const language=options.uiLanguage??options.language;
- const localized=messages=>messages[['pt','en','es','de','it','fr','ru','tr'].indexOf(language)]??messages[1];
+ const localized=messages=>messages[['pt','en','es','de','it','fr','ru','tr','pl'].indexOf(language)]??messages[1];
  if(options.outputUnit===undefined||options.outputUnit==='mm'){
   if(post?.profile?.units?.metric===false)throw Error(localized([
    'Selecione polegadas para exportar com este pós-processador.','Select inches to export with this post.',
    'Seleccione pulgadas para exportar con este posprocesador.','Wählen Sie für diesen Postprozessor Zoll aus.',
    'Seleziona i pollici per esportare con questo post-processore.','Sélectionnez les pouces pour exporter avec ce post-processeur.',
-   'Для этого постпроцессора выберите дюймы.','Bu son işlemciyle dışa aktarmak için inç seçin.']));
+   'Для этого постпроцессора выберите дюймы.','Bu son işlemciyle dışa aktarmak için inç seçin.','Wybierz cale, aby eksportować tym postprocesorem.']));
   return;
  }
  if(options.outputUnit==='in'&&supportsInchOutput(post,{rotary})){
@@ -59,7 +59,7 @@ export function assertNcUnits(post,options={},rotary=false){
    'Confirme que o Estlcam está configurado para in e in/min.','Confirm Estlcam is set to in and in/min.',
    'Confirme que Estlcam esté configurado en in e in/min.','Bestätigen Sie, dass Estlcam auf in und in/min eingestellt ist.',
    'Conferma le unità in e in/min in Estlcam.','Confirmez les unités in et in/min dans Estlcam.',
-   'Подтвердите единицы in и in/min в Estlcam.','Estlcam birimlerinin in ve in/min olduğunu doğrulayın.']));
+   'Подтвердите единицы in и in/min в Estlcam.','Estlcam birimlerinin in ve in/min olduğunu doğrulayın.','Potwierdź, że Estlcam jest ustawiony na in i in/min.']));
   return;
  }
  const message=['Selecione milímetros para exportar com este pós-processador e tipo de usinagem.',
@@ -69,7 +69,7 @@ export function assertNcUnits(post,options={},rotary=false){
   'Seleziona i millimetri per esportare con questo post-processore e tipo di lavorazione.',
   'Sélectionnez les millimètres pour ce post-processeur et ce type d’usinage.',
   'Для этого постпроцессора и режима обработки выберите миллиметры.',
-  'Bu son işlemci ve işleme türü için milimetre seçin.'];
+  'Bu son işlemci ve işleme türü için milimetre seçin.','Wybierz milimetry, aby eksportować tym postprocesorem i przy tym typie obróbki.'];
  throw Error(localized(message));
 }
 // The collision, lead and arc proofs are made on a 0.001 mm grid, with
@@ -634,7 +634,7 @@ export function* postRotaryLines(emit,post,operations,engine,options={}){
  // DDCS 3.1's verified dialect only addresses the fourth channel as A.
  // Never silently redirect a B command even when Y travel is available.
  if(post.id==='ddcs31'&&frame?.letter==='B'){
-  const index=['pt','en','es','de','it','fr','ru','tr'].indexOf(options.uiLanguage??frame.language??options.language);
+  const index=['pt','en','es','de','it','fr','ru','tr','pl'].indexOf(options.uiLanguage??frame.language??options.language);
   throw Error('DDCS 3.1 · '+[
    'Saída B não verificada. Se a máquina usa A, selecione A como letra de saída.',
    'B output is unverified. If the machine uses A, select A as the output letter.',
@@ -643,7 +643,7 @@ export function* postRotaryLines(emit,post,operations,engine,options={}){
    'Uscita B non verificata. Se la macchina usa A, seleziona A come lettera di uscita.',
    'Sortie B non vérifiée. Si la machine utilise A, choisissez A comme lettre de sortie.',
    'Вывод B не проверен. Если станок использует A, выберите букву A для вывода.',
-   'B çıkışı doğrulanmadı. Makine A kullanıyorsa çıkış harfi olarak A seçin.'
+   'B çıkışı doğrulanmadı. Makine A kullanıyorsa çıkış harfi olarak A seçin.','Wyjście B niezweryfikowane. Jeśli maszyna używa A, wybierz A jako literę wyjściową.'
   ][index<0?1:index]);
  }
  if(!post.indexed)throw Error('Use a exportação indexada 3+1 para operações com eixo A.');

@@ -1,6 +1,7 @@
 import {getLanguage} from '../i18n/i18n.js';
 
 const labels={
+ pl:['Sprawdź projekt P01','Utwórz nową kartę i zachowaj bieżącą','Dodaj do pustej karty','Kieszeń','Otwory przelotowe','Płyta ofiarna','Sprawdź mocowanie, wymianę narzędzia, zakresy ruchu maszyny i limity obrotów wrzeciona. Przed obróbką wykonaj symulację. Akceptacja dodaje tylko projekt. Wydanie programu NC pozostaje zablokowane.','Odrzuć','Zaakceptuj projekt'],
  pt:['Revisar projeto P01','Criar outra aba e manter a atual','Adicionar à aba vazia','Bolsão','Furos passantes','Apoio sacrificial','Confira a fixação, a troca de ferramenta, os cursos e a rotação da máquina. Simule antes de usinar. Este aceite incorpora apenas o projeto, sem liberar NC.','Recusar','Incorporar projeto'],
  en:['Review P01 project','Create a new tab and keep the current one','Add to the empty tab','Pocket','Through holes','Sacrificial support','Check workholding, tool change, machine travel and spindle limits. Simulate before machining. Acceptance adds the project only. NC release remains disabled.','Decline','Accept project'],
  es:['Revisar proyecto P01','Crear otra pestaña y conservar la actual','Añadir a la pestaña vacía','Cajera','Taladros pasantes','Apoyo sacrificial','Compruebe la fijación, el cambio de herramienta, los recorridos y el husillo. Simule antes de mecanizar. La aceptación solo incorpora el proyecto, sin autorizar NC.','Rechazar','Incorporar proyecto'],
@@ -12,6 +13,7 @@ const labels={
 };
 
 const contextLabels={
+ pl:['G54 w lewym dolnym rogu górnej powierzchni','Projekt źródłowy','Konfiguracja','Plan','Model','Bryła'],
  pt:['G54 no canto inferior esquerdo da face superior','Projeto de origem','Configuração','Plano','Modelo','Corpo'],
  en:['G54 at the lower left of the top face','Source project','Setup','Plan','Model','Body'],
  es:['G54 en la esquina inferior izquierda de la cara superior','Proyecto de origen','Configuración','Plan','Modelo','Cuerpo'],

@@ -93,7 +93,7 @@ function uiHarness({initial=status(),writeText=async()=>{},handlers={call:async(
 }
 // A plan request never supplies its own approval. The modal defaults to
 // denial and a lost session closes it even if a late click follows.
-for(const language of ['pt','en','es','de','it','fr','ru','tr']){
+for(const language of ['pt','en','es','de','it','fr','ru','tr','pl']){
  setLanguage(language,{persist:false});
  for(const mode of ['deny','revoke','cancel','accept']){
   const {doc,nodes}=uiHarness(),make=doc.createElement,session=new AbortController();
@@ -104,6 +104,13 @@ for(const language of ['pt','en','es','de','it','fr','ru','tr']){
    support:{id:'Support',top:-10,maxPenetration:2}};
   const waiting=reviewDraft(doc,review,session.signal),dialog=nodes.get('mcpPlanReview'),approve=nodes.get('mcpPlanAccept');
   assert.ok(dialog.open);assert.equal(nodes.get('mcpPlanDecline').focused,true);
+  if(language==='pl'){
+   assert.equal(dialog.attributes['aria-label'],'Sprawdź projekt P01');
+   assert.equal(nodes.get('mcpPlanDecline').textContent,'Odrzuć');
+   assert.equal(approve.textContent,'Zaakceptuj projekt');
+   assert.ok(dialog.children.some(node=>node.textContent==='G54 w lewym dolnym rogu górnej powierzchni · +Z'));
+   assert.ok(dialog.children.some(node=>node.textContent.includes('Wydanie programu NC pozostaje zablokowane.')));
+  }
   approve.onclick({isTrusted:false});assert.ok(!dialog.removed);
   if(mode==='cancel')dialog.oncancel();
   if(mode==='revoke')session.abort();
@@ -116,7 +123,11 @@ setLanguage('en',{persist:false});
 
 // Only the desktop adapter can provide the copy prompt. A synthetic event,
 // dismissal or key rotation must never approve an outstanding request.
-{
+for(const [language,question,revision,denyLabel,shareLabel] of [
+ ['en',/MCP.*CAD.*all setups/,'Revision','Deny','Share copy'],
+ ['pl',/MCP.*pełną kopię pliku \.ofcam.*CAD i wszystkie konfiguracje.*zapisać dane lub przekazać je dalej/,'Rewizja','Odmów','Udostępnij kopię']
+]){
+ setLanguage(language,{persist:false});
  const answers=[];
  const h=uiHarness({initial:status({enabled:true,running:true}),handlers:{async call(name,args,context){
   const ok=await context.confirmProjectCopy({projectId:'tab-a',name:'Plate',expectedRevision:31});
@@ -125,22 +136,26 @@ setLanguage('en',{persist:false});
  const make=h.doc.createElement;h.doc.body=make('body');
  h.doc.createElement=tag=>Object.assign(make(tag),{style:{},showModal(){this.open=true;},focus(){this.focused=true;}});
  const ui=await h.install();
- for(const mode of ['synthetic','cancel','accept','rotate']){
+ for(const mode of ['synthetic','cancel','deny','accept','rotate']){
   const pending=h.emit(request('copy-'+mode,{name:'export_project',generation:1}));
   await settle();
   const dialog=h.nodes.get('mcp-project-copy');
-  assert.ok(dialog.open);assert.match(dialog.attributes['aria-label'],/MCP.*CAD.*all setups/);
+  assert.ok(dialog.open);assert.match(dialog.attributes['aria-label'],question);
   const [,details,actions]=dialog.children;
-  assert.deepEqual(details.children.map(node=>node.textContent),['Plate','ID · tab-a','Revision 31']);
+  assert.deepEqual(details.children.map(node=>node.textContent),['Plate','ID · tab-a',revision+' 31']);
   const [remaining,deny,share]=actions.children;
+  assert.deepEqual([deny.textContent,share.textContent],[denyLabel,shareLabel]);
   assert.match(remaining.textContent,/^\d+ s$/);assert.equal(deny.focused,true);
   if(mode==='rotate')await ui.controller.regenerate();
-  if(mode==='cancel')dialog.oncancel();else share.onclick({isTrusted:mode!=='synthetic'});
+  if(mode==='cancel')dialog.oncancel();
+  else if(mode==='deny')deny.onclick();
+  else share.onclick({isTrusted:mode!=='synthetic'});
   await pending;
   assert.equal(dialog.removed,true);assert.equal(answers.at(-1),mode==='accept');
  }
  ui.destroy();
 }
+setLanguage('en',{persist:false});
 
 assert.equal(await installMCPUI(null,{doc:{getElementById(){throw Error('web must not touch the host');}}}),null);
 assert.equal(await installMCPUI({},{doc:{getElementById(){return null;}}}),null);

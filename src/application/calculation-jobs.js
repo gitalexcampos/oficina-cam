@@ -10,7 +10,8 @@ const calculationNotices={
   'Ricalcolo annullato. Nessun percorso è stato modificato.',
   'Recalcul annulé. Aucun parcours n’a été modifié.',
   'Пересчёт отменён. Все траектории остались без изменений.',
-  'Yeniden hesaplama iptal edildi. Hiçbir takım yolu değiştirilmedi.'
+  'Yeniden hesaplama iptal edildi. Hiçbir takım yolu değiştirilmedi.',
+  'Anulowano ponowne obliczanie. Wszystkie ścieżki narzędzia pozostały bez zmian.'
  ],
  failed:[
   'Recálculo incompleto. Nenhum percurso foi alterado.',
@@ -20,7 +21,8 @@ const calculationNotices={
   'Ricalcolo non riuscito. Nessun percorso è stato modificato.',
   'Le recalcul a échoué. Aucun parcours n’a été modifié.',
   'Не удалось пересчитать траектории. Все траектории остались без изменений.',
-  'Yeniden hesaplama başarısız oldu. Hiçbir takım yolu değiştirilmedi.'
+  'Yeniden hesaplama başarısız oldu. Hiçbir takım yolu değiştirilmedi.',
+  'Nie udało się ponownie obliczyć ścieżek narzędzia. Wszystkie ścieżki pozostały bez zmian.'
  ],
  REFRESH_OR_AUTOSAVE_FAILED:[
   'Percursos atualizados. Falha ao atualizar a tela ou o salvamento automático. Salve o projeto manualmente e confira a simulação.',
@@ -30,12 +32,13 @@ const calculationNotices={
   'Percorsi aggiornati. Aggiornamento dello schermo o salvataggio automatico non riuscito. Salvare il progetto manualmente e verificare la simulazione.',
   'Parcours mis à jour. L’actualisation de l’écran ou l’enregistrement automatique a échoué. Enregistrez le projet manuellement et vérifiez la simulation.',
   'Траектории обновлены. Не удалось обновить экран или автоматически сохранить проект. Сохраните проект вручную и проверьте симуляцию.',
-  'Takım yolları güncellendi. Ekran yenilenemedi veya otomatik kaydetme başarısız oldu. Projeyi elle kaydedin ve simülasyonu kontrol edin.'
+  'Takım yolları güncellendi. Ekran yenilenemedi veya otomatik kaydetme başarısız oldu. Projeyi elle kaydedin ve simülasyonu kontrol edin.',
+  'Zaktualizowano ścieżki narzędzia. Nie udało się odświeżyć widoku lub automatycznie zapisać projektu. Zapisz projekt ręcznie i sprawdź symulację.'
  ]
 };
 export function calculationNotice(key,language){
  const row=calculationNotices[key];
- return row[['pt','en','es','de','it','fr','ru','tr'].indexOf(language)]??row[1];
+ return row[['pt','en','es','de','it','fr','ru','tr','pl'].indexOf(language)]??row[1];
 }
 
 const calculationErrors={

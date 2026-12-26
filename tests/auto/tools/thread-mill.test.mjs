@@ -15,6 +15,7 @@ import {monitorSimulation} from '../../../src/safety/simulation-safety.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
 import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
+import {I18N_PL} from '../../../src/i18n/i18n-pl.js';
 import {I18N_HOLES_ERRORS} from '../../../src/i18n/holes-errors.js';
 
 const single={...threadToolDefaults,name:'M6 / M8',toolNumber:19};
@@ -175,7 +176,7 @@ test('Thread and helical motion diagnostics are translated in every interface la
     if(lang==='pt')continue;
     const translated=translateText(pt,lang);
     assert.notEqual(translated,pt,pt+' / '+lang);
-    if(I18N_HOLES_ERRORS[pt])assert.equal(translated,lang==='tr'?I18N_TR[pt]:I18N_HOLES_ERRORS[pt][lang]);
+    if(I18N_HOLES_ERRORS[pt])assert.equal(translated,lang==='tr'?I18N_TR[pt]:lang==='pl'?I18N_PL[pt]:I18N_HOLES_ERRORS[pt][lang]);
    }
   }
  }

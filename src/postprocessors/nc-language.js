@@ -2,10 +2,10 @@
 // stream or the user's text. The UI passes its current language at export time.
 // A missing option preserves the historical, byte-stable low-level API.
 // Columns: original, English, Spanish, German, Italian, French, optional Portuguese.
-// The ASCII controller profiles use English for Russian and Turkish interfaces.
+// The ASCII controller profiles use English for Russian, Turkish and Polish interfaces.
 function ncColumn(language){
  if(language==null)return 0;
- return ({pt:6,en:1,es:2,de:3,it:4,fr:5,ru:1,tr:1})[language]??1;
+ return ({pt:6,en:1,es:2,de:3,it:4,fr:5,ru:1,tr:1,pl:1})[language]??1;
 }
 
 export function ncTranslator(language,catalog){
@@ -65,10 +65,10 @@ const ncOperations={
 };
 export const ncDefaultNames=Object.fromEntries(Object.entries(ncOperations).map(([key,row])=>[key,row[0]]));
 const ncSurfaceNames={
- model:['Acabamento rotativo contínuo','Continuous rotary finishing','Acabado rotativo continuo','Kontinuierliches Rotationsschlichten','Finitura rotativa continua','Finition rotative continue','Непрерывная ротационная чистовая обработка','Sürekli döner finiş'],
- rough:['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D','Ротационная черновая обработка 3D','3B döner kaba işleme'],
- rest:['Redesbaste rotativo','Rotary rest roughing','Redesbaste rotativo','Rotations-Restschruppen','Sgrossatura rotativa del residuo','Reprise d’ébauche rotative','Ротационная доработка остатков','Döner kalan talaş işleme'],
- relief:['Relevo cilíndrico','Cylindrical relief','Relieve cilíndrico','Zylinderrelief','Rilievo cilindrico','Relief cylindrique','Цилиндрический рельеф','Silindirik rölyef']
+ model:['Acabamento rotativo contínuo','Continuous rotary finishing','Acabado rotativo continuo','Kontinuierliches Rotationsschlichten','Finitura rotativa continua','Finition rotative continue','Непрерывная ротационная чистовая обработка','Sürekli döner finiş','Ciągła obrotowa obróbka wykańczająca'],
+ rough:['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D','Ротационная черновая обработка 3D','3B döner kaba işleme','Obrotowa obróbka zgrubna 3D'],
+ rest:['Redesbaste rotativo','Rotary rest roughing','Redesbaste rotativo','Rotations-Restschruppen','Sgrossatura rotativa del residuo','Reprise d’ébauche rotative','Ротационная доработка остатков','Döner kalan talaş işleme','Obrotowa obróbka zgrubna resztek'],
+ relief:['Relevo cilíndrico','Cylindrical relief','Relieve cilíndrico','Zylinderrelief','Rilievo cilindrico','Relief cylindrique','Цилиндрический рельеф','Silindirik rölyef','Relief na walcu']
 };
 export function ncOperationName(entry,language){
  const p=entry.result?.p??entry.parameters??{},surface=p.rotaryFinish;

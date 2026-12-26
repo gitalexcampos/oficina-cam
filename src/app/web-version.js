@@ -3,7 +3,7 @@ import {getLanguage,subscribeLanguage} from '../i18n/i18n.js';
 const webVersionText={
  de:{title:'Webversion',version:'Anwendungsversion',message:'Speichern Sie Ihr Projekt und laden Sie die Seite im Browser neu, um die neueste veröffentlichte Version zu verwenden.',close:'Schließen'},
  it:{title:'Versione web',version:'Versione dell’applicazione',message:'Per caricare l’ultima versione pubblicata, salva il progetto e ricarica la pagina nel browser.',close:'Chiudi'},
- tr:{title:'Web sürümü',version:'Uygulama sürümü',message:'Yayımlanan en son sürümü yüklemek için projenizi kaydedin ve tarayıcı sayfasını yenileyin.',close:'Kapat'},
+ tr:{title:'Web sürümü',version:'Uygulama sürümü',message:'Yayımlanan en son sürümü yüklemek için projenizi kaydedin ve tarayıcı sayfasını yenileyin.',close:'Kapat'},pl:{title:'Wersja internetowa',version:'Wersja aplikacji',message:'Aby wczytać najnowszą opublikowaną wersję, zapisz projekt i odśwież stronę w przeglądarce.',close:'Zamknij'},
  ru:{title:'Веб-версия',version:'Версия приложения',message:'Чтобы загрузить последнюю опубликованную версию, сохраните проект и обновите страницу в браузере.',close:'Закрыть'},
  fr:{title:'Version web',version:'Version de l’application',message:'Pour charger la dernière version publiée, enregistrez votre projet et actualisez la page du navigateur.',close:'Fermer'},
  pt:{title:'Versão web',version:'Versão do aplicativo',message:'Para carregar a versão publicada mais recente, salve seu projeto e atualize a página do navegador.',close:'Fechar'},
@@ -13,7 +13,7 @@ const webVersionText={
 const desktopDownload={
  de:{label:'Desktop-App herunterladen',page:''},
  it:{label:'Scarica app desktop',page:''},
- tr:{label:'Masaüstü uygulamasını indir',page:''},
+ tr:{label:'Masaüstü uygulamasını indir',page:''},pl:{label:'Pobierz aplikację na komputer',page:''},
  ru:{label:'Скачать приложение',page:''},
  fr:{label:'Télécharger l’appli de bureau',page:''},
  pt:{label:'Baixar versão desktop',page:'pt.html'},
@@ -28,7 +28,7 @@ const ebookText={
  de:['E-Book','Einsteigerleitfaden für CNC und CAM'],
  it:['E-book','Guida al CNC e al CAM per principianti'],
  fr:['Livre numérique','Guide du CNC et de la FAO pour débutants'],
- tr:['E-kitap','Yeni başlayanlar için CNC ve CAM kılavuzu'],
+ tr:['E-kitap','Yeni başlayanlar için CNC ve CAM kılavuzu'],pl:['E-book','Przewodnik po CNC i CAM dla początkujących'],
  ru:['Электронная книга','Руководство по ЧПУ и CAM для начинающих']
 };
 
