@@ -1,6 +1,8 @@
 import {createPathPreparation} from '../../../src/ui/path-preparation.js';
 import {preparePathPreview} from '../../../src/ui/path-preview.js';
 import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
+import {createProgressRedraw} from '../../../src/ui/camera-redraw.js';
+import {test} from 'node:test';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -159,3 +161,97 @@ for(const mode of ['adaptive','fixed']){
  assert.equal(worker.terminated,true);assert.equal(c.recalculationRun,null);assert.equal(c.result,null);assert.equal(h.timers.size,0);
 }
 console.log('PASS: single and batch calculations survive two minutes, accept later progress/results, remain cancellable and reject late cancelled replies.');
+
+function editor(){
+ const h=harness(),c=h.context,callbacks=[],pending=new Set(),paint=[],released=[];
+ const frames={
+  requestAnimationFrame(fn){const id=callbacks.push(fn);pending.add(id);return id;},
+  cancelAnimationFrame(id){pending.delete(id);}
+ };
+ const progressRedraw=createProgressRedraw(frames);
+ const resource=name=>({clear(){released.push(name);},dispose(){released.push(name+' disposed');}});
+ Object.assign(c,frames,{
+  progressRedraw,calculationJobs:createCalculationJobs({progressRedraw}),
+  asyncPaths:{...resource('preview'),calculation(){}},stockRenderer:resource('stock'),modelRenderer:resource('model'),pathRenderer:null,
+  pathDisplayCache:new WeakMap(),cameraRedraw:{cancel(){released.push('camera');}},
+  sim:null,simPlaying:false,simFrame:0,simLast:0,simTarget:0,editorSuspended:false,editorClosed:false,
+  rotaryUI:null,toolReachUI:null,document:{hidden:false},draw(){if(!c.editorSuspended)paint.push('draw');},
+  tickSimulation(){paint.push('simulation');c.simFrame=0;},
+  status(message,kind,p){h.messages.push({message,kind,fraction:p?.fraction});}
+ });
+ vm.runInContext(['releaseEditorView','suspendEditor','resumeEditor','hideEditor','scheduleSimulation'].map(appFunction).join('\n'),c);
+ const report=(worker,i,fraction=i/100)=>worker.onmessage({data:{progress:{message:'step '+i,fraction}}});
+ return {...h,c,callbacks,pending,paint,released,report};
+}
+
+test('single-operation progress merges a burst, keeps its high-water mark and cannot overwrite a later terminal result',()=>{
+ const {c,workers,messages,callbacks,report,pending}=editor();
+ c.$('generate').onclick();const first=workers[0];
+ for(let i=1;i<=99;i++)report(first,i);
+ report(first,100,.2);
+ assert.equal(messages.at(-1).message,'step 1');assert.equal(callbacks.length,1);
+ callbacks[0]();pending.delete(1);
+ assert.deepEqual(messages.at(-1),{message:'step 100',kind:'busy',fraction:.99});
+ report(first,101);report(first,102);
+ c.$('cancel-calc').onclick();assert.equal(pending.size,0);
+ c.$('generate').onclick();const next=workers[1];
+ report(next,3);report(next,4);callbacks[1]();report(first,103);
+ assert.equal(messages.at(-1).message,'step 3');
+ next.onmessage({data:{result}});callbacks[2]();
+ assert.equal(messages.at(-1).kind,'success');assert.equal(c.result,result);assert.equal(pending.size,0);
+});
+
+test('each batch report reaches the job and the current row before paint, including a hidden document',async()=>{
+ const {c,workers,report,messages,callbacks}=editor(),seen=[];
+ const run=c.recalculationRun={label:'A',currentId:8,control:{
+  valid:()=>true,checkInput(){},report:(id,value)=>seen.push([id,value]),reserve(){},record(){}
+ }};
+ c.recalculationProgress={state:'running',completed:1,total:2};
+ const work=c.calculateProjectOperation(c.p,run),worker=workers[0];
+ for(let i=1;i<=80;i++)report(worker,i);
+ assert.equal(messages.length,1);assert.equal(c.recalculationProgress.message,'step 80');
+ c.hideEditor({persisted:true});report(worker,81);
+ assert.deepEqual(seen,Array.from({length:81},(_,i)=>[8,(i+1)/100]));
+ assert.equal(c.recalculationProgress.message,'step 81');
+ worker.onmessage({data:{result}});assert.equal(await work,result);
+ c.resumeEditor();callbacks[0]();assert.equal(messages.length,1);
+});
+
+test('independent documents keep their own results and simulation frames across suspension and replacement',()=>{
+ const a=editor(),b=editor();
+ a.c.$('generate').onclick();a.report(a.workers[0],1);a.report(a.workers[0],2);
+ a.paint.length=0; // Discard the initial invalidation paint.
+ const original={},other={};
+ a.c.entries=[{result:original}];a.c.pathDisplayCache.set(original,{});a.c.pathDisplayCache.set(other,{});
+ a.c.sim={time:0};a.c.simPlaying=true;a.c.scheduleSimulation();
+ a.c.hideEditor({persisted:true});a.c.suspendEditor();
+ assert.equal(a.c.pathDisplayCache.has(original),false);assert.ok(a.c.pathDisplayCache.has(other));
+ assert.equal(a.pending.size,0);assert.equal(a.workers[0].terminated,false);
+ assert.deepEqual(a.released,['camera','preview','model','stock']);
+ a.workers[0].onmessage({data:{result}});
+ assert.equal(a.c.result,result);assert.equal(a.messages.at(-1).kind,'success');
+ assert.equal(b.c.result,null);assert.equal(b.messages.length,0);assert.deepEqual(b.paint,[]);
+ a.c.resumeEditor();a.c.resumeEditor();
+ a.callbacks[0]();a.callbacks[1]();assert.equal(a.messages.at(-1).kind,'success');
+ assert.deepEqual(a.paint,['draw']);
+ a.c.releaseEditorView();a.c.sim={time:1};a.c.scheduleSimulation();
+ a.callbacks[2]();assert.deepEqual(a.paint,['draw']);
+ a.callbacks[3]();assert.deepEqual(a.paint,['draw','simulation']);
+});
+
+for(const batch of [false,true])test('final pagehide releases the default '+(batch?'batch':'draft')+' worker without another edit',async()=>{
+ const {c,workers,report,callbacks,timers,pending,released}=editor();
+ let work;
+ if(batch){
+  c.recalculationProgress={state:'running',completed:0,total:1};
+  work=c.calculateProjectOperation(c.p,c.recalculationRun={label:'A'});
+ }else c.$('generate').onclick();
+ c.projectDirty=false;
+ report(workers[0],23);report(workers[0],41);
+ for(let i=0;i<50;i++){c.hideEditor({persisted:false});c.resumeEditor();}
+ if(work)await assert.rejects(work,/cancelado/);
+ callbacks[0]();workers[0].onmessage({data:{result}});
+ assert.equal(c.result,null);assert.ok(workers[0].terminated);assert.equal(c.worker,null);
+ assert.equal(c.projectDirty,false);assert.equal(pending.size,0);assert.equal(timers.size,0);
+ assert.deepEqual(released,['camera','preview','model','stock','stock disposed','model disposed']);
+});

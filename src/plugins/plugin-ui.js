@@ -46,7 +46,8 @@ function section(parent,item){
 export function pluginUI(ports){
  const {ribbon,targets,options,switcher,tree,showOptions,syncWorkbench,getLanguage,subscribeLanguage}=ports;
  const t=key=>pluginText(getLanguage(),key);
- let view,registry,selection,bench,disposers=[],dismiss,closeAction,menuIndex=0;
+ let view,registry,selection,bench,disposers=[],dismiss,closeAction,menuIndex=0,unsubscribe;
+ const resize=()=>dismiss?.();
  function remove(){
   dismiss?.();closeAction?.();closeAction=null;
   for(const dispose of disposers.reverse())dispose();
@@ -197,7 +198,7 @@ export function pluginUI(ports){
   const panel=own(element('div','plugin-panel'));panel.id='plugin-workbench';
   panel.setAttribute('role','region');panel.setAttribute('aria-label',bench.name);
   const close=button('',t('close'));close.id='plugin-workbench-close';close.textContent='×';
-  close.onclick=()=>{restore();switcher.focus();};
+  close.onclick=()=>{if(close.isConnected){restore();switcher.focus();}};
   panel.append(close,element('strong',null,bench.name),element('small',null,bench.id));
   for(const a of bench.actions)panel.append(command(a));
   for(const item of bench.sections)section(panel,item);
@@ -217,13 +218,18 @@ export function pluginUI(ports){
  }
  function render(next){
   if(document.hidden){suspend();return;}
+  if(!view&&next.records.length){
+   unsubscribe=subscribeLanguage(()=>{if(view)render(view);});
+   window.addEventListener('resize',resize);
+  }
+  if(!next.records.length){selection=null;suspend();return;}
   view=next;registry=pluginRegistry(view,getLanguage());restore(selection,true);
  }
  function suspend(){
+  unsubscribe?.();unsubscribe=null;
+  window.removeEventListener('resize',resize);
   remove();view=registry=null;
   showOptions(false);syncWorkbench();
  }
- subscribeLanguage(()=>{if(view)render(view);});
- window.addEventListener('resize',()=>dismiss?.());
  return {render,suspend,restore,current:()=>selection,active:()=>bench};
 }

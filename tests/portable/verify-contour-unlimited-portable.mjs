@@ -51,8 +51,13 @@ assert.equal(result.adaptive3d.levels[0].z,-.198);assert.ok(result.pathRampEnds[
 
 // Run the exact packaged calculate/cancel/invalidate handlers with a worker
 // stub. The test controls timers rather than waiting two minutes in real time.
-const invalidate=script.match(/^function invalidate\([^\n]*\}/m)?.[0];
-const cancel=script.match(/\$\('cancel-calc'\)\.onclick=[^\n]+/)?.[0];
+function handler(from,to){
+ const start=script.indexOf('\n'+from),end=script.indexOf('\n'+to,start+1);
+ assert.ok(start>=0&&end>start,'packaged handler boundaries: '+from);
+ return script.slice(start,end);
+}
+const invalidate=handler('function invalidate(','function setModel(');
+const cancel=handler("$('cancel-calc').onclick=",'function rotationInputs(');
 const calculateStart=script.indexOf("$('generate').onclick=()=>{"),calculateEnd=script.indexOf('function exportTarget()',calculateStart);
 assert.ok(invalidate&&cancel&&calculateStart>=0&&calculateEnd>calculateStart);
 const calculate=script.slice(calculateStart,calculateEnd);

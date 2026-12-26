@@ -72,11 +72,20 @@ export function pluginStore(host){
  const channel=host.BroadcastChannel?new host.BroadcastChannel(database):null;
  const listeners=new Set();
  function changed(){for(const listener of listeners)listener();}
+ function storage(event){if(event.key===database)changed();}
+ function close(event){
+  if(event.persisted)return;
+  if(channel){channel.onmessage=null;channel.close();}
+  else host.removeEventListener('storage',storage);
+  host.removeEventListener('focus',changed);
+  host.removeEventListener('pagehide',close);
+  listeners.clear();
+ }
  if(channel)channel.onmessage=changed;
- else host.addEventListener('storage',event=>{if(event.key===database)changed();});
- host.addEventListener('pageshow',changed);
+ else host.addEventListener('storage',storage);
+ // The presentation owner handles visibility/pageshow as one restore.
+ host.addEventListener('pagehide',close);
  host.addEventListener('focus',changed);
- host.document.addEventListener('visibilitychange',changed);
  return {
   edition:invoke?'desktop':'web',
   forcedSafe:new URLSearchParams(host.location.search).get('plugins')==='off',

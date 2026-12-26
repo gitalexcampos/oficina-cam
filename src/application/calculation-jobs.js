@@ -148,7 +148,7 @@ function manualBatchWorkers(reuse,geometryState){
 
 // One worker at a time in the editor. Nothing queues behind a stalled worker.
 // Completed records retain only bounded scalar evidence and opaque ownership.
-export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date.now(),limit=30,maxBytes=512*1024*1024,maxMs=30*60*1000,batchMode=null,geometryState=null}={}){
+export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date.now(),limit=30,maxBytes=512*1024*1024,maxMs=30*60*1000,batchMode=null,geometryState=null,progressRedraw=null}={}){
  assertJob(Number.isSafeInteger(limit)&&limit>0&&Number.isSafeInteger(maxMs)&&maxMs>0,'INVALID_ARGUMENT');
  const records=new Map();
  let active=null,attempt=0,workerGeneration=0;
@@ -184,7 +184,7 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
   }
   function finish(state,code){
    if(active!==record)return;
-   active=null;workerGeneration++;clearTimeout(timer);
+   active=null;workerGeneration++;progressRedraw?.cancel();clearTimeout(timer);
    signal?.removeEventListener('abort',revoke);
    delete record.cancel;
    info.state=state;
@@ -278,9 +278,18 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
  function beginWorker(control){
   if(!control)active?.cancel();
   else assertJob(control.valid(),'REQUEST_EXPIRED');
+  progressRedraw?.cancel();
   const generation=++workerGeneration,started=now();
   const current=()=>generation===workerGeneration&&(!control||control.valid());
-  function stop(){if(generation===workerGeneration)workerGeneration++;}
+  function stop(){
+   if(generation!==workerGeneration)return;
+   workerGeneration++;progressRedraw?.cancel();
+  }
+  function notify(show,fraction){
+   if(!current())return;
+   if(!progressRedraw)return show(fraction);
+   progressRedraw.request(value=>{if(current())show(value);},fraction);
+  }
   function result(id,value,kernel){
    assertJob(current(),'REQUEST_EXPIRED');
    if(!control)return;
@@ -294,7 +303,7 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
    control.record(id,evidence);
    return evidence;
   }
-  return {generation,current,stop,result};
+  return {generation,current,stop,result,notify};
  }
  // An input worker shares the editor's single calculation slot. Manual
  // work preempts it through the same cancellation hook as a pending batch.

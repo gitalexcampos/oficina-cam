@@ -1,4 +1,4 @@
-import {createCameraRedraw} from '../ui/camera-redraw.js';
+import {createCameraRedraw,createProgressRedraw} from '../ui/camera-redraw.js';
 import {calculationNotice,createCalculationJobs} from '../application/calculation-jobs.js';
 import {createProjectDraft} from '../application/project-draft.js';
 import {resolveNativeOperation} from '../application/operation-resolution.js';
@@ -152,7 +152,9 @@ let selectedMachine=defaultProjectMachine(),machineLibraryUI=null;
 let rotaryExample=null,rotaryStock=null;
 let entries=[],editingId=null,editingDirty=false,nextOperationId=1,selectedOperationId=null;
 let simulationPanelOpen=false,simulationViewBefore=null,draftPending=false,simulationTimeline=null;
+const progressRedraw=createProgressRedraw();
 const calculationJobs=createCalculationJobs({
+ progressRedraw,
  batchMode:new URLSearchParams(location.search).get('warmWorkers'),
  geometryState:new URLSearchParams(location.search).get('geometryCache')==='1'?()=>{
   const book=activeProjectTab().configurationBook;
@@ -161,10 +163,6 @@ const calculationJobs=createCalculationJobs({
  }:null
 });
 const cameraRedraw=createCameraRedraw(()=>draw());
-window.addEventListener('pagehide',()=>{
- cameraRedraw.cancel();
- if(recalculationRun?.batch){cancelProgramRecalculation();$('generate').disabled=false;}
-});
 let projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=false,projectIOBusy=false,projectIOVersion=0,recalculationRun=null;
 let projectFileHandle=null,projectAutosaveEnabled=false,projectRevision=0,projectSessionVersion=0,projectAutosave=null,projectWriteTail=Promise.resolve(),projectRecovery=null,projectSaveMessage='Salve o projeto para ativar a proteção automática.';
 let configurationTree=null,configurationMachining=null,projectTabUI=null,projectTabs=[],activeProjectTabId=null,projectTabsBusy=false,projectTabTemplate=null,recoveryListVersion=0;
@@ -542,7 +540,9 @@ function updateMeshUI(){
  load.min=adaptive&&diameter>0?String(diameter*.011):'0.01';
  $('pathControl').value='continuous';$('meshMode').value='adaptive';$('mesh-tolerance-field').hidden=operation==='trace';$('resolution-field').hidden=['face','thread','bore','screwSeat','tap'].includes(operation);$('resolution-label').textContent=operation==='trace'?'Resolução da simulação · mm':'Malha de apoio · mm';
 }
-function invalidate({operationChanged=true,target,refresh=true}={}){if(typeof rotaryUI!=='undefined')rotaryUI?.stopBatch?.();if(typeof cylTrace!=='undefined')cylTrace?.clear();fixtureManager?.invalidate();if(operationChanged&&!projectRestoring&&projectDefaultParameters&&editingId===null)draftPending=true;if(operationChanged&&editingId===null)selectedOperationId=null;cancelProgramRecalculation();if(!projectRestoring)markProjectChanged();cancelCavityDetection();updateMeshUI();updateToolUI(['feed','rpm','flutes','feedPerTooth','diameter','cuttingSpeed'].includes(target?.id)?({feedPerTooth:'tooth',cuttingSpeed:'vc'}[target.id]??target.id):null);if(operationChanged&&editingId!==null)editingDirty=true;clearTimeout(calculationTimer);calculationTimer=0;$('cancel-calc').hidden=true;$('limits-result').hidden=true;if(!pickingZero)$('zero-pick-message').hidden=true;clearSimulation();version++;if(worker){worker.terminate();worker=null;}$('generate').disabled=false;$('generate').textContent='Calcular percurso →';result=null;$('export').disabled=$('code').disabled=true;$('passes').textContent=$('points').textContent='—';status('Parâmetros alterados. Calcule novamente o percurso.');updateOriginPreview();updateLimitsPreview();updateFacePreview();updateAreaUI();if(refresh){renderProgram();draw();}}
+function invalidate({operationChanged=true,target,refresh=true}={}){
+ if(typeof progressRedraw!=='undefined')progressRedraw.cancel();
+ if(typeof rotaryUI!=='undefined')rotaryUI?.stopBatch?.();if(typeof cylTrace!=='undefined')cylTrace?.clear();fixtureManager?.invalidate();if(operationChanged&&!projectRestoring&&projectDefaultParameters&&editingId===null)draftPending=true;if(operationChanged&&editingId===null)selectedOperationId=null;cancelProgramRecalculation();if(!projectRestoring)markProjectChanged();cancelCavityDetection();updateMeshUI();updateToolUI(['feed','rpm','flutes','feedPerTooth','diameter','cuttingSpeed'].includes(target?.id)?({feedPerTooth:'tooth',cuttingSpeed:'vc'}[target.id]??target.id):null);if(operationChanged&&editingId!==null)editingDirty=true;clearTimeout(calculationTimer);calculationTimer=0;$('cancel-calc').hidden=true;$('limits-result').hidden=true;if(!pickingZero)$('zero-pick-message').hidden=true;clearSimulation();version++;if(worker){worker.terminate();worker=null;}$('generate').disabled=false;$('generate').textContent='Calcular percurso →';result=null;$('export').disabled=$('code').disabled=true;$('passes').textContent=$('points').textContent='—';status('Parâmetros alterados. Calcule novamente o percurso.');updateOriginPreview();updateLimitsPreview();updateFacePreview();updateAreaUI();if(refresh){renderProgram();draw();}}
 function setModel(m,name){
  if(typeof leadUI!=='undefined')leadUI?.restore();
  roughing3dDraft={strategy:$('adaptiveStrategy')?.value??'contour'};
@@ -722,8 +722,13 @@ $('generate').onclick=()=>{
   attempt=calculationJobs.beginWorker();
   const preview=typeof asyncPaths!=='undefined'&&asyncPaths&&!p.rotaryFinish&&!p.cylinderTrace&&asyncPaths.calculation();
   activeWorker=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=activeWorker;
-  calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)status('O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.','busy',{});},120000);
-  activeWorker.onmessage=({data})=>{if(current!==version||!attempt.current()||worker!==activeWorker)return;if(data?.progress){status(data.progress.message??'Calculando…','busy',data.progress);return;}if(data?.error){fail(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error);return;}
+  const report=({message='Calculando…',fraction,current:count,total})=>{
+   attempt.notify(value=>{
+    if(current===version&&worker===activeWorker)status(message,'busy',{fraction:value});
+   },fraction??(total>0?count/total:undefined));
+  };
+  calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)report({message:'O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.'});},120000);
+  activeWorker.onmessage=({data})=>{if(current!==version||!attempt.current()||worker!==activeWorker)return;if(data?.progress){report(data.progress);return;}if(data?.error){fail(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error);return;}
    try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');if((typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish)&&!checkRotaryCalculation(data,activeWorker,model,p,context))return;finish();result=history||data.result.restStock?markSetupResult(data.result,history,entries,editingId):data.result;
     if(preview)asyncPaths.accept(preview,result,data.preview);
     if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('export').disabled=$('code').disabled=false;
@@ -2458,15 +2463,46 @@ const canvas=$('view'),ctx=canvas.getContext('2d'),stockRenderer=createStockRend
 // Experimental only. Keep the default viewport free of additional contexts.
 const pathRenderer=new URLSearchParams(location.search).get('webglPaths')==='1'
  ?createPathRenderer({onChange:()=>draw()}):null;
-if(pathRenderer)window.addEventListener('pagehide',event=>event.persisted?pathRenderer.clear():pathRenderer.dispose());
 const asyncPaths=new URLSearchParams(location.search).get('asyncPaths')==='1'
  ?createPathPreparation({cache:pathDisplayCache,view:pathPreviewView,redraw:draw,createWorker:()=>new Worker('./worker.js',{type:'module'})}):null;
-if(asyncPaths){
- window.addEventListener('pagehide',asyncPaths.clear);
- window.addEventListener('pageshow',event=>{if(event.persisted)draw();});
- document.addEventListener('visibilitychange',()=>document.hidden?asyncPaths.clear():draw());
+let editorSuspended=document.hidden,editorClosed=false;
+if(editorSuspended)progressRedraw.suspend();
+function releaseEditorView(){
+ cameraRedraw.cancel();asyncPaths?.clear();
+ cancelAnimationFrame(simFrame);simFrame=0;simLast=0;
+ pathRenderer?.clear();modelRenderer.clear();stockRenderer.clear();
+ if(sim?.indexed)(sim.cylindrical?cylTrace:rotaryUI)?.clearFrame();
+ pathDisplayCache.delete(sim?.result);pathDisplayCache.delete(result);
+ for(const entry of entries)pathDisplayCache.delete(entry.result);
 }
+function suspendEditor(){
+ if(editorSuspended)return;
+ editorSuspended=true;progressRedraw.suspend();releaseEditorView();
+ recalculationRun?.batch?.clear();
+}
+function resumeEditor(){
+ if(editorClosed||!editorSuspended||document.hidden)return;
+ editorSuspended=false;progressRedraw.resume();
+ if(sim&&(simPlaying||Math.abs(simTarget-sim.time)>1e-7))scheduleSimulation();
+ draw();
+}
+function hideEditor(event){
+ suspendEditor();
+ if(event.persisted||editorClosed)return;
+ // A discarded document has no editor to receive the result. Do not call
+ // invalidate(), which would dirty the project and rebuild the viewport.
+ editorClosed=true;version++;clearTimeout(calculationTimer);
+ rotaryUI?.stopBatch();cancelProgramRecalculation();cancelCavityDetection();
+ worker?.terminate();worker=null;progressRedraw.cancel();toolReachUI?.cancel?.();
+ pathRenderer?.dispose();stockRenderer.dispose();modelRenderer.dispose();
+}
+window.addEventListener('pagehide',hideEditor);
+window.addEventListener('pageshow',resumeEditor);
+document.addEventListener('freeze',suspendEditor);
+document.addEventListener('resume',resumeEditor);
+document.addEventListener('visibilitychange',()=>document.hidden?suspendEditor():resumeEditor());
 function pathPreviewView(){
+ if(typeof editorSuspended!=='undefined'&&editorSuspended)return null;
  if(!model||!W||document.hidden||pickingZero||simActive||simulationPanelOpen||assembly||rotary||
     projectSource?.format==='image'||projectSource?.reliefEditor||!$('showpath').checked||
     document.body.classList.contains('has-cylinder-trace'))return null;
@@ -2527,6 +2563,7 @@ function setSimulationPanelOpen(open){
  updateSimulationUI();draw();
 }
 function draw({frameOnly=false}={}){
+ if(typeof editorSuspended!=='undefined'&&editorSuspended)return;
  if(!frameOnly&&typeof cameraRedraw!=='undefined')cameraRedraw.presented();
  const preparation=typeof asyncPaths!=='undefined'&&asyncPaths;
  if(preparation&&!frameOnly){
@@ -2899,7 +2936,13 @@ function updateSimulationUI(){syncDovetailSection(document,sim);if(!sim){updateS
  setMeasureReadout($('sim-position'),xyz.map((v,i)=>'XYZ'[i]+' '+v.toFixed(2)).join('   '),xyz);
  setMeasureReadout($('sim-volume'),(sim.stock.region?assemblyText('simRegionVolume')+' ≈ ':'Removido ≈ ')+(sim.stock.removed/1000).toFixed(2)+' cm³',[sim.stock.removed]);
  const labels={ready:'Pronta para simular',rapid:'Deslocamento rápido / retração',plunge:'Mergulho em avanço',cut:'Corte em avanço',dwell:'Pausa programada',done:'Simulação concluída'};const pending=Math.abs(simTarget-sim.time)>1e-7;$('sim-state').textContent=(pending?'Atualizando material… · ':simPlaying?'Reproduzindo · ':simActive&&sim.kind!=='done'?'Pausada · ':'')+(['ready','done','dwell'].includes(sim.kind)?labels[sim.kind]:currentDisplayKind()==='entry'?'Entrada em hélice / rampa / mergulho':currentDisplayKind()==='travel'?'Deslocamento / fora do bloco':labels.cut)+(sim.result.operations?' · '+(sim.operationIndex+1)+'/'+sim.result.operations.length+' “'+simulationOperationLabel(sim.result.operations[sim.operationIndex])+'” · T'+sim.result.operations[sim.operationIndex].toolNumber:'');if(sim.indexed)rotaryUI.progress(sim,pending,simPlaying);$('sim-play').textContent=simPlaying?'Ⅱ Pausar':sim.time>=sim.plan.duration?'↻ Reproduzir':'▶ Simular';updateSimulationAlert(sim,document);}
-function scheduleSimulation(){if(!simFrame)simFrame=requestAnimationFrame(tickSimulation);}
+function scheduleSimulation(){
+ if(simFrame||editorSuspended)return;
+ const owner=sim,id=requestAnimationFrame(now=>{
+  if(id===simFrame&&owner===sim&&!editorSuspended)tickSimulation(now);
+ });
+ simFrame=id;
+}
 function tickSimulation(now){
  simFrame=0;if(!sim)return;
  const dt=simLast?Math.min(.1,(now-simLast)/1000):0;
@@ -4308,12 +4351,18 @@ function calculateProjectOperation(p,run){
    }else run.batch?.clear();
    active=lease?.worker??(p.rotaryFinish?cylTrace.worker():create());worker=active;
    const report=(message,progress={})=>{
-    if(run.report)return run.report(message,progress);
+    if(run.report)return attempt.notify(fraction=>{
+     if(!finished&&!run.cancelled&&generation===version&&worker===active)run.report(message,{...progress,fraction});
+    },progress.fraction);
     run.control?.report(run.currentId,progress.fraction);
     const batch=recalculationProgress;
-    if(batch&&batch.message!==message){batch.message=message;updateRecalculationProgress();}
+    if(batch)batch.message=message;
     const fraction=batch?.total?(batch.completed+(progress.fraction??0))/batch.total:progress.fraction;
-    projectMessage(run.label+' · '+message,'busy',{fraction});
+    attempt.notify(value=>{
+     if(finished||run.cancelled||generation!==version||worker!==active||batch!==recalculationProgress)return;
+     if(batch)updateRecalculationProgress();
+     projectMessage(run.label+' · '+message,'busy',{fraction:value});
+    },fraction);
    };
    timer=setTimeout(()=>{if(!finished&&!run.cancelled&&generation===version)report('O cálculo continua em andamento. Você pode aguardar ou cancelar o recálculo.');},120000);
    active.onmessage=({data})=>{if(finished||run.cancelled)return;
@@ -4415,6 +4464,7 @@ function configurationWorkingModel(data){
 }
 function applyProjectState(data,rotated=typeof configurationWorkingModel==='function'?configurationWorkingModel(data):rotateModel(data.originalModel,data.rotation)){
  const restoredFixtures=validateFixtures(data.fixtures??[]),machine=validateMachineProfile(data.machine??defaultMachineProfile()),post=getPostProcessor(data.postProcessor===undefined?'mach3':data.postProcessor);
+ if(typeof releaseEditorView==='function')releaseEditorView();
  projectRestoring=true;
  try{
   selectedMachine=machine;
@@ -4424,7 +4474,7 @@ function applyProjectState(data,rotated=typeof configurationWorkingModel==='func
    assemblyLinks.reset();assemblyUI.reset();
    assembly=data.assembly?{...data.assembly,sources:data.assembly.sources.map((s,i)=>i?s:{...s,model:data.originalModel,source:data.source??null})}:null;
   }
-  fixtureManager?.restore(restoredFixtures);setProjectPostProcessor(post.id,{dirty:false});machineLibraryUI?.resetToProject();invalidate();entries=[];editingId=null;editingDirty=false;originalModel=data.originalModel;model=typeof assembly!=='undefined'&&assembly?assemblyCamModel(assembly):rotated;appliedRotation=data.rotation.slice();rotationPending=false;projectSource=data.source??null;linkedSTLHandle=null;simulationOutlines=new WeakMap();selectedFaces.clear();cavitySelections=[];setZeroPicking(false);
+  fixtureManager?.restore(restoredFixtures);setProjectPostProcessor(post.id,{dirty:false});machineLibraryUI?.resetToProject();invalidate({refresh:false});entries=[];editingId=null;editingDirty=false;originalModel=data.originalModel;model=typeof assembly!=='undefined'&&assembly?assemblyCamModel(assembly):rotated;appliedRotation=data.rotation.slice();rotationPending=false;projectSource=data.source??null;linkedSTLHandle=null;simulationOutlines=new WeakMap();selectedFaces.clear();cavitySelections=[];setZeroPicking(false);
   applyParameterInputs(data.draft.parameters);for(const [id,value] of Object.entries(data.setup))if($(id))$(id).value=value===null?'':String(value);
   if(typeof rotary!=='undefined'&&rotary)indexedFields(rotary.view);
   recalculationProgress=null;entries=data.operations.map(e=>({...structuredClone(e),parameters:typeof rotary!=='undefined'&&rotary?e.parameters:updateSetupParameters({...e.parameters,pathControl:'continuous',meshMode:'adaptive'},data.setup),result:null}));nextOperationId=Math.max(0,...entries.map(e=>e.id))+1;draftPending=!!data.draft.pending;editingId=data.draft.editingId;selectedOperationId=editingId;editingDirty=data.draft.editingDirty;draftNeedsAreaReview=!!data.draft.needsAreaReview;

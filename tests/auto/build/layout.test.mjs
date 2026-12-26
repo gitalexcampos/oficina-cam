@@ -23,6 +23,14 @@ assert.deepEqual(fs.readdirSync(root).filter(file => file.endsWith('.test.mjs'))
 // Test the public namespace independently of the desktop archive. Catch broken
 // relative imports that happen to resolve to a valid basename after bundling.
 const assets = new Set(runtimeNames);
+// Desktop keeps the actual ESM bindings, unlike the two flattened editions.
+const redraw = await import('data:text/javascript;base64,'+Buffer.from(runtimeSource('camera-redraw.js')).toString('base64'));
+const app = runtimeSource('app.js');
+for (const name of ['createCameraRedraw','createProgressRedraw']) {
+  assert.equal(typeof redraw[name], 'function');
+  const binding = app.match(/^import \{([^}]+)\} from '\.\/camera-redraw\.js';/m);
+  assert.ok(binding?.[1].split(',').map(s=>s.trim()).includes(name) && binding.index < app.indexOf('='+name+'('), name);
+}
 assert.equal(new Set(runtimeNames.map(name => name.toLowerCase())).size, assets.size);
 for (const name of ['app.js', 'worker.js', 'desktop-bootstrap.js', ...ROTARY_ASSETS]) assert.ok(assets.has(name), name);
 for (const name of ['../package.json', 'mcp-tools.json', 'desktop-private-test.stl', 'test.ofcam', 'toolpath.tap']) {

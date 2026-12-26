@@ -24,8 +24,13 @@ for (const html of [web, portable]) {
  // ESM imports are flattened in both builds. Parse-only tests cannot detect
  // a missing binding that throws before the startup dialog can be reached.
  const script=html.slice(html.indexOf('<script>'));
- for(const [name,use] of [['createCameraRedraw','const cameraRedraw=createCameraRedraw('],['recalculationNavigation','const navigation=recalculationNavigation(']]){
-  const start=script.indexOf('const {'+name+'}=(()=>{'),end=script.indexOf('})();',start);
+ const redraw='createCameraRedraw,createProgressRedraw';
+ for(const [name,use,exports] of [
+  ['createCameraRedraw','const cameraRedraw=createCameraRedraw(',redraw],
+  ['createProgressRedraw','const progressRedraw=createProgressRedraw(',redraw],
+  ['recalculationNavigation','const navigation=recalculationNavigation(','recalculationNavigation']
+ ]){
+  const start=script.indexOf('const {'+exports+'}=(()=>{'),end=script.indexOf('})();',start);
   assert.ok(start>=0&&end>start&&end<script.indexOf(use),name+' must load before startup');
   assert.equal(vm.runInNewContext(script.slice(start,end+5)+'\ntypeof '+name),'function');
  }

@@ -57,21 +57,31 @@ function publicRecord(row,active,previous,owner,safe){
 export function pluginCatalog(store,verify=verifyPackage,restore=verify){
  const {edition,forcedSafe=false}=store,cache=new Map(),views=new Set();
  let currentToken,controller=new AbortController();
- function invalidate(next){
+ function invalidate(catalog,source){
+  const next=catalog?.token;
   if(next!==undefined&&next===currentToken)return;
   const initialized=currentToken!==undefined;
   currentToken=next;
   const old=controller;controller=new AbortController();old.abort();
+  // Do not retain discarded envelopes, including staged and rolled-back
+  // versions, beyond the generation that referenced them.
+  const retained=new Set();
+  for(const row of catalog?.records??[]){
+   if(row.current)retained.add(row.current.raw);
+   if(row.previous)retained.add(row.previous.raw);
+  }
+  for(const raw of cache.keys())if(!retained.has(raw))cache.delete(raw);
   // The first observer can be a lease check, a Settings read or a broadcast.
   // Publish once regardless of which one first observed the generation.
-  if(initialized)for(const refresh of views)try{refresh();}catch{}
+  if(initialized)for(const refresh of views)try{refresh(source);}catch{}
  }
  store.watch?.(async()=>{
   try{await read();}catch{} // read() already invalidated every outstanding lease.
  });
  async function verified(raw,validate=verify){
   if(cache.has(raw))return cache.get(raw);
-  const value=await validate(raw,edition);
+  const epoch=controller,value=await validate(raw,edition);
+  if(epoch!==controller)return value;
   // Retain both slots for every installed plugin. Bound memory independently
   // from the item count so repeated staging cannot grow the cache without limit.
   let size=raw.length;
@@ -83,7 +93,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   cache.set(raw,value);
   return value;
  }
- async function read(expected){
+ async function read(expected,source){
   const epoch=controller;
   let c;
   try{
@@ -94,7 +104,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   // A delayed read started on another generation cannot invalidate leases
   // already issued on the new one. Never publish its result either.
   check(epoch===controller||c.token===currentToken,'conflict');
-  invalidate(c.token);
+  invalidate(c,source);
   check(expected===undefined||expected===c.token,'conflict');
   return c;
  }
@@ -121,14 +131,17 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   return publicRecord(row,active,previous,owner,c.safe||forcedSafe);
  }
  // Use only the verified active slot for presentation. Never return guest bytes.
- async function presentation(){
-  const c=await read(),records=[];
+ async function presentation(signal){
+  const c=await read(undefined,signal),records=[];
   if(!c.safe&&!forcedSafe)for(const row of c.records){
+   check(!signal?.aborted,'stale');
    if(!row.current||!row.enabled)continue;
    const record=await inspect(c,row,true);
    if(record)records.push(record);
   }
+  check(!signal?.aborted,'stale');
   if(records.length)await read(c.token);
+  check(!signal?.aborted,'stale');
   return structuredClone({token:c.token,records});
  }
  async function snapshot(expected){
@@ -141,7 +154,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   const expected=c.token;
   c.generation++;c.token=token();validateCatalog(c);
   await store.commit(expected,c);
-  invalidate(c.token);
+  invalidate(c);
   return snapshot(c.token);
  }
  async function stage(raw,expected){

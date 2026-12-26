@@ -22,3 +22,30 @@ export function createCameraRedraw(draw,frames=globalThis){
  }
  return {request,flush,cancel,presented(){dirty=false;}};
 }
+
+// One visual consumer for the editor's worker slot. Retain the newest
+// label and the highest fraction, including when a phase has no count.
+export function createProgressRedraw(frames=globalThis){
+ let latest,peak,suspended=false;
+ function paint(){
+  const show=latest;latest=null;
+  show?.(peak);
+ }
+ const redraw=createCameraRedraw(paint,frames);
+ function request(show,fraction){
+  if(Number.isFinite(fraction))peak=Math.max(peak??0,fraction);
+  latest=show;
+  if(!suspended)redraw.request();
+ }
+ function cancel(){
+  redraw.cancel();latest=peak=undefined;
+ }
+ function suspend(){
+  suspended=true;redraw.cancel();
+ }
+ function resume(){
+  suspended=false;
+  if(latest)redraw.request();
+ }
+ return {request,cancel,suspend,resume};
+}

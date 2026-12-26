@@ -41,28 +41,74 @@ export function currentPluginContext(){
 // This is the only boot hook. Empty installations do not load any UI or VM.
 export function connectPluginUI(ports){
  bindPluginContext(ports.pluginContext);
- const catalog=installedPlugins();
- let host,request=0;
- async function refresh(){
-  const ticket=++request;
+ return connectPluginView(ports,installedPlugins(),window,()=>import('./plugin-ui.js'));
+}
+
+// Only presentation is frame-bound. The catalog's own watcher still checks
+// focus and storage changes immediately, including while a page is frozen.
+export function connectPluginView(ports,catalog,page,load){
+ const doc=page.document;
+ let host,frame,pending,disposed=false,suspended=doc.hidden;
+ async function refresh(ticket){
+  const {signal}=ticket;
   try{
-   const view=await catalog.presentation();
-   if(ticket!==request||!view.records.length&&!host)return;
+   const view=await catalog.presentation(signal);
+   if(signal.aborted||doc.hidden||!view.records.length&&!host)return;
    if(!host){
-    const {pluginUI}=await import('./plugin-ui.js');
-    if(ticket!==request)return;
+    const {pluginUI}=await load();
+    if(signal.aborted||doc.hidden)return;
     host=pluginUI(ports);
    }
    host.render(view);
-  }catch{if(ticket===request)host?.render({token:null,records:[]});}
+  }catch{if(!signal.aborted)host?.suspend();}
+  finally{if(pending===ticket)pending=null;}
  }
- const suspend=()=>{request++;host?.suspend();};
- catalog.watch(()=>{suspend();if(!document.hidden)void refresh();});
- window.addEventListener('pagehide',suspend);
- window.addEventListener('pageshow',refresh);
- document.addEventListener('freeze',suspend);
- document.addEventListener('resume',refresh);
- document.addEventListener('visibilitychange',()=>document.hidden?suspend():refresh());
- void refresh();
- return {current:()=>host?.current(),active:()=>host?.active(),restore:value=>host?.restore(value)};
+ function request(){
+  if(disposed||suspended||doc.hidden||frame)return;
+  const ticket=frame={};
+  ticket.id=page.requestAnimationFrame(()=>{
+   if(frame!==ticket)return;
+   frame=null;
+   if(!doc.hidden)void refresh(pending=new AbortController());
+  });
+ }
+ function invalidate(){
+  pending?.abort();pending=null;
+  host?.suspend();
+ }
+ function suspend(){
+  if(disposed||suspended)return;
+  suspended=true;
+  if(frame)page.cancelAnimationFrame(frame.id);
+  frame=null;invalidate();
+ }
+ function resume(){
+  if(disposed||doc.hidden||!suspended)return;
+  suspended=false;request();
+ }
+ function visibility(){if(doc.hidden)suspend();else resume();}
+ function hide(event){if(event.persisted)suspend();else dispose();}
+ const unwatch=catalog.watch(source=>{
+  // A restore can itself discover a changed catalog. That same fresh
+  // presentation will still recheck its token before it is published.
+  if(disposed||suspended||source&&source===pending?.signal)return;
+  invalidate();request();
+ });
+ function dispose(){
+  if(disposed)return;
+  suspend();disposed=true;unwatch();
+  page.removeEventListener('pagehide',hide);
+  page.removeEventListener('pageshow',resume);
+  doc.removeEventListener('freeze',suspend);
+  doc.removeEventListener('resume',resume);
+  doc.removeEventListener('visibilitychange',visibility);
+  host=null;
+ }
+ page.addEventListener('pagehide',hide);
+ page.addEventListener('pageshow',resume);
+ doc.addEventListener('freeze',suspend);
+ doc.addEventListener('resume',resume);
+ doc.addEventListener('visibilitychange',visibility);
+ request();
+ return {current:()=>host?.current(),active:()=>host?.active(),restore:value=>host?.restore(value),dispose};
 }
