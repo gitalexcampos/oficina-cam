@@ -714,7 +714,7 @@ $('generate').onclick=()=>{
     authorize:()=>!projectIOBusy&&!rotationPending&&!draftNeedsAreaReview});
   }else validate(p,model);
   if(typeof rotary!=='undefined'&&rotary&&rotaryUI.multi()){
-   setAreaPicking(false);$('generate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;
+   setAreaPicking(false);$('generate').disabled=$('program-recalculate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;
    rotaryUI.calculateBatch(p,calculateProjectOperation).then(results=>{
     if(current!==version)return;
     // Validate all transitions before exposing any part of the draft.
@@ -734,7 +734,7 @@ $('generate').onclick=()=>{
   const history=typeof currentSetupHistory==='function'?currentSetupHistory():null;
   const context=p.rotaryFinish?surfaceContext(p,editingId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,editingId):prepareMachiningContext(p,history?[...history.previous,...entries]:entries,editingId)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(model,lineSourceOptions(p.operation,p.assemblyIds),p.profileLines)}:{})};
   if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)throw Error('Nenhuma face selecionada. Clique em Limitar por faces e escolha a região, ou use Silhueta da peça.');if(p.areaMode==='cavity'&&!p.areaCavities.length)throw Error('Nenhuma cavidade selecionada. Clique em Cavidade e depois dentro da abertura.');
-  setAreaPicking(false);$('generate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy',{});
+  setAreaPicking(false);$('generate').disabled=$('program-recalculate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy',{});
   attempt=calculationJobs.beginWorker();
   const preview=typeof asyncPaths!=='undefined'&&asyncPaths&&!p.rotaryFinish&&!p.cylinderTrace&&asyncPaths.calculation();
   activeWorker=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=activeWorker;
@@ -1445,7 +1445,13 @@ let cadFaceLoops=[],parallelCADSelection=null,cadSelectedIds=[];
 let zRegion=null,zRegionFirst=null,zRegionPicking=false;
 let pickingArea=false,selectedFaces=new Set(),cavitySelections=[],cavityWorker=null,faceProjection=null,pointerStart=null;
 let outlineKey='',outlineModel=null,draftOutline=null,simulationOutlines=new WeakMap();
-function cancelCavityDetection(){if(cavityWorker){cavityWorker.terminate();cavityWorker=null;$('generate').disabled=false;status('Busca da cavidade cancelada.');}}
+function cancelCavityDetection(){
+ if(!cavityWorker)return;
+ cavityWorker.terminate();cavityWorker=null;$('generate').disabled=false;
+ // Switching to zero picking can cancel a search without rendering the program.
+ if(typeof updateProjectUI==='function')updateProjectUI();
+ status('Busca da cavidade cancelada.');
+}
 function cavityOutline(selections,displayZ){
  if(!selections.length)return {edges:[],bounds:null};const bounds={min:[Infinity,Infinity],max:[-Infinity,-Infinity]},edges=[];
  for(const selection of selections){const z=displayZ;for(let axis=0;axis<2;axis++){bounds.min[axis]=Math.min(bounds.min[axis],selection.bounds.min[axis]);bounds.max[axis]=Math.max(bounds.max[axis],selection.bounds.max[axis]);}for(const loop of selection.loops)for(let i=0;i<loop.length;i++)edges.push([[...loop[i],z],[...loop[(i+1)%loop.length],z]]);}
@@ -2462,7 +2468,7 @@ function pickCavityAt(x,y){
  const a=faceProjection([0,0,0]),b=faceProjection([1,0,0]),c=faceProjection([0,1,0]),ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],det=ux*vy-uy*vx;if(Math.abs(det)<1e-9)return;
  const seed={x:((x-a[0])*vy-(y-a[1])*vx)/det,y:(ux*(y-a[1])-uy*(x-a[0]))/det};
  if($('cavity-height-mode').value==='manual'){seed.z=$('cavity-height').value.trim()===''?NaN:Number($('cavity-height').value);if(!Number.isFinite(seed.z)){status('Informe uma altura válida para a silhueta.','error');return;}}
- invalidate();const current=version,source=model;let activeWorker;try{activeWorker=new Worker('./worker.js',{type:'module'});}catch(error){status('Não foi possível iniciar a seleção: '+error.message,'error');return;}cavityWorker=activeWorker;$('generate').disabled=true;updateAreaUI();status('Buscando o contorno fechado da cavidade…','busy');
+ invalidate();const current=version,source=model;let activeWorker;try{activeWorker=new Worker('./worker.js',{type:'module'});}catch(error){status('Não foi possível iniciar a seleção: '+error.message,'error');return;}cavityWorker=activeWorker;$('generate').disabled=$('program-recalculate').disabled=true;updateAreaUI();status('Buscando o contorno fechado da cavidade…','busy');
  const finish=()=>{activeWorker.terminate();if(cavityWorker===activeWorker)cavityWorker=null;$('generate').disabled=false;updateAreaUI();renderProgram();};
  const fail=message=>{if(cavityWorker!==activeWorker||current!==version||source!==model)return;finish();
   if(operation==='adaptive3d'&&(model.assemblyParts?hasAssemblySTEP():projectSource?.step)&&message==='A cavidade não tem um canal delimitado até a borda da peça nessa altura.'){

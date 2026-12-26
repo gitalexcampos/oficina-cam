@@ -174,6 +174,31 @@ function editor(){
  return {...h,c,callbacks,pending,paint,released,report};
 }
 
+test('pending operations can be recalculated only after the draft or cavity worker releases the editor',()=>{
+ const {context:c,workers}=harness();
+ Object.assign(c,{projectRecovery:null,projectSource:null,linkedSTLHandle:null,
+  entries:[{id:1,name:'Bore milling',result:null}],operation:'adaptive3d',
+  faceProjection:point=>point,pitch:Math.PI/2,cavitySelections:[]});
+ c.p.operation=c.operation;
+ vm.runInContext(['updateProjectUI','pickCavityAt','cancelCavityDetection'].map(appFunction).join('\n'),c);
+ c.renderProgram=c.updateProjectUI;
+ const recalc=c.$('program-recalculate');
+ c.updateProjectUI();
+ assert.equal(recalc.hidden,false);assert.equal(recalc.disabled,false);
+ for(const cavity of [false,true])for(const outcome of ['success','error','cancel']){
+  if(cavity)c.pickCavityAt(2,3);else c.$('generate').onclick();
+  const active=workers.at(-1);
+  assert.equal(recalc.disabled,true,'busy '+(cavity?'cavity':'draft'));
+  if(outcome==='cancel'){
+   if(cavity)c.cancelCavityDetection();else c.$('cancel-calc').onclick();
+  }else active.onmessage({data:outcome==='error'?{error:'Failed'}:cavity?{cavity:{loops:[[[1,1],[4,1],[4,4]]]}}:{result}});
+  assert.ok(active.terminated);
+  assert.equal(recalc.disabled,false,'released after '+outcome);
+ }
+ c.rotationPending=true;c.pickCavityAt(2,3);c.cancelCavityDetection();
+ assert.equal(recalc.disabled,true,'cancellation respects other reasons to block recalculation');
+});
+
 test('single-operation progress merges a burst, keeps its high-water mark and cannot overwrite a later terminal result',()=>{
  const {c,workers,messages,callbacks,report,pending}=editor();
  c.$('generate').onclick();const first=workers[0];
