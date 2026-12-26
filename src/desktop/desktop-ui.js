@@ -96,7 +96,7 @@ export function desktopNotice(value,local){
 }
 export function installDesktopLinks(desktop,doc=document){
  desktop.setFileMessageTranslator?.(desktopNotice);
- const session=createManualSession(desktop,doc.defaultView);
+ const session=createManualSession(desktop,doc.defaultView??globalThis);
  session.setLanguage(getLanguage());
  subscribeLanguage(session.setLanguage);
  let manual=null;
