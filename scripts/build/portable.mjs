@@ -87,7 +87,7 @@ const rotaryPayload=splitRotary?'':'<script type="application/json" id="portable
 app=scopedModule('operation-registry.js')+'\n'+scopedModule('operation-resolution.js')+'\n'+app;
 app=scopedModule('rotary-loader.js',[['__ROTARY_REVISION__',rotaryRevision]])+'\n'+app;
 const timeEstimate=runtimeSource('time-estimate.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
-const pathDisplay=runtimeSource('path-display.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
+const pathDisplay=runtimeSource('path-display.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')+'\n'+scopedModule('path-renderer.js');
 const workspace=runtimeSource('workspace.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const feedPerToothModule=runtimeSource('feed-per-tooth.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const library=['drill-cycles-ui.js','tapping-ui.js','thread-tool.js','hole-milling-ui.js','screw-seat-ui.js','chamfer-ui.js','chamfer-picking.js','chamfer-selection.js','form-dxf.js','form-assembly.js','form-preview.js','form-3d-ui.js','form-editor.js'].map(name=>scopedModule(name)).join('\n')+'\n'+runtimeSource('tool-library.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');

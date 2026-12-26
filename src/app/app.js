@@ -103,7 +103,8 @@ import {assemblySimulationRegion,syncAssemblySimulation} from '../assembly/assem
 import {createFixtureManager} from '../safety/fixture-manager.js';
 import {validateFixtures,createFixtureCollisionQuery} from '../safety/fixtures.js';
 import {operationTimeEstimate,machiningTimeSummary,formatMachiningHours,renderMachiningEstimate} from '../cam/time-estimate.js';
-import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from '../ui/path-display.js';
+import {createPathRenderer,paintPathSegments} from '../ui/path-renderer.js';
+import {motionDisplayParts,toolpathDisplay} from '../ui/path-display.js';
 import {createStockRenderer,stockMaterialShade,drawUndercutCanvas} from '../simulation/stock-renderer.js';
 import {initSimulationTimeline} from '../simulation/simulation-timeline.js';
 import {createAssembly,addAssemblyModel,replaceAssemblySource,duplicateInstance,validateAssembly} from '../assembly/assembly.js';
@@ -2396,6 +2397,10 @@ function pickCavityAt(x,y){
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&typeof leadUI!=='undefined'&&leadUI?.picking()){e.preventDefault();leadUI.stop();}else if(e.key==='Escape'&&pickingProfileTabs){e.preventDefault();setProfileTabPicking(false);}else if(e.key==='Escape'&&pickingArea){e.preventDefault();setAreaPicking(false);}});
 
 const canvas=$('view'),ctx=canvas.getContext('2d'),stockRenderer=createStockRenderer(),modelRenderer=createModelRenderer({onRestore:()=>draw()});let W=0,H=0;
+// Experimental only. Keep the default viewport free of additional contexts.
+const pathRenderer=new URLSearchParams(location.search).get('webglPaths')==='1'
+ ?createPathRenderer({onChange:()=>draw()}):null;
+if(pathRenderer)window.addEventListener('pagehide',event=>event.persisted?pathRenderer.clear():pathRenderer.dispose());
 const sourceCanvasText=ctx.fillText.bind(ctx);ctx.fillText=(text,...args)=>sourceCanvasText(translateText(String(text)),...args);
 const zeroPointNames=['canto X mínimo, Y mínimo','meio da borda Y mínimo','canto X máximo, Y mínimo','meio da borda X mínimo','centro do bloco','meio da borda X máximo','canto X mínimo, Y máximo','meio da borda Y máximo','canto X máximo, Y máximo'];
 const zeroHandleButtons=['stock-top','stock-bottom'].flatMap(zRef=>zeroPointNames.map((name,point)=>{const b=document.createElement('button'),plane=zRef==='stock-top'?'Topo do bloco':'Base do bloco';b.type='button';b.className='zero-handle';b.dataset.zeroPlane=zRef;b.dataset.zeroPoint=String(point);b.textContent=point===4?'◎':zRef==='stock-top'?'●':'◆';b.setAttribute('aria-label',plane+': definir zero no '+name);b.title=plane+' · '+name;b.onclick=()=>chooseZeroOnBlock(point,zRef);$('zero-handles').append(b);return b;}));
@@ -2446,6 +2451,10 @@ function setSimulationPanelOpen(open){
  updateSimulationUI();draw();
 }
 function draw({frameOnly=false}={}){
+ if(pathRenderer&&!frameOnly){
+  delete canvas.dataset.pathRenderer;
+  if(!model||!W||simActive||simulationPanelOpen||assembly||rotary||pickingZero)pathRenderer.clear();
+ }
  $('scallop-legend').hidden=true;
  if(typeof assembly!=='undefined'&&assembly&&assemblyUI){
   orientationCube?.update(yaw+workAxisAngle(),pitch,roll);
@@ -2459,6 +2468,7 @@ if((!projected||projected.regional)&&!simActive&&!simulationPanelOpen&&typeof cy
  try{projected=cylTrace.heightPreview(readParameters());}catch{/* Incomplete draft: retain the source view. */}
 }
 if(simActive&&sim?.indexed||projected){
+ pathRenderer?.clear();
  const playback=projected||sim;
  cameraFrame=(playback.cylindrical?cylTrace:rotaryUI).frame(playback,{ctx,W,H,frameOnly,yaw,pitch,roll,panX,panY,zoom,projectViewDirection,
   stock:$('sim-view').value==='stock',showTool:$('sim-show-tool').checked,drawTool,
@@ -2532,8 +2542,12 @@ function paintFallback(displayModel,project,displayMode,displayFaces,reachDispla
 if(targetView?.selected.size)for(const [a,b] of assemblyOutline(targetView))line([a[0],a[1],0],[b[0],b[1],0],'#ff96f1',2);
 if(simActive&&sim&&$('sim-view').value==='stock')drawStock(project);fixtureManager?.draw(ctx,project);if(!zPreview&&!['faces','cavity'].includes(displayMode))$('boundary-legend').hidden=true;
 const mx=Number($('marginX').value)||0,my=Number($('marginY').value)||0,top=Number($('top').value)||0;ctx.setLineDash([4,5]);let box=region?[[region.x0,region.y0],[region.x1,region.y0],[region.x1,region.y1],[region.x0,region.y1]]:[[-mx,-my],[w+mx,-my],[w+mx,d+my],[-mx,d+my]];if(typeof rotary!=='undefined'&&rotary){if(!simActive)rotaryUI.draw(line);}else if(cylinder)rotaryUI.draw(line,cylinder);else if(!radial)for(let i=0;i<4;i++){let a=box[i],b=box[(i+1)%4];line([...a,top],[...b,top],'#a3b8ac65');line([...a,blockBottom],[...b,blockBottom],'#a3b8ac65');line([...a,blockBottom],[...a,top],'#a3b8ac45');}ctx.setLineDash([]);
-for(const visibleResult of pickingZero?[]:visibleToolpathResults())paintPaths(visibleResult,project);
-function paintPaths(visibleResult,project){
+const visiblePaths=pickingZero?[]:visibleToolpathResults();
+const accelerated=pathRenderer&&visiblePaths.length===1&&!simActive&&!simulationPanelOpen&&!assembly&&!rotary&&!radial
+ &&!visiblePaths[0].p?.rotaryFinish&&!visiblePaths[0].p?.cylinderTrace;
+if(pathRenderer&&!accelerated)pathRenderer.clear();
+for(const visibleResult of visiblePaths)paintPaths(visibleResult,project,accelerated?pathRenderer:null);
+function paintPaths(visibleResult,project,renderer){
  if(!simActive&&visibleResult.rotaryExclusion)rotaryUI.highlight(ctx,project,visibleResult);
  if(visibleResult.p?.cylinderTrace||visibleResult.p?.rotaryFinish)return; // The unfolded view shows drawing geometry only.
  if(!simActive&&visibleResult.scallop?.missed?.length){
@@ -2542,9 +2556,8 @@ function paintPaths(visibleResult,project){
   $('scallop-legend').hidden=false;
  }
  let display=pathDisplayCache.get(visibleResult);if(!display){display=toolpathDisplay(visibleResult);pathDisplayCache.set(visibleResult,display);}
- // Draw individual original moves (or their color splits), never chords across omitted curves.
- // Entries are drawn last so the helix remains visible among the cutting paths.
- for(const kind of ['travel','cut','entry']){ctx.strokeStyle=PATH_COLORS[kind];ctx.lineWidth=kind==='entry'?1.25:.85;ctx.globalAlpha=kind==='travel'?.8:.94;ctx.beginPath();for(const segment of display.segments){if(segment.kind!==kind)continue;const a=project(segment.a),b=project(segment.b);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();}ctx.globalAlpha=1;
+ const backend=paintPathSegments(ctx,display,project,W,H,renderer,model);
+ if(pathRenderer)canvas.dataset.pathRenderer=backend;
  if(display.simplified){ctx.fillStyle='#b4c6c1';ctx.font='11px sans-serif';ctx.fillText('Vista simplificada · simulação e exportação completas',14,H-50);}}
 if(reachDisplay)$('boundary-legend').hidden=true;
 if(!reachDisplay&&['faces','cavity'].includes(displayMode)&&!pickingZero&&(!zPreview||displayMode==='cavity')){const outline=displayArea?simulationFaceOutline(displayArea):draftFaceOutline();for(const [a,b] of outline?.edges??[])line(a,b,'#ffb6f2',2.5);$('boundary-legend').hidden=!outline?.edges.length;}

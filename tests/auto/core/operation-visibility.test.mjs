@@ -1,3 +1,4 @@
+import {paintPathSegments} from '../../../src/ui/path-renderer.js';
 import {syncDovetailSection} from '../../../src/simulation/simulation-tool-view.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
@@ -50,7 +51,7 @@ function harness(names){
   projectDirty:false,projectRestoring:false,projectIOBusy:false,draftNeedsAreaReview:false,draftPending:false,rotationPending:false,version:0,calculationTimer:0,
   operation:'parallel',selectedFaces:new Set(),cadSelectedIds:[],cavitySelections:[],pickingArea:false,pickingZero:false,
   yaw:0,pitch:.6,roll:0,zoom:1,panX:0,panY:0,W:500,H:400,orientationCube:null,faceProjection:null,cameraFrame:null,
-  pathDisplayCache:new WeakMap(),PATH_COLORS:{travel:'yellow',cut:'green',entry:'red'},
+  pathDisplayCache:new WeakMap(),pathRenderer:null,paintPathSegments,
   projectDefaultParameters:{...base,faceZ:0,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag'},
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
   ...planarContext,...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,requiresToolChange,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
@@ -86,6 +87,25 @@ const rowFor=(context,id)=>context.$('program-list').children[context.entries.fi
 const checkbox=(context,id)=>rowFor(context,id).children.find(child=>child.type==='checkbox');
 const info=(context,id)=>rowFor(context,id).children.find(child=>child.className==='operation-node');
 function toggle(context,id,selected){const input=checkbox(context,id);assert.ok(input,'each saved operation has a selection checkbox');input.checked=selected;input.onchange();}
+
+// Exercise the real viewport gate. Changing selection, hiding paths and
+// entering playback must release the optional layer without affecting NC.
+{
+ const {context:view,draw}=harness(functions);
+ let uploads=0,cleared=0;
+ Object.assign(view,{canvas:{dataset:{}},assembly:null,rotary:null,
+  pathRenderer:{draw(){uploads++;return true;},clear(){cleared++;}}});
+ draw();assert.equal(view.canvas.dataset.pathRenderer,'canvas2d');assert.equal(uploads,0);
+ view.entries[1].selected=false;
+ const before=[...programGcodeLines(view.exportTarget())].join('\n');
+ draw();assert.equal(view.canvas.dataset.pathRenderer,'webgl');assert.equal(uploads,1);
+ const previous=cleared;view.$('showpath').checked=false;
+ draw();assert.equal(view.canvas.dataset.pathRenderer,undefined);assert.ok(cleared>previous);
+ view.setSimulationPanelOpen(true);view.$('sim-show-paths').checked=true;
+ draw();assert.equal(view.canvas.dataset.pathRenderer,'canvas2d');assert.equal(uploads,1);
+ view.setSimulationPanelOpen(false);
+ assert.equal([...programGcodeLines(view.exportTarget())].join('\n'),before);
+}
 
 // The actual checkbox handler controls path visibility and export independently
 // of which operation's parameters happen to be open in the inspector.
