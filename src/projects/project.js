@@ -14,7 +14,7 @@ import {photoFinishSettings} from '../images/photo-finish.js';
 import {reliefSettings} from '../images/heightmap.js';
 import {validateReliefEditor} from '../images/relief-project.js';
 import {validateVectorEditor} from '../images/vector-project.js';
-import {DRILL_MAX_HOLES,drillKindForCycle,needsDrillPilot} from '../cam/2d/drilling.js';
+import {DRILL_MAX_HOLES,drillKindForCycle,isFlatDrill,needsDrillPilot,validateFlatDrillIntent} from '../cam/2d/drilling.js';
 import {dxfStockModel,validateDXFDrawing,dxfPaths,dxfTracePaths} from '../importers/dxf.js';
 import {customRevision,getProfile} from '../postprocessors/custom-profiles.js';
 import {getPostProcessor} from '../postprocessors/post-processors.js';
@@ -539,7 +539,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(out.areaMode==='model-lines'||mixed)out.profileLines=projectLineSelection(input,budget);
  else if(input.profileLines!==undefined)throw Error('A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.');
  if(mixed&&!scope&&out.profileLines.some(line=>!line.id.startsWith('step-')))throw Error('Selecione arestas válidas para o Chanfro 2D.');
- if((out.operation==='drill')!==(out.tool==='drill'))throw Error('Furação exige uma broca.');
+ if(!isFlatDrill(out)&&(out.operation==='drill')!==(out.tool==='drill'))throw Error('Escolha uma ferramenta compatível com o ciclo de furação.');
  if((out.operation==='thread')!==(out.tool==='threadMill')||out.operation==='bore'&&out.tool!=='flat')throw Error('Ferramenta incompatível com a operação.');
  if((out.operation==='tap')!==(out.tool==='tap')||out.operation==='tap'&&budget.rotary)throw Error('Use um macho em uma montagem de três eixos.');
  if(out.operation==='tap'&&!draft)validateTapGeometry(out);
@@ -566,12 +566,18 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   out.drillHoles=input.drillHoles.map(hole=>{
    projectObject(hole,'Centro de furação');
    const kind=projectEnum(hole.kind,['manual','step','dxf'],'Origem do centro'),xy=projectCADXY(hole.xy,'Centro de furação',kind==='step'?scope:null);
-   if(kind==='manual')return {kind,xy};
+   if(kind==='manual'&&(!isFlatDrill(out)||hole.radius===undefined))return {kind,xy};
    const radius=projectNumber(hole.radius,'Raio do furo',10000);
    if(radius<=0)throw Error('Seleção de furação inválida.');
+   if(kind==='manual')return {kind,xy,radius};
    return kind==='step'?{kind,xy,radius,matchKey:matchKey(hole.matchKey),z:projectCADZ(hole.z,'Plano do perfil CAD',scope,3001)}
     :{kind,xy,radius,profileId:projectInteger(hole.profileId,'Perfil DXF',0,39999)};
   });
+  if(isFlatDrill(out)){
+   // Whitelist the saved intent only. Reopening a file never grants a plunge.
+   validateFlatDrillIntent(out,draft);
+   if(!draft)validateToolReachParameters(out);
+  }
  }
 
  for(const key of ['shankDiameter','holderDiameter','holderLength'])if(out[key]!==undefined&&out[key]!==null&&(!(out[key]>0)||out[key]>2000))throw Error('Geometria da montagem: '+key+' deve ser maior que zero e até 2000 mm, ou ficar em branco.');
@@ -900,7 +906,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false,packing=
   invalidRotaryProject();
  // A standalone pick has no instance identity, including in a legacy
  // layout that has not yet been assigned assemblyIds.
- if(assembly&&selectedCAD.some(p=>['photo','vcarve','trace'].includes(p.operation)||p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')||
+ if(assembly&&selectedCAD.some(p=>isFlatDrill(p)||['photo','vcarve','trace'].includes(p.operation)||p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')||
     p.operation==='chamfer'&&!scope&&(p.chamferSides?.length||p.profileLines?.length)))
   throw Error('Montagem do projeto inválida.');
  if(!scope){

@@ -30,7 +30,7 @@ import {generateHoleMilling,validateHoleMilling} from './2d/hole-milling.js';
 import {validateThreadSelection} from './2d/thread-standards.js';
 import {drillDwellBlock} from '../postprocessors/drill-dwell.js';
 import {massoDrillingLines} from '../postprocessors/masso-cycles.js';
-import {generateDrilling,validateDrilling,needsDrillPilot} from './2d/drilling.js';
+import {generateDrilling,isFlatDrill,validateDrilling,needsDrillPilot} from './2d/drilling.js';
 import {futureDrillCaps} from './2d/future-drill-caps.js';
 import {generateContours2D,buildOutsideContourArea,cadPocketParameters,cadPocketTarget,dxfPocketParameters,generateLayeredContours2D} from './2d/contours-2d.js';
 import {generateProfile2D,validateProfile2D} from './2d/profile-2d.js';
@@ -234,7 +234,7 @@ export function resolveOrigin(size,p){
 }
 export function resolveMachiningLimits(size,p){
  const indexed=p.rotaryAngle!==undefined;
- const enabled=indexed||['limitTopRef','limitBottomRef','limitTopOffset','limitBottomOffset'].some(k=>p[k]!==undefined),base=-size[2];
+ const enabled=indexed||isFlatDrill(p)||['limitTopRef','limitBottomRef','limitTopOffset','limitBottomOffset'].some(k=>p[k]!==undefined),base=-size[2];
  if(!enabled)return {enabled:false,top:p.operation==='face'?resolveFaceTarget(size,p):p.top,bottom:base,stockTop:p.top,assumesClearedAbove:false};
  const dxf=['dxf-profile','model-lines'].includes(p.areaMode),bottomOfStock=stockBottom(size,p);
  const oz=resolveOrigin(size,p).position[2],refs={'stock-top':p.top,'model-top':0,'model-bottom':base,custom:oz};
@@ -251,6 +251,7 @@ export function resolveMachiningLimits(size,p){
  // G54 Z0 is the spindle plane even for an eccentric or asymmetric mesh.
  // A shallower user limit is still binding. Round only after intersection.
  const requestedBottom=indexed?Math.max(oz,bottomInput):bottomInput;
+ if(isFlatDrill(p)&&requestedBottom<bottomOfStock-1e-9)throw Error('O limite inferior não pode ficar abaixo da base do bloco.');
  if(!Number.isFinite(requestedTop)||!Number.isFinite(requestedBottom)||!spoilboard&&p.operation!=='drill'&&requestedBottom<(dxf||p.operation==='profile2d'?bottomOfStock:base)-1e-9)throw Error(!dxf&&(p.bottomMargin??0)>0?'O limite inferior não pode ficar abaixo da base do modelo STL. A margem inferior do bloco não altera o limite de usinagem.':'O limite inferior não pode ficar abaixo da base do bloco.');
  // Facing always starts at the stock top. Do not reinterpret a lower upper limit
  // as already removed stock, and round the plane upward so NC cannot skim
@@ -794,6 +795,11 @@ export function assertDovetailMotion(result){
  prove(result,p.operation==='trace'?traceCutHeight(p,origin):limits.bottom,limits,point=>fromWork(toWork(point,origin).map(v=>Number(v.toFixed(3))),origin));
 }
 
+// A flat plunge may serve as a subsequent operation's pilot. Verify it
+// before accepting the sequence or streaming even the program header.
+export function assertFlatDrillMotion(result){
+ if(isFlatDrill(result.p)||result.drilling?.axialFeed!==undefined)checkedCutMotion(result,null,true);
+}
 // Motion validation is common to the native and declarative writers. The
 // latter also reconstructs simple drilling rows and receives a typed dwell.
 function checkedCutMotion(result,post,nativeDrill){
@@ -817,12 +823,17 @@ function checkedCutMotion(result,post,nativeDrill){
  }
  let dwellBlock=null;
  if(result.p.tool==='drill'||result.p.operation==='drill'||result.drilling){
+  const flat=isFlatDrill(result.p);
+  if(flat!==(result.drilling?.axialFeed!==undefined)||flat&&result.assemblyDrillParts!==undefined)
+   throw Error('Percurso de furação alterado. Recalcule a operação.');
   const model={size:result.modelSize,assemblyParts:result.assemblyDrillParts,dxf:result.p.drillHoles?.some(h=>h.kind==='dxf')};
   const p=model.assemblyParts?assemblyHeightParameters(model,result.p):result.p;
   validate(p,model);
   if(p.operation!=='drill')throw Error('Percurso de furação alterado. Recalcule a operação.');
-  if(nativeDrill||result.drilling?.cycle||!['simple','peck'].includes(p.drillCycle)){
+  if(flat||nativeDrill||result.drilling?.cycle||!['simple','peck'].includes(p.drillCycle)){
    const checked=generateDrilling(model,p,drillingContext(model,p));
+   if(flat&&(JSON.stringify(checked.limits)!==JSON.stringify(result.limits)||p.safe<(result.fixtureAvoidance?.safeZ??0)))
+    throw Error('Percurso de furação alterado. Recalcule a operação.');
    for(const key of ['drilling','origin','paths','pathArcs','pathEntryHeights','pathRetractHeights','pathSegmentFeeds','pathFeeds','pathMicroLifts','pathContinuations','pathSmoothLinks'])
     if(JSON.stringify(checked[key])!==JSON.stringify(result[key]))throw Error('Percurso de furação alterado. Recalcule a operação.');
    if(p.drillCycle==='dwell')dwellBlock=post?drillDwellBlock(post.id,p.drillDwell,p.drillDwellUnit):{type:'dwell',dwell:p.drillDwell};
@@ -921,7 +932,8 @@ export function* postOperationLines(result,options={},inProgram=false,ncBatch){
   yield* postProcessLines(rigid(),post,p,options.language,false,null,format);
   return;
  }
- const nativeDrill=post.id==='masso'&&options.massoCycles===true&&result.p.operation==='drill'&&!options.indexed;
+ if(isFlatDrill(result.p)&&options.indexed)throw Error('Este ciclo de furação exige uma montagem de 3 eixos.');
+ const nativeDrill=post.id==='masso'&&options.massoCycles===true&&result.p.operation==='drill'&&result.p.tool==='drill'&&!options.indexed;
  const {origin,dwellBlock}=checkedCutMotion(result,post,nativeDrill);
  // checkedCutMotion replays the complete lateral proof, including the
  // assembled form profile, before either writer can emit a protected row.
@@ -1384,6 +1396,13 @@ function automaticFormProgram(model,result,progress){
  return {...result,...program,p:finish.p,limits:finish.limits,formProgram:true,formPrerough:rough.formPrerough};
 }
 export function generate(model,p,progress,jobContext={},surfaceSort){
+ if(isFlatDrill(p)){
+  if(jobContext?.flatDrillAuthorized!==true)
+   throw Error('A furação com fresa de topo plana exige confirmação manual da ferramenta e do avanço axial.');
+  if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p.assemblyIds!==undefined)
+   throw Error('Use uma fresa reta de ponta plana em furação simples ou por etapas, em uma única peça XYZ.');
+  if(Object.hasOwn(p,'flatDrillAuthorized')){p={...p};delete p.flatDrillAuthorized;}
+ }
  p=checkedLeadParameters(p,model);
  // Plan and time the unmodified cuts first. Only the final certified
  // approach/exit result carries the enabled options to CAM consumers.

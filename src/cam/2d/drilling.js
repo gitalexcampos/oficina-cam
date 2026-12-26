@@ -1,7 +1,36 @@
 import {drillPointLength,validateDrillGeometry,drillCuttingProfile} from '../../tools/drill-profile.js';
+import {stockBottom} from '../../geometry/stock.js';
 export {drillPointLength,validateDrillGeometry};
 
 export const DRILL_MAX_HOLES=1000;
+export function isFlatDrill(p){return p?.operation==='drill'&&p.tool==='flat';}
+// Project data can describe a flat plunge but never authorizes it. Keep the
+// actual cutter identity so a program can reuse the contour's physical tool.
+export function validateFlatDrillIntent(p,draft=false){
+ if(!isFlatDrill(p)||!['simple','peck'].includes(p.drillCycle)||p.rotaryAngle!==undefined||p.rotaryFinish||p.cylinderTrace||p.assemblyIds!==undefined||
+    p.drillKind!==undefined&&p.drillKind!=='twist'||p.drillAngle!==undefined&&p.drillAngle!==180||
+    p.drillTipDiameter!=null||p.drillPilotLength!=null||p.drillPilotAngle!=null||p.formProfile!=null||
+    p.cornerRadius>0||p.barrelRadius>0||p.vAngle>0||p.dovetailAngle>0||p.leadAngle>0)
+  throw Error('Use uma fresa reta de ponta plana em furação simples ou por etapas, em uma única peça XYZ.');
+ if(draft)return;
+ // A missing bottom must never turn an unfinished plunge into a through cut.
+ if(!['stock-top','model-top','model-bottom','custom'].includes(p.limitBottomRef)||
+    (p.limitBottomRef==='custom'||p.limitBottomOffset!==undefined)&&!Number.isFinite(p.limitBottomOffset))
+  throw Error('Referências e deslocamentos dos limites de usinagem inválidos.');
+ if(!Number.isFinite(p.plunge)||p.plunge<.001||p.plunge>1000000||p.plunge!==p.feed)
+  throw Error('Informe o avanço axial da fresa para a furação.');
+ if(!Number.isFinite(p.diameter)||p.diameter<.001||p.diameter>2000||!Number.isFinite(p.flute)||p.flute<.001||p.flute>2000)
+  throw Error('Confira o diâmetro e o corte útil da fresa.');
+ if(p.flutes!==undefined&&(!Number.isInteger(p.flutes)||p.flutes<1||p.flutes>12))
+  throw Error('Número de cortes da ferramenta: informe um inteiro de 1 a 12.');
+ for(const key of ['shankDiameter','holderDiameter','holderLength'])if(p[key]!=null&&(!Number.isFinite(p[key])||p[key]<=0||p[key]>2000))
+  throw Error('Geometria da montagem: '+key+' deve ser maior que zero e até 2000 mm, ou ficar em branco.');
+ if(Array.isArray(p.drillHoles))for(const hole of p.drillHoles){
+  if(hole?.kind==='manual'&&hole.radius===undefined)continue;
+  if(!Number.isFinite(hole?.radius)||hole.radius<=0||Math.abs(hole.radius-p.diameter/2)>1e-5)
+   throw Error('O diâmetro do furo deve ser igual ao da fresa reta.');
+ }
+}
 export const DRILL_CYCLES=['simple','peck','chipBreak','dwell','center','countersink','ream'];
 export function drillKindForCycle(cycle){
  return cycle==='ream'?'reamer':['center','countersink'].includes(cycle)?cycle:'twist';
@@ -51,21 +80,34 @@ function checkDrillCycle(p,step,pointLength,materialDepth){
 }
 
 export function validateDrilling(model,p,{origin,limits,bounds}){
- if(p.tool!=='drill')throw Error('Furação exige uma broca.');
+ const flat=isFlatDrill(p);
+ if(flat){
+  validateFlatDrillIntent(p);
+  if(model.assemblyParts!==undefined||model.assemblyIssues!==undefined||!bounds.every(Number.isFinite))
+   throw Error('Use uma fresa reta de ponta plana em furação simples ou por etapas, em uma única peça XYZ.');
+ }else if(p.tool!=='drill')throw Error('Escolha uma ferramenta compatível com o ciclo de furação.');
  if((p.areaMode??'stock')!=='stock')throw Error('Seleção de furação inválida.');
  if(![p.diameter,p.flute,p.feed,p.rpm,p.safe,p.resolution].every(value=>Number.isFinite(value)&&value>0&&value<=1000000)||p.diameter>2000||p.flute>2000||p.rpm<1)throw Error('Informe diâmetro, corte útil, avanço e RPM válidos para a broca.');
- const pointLength=validateDrillGeometry(p);
+ const pointLength=flat?0:validateDrillGeometry(p);
  if(!Number.isFinite(p.drillRetract)||p.drillRetract<.001)throw Error('Informe uma retração acima do furo de pelo menos 0,001 mm.');
  const oz=origin.position[2],height=z=>Math.round((z-oz)*1000),top=height(limits.top),bottom=height(limits.bottom),depth=top-bottom;
  if(limits.assumesClearedAbove)throw Error('O topo do furo deve ficar no topo do bloco ou acima dele.');
- if(depth/1000>p.flute+1e-9)throw Error('A profundidade da ponta excede o comprimento útil da broca.');
+ if(depth/1000>p.flute+1e-9)throw Error(flat?'A profundidade do furo excede o corte útil ou o comprimento livre.':'A profundidade da ponta excede o comprimento útil da broca.');
  const retract=Math.ceil((limits.top+p.drillRetract-oz)*1000-1e-8);
- if(retract<=top||oz+retract/1000<=p.top||height(p.safe)<retract)throw Error('O Z seguro deve alcançar a retração, acima da abertura do furo e do bloco.');
+ if(retract<=top||oz+retract/1000<=p.top||height(p.safe)<retract||flat&&p.safe<oz+retract/1000-1e-9)throw Error('O Z seguro deve alcançar a retração, acima da abertura do furo e do bloco.');
  const step=['peck','chipBreak'].includes(p.drillCycle)?Math.floor(p.drillPeck*1000+1e-8):depth;
  if(!Number.isSafeInteger(step)||step<1)throw Error('Informe um passo de furação positivo de pelo menos 0,001 mm.');
  const materialDepth=p.top-(oz+bottom/1000);
+ if(flat){
+  if(!Number.isSafeInteger(depth)||depth<1||materialDepth<.001-1e-9||oz+bottom/1000<stockBottom(model.size,p)-1e-9)
+   throw Error('O limite inferior não pode ficar abaixo da base do bloco.');
+  // A wider shank or holder must remain clear even at full depth.
+  const shoulder=p.shankDiameter>p.diameter ? .001 : 0,holder=p.holderDiameter>p.diameter ? .001 : 0;
+  if(materialDepth>Math.min(p.flute-shoulder,(p.reach||p.flute)-holder)+1e-9)
+   throw Error('A profundidade do furo excede o corte útil ou o comprimento livre.');
+ }
  const lift=checkDrillCycle(p,step,pointLength,materialDepth);
- const opening=drillKindForCycle(p.drillCycle)==='twist'?0:drillCuttingProfile(p).radiusAtHeight(materialDepth);
+ const opening=flat?p.diameter/2:drillKindForCycle(p.drillCycle)==='twist'?0:drillCuttingProfile(p).radiusAtHeight(materialDepth);
  validateHoleCenters(model,p,{origin,bounds},opening);
  if(Math.ceil(depth/step)*p.drillHoles.length>100000)throw Error('A furação excede 100 mil descidas.');
  return {pointLength,top,bottom,retract,step,lift};
@@ -116,6 +158,7 @@ export function generateDrilling(model,p,context){
   }
  }
  const drilling={pointLength,holes:p.drillHoles.length,plunges};
+ if(isFlatDrill(p))drilling.axialFeed=p.plunge;
  if(!['simple','peck'].includes(p.drillCycle))drilling.cycle=p.drillCycle;
  if(p.drillCycle==='dwell')Object.assign(drilling,{dwellSeconds:p.drillDwell,dwellUnit:p.drillDwellUnit});
  return {paths,pathEntryHeights,pathRetractHeights,p:{...p,plunge:p.feed,allowance:0},origin,limits,modelSize:model.size,drilling};

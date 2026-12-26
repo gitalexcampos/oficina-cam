@@ -5,13 +5,13 @@ import {estlcamM6,estlcamToolNote,estlcamEquipment} from './estlcam-options.js';
 import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {tappingMachineKey} from '../machines/machine-profile.js';
 import {assertTapPost} from '../cam/2d/tapping.js';
-import {needsDrillPilot} from '../cam/2d/drilling.js';
+import {isFlatDrill,needsDrillPilot} from '../cam/2d/drilling.js';
 import {sameDrillSetup,singlePartXYZ} from '../cam/2d/future-drill-caps.js';
 import {assertFormSequence,formSequenceError} from '../cam/3d/form-program.js';
 import {assertJointSequence} from '../cam/2d/dovetail-trace.js';
 import {cutterProfile,getToolReach,isLateralForm} from '../tools/cutter.js';
 import {stockMargins,stockBottom} from '../geometry/stock.js';
-import {assertDovetailMotion,assertThreeAxisExport,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork,validate} from '../cam/engine.js';
+import {assertDovetailMotion,assertFlatDrillMotion,assertThreeAxisExport,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork,validate} from '../cam/engine.js';
 import {validatedPathArcs,mach3ArcPlane} from '../cam/arc-motion.js';
 import {getPostProcessor,ncCommentLines,manualPauseLines,checkPostOptions,coolantLines,ncOutputFormat} from './post-processors.js';
 import {ncDefaultNames,ncTranslator,ncToolName,ncOperationName} from './nc-language.js';
@@ -164,7 +164,13 @@ export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(
   p.formProfile.neck?.diameter,p.formProfile.neck?.height,p.formProfile.bearing?.position,p.formProfile.bearing?.diameter,p.formProfile.bearing?.height]:p.tool==='barrel'?[p.cornerRadius,p.barrelRadius,p.tipDiameter,p.shankDiameter]:['bull','roundover'].includes(p.tool)?[p.cornerRadius,p.shankDiameter]:p.tool==='tapered-flat'?[p.taperAngle,p.shankDiameter]:p.tool==='face-mill'?[p.leadAngle,p.bodyDiameter,p.bodyLength,p.shankDiameter]:['t-slot','keyhole'].includes(p.tool)?[p.neckDiameter,p.neckLength,p.shankDiameter,!!p.neckCutting,!!p.keyholePlunge]:p.tool==='dovetail'?[p.dovetailAngle,p.neckDiameter,p.neckLength,p.shankDiameter]:p.tool==='vbit'?[p.vAngle,p.tipDiameter]:p.tool==='tapered-ball'?[p.taperAngle]:p.tool==='drill'?[p.drillAngle,...(p.drillKind&&p.drillKind!=='twist'?[p.drillKind,p.drillTipDiameter,p.drillPilotAngle,p.drillPilotLength,p.shankDiameter]:[])]:[])].join(':');}
 // T numbers are labels in operation-local snapshots, not unique tool records.
 // A different physical cutter still requires a manual change when T is reused.
-export function requiresToolChange(previousEntry,nextEntry){return !!previousEntry&&!!nextEntry&&(previousEntry.toolNumber!==nextEntry.toolNumber||toolSignature(previousEntry.result?.p??previousEntry.parameters)!==toolSignature(nextEntry.result?.p??nextEntry.parameters));}
+export function requiresToolChange(previousEntry,nextEntry){
+ if(!previousEntry||!nextEntry)return false;
+ if(previousEntry.toolNumber!==nextEntry.toolNumber)return true;
+ const a=previousEntry.result?.p??previousEntry.parameters,b=nextEntry.result?.p??nextEntry.parameters;
+ const signature=isFlatDrill(a)||isFlatDrill(b)?controllerToolSignature:toolSignature;
+ return signature(a)!==signature(b);
+}
 function stockDependency(result){return usesPreviousStock(result?.p)?result.restMachining:result?.contours?.wallClearance?.source==='previous-operations'&&result.contours.wallClearance.resolution!=null?result.contours.wallClearance:null;}
 export function createProgram(entries){
  // The tree keeps a single editable Trace. Executable programs expose both
@@ -465,6 +471,7 @@ export function programDwellUnit(operations){
 }
 
 export function assertProgramMotion(program){
+ for(const {result} of program.operations)assertFlatDrillMotion(result);
  assertPilotSequence(program);
  assertThreeAxisExport(program);
  const sequence=toolFileSequences.get(program.operations)??program.operations;
