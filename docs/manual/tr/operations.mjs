@@ -204,7 +204,8 @@ export const operationChapters = [
   summary:`Amaç, açık alanda ve dar köşelerde talaş genişliğini denetlemektir. Hedef, fiziksel kesme kuvvetinin ölçümü değildir.`,
   html:`
 <h2 id="adaptativo-2d-programar">Programlama</h2>
-<p>2B Kaba İşleme içinde adaptif stratejiyi ve düz parmak frezeyi seçin. STEP tabanı, STL cebi veya DXF profili kullanın. Radyal kavramayı çapın %1,1–50 aralığında ayarlayın. İlk öneri %25'tir. Örneğin Ø4 mm frezede 1,2 mm %30'dur. Düşey adım, işleme payı ve sınırları ayrı kontrol edin.</p>
+<p>2B Kaba İşleme içinde adaptif stratejiyi ve düz parmak frezeyi seçin. STEP tabanı, STL cebi veya DXF profili kullanın. Radyal kavramayı çapın %1,1–50 aralığında ayarlayın. İlk öneri %25'tir. Örneğin Ø4 mm frezede 1,2 mm %30'dur. Düşey adım, işleme payı ve sınırları ayrı kontrol edin. CAD ve ağ modellerinde işleme payı cep tabanını korur ve kesim alt Z sınırını aşmaz. Sabit derinlikli DXF profillerinde eksenel pay programlanan derinliği değiştirmez.</p>
+<p>Izgara sınırı geometriye ve toleransa bağlıdır. Strateji değişikliği gerektiren sabit bir ölçü yoktur. Sınır aşılırsa seçimi daraltın veya parça izin veriyorsa toleransı artırın. Erişilebilir alanın tamamını kapsamayan takım yolları reddedilir.</p>
 <h2 id="adaptativo-2d-entrada">Helis girişi</h2>
 <p>Otomatik seçim için helis çapını boş bırakın veya takım çapının en çok %80'i kadar pozitif merkez yolu çapı girin. İlk açı 4°'dir. Aralık 0° üzerinde ve en çok 10°'dir. Helis sığmazsa takım çapını, payı ve cep açıklığını inceleyin. Uygun eski işlemlerde açılmış alandaki bağlantı iyileştirmesi başlangıçta kapalıdır.</p>
 <h2 id="adaptativo-2d-mach3">Mach3 hareketi</h2>

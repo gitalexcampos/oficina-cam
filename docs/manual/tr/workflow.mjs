@@ -141,7 +141,7 @@ export const workflowChapters = [
 <h2 id="operacoes-controles">Liste ve sıra</h2>
 <p>Kutular simülasyona ve çıktıya katılan işlemleri belirler. Sıra yukarıdan aşağıdır. Örneğin önce kaba işleme, sonra finiş, en son parçayı serbest bırakan kontur uygulanır. Gereksiz adımı silmeden önce kalan malzeme bağımlılıklarını kontrol edin.</p>
 <h2 id="operacoes-recalculo">Yeniden hesaplama</h2>
-<p>Değişen takım geometrisi, iş parçası, yön, sıfır, bağlamalar veya önceki yollar bekleyen işlemler oluşturabilir. İlk hatayı giderin ve önceki işlemden başlayarak yeniden hesaplayın. Önceki stok gerekiyorsa bağımlı işlemi tek başına dışa aktarmayın.</p>
+<p>Değişen takım geometrisi, iş parçası, yön, sıfır, bağlamalar veya önceki yollar bekleyen işlemler oluşturabilir. İlk hatayı giderin. Bir .ofcam dosyasını açtığınızda 2B Kaba İşleme için gereken önceki işlemlerden beklemede olanları önce ağaç sırasıyla yeniden hesaplayın. Taslak takım yolu hesaplanırken veya cep aranırken yeniden hesaplama yapılamaz. İşlemin bitmesini bekleyin ya da işlemi iptal edin. Önceki stok gerekiyorsa bağımlı işlemi tek başına dışa aktarmayın.</p>
 <h2 id="operacoes-tempo">Süreyi yorumlama</h2>
 <p>Hesaplama süresi bilgisayara, çevrim tahmini ise yol, hareketler ve tezgâh profiline bağlıdır. Çevrimleri aynı ilerleme, ivme, tolerans, bağlama ve ham parçayla karşılaştırın.</p>
 <p>Bağlantı örneklerinde ölçülen takım yolları, karşılaştırmanın yapıldığı İngilizce ekran görüntüleriyle gösterilir. Her görselin açıklaması Türkçedir.</p>
@@ -182,7 +182,7 @@ export const workflowChapters = [
 <h2 id="alturas-exemplo">Sayısal örnek</h2>
 <p>Ham parça üstü G54 Z0 ve kalınlık 10 mm ise alt yüzey Z−10 mm'dir. Üstte 2 mm pay varsa model üstü Z−2 mm olur. Altlığa kontrollü geçmek için <a href="#contorno-externo-placa">2B Kontur</a> ayarlarını kullanın.</p>
 <h2 id="alturas-camadas">Katmanlar</h2>
-<p>Azami düşey adım katman yüksekliğini sınırlar. 10 mm derinlik ve 4 mm adımda son katman daha kısa olabilir. Eşit adım ayarı varsa gerçek seviyeleri önizlemeden okuyun.</p>
+<p>Azami düşey adım katman yüksekliğini sınırlar. 10 mm derinlik ve 4 mm adımda son katman daha kısa olabilir. Eşit adım ayarı varsa gerçek seviyeleri önizlemeden okuyun. 2B ve 3B kaba işlemede yanal adım geçişleri oluşturamayacak kadar küçükse hesaplama durur. Değer otomatik olarak değiştirilmez.</p>
 <h2 id="alturas-faixa">Geçerli Z aralığı</h2>
 <p>Üst sınır alttan yüksek olmalıdır. Pozitif ve negatif ofsetlerin yönünü inceleyin. Korunan malzeme veya takım boyu nedeniyle boş kalan aralıkta rastgele derinlik artırmayın.</p>
 <h2 id="alturas-tolerancia">Tolerans</h2>
