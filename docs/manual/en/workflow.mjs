@@ -393,7 +393,7 @@ export const workflowChapters = [
 <p>In <strong>Heights</strong>, set <strong>Safe height · mm</strong> to 10 in this three-axis example. The reference is the STL top, so the plane is G54 Z+8. Drilling uses <strong>Safe travel Z · mm</strong>. Verify that the retract clears the stock, upper limit and workholding. Changing G54 can change the displayed coordinate without changing the physical distance.</p>
 <h2 id="alturas-camadas">Depth, steps and stock to leave</h2>
 <table><thead><tr><th>Parameter</th><th>What it controls</th><th>Do not confuse with</th></tr></thead><tbody>
-<tr><td>Maximum stepdown</td><td>Largest descent between layers. Face Milling uses it only when multiple passes are enabled; 2D Contour uses it in multiple-pass mode.</td><td>Total depth, checked against the tool's free length.</td></tr>
+<tr><td>Maximum stepdown</td><td>Face Milling uses this limit for multiple passes. 2D Contour uses it for multiple passes and for vertical plunges per layer.</td><td>Total depth, checked against the tool's free length.</td></tr>
 <tr><td>Wall step-up</td><td>Intermediate 3D Roughing passes after a main layer.</td><td>Main stepdown; zero disables step-ups.</td></tr>
 <tr><td>Stock to leave</td><td>Material left for finishing. It adds height over surfaces; for contours it also offsets cutting away from edges.</td><td>Stock margins, which represent the starting material.</td></tr>
 <tr><td>Stepover</td><td>XY distance between adjacent passes. If the stepover is too small to generate passes in 2D or 3D Roughing, calculation stops. The app leaves the value unchanged.</td><td>Tolerance or support-grid size.</td></tr>

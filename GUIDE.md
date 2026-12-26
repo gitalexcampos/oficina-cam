@@ -105,7 +105,7 @@ For imported vectors, use **Trace** for open strokes or closed paths at a chosen
 | --- | --- |
 | **Face Milling** | Plane the stock top, extend passes beyond X/Y edges where clear and add depth passes when needed. |
 | **2D Roughing** | Clear a bounded region at a selected height or in layers. Review the reference height, islands and stock allowance. |
-| **2D Contour** | Follow a silhouette or closed profile with a choice of side, depths, ramp entry and holding tabs. You can also machine individual straight lines. |
+| **2D Contour** | Follow a silhouette or closed profile with a choice of side, depths, ramp or vertical entry and holding tabs. You can also machine individual straight lines. |
 | **2D Chamfer** | Open the arrow next to 2D Contour. Pick the free side of a prepared horizontal edge. Enter width or depth and verify the resulting tip position. |
 | **3D Roughing** | Clear stock by levels, with intermediate passes along walls. Use previous operations to target remaining stock where supported. |
 | **3D Parallel** | Sweep across a surface at a chosen G54 angle. Use one finishing stage or multiple layers with a maximum stepdown. |
@@ -119,6 +119,10 @@ For imported vectors, use **Trace** for open strokes or closed paths at a chosen
 | **V-Carve** | Fit the V profile inside a closed region, varying depth with available width. |
 | **Trace** | Follow an open chain, individual segment or closed path on the centerline. Separate strokes use safe transfers. |
 | **Photo V-Carve** | Engrave parallel lines at depths derived from the image. Create this operation in the image dialog. |
+
+**[Vertical plunge per layer](https://app.oficinacam.com/manual-en.html#contorno-externo-passadas).** In **2D Contour → Passes → Depth passes**, select this mode for a closed profile on a single XYZ part. Start at the stock top, set maximum stepdown, leave additional width at zero and disable lead-ins and lead-outs. Each layer starts with a plunge at the same XY point followed by one lap, with no extra leveling lap. Older projects keep their saved mode.
+
+Use a center-cutting flat end mill rated by the manufacturer for vertical plunging. After choosing the mode, enter the feed under **Tool → Plunge** or reapply the library tool and check its value. Verify reach to the bottom and clearance between the plunge and any tabs. Secure the workpiece and cutout until the cut ends. A loose cutout remains hazardous. Manually confirm the cutter, axial feed and workholding for every calculation, recalculation, NC preview and export.
 
 In **2D Contour → Geometry → [Select lines](https://app.oficinacam.com/manual-en.html#contorno-externo-linhas)**, use a flat, corner radius or tapered flat end mill. Choose **Left of arrow** or **Right of arrow**. Click a selected line’s white arrow to switch sides for that line without reversing the ramp. Click the arrow again to restore the side. While selecting, click the line away from the arrow to remove it.
 

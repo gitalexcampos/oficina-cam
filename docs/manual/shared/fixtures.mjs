@@ -26,7 +26,7 @@ const copy = {
   behavior:[
    'O cálculo evita regiões inacessíveis por causa dos fixadores e ajusta as ligações. Áreas bloqueadas podem manter material; verifique os avisos de corte, passadas ou grupos de contorno omitidos.',
    'Pode ser necessário elevar a passagem segura para transpor um obstáculo. No Paralelo 3D, ligações diretas e curvas são mantidas onde a passagem livre é comprovada; a presença de um fixador não exige levantar Z ao fim de todas as linhas.',
-   'O Contorno 2D precisa manter sua entrada em rampa. Quando os fixadores impedem uma cadeia válida, ela pode ser omitida ou o cálculo pode informar que todas as cadeias foram bloqueadas. O programa não substitui a rampa por um mergulho vertical para forçar a passagem.',
+   'Se o Contorno 2D usa rampa, a entrada em rampa é preservada. Quando os fixadores impedem uma cadeia válida, ela pode ser omitida ou o cálculo pode informar que todas as cadeias foram bloqueadas. O programa não substitui a rampa por um mergulho vertical para forçar a passagem.',
    'Mover um fixador não corrige um percurso antigo. Recalcular adapta o planejamento; Verificar percursos confere os movimentos existentes. Se precisar remover material sob um grampo, planeje outra etapa de fixação e recalcule com essa montagem.'
   ],
   check:'O botão Verificar percursos apresenta o estado, os componentes examinados e, quando há conflito, o nome do fixador e o componente envolvido. O indicador na vista 3D também abre esse painel. A exportação verifica novamente o programa e bloqueia conflitos detectados ou percursos desatualizados em relação aos fixadores.',
@@ -68,7 +68,7 @@ const copy = {
   behavior:[
    'Calculation avoids regions made inaccessible by fixtures and adjusts linking moves. Blocked areas can retain stock; review warnings about omitted cutting, passes or contour groups.',
    'Safe travel height may need to increase to cross an obstacle. In 3D Parallel, direct and curved links are retained where clearance is established; adding a fixture does not require a Z lift at the end of every line.',
-   '2D Contour must preserve its ramp entry. If fixtures prevent a valid chain, the chain may be omitted or calculation may report that all chains are blocked. The program does not replace the ramp with a vertical plunge to force access.',
+   'When you select a ramp in 2D Contour, the planner preserves it. If fixtures prevent a valid chain, the chain may be omitted or calculation may report that all chains are blocked. The program does not replace the ramp with a vertical plunge to force access.',
    'Moving a fixture does not repair an old toolpath. Recalculation adapts planning; Check toolpaths examines existing movements. To remove stock under a clamp, plan another workholding stage and recalculate for that setup.'
   ],
   check:'Check toolpaths shows the status, checked components and, for a conflict, the fixture name and component involved. The 3D view indicator also opens this panel. Export checks the program again and blocks detected conflicts or paths outdated with respect to the fixtures.',
@@ -110,7 +110,7 @@ const copy = {
   behavior:[
    'El cálculo evita las regiones inaccesibles por las fijaciones y ajusta los enlaces. Las zonas bloqueadas pueden conservar material; revise los avisos de corte, pasadas o grupos de contorno omitidos.',
    'Puede ser necesario elevar la altura de paso seguro para superar un obstáculo. En Paralelo 3D se mantienen enlaces directos y curvos donde se comprueba el paso libre; una fijación no exige elevar Z al terminar cada línea.',
-   'Contorno 2D debe conservar su entrada en rampa. Si las fijaciones impiden una cadena válida, puede omitirse o el cálculo puede indicar que todas las cadenas están bloqueadas. El programa no sustituye la rampa por una penetración vertical para forzar el acceso.',
+   'Si elige una rampa en Contorno 2D, se conserva la entrada en rampa. Si las fijaciones impiden una cadena válida, puede omitirse o el cálculo puede indicar que todas las cadenas están bloqueadas. El programa no sustituye la rampa por una penetración vertical para forzar el acceso.',
    'Mover una fijación no corrige una trayectoria antigua. Recalcular adapta la planificación; Verificar trayectorias examina los movimientos existentes. Para retirar material bajo una abrazadera, planifique otra etapa de fijación y recalcule con ese montaje.'
   ],
   check:'Verificar trayectorias muestra el estado, los componentes comprobados y, si hay conflicto, el nombre de la fijación y el componente implicado. El indicador de la vista 3D también abre este panel. La exportación vuelve a comprobar el programa y bloquea conflictos detectados o trayectorias desactualizadas respecto a las fijaciones.',

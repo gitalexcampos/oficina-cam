@@ -40,13 +40,13 @@ const advice=[
     "Tüm kurulumları, modelleri, işlemleri ve seçtiğiniz özel son işlemci sürümünü bir .ofcam dosyasına kaydedin. Otomatik kaydın aynı dosyayı mı yoksa yerel kurtarma kopyasını mı güncellediğini kontrol edin."
   ]],
   [["profile2d","profilePassMode"],'contorno-externo-linhas',[
-    "Use a ramp for standard closed profiles. With a compatible side-cutting tool, check the selected lines and clear entry and exit. The cutter head must clear the groove before any Z lift.",
-    "Use rampa em perfis fechados convencionais. Para ferramentas compatíveis com corte lateral, confira as linhas, a entrada e a saída livres. A cabeça da fresa deve sair do canal antes de qualquer subida em Z.",
-    "Usa rampa en perfiles cerrados convencionales. Con una herramienta compatible de corte lateral, comprueba las líneas y el espacio de entrada y salida. La cabeza debe salir del canal antes de subir en Z.",
-    "Bei normalen geschlossenen Profilen mit Rampe eintauchen. Bei geeigneten seitlich schneidenden Werkzeugen die Linien und den freien Ein- und Austritt prüfen. Vor dem Anheben in Z muss der Fräskopf die Nut vollständig verlassen haben.",
-    "Usa una rampa per i profili chiusi convenzionali. Con utensili compatibili per il taglio laterale, verifica le linee e lo spazio in entrata e uscita. La testa deve essere fuori dalla scanalatura prima di risalire in Z.",
-    "Pour les profils fermés classiques, utilisez une rampe. Avec un outil de coupe latérale compatible, vérifiez les lignes et le dégagement en entrée et en sortie. La tête doit sortir de la rainure avant toute remontée en Z.",
-    "Standart kapalı profillerde rampayla girin. Yandan kesen uyumlu bir takımda seçilen çizgileri, giriş ve çıkış boşluklarını doğrulayın. Takım başı kanaldan tamamen çıkmadan Z yükselmemelidir."
+    "For closed profiles, choose a ramp or a vertical plunge per layer with a flat end mill rated for plunging. With a compatible side-cutting tool, check the selected lines and clear entry and exit. The cutter head must clear the groove before any Z lift.",
+    "Em perfis fechados, escolha rampa ou descida vertical por camada com fresa de topo reto apta para mergulho. Para ferramentas compatíveis com corte lateral, confira as linhas, a entrada e a saída livres. A cabeça da fresa deve sair do canal antes de qualquer subida em Z.",
+    "En perfiles cerrados, elija rampa o entrada vertical por capa con una fresa de punta plana apta para penetración vertical. Con una herramienta compatible de corte lateral, comprueba las líneas y el espacio de entrada y salida. La cabeza debe salir del canal antes de subir en Z.",
+    "Bei geschlossenen Profilen können Sie eine Rampe oder senkrechtes Eintauchen je Ebene mit einem dafür zugelassenen Flachfräser wählen. Bei geeigneten seitlich schneidenden Werkzeugen die Linien und den freien Ein- und Austritt prüfen. Vor dem Anheben in Z muss der Fräskopf die Nut vollständig verlassen haben.",
+    "Per i profili chiusi scegli una rampa o l’affondamento verticale per livello con una fresa a fondo piano adatta all’affondo. Con utensili compatibili per il taglio laterale, verifica le linee e lo spazio in entrata e uscita. La testa deve essere fuori dalla scanalatura prima di risalire in Z.",
+    "Pour un profil fermé, choisissez une rampe ou une plongée verticale par couche avec une fraise à bout plat adaptée à la plongée. Avec un outil de coupe latérale compatible, vérifiez les lignes et le dégagement en entrée et en sortie. La tête doit sortir de la rainure avant toute remontée en Z.",
+    "Kapalı profillerde rampa veya dalmaya uygun düz uçlu parmak frezeyle her katmanda dikey dalma seçin. Yandan kesen uyumlu bir takımda seçilen çizgileri, giriş ve çıkış boşluklarını doğrulayın. Takım başı kanaldan tamamen çıkmadan Z yükselmemelidir."
   ]],
   [["drill"],'furacao-ciclos',[
     "Choose a cycle and select hole centers from STEP, DXF, circular SVG profiles or manual XY points. Check tip depth in Heights. Confirm the pilot dimensions before reaming or countersinking.",

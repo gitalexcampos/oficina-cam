@@ -393,7 +393,7 @@ export const workflowChapters = [
 <p>Na aba <strong>Alturas</strong>, defina <strong>Altura de segurança · mm</strong> como 10 neste exemplo de três eixos. A referência é o topo do STL, portanto o plano fica em G54 Z+8. Na furação, use <strong>Z seguro para deslocamento · mm</strong>. Confira se a retração passa acima do bloco, do limite superior e da fixação. Mudar o G54 pode alterar o valor exibido sem mudar a distância física.</p>
 <h2 id="alturas-camadas">Profundidade, passos e sobremetal</h2>
 <table><thead><tr><th>Parâmetro</th><th>O que controla</th><th>Não confundir com</th></tr></thead><tbody>
-<tr><td>Descida máxima por camada</td><td>Maior descida entre camadas. O Faceamento a usa somente com múltiplas passagens ativadas; o Contorno 2D a usa no modo múltiplo.</td><td>Profundidade total, verificada pelo comprimento livre da ferramenta.</td></tr>
+<tr><td>Descida máxima por camada</td><td>O Faceamento e o Contorno 2D usam esse limite nas múltiplas passagens. No Contorno 2D, ele também limita a descida vertical por camada.</td><td>Profundidade total, verificada pelo comprimento livre da ferramenta.</td></tr>
 <tr><td>Subida nas paredes</td><td>Passes intermediários do Desbaste 3D, após uma camada principal.</td><td>Descida principal; zero desativa as subidas.</td></tr>
 <tr><td>Sobremetal</td><td>Material deixado para acabamento. Em superfície acrescenta altura; nos contornos também afasta o corte das bordas.</td><td>Margens do bloco, que representam o material inicial.</td></tr>
 <tr><td>Passo lateral</td><td>Distância entre passadas vizinhas em XY. No Desbaste 2D e 3D, um passo pequeno demais para gerar as passadas bloqueia o cálculo. O programa não ajusta o valor automaticamente.</td><td>Tolerância ou tamanho da malha de apoio.</td></tr>
