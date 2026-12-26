@@ -202,6 +202,19 @@ function inspectFixtures(plan){
  const {options,target}=plan;
  return options.fixtures.length?analyzeFixtureCollisions(target,options.fixtures,{segments:simulationMotionSegments(target)}):null;
 }
+// Private, synchronous XYZ review. Keep the optional verifier out of the
+// normal web/portable startup graph and use the same B7 guards as export.
+export function localReviewPlan(read){
+ let state;
+ const plan=outputPlan(()=>{
+  const current=read();
+  state??=current;
+  return current;
+ },{});
+ verifyOutput(plan,inspectFixtures(plan));
+ plan.check();
+ return {...plan,state};
+}
 function outputFailure(plan,error){
  plan.record(error.fixtureReport?'fixtures':'output','failed',error.code??error.message);
  error.outputReport=plan.report;

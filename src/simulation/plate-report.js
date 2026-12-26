@@ -62,7 +62,7 @@ function measureMotion(s,row,p,stock){
 
 // Only the internally qualified P01 program reaches this service. Reject
 // other physical domains instead of extrapolating a height-field result.
-function checkedProgram(entries){
+export function checkedPlateProgram(entries){
  requireMotion(entries?.length===2);
  let points=0;
  for(const [i,{id,result:r}] of entries.entries()){
@@ -88,7 +88,14 @@ function checkedProgram(entries){
 }
 
 export function simulatePlate(input){
- const program=checkedProgram(input.entries);
+ const program=checkedPlateProgram(input.entries);
+ return measurePlateMotion(program,input,simulationMotionSegments(program,input.machine));
+}
+
+// Both the original plan and the independently replayed controller stream
+// get a fresh grid and probes. The caller must supply the complete cursor,
+// including its terminal timing/count record.
+export function measurePlateMotion(program,input,cursor){
  const grid=createPlateStock(),audit=plateChecks(program,input,grid);
  const operations=[],totals=motionTotals();
  let index=0,steps=0,previous=null,elapsed=0,current=0,incoming,row=motionTotals();
@@ -99,7 +106,6 @@ export function simulatePlate(input){
   operations.push({operationId,...row,...total});
   for(const key of Object.keys(totals))totals[key]+=row[key];
  }
- const cursor=simulationMotionSegments(program,input.machine);
  let next=cursor.next();
  while(!next.done){
   const s=next.value;
