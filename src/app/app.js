@@ -151,7 +151,14 @@ let selectedMachine=defaultProjectMachine(),machineLibraryUI=null;
 let rotaryExample=null,rotaryStock=null;
 let entries=[],editingId=null,editingDirty=false,nextOperationId=1,selectedOperationId=null;
 let simulationPanelOpen=false,simulationViewBefore=null,draftPending=false,simulationTimeline=null;
-const calculationJobs=createCalculationJobs({batchMode:new URLSearchParams(location.search).get('warmWorkers')});
+const calculationJobs=createCalculationJobs({
+ batchMode:new URLSearchParams(location.search).get('warmWorkers'),
+ geometryState:new URLSearchParams(location.search).get('geometryCache')==='1'?()=>{
+  const book=activeProjectTab().configurationBook;
+  return {project:book.stockScope,tab:activeProjectTabId,setup:book.activeId,document:projectSessionVersion,
+   revision:projectRevision,modelRevision:version,originalModel,source:projectSource,rotation:appliedRotation,units:unitUI.snapshot()};
+ }:null
+});
 window.addEventListener('pagehide',()=>{
  if(recalculationRun?.batch){cancelProgramRecalculation();$('generate').disabled=false;}
 });

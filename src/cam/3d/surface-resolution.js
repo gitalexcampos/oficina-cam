@@ -140,11 +140,11 @@ function surfaceEdgeViolation(a,b,c,d,p,profile,boundariesCovered=false){
  return best+1e-7;
 }
 
-export function createSurfaceOracle(model,p,progress=()=>{},cad,shell=0){
+export function createSurfaceOracle(model,p,progress=()=>{},cad,shell=0,sort){
  progress({message:'Preparando os contatos da fresa com '+model.triangles.length.toLocaleString('pt-BR')+' triângulos…'});
  const profile=p.tool==='form'?validateForm3D(p,shell):cutterProfile(p);
  const organize=()=>progress({message:'Organizando a busca espacial na superfície do STL…'});
- const kernel=createParallelSurface(model,p,profile,cad,organize);
+ const kernel=createParallelSurface(model,p,profile,cad,organize,sort);
  let tree;
  if(!kernel){
   const facets=model.triangles.map(t=>surfaceFacet(t,p,profile));

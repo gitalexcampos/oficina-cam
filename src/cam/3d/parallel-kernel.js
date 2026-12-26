@@ -24,7 +24,33 @@ export function orderSurfaceIds(extents,order,leafSize=8){
  partition(Array.from({length:order.length},(_,i)=>i),0);
 }
 
-export function createParallelSurface(model,p,profile,cad,organize){
+// One slot in the editor's sole warm worker. The same 8 MiB budget
+// therefore bounds both the active project and the application. Heap views
+// are transient: keep private copies of the sort inputs and output only.
+export function createSurfaceOrderCache(limit=8*1024*1024){
+ let entry=null,hits=0,misses=0,evictions=0;
+ function clear(){
+  if(entry)evictions++;
+  entry=null;
+ }
+ function sort(key,extents,order){
+  const bytes=extents.byteLength+order.byteLength+2*key.length;
+  // Compare every input of the stable sort, including signed zero, order
+  // and the supplemental CAD facets. Leaf size is fixed at eight here.
+  if(entry?.key===key&&entry.order.length===order.length&&entry.extents.length===extents.length&&
+   extents.every((v,i)=>Object.is(v,entry.extents[i]))){
+   order.set(entry.order);hits++;return;
+  }
+  misses++;clear();
+  orderSurfaceIds(extents,order);
+  if(bytes>limit||!extents.every(Number.isFinite))return;
+  try{entry={key,bytes,extents:extents.slice(),order:order.slice()};}
+  catch{/* The original sort has already filled the private instance. */}
+ }
+ return {sort,clear,stats:()=>({hits,misses,evictions,bytes:entry?.bytes??0})};
+}
+
+export function createParallelSurface(model,p,profile,cad,organize,sort=orderSurfaceIds){
  const reference=p.operation==='parallel'?'OFICINA_PARALLEL_JS':p.operation==='zContour'?'OFICINA_Z_CONTOUR_JS':
   p.operation==='rough'?'OFICINA_CONVENTIONAL_JS':null;
  if(!reference||(typeof process!=='undefined'&&process.env?.[reference]==='1'))return null;
@@ -50,7 +76,7 @@ export function createParallelSurface(model,p,profile,cad,organize){
   order=k.parallel_append(count);
  }
  organize();
- orderSurfaceIds(extents,new Uint32Array(k.memory.buffer,order,n));
+ sort(extents,new Uint32Array(k.memory.buffer,order,n));
  return surfaceQueries(k,k.parallel_finish());
 }
 

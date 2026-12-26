@@ -1379,7 +1379,7 @@ function automaticFormProgram(model,result,progress){
   {toolNumber:finish.p.formFinishNumber,result:finish}]);
  return {...result,...program,p:finish.p,limits:finish.limits,formProgram:true,formPrerough:rough.formPrerough};
 }
-export function generate(model,p,progress,jobContext={}){
+export function generate(model,p,progress,jobContext={},surfaceSort){
  p=checkedLeadParameters(p,model);
  // Plan and time the unmodified cuts first. Only the final certified
  // approach/exit result carries the enabled options to CAM consumers.
@@ -1436,7 +1436,7 @@ export function generate(model,p,progress,jobContext={}){
  const planningLimits=planned?resolveMachiningLimits(model.size,p):null;
  const surfaceGrid=planned?createParallelGrid(model,p,h,planningLimits):null;
  const context=planned?{area,selection:outsideSelection?.selection,origin:planningOrigin,limits:planningLimits,grid:surfaceGrid?.grid??heightGrid(model,h),geometry:adaptive&&p.meshMode==='adaptive'?createAdaptiveGeometry(model,p):undefined,clipLimits:clipPathToLimits,progress,...(fixtureObstacles?{fixtureObstacles}:{}),...(contours||adaptive&&p.restMachining?{previousOperations:jobContext?.previousOperations}:{})}:null;
- if(surfaceTolerance&&p.operation==='parallel')context.oracle=createSurfaceOracle(model,p,progress,parallelCAD);
+ if(surfaceTolerance&&p.operation==='parallel')context.oracle=createSurfaceOracle(model,p,progress,parallelCAD,0,surfaceSort);
  if(adaptive&&p.adaptiveEngagement)context.linkTiming=adaptive2DLinkTiming(context.origin,machine??defaultMachineProfile(),motionFeedValue(p.feed),p.safe);
  const chamferContext=chamfer?{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),job:jobContext}:null;
  if(contours&&p.leads)context.pocketLeads=createPocketLeadPlan(p,model,planningParameters);

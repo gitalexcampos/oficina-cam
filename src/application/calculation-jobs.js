@@ -55,9 +55,47 @@ function pathBytes(paths){
  return paths.reduce((sum,row)=>sum+row.length*3*8,0);
 }
 
+// Called only by the opt-in editor lease. Object identities never leave the
+// page. The worker receives a bounded key, never a STEP file or a project.
+// Cavities and large/complex selections are deliberately outside this trial.
+function batchGeometryKeys(state){
+ const ids=new WeakMap();
+ let serial=0;
+ function identity(value){
+  if(!value)return null;
+  if(!ids.has(value))ids.set(value,++serial);
+  return ids.get(value);
+ }
+ const triple=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
+ const scalar=v=>v==null||Number.isFinite(v)||typeof v==='string'&&v.length<=128;
+ return ({model,p,context})=>{
+  if(p?.operation!=='parallel'||!['stock','silhouette','faces'].includes(p.areaMode??'stock'))return null;
+  const s=state(),source=s.source,step=source?.step;
+  if(!s.project||!s.tab||!s.setup||!s.originalModel||!triple(s.rotation)||!triple(model.size)||
+   model.orientation&&!triple(model.orientation)||!['fixed','adaptive'].includes(p.meshMode)||
+   !Number.isFinite(p.resolution)||!Number.isFinite(p.meshTolerance)||
+   ![s.document,s.revision,s.modelRevision].every(Number.isSafeInteger)||
+   !['in','mm'].includes(s.units.display)||!['project','in','mm'].includes(s.units.output)||
+   source&&!source.key||source?.format==='step'&&!step||!!step!==!!context?.parallelCAD||
+   step&&(step.encoding!=='base64'||!step.data||!triple(step.translationMM)||!Number.isFinite(step.toleranceMM)))return null;
+  const faces=[p.areaFaces,p.cadFaces,p.cadParallelFaces];
+  if(faces.some(a=>a!=null&&(!Array.isArray(a)||a.length>256||!a.every(scalar))))return null;
+  const fields=['parallel-order-v1',identity(s.project),s.tab,s.setup,s.document,s.revision,s.modelRevision,
+   identity(s.originalModel),identity(model),identity(source),source?.key,source?.format,source?.stlUnit,
+   identity(step),step?.toleranceMM,model.cadTessellationToleranceMM,model.triangles.length,
+   s.units.display,s.units.output,p.originRef,p.originPoint,p.originAxis,p.originZ,
+   p.originRef==='custom'?p.originX:null,p.originRef==='custom'?p.originY:null,p.originZ==='custom'?p.originZValue:null,
+   p.marginX,p.marginY,p.top,p.bottomMargin,p.areaMode,p.faceSelectionMode,p.resolution,p.meshMode,p.meshTolerance];
+  if(!fields.every(scalar))return null;
+  const key=JSON.stringify([fields,s.rotation,model.orientation,model.size,step?.translationMM,...faces]);
+  return key.length<=8192?key:null;
+ };
+}
+
 // Owned by one manual editor batch. Keep at most one idle worker, never a
 // queue, and drop its references to the previous operation before parking it.
-function manualBatchWorkers(reuse){
+function manualBatchWorkers(reuse,geometryState){
+ const geometryKey=reuse&&geometryState?batchGeometryKeys(geometryState):null;
  const idleMs=2000,clock=()=>performance.timeOrigin+performance.now();
  let idle=null,timer,expires=0,uses=0;
  function clear(){
@@ -74,7 +112,12 @@ function manualBatchWorkers(reuse){
   clearTimeout(timer);idle=null;uses=reused?uses+1:1;
   let sent;
   function send(request){
-   worker.postMessage({...request,workerGeneration});
+   const message={...request,workerGeneration};
+   delete message.geometryKey;
+   if(geometryKey){
+    try{message.geometryKey=geometryKey(request);}catch{message.geometryKey=null;}
+   }
+   worker.postMessage(message);
    sent=clock();
   }
   function finish(timing){
@@ -89,6 +132,10 @@ function manualBatchWorkers(reuse){
    const detail={workerGeneration,reused,createMs:created-start,sendMs:sent-created,
     dispatchMs:Math.max(0,received-sent),calculateMs:finished-received,
     returnMs:Math.max(0,clock()-finished),progressCalls,progressSent};
+   const g=timing.geometry;
+   if(geometryKey&&g&&[g.hits,g.misses,g.bytes,g.evictions].every(n=>Number.isSafeInteger(n)&&n>=0)){
+    detail.geometry={hits:g.hits,misses:g.misses,bytes:g.bytes,evictions:g.evictions};
+   }
    try{
     performance.measure('cam-worker',{start:start-performance.timeOrigin,detail});
     performance.clearMeasures('cam-worker');
@@ -101,7 +148,7 @@ function manualBatchWorkers(reuse){
 
 // One worker at a time in the editor. Nothing queues behind a stalled worker.
 // Completed records retain only bounded scalar evidence and opaque ownership.
-export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date.now(),limit=30,maxBytes=512*1024*1024,maxMs=30*60*1000,batchMode=null}={}){
+export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date.now(),limit=30,maxBytes=512*1024*1024,maxMs=30*60*1000,batchMode=null,geometryState=null}={}){
  assertJob(Number.isSafeInteger(limit)&&limit>0&&Number.isSafeInteger(maxMs)&&maxMs>0,'INVALID_ARGUMENT');
  const records=new Map();
  let active=null,attempt=0,workerGeneration=0;
@@ -258,7 +305,7 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
   return ()=>{if(active===lease)active=null;};
  }
  function manualBatch(){
-  return ['0','1'].includes(batchMode)?manualBatchWorkers(batchMode==='1'):null;
+  return ['0','1'].includes(batchMode)?manualBatchWorkers(batchMode==='1',geometryState):null;
  }
  return {start,get,cancel,beginWorker,reserveInput,manualBatch};
 }
