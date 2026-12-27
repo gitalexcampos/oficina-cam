@@ -143,7 +143,7 @@ export const toolChapters = [
 <table><thead><tr><th>Profil</th><th>Plik</th><th>XYZ</th><th>3+1</th><th>Jednoczesna</th><th>Wymiana narzędzia</th></tr></thead><tbody>
 <tr><td>Mach3</td><td><code>.tap</code></td><td>Tak</td><td>Tak</td><td>Tak</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Jedno narzędzie (XYZ)</a></td></tr>
 <tr><td>Mach4</td><td><code>.tap</code></td><td>Tak</td><td>Tak</td><td>Tak</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Jedno narzędzie (XYZ)</a></td></tr>
-<tr><td>FluidNC</td><td><code>.nc</code></td><td>Tak</td><td>Tak</td><td>Tak</td><td>Jedno narzędzie / M0 / M6 (XYZ)</td></tr>
+<tr><td>FluidNC</td><td><code>.nc</code></td><td>Tak</td><td>Tak</td><td>Tak</td><td>Jedno narzędzie / M0 / M6</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Tak</td><td>Tak</td><td>Tak</td><td>Jedno narzędzie lub M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Tak</td><td>Tak</td><td>Nie</td><td>Jedno narzędzie lub M0</td></tr>
 <tr><td>DDCS Expert</td><td><code>.nc</code></td><td>Tak</td><td>Tak</td><td>Nie</td><td>Jedno narzędzie lub M0</td></tr>

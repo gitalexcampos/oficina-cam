@@ -198,7 +198,7 @@ html:`<p><strong>Posprocesar</strong> usa la unidad de salida del código G eleg
 <table><thead><tr><th>Perfil</th><th>Archivo</th><th>XYZ</th><th>3+1</th><th>Simultáneo</th><th>Cambio de herramienta</th></tr></thead><tbody>
 <tr><td>Mach3</td><td><code>.tap</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Una herramienta (XYZ)</a></td></tr>
 <tr><td>Mach4</td><td><code>.tap</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Una herramienta (XYZ)</a></td></tr>
-<tr><td>FluidNC</td><td><code>.nc</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>Una herramienta / M0 / M6 (XYZ)</td></tr>
+<tr><td>FluidNC</td><td><code>.nc</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>Una herramienta / M0 / M6</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>Una herramienta o M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Sí</td><td>Sí</td><td>No</td><td>Una herramienta o M0</td></tr>
 <tr><td>DDCS Expert</td><td><code>.nc</code></td><td>Sí</td><td>Sí</td><td>No</td><td>Una herramienta o M0</td></tr>

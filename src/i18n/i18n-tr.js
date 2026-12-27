@@ -1995,7 +1995,7 @@ export const I18N_TR = {
  "Troca manual com M0 (experimental)":"M0 ile manuel takım değişimi (deneysel)",
  "Troca pelo controlador com Tn M6 (experimental)":"Kontrol ünitesinde Tn M6 ile takım değişimi (deneysel)",
  "Somente operações adicionadas com T válido em uma configuração XYZ. Confira os comprimentos na tabela G43 Hn e o retorno seguro após M6.":"Yalnızca tek bir XYZ kurulumunda sıraya eklenmiş, geçerli T numaralı operasyonlar. G43 Hn için takım tablosundaki boyları ve M6 sonrasında güvenli dönüşü doğrulayın.",
- "Somente operações adicionadas com T válido em uma configuração XYZ. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.":"Yalnızca tek bir XYZ kurulumunda sıraya eklenmiş, geçerli T numaralı operasyonlar. Makro veya ATC ayarlı değilse M6 duraklamadan devam edebilir. Takım boyunu, kontrol ünitesinde korunan ofsetleri ve güvenli dönüşü doğrulayın.",
+ "Somente operações adicionadas com T válido, em uma configuração XYZ ou em um programa rotativo. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.":"Yalnızca tek bir XYZ kurulumunda veya döner eksen programında sıraya eklenmiş, geçerli T numaralı operasyonlar. Makro veya ATC ayarlı değilse M6 duraklamadan devam edebilir. Takım boyunu, kontrol ünitesinde korunan ofsetleri ve güvenli dönüşü doğrulayın.",
  "Refrigeração":"Soğutma",
  "Não comandar":"Soğutma komutu yok",
  "Névoa (M7)":"Sis (M7)",

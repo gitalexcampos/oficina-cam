@@ -108,7 +108,7 @@ export function renderPostProcessorUI(document,id){
    ?'Somente operações XYZ adicionadas, T1 a T100. Em F1 → Tool Changer, configure a troca manual ou automática. Confira a altura segura, o Auto Tool Zero ou os comprimentos em F4 antes de usar M6.'
    :post.id==='linuxcnc'
    ?'Somente operações adicionadas com T válido em uma configuração XYZ. Confira os comprimentos na tabela G43 Hn e o retorno seguro após M6.'
-   :'Somente operações adicionadas com T válido em uma configuração XYZ. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.';
+   :'Somente operações adicionadas com T válido, em uma configuração XYZ ou em um programa rotativo. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.';
  }
  if(managed){
   managed.checked=false;managed.disabled=!post.controllerTools;

@@ -82,7 +82,7 @@ assert.throws(()=>serializeProject(estlcamIndex));
 assert.deepEqual(baseline.filter(l=>l.includes('A')),['G1A90.000F360.000','G1A-90.000F360.000']);
 function checkAuxiliary(plan,nc,postProcessor){
  if(!['linuxcnc','fluidnc'].includes(postProcessor))return;
- assert.throws(()=>plan.lines({controllerTools:true}).next(),/M6.*XYZ/);
+ if(postProcessor==='linuxcnc')assert.throws(()=>plan.lines({controllerTools:true}).next(),/M6.*XYZ/);
  const wet=[...plan.lines({coolant:'mist'})].filter(l=>!l.startsWith('('));
  assert.deepEqual(wet.filter(l=>l!=='M7'&&l!=='M9'),nc);
  assert.ok(wet.includes('M7'));

@@ -203,7 +203,7 @@ fixtureChapter('pt'),
 <table><thead><tr><th>Perfil</th><th>Arquivo</th><th>XYZ</th><th>3+1</th><th>Simultâneo</th><th>Troca de ferramenta</th></tr></thead><tbody>
 <tr><td>Mach3</td><td><code>.tap</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Uma ferramenta (XYZ)</a></td></tr>
 <tr><td>Mach4</td><td><code>.tap</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Uma ferramenta (XYZ)</a></td></tr>
-<tr><td>FluidNC</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>Uma ferramenta / M0 / M6 (XYZ)</td></tr>
+<tr><td>FluidNC</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>Uma ferramenta / M0 / M6</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>Uma ferramenta ou M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Não</td><td>Uma ferramenta ou M0</td></tr>
 <tr><td>DDCS Expert</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Não</td><td>Uma ferramenta ou M0</td></tr>

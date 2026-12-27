@@ -3302,7 +3302,7 @@ export const I18N_RU = {
  "Troca manual com M0 (experimental)": "Ручная смена с M0 (экспериментальная)",
  "Troca pelo controlador com Tn M6 (experimental)":"Смена контроллером с Tn M6 (экспериментальная)",
  "Somente operações adicionadas com T válido em uma configuração XYZ. Confira os comprimentos na tabela G43 Hn e o retorno seguro após M6.":"Только добавленные операции с допустимым номером T в одном установе XYZ. Проверьте длины в таблице для G43 Hn и безопасный возврат после M6.",
- "Somente operações adicionadas com T válido em uma configuração XYZ. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.":"Только добавленные операции с допустимым номером T в одном установе XYZ. Без настройки макроса или ATC команда M6 может не вызвать паузу. Проверьте длину, сохраняемые контроллером коррекции и безопасный возврат.",
+ "Somente operações adicionadas com T válido, em uma configuração XYZ ou em um programa rotativo. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.":"Только добавленные операции с допустимым номером T в одном установе XYZ или в программе с поворотной осью. Без настройки макроса или ATC команда M6 может не вызвать паузу. Проверьте длину, сохраняемые контроллером коррекции и безопасный возврат.",
  "Refrigeração":"СОЖ",
  "Não comandar":"Без команд",
  "Névoa (M7)":"Туман (M7)",

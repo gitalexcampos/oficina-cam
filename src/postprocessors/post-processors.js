@@ -15,7 +15,7 @@ export const postProcessors=Object.freeze([
  Object.freeze({id:'grbl',name:'GRBL 1.1',extension:'nc',supportsToolChanges:false}),
  Object.freeze({id:'linuxcnc',name:'LinuxCNC',extension:'ngc',supportsToolChanges:false,manualPause:true,controllerTools:true,coolant:true,extendedOffsets:true,indexed:true,inverseTime:true}),
  Object.freeze({id:'mach4',adaptMotion:true,name:'Mach4',extension:'tap',supportsToolChanges:true,indexed:true,inverseTime:true}),
- Object.freeze({id:'fluidnc',adaptMotion:true,name:'FluidNC',extension:'nc',supportsToolChanges:false,manualPause:true,controllerTools:true,coolant:true,extendedOffsets:true,indexed:true,inverseTime:true}),
+ Object.freeze({id:'fluidnc',adaptMotion:true,name:'FluidNC',extension:'nc',supportsToolChanges:false,manualPause:true,controllerTools:true,rotaryTools:true,coolant:true,extendedOffsets:true,indexed:true,inverseTime:true}),
  Object.freeze({id:'ddcs31',adaptMotion:true,name:'DDCS 3.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,inverseTime:true,ddcs:true}),
  Object.freeze({id:'ddcs41',adaptMotion:true,name:'DDCS 4.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true,ddcsIndexed:true}),
  Object.freeze({id:'ddcsexpert',adaptMotion:true,name:'DDCS Expert',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true,ddcsIndexed:true}),
@@ -365,7 +365,7 @@ function* massoBlocks(lines,post,p,language,format){
 // controller's modal setup. DDCS uses milliseconds, Mach4 and FluidNC seconds.
 // DDCS V3.1 manual V3 pp. 75-79, V4.1 V1 pp. 87-89, Expert V1 pp. 133-136.
 // Mach4 Mill manual pp. 25-32. FluidNC v4.1.1 GCode.cpp and mc_dwell().
-function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,format=ncMetricFormat,frame){
+function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,format=ncMetricFormat,frame,managed=false){
  const tr=ncTranslator(language,ncControllerMessages),message=key=>'('+tr(key)+')';
  const noOffset=ncTranslator(language,ncProgramMessages)('noOffset');
  const mach4=post.id==='mach4',linux=post.id==='linuxcnc',label=post.name.toUpperCase();
@@ -440,7 +440,8 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,f
     if(post.id==='ddcsexpert')yield 'G40';
     if(post.id!=='ddcs31')yield 'G49';
    }else{
-    yield line;yield 'G91.1';
+    // G49 would cancel the length offset set by the controller's M6.
+    yield managed?line.replace(' G49',''):line;yield 'G91.1';
     if(mach4||linux)yield 'G97';
    }
    continue;
@@ -475,6 +476,10 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,f
   }
   if(/^T/.test(line)){
    if(!rotary||!/^T\d+( M6)?$/.test(line))invalid();
+   if(managed&&line.endsWith(' M6')){
+    if(inverse)invalid();
+    yield line;continue;
+   }
    if(!post.supportsToolChanges){
     if(line.endsWith(' M6'))invalid();
     continue;
@@ -514,6 +519,37 @@ function* manualRotaryBlocks(lines,language){
   if(line.startsWith('(M6 -'))yield '('+tr('m0')+')';
   else if(/^T\d+ M6$/.test(line))yield* manualPauseLines(line.slice(1,-3),language);
   else if(!/^T\d+$/.test(line))yield line;
+ }
+}
+
+// The controller or sender owns the change, as in XYZ (toolTableLines): the
+// first M6 precedes any motion, because the mounted tool is still unknown.
+// The planner assumes that X/Y survive a change, so restate them at safe Z
+// for coordinated programs. Indexed operations already open with their own XY.
+function* managedRotaryBlocks(lines,operations,language,format){
+ const tr=ncTranslator(language,ncProgramMessages);
+ const header=format.unit+' G17 G90 G94 G40 G49 G80';
+ const change=number=>['M5',header,'G54 G61','T'+number+' M6','M5'];
+ const continuous=operations.every(({result:{p}})=>p.cylinderTrace||p.rotaryFinish);
+ const at={};
+ let started=false,restore=false;
+ for(const line of lines){
+  if(line.startsWith('(M6 -')){
+   yield '('+tr('macroTools')+')';yield '('+tr('changeClear')+')';
+   continue;
+  }
+  if(line===header&&!started){started=true;yield* change(operations[0].toolNumber);}
+  if(/^T\d+ M6$/.test(line)){
+   yield* change(Number(line.slice(1,-3)));
+   restore=continuous;continue;
+  }
+  if(/^T\d+$/.test(line))continue;
+  yield line;
+  if(!continuous||line.startsWith('('))continue;
+  if(restore&&line.startsWith('G0 Z')){
+   yield 'G0 X'+at.X+' Y'+at.Y;restore=false;
+  }
+  for(const [,axis,value] of line.matchAll(/([XY])(-?\d+\.\d+)/g))at[axis]=value;
  }
 }
 
@@ -647,16 +683,16 @@ export function* postRotaryLines(emit,post,operations,engine,options={}){
   ][index<0?1:index]);
  }
  if(!post.indexed)throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
- checkPostOptions(post,options);
- const manual=post.manualPause&&options.manualPause===true;
+ checkPostOptions(post,options,post.rotaryTools===true);
+ const manual=post.manualPause&&options.manualPause===true,managed=options.controllerTools===true;
  if(post.id==='mach4')engine.validateMach4Tools(operations);
- else if(post.id!=='mach3'||manual)engine.validateControllerProgram({operations},post,manual);
+ else if(post.id!=='mach3'||manual)engine.validateControllerProgram({operations},post,manual,managed);
  const format=ncOutputFormat({...options,postProcessor:post.id});
  const {language,outputUnit}=options,context={language,outputUnit,format,ncTranslator,ncOperationName,ncToolName,ddcsArcs:post.ddcsIndexed&&options.ddcsArcs===true};
  function blocks(){
-  const source=manual?manualRotaryBlocks(emit(context),language):emit(context);
+  const source=manual?manualRotaryBlocks(emit(context),language):managed?managedRotaryBlocks(emit(context),operations,language,format):emit(context);
   if(post.id==='masso')return coolantLines(massoRotaryBlocks(source,post,language,options.massoMotion,operations,format,frame),options.coolant);
-  return post.id==='mach3'?source:coolantLines(controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs,format,frame),options.coolant);
+  return post.id==='mach3'?source:coolantLines(controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs,format,frame,managed),options.coolant);
  }
  for(const line of blocks()){/* preflight */}
  yield* blocks();

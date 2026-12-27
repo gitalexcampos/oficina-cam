@@ -1995,7 +1995,7 @@ export const I18N_PL = {
  "Troca manual com M0 (experimental)":"Wymiana ręczna z M0 (eksperymentalna)",
  "Troca pelo controlador com Tn M6 (experimental)":"Wymiana przez sterownik z Tn M6 (eksperymentalna)",
  "Somente operações adicionadas com T válido em uma configuração XYZ. Confira os comprimentos na tabela G43 Hn e o retorno seguro após M6.":"Tylko dodane operacje z prawidłowym T w jednej konfiguracji XYZ. Sprawdź długości w tabeli G43 Hn i bezpieczny powrót po M6.",
- "Somente operações adicionadas com T válido em uma configuração XYZ. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.":"Tylko dodane operacje z prawidłowym T w jednej konfiguracji XYZ. Bez skonfigurowanego makra lub ATC M6 może kontynuować bez postoju. Sprawdź długość, kompensacje utrzymywane przez sterownik i bezpieczny powrót.",
+ "Somente operações adicionadas com T válido, em uma configuração XYZ ou em um programa rotativo. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.":"Tylko dodane operacje z prawidłowym T w jednej konfiguracji XYZ lub w programie obrotowym. Bez skonfigurowanego makra lub ATC M6 może kontynuować bez postoju. Sprawdź długość, kompensacje utrzymywane przez sterownik i bezpieczny powrót.",
  "Refrigeração":"Chłodzenie",
  "Não comandar":"Nie sterować",
  "Névoa (M7)":"Mgła (M7)",

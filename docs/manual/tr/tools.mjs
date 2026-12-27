@@ -141,7 +141,7 @@ export const toolChapters = [
 <table><thead><tr><th>Profil</th><th>Dosya</th><th>XYZ</th><th>3+1</th><th>Eş zamanlı</th><th>Takım değişimi</th></tr></thead><tbody>
 <tr><td>Mach3</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Tek takım (XYZ)</a></td></tr>
 <tr><td>Mach4</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Tek takım (XYZ)</a></td></tr>
-<tr><td>FluidNC</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>Tek takım / M0 / M6 (XYZ)</td></tr>
+<tr><td>FluidNC</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>Tek takım / M0 / M6</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>Tek takım veya M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Hayır</td><td>Tek takım veya M0</td></tr>
 <tr><td>DDCS Expert</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Hayır</td><td>Tek takım veya M0</td></tr>

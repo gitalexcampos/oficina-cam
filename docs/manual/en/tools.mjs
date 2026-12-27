@@ -202,7 +202,7 @@ fixtureChapter('en'),
 <table><thead><tr><th>Profile</th><th>File</th><th>XYZ</th><th>3+1</th><th>Simultaneous</th><th>Tool change</th></tr></thead><tbody>
 <tr><td>Mach3</td><td><code>.tap</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">One tool (XYZ)</a></td></tr>
 <tr><td>Mach4</td><td><code>.tap</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">One tool (XYZ)</a></td></tr>
-<tr><td>FluidNC</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>One tool / M0 / M6 (XYZ)</td></tr>
+<tr><td>FluidNC</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>One tool / M0 / M6</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>One tool or M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>No</td><td>One tool or M0</td></tr>
 <tr><td>DDCS Expert</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>No</td><td>One tool or M0</td></tr>
