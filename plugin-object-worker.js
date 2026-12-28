@@ -3031,6 +3031,7 @@
   var DEFAULT_LANGUAGE = "en";
   function preferredLanguage(saved, environment = globalThis) {
     if (typeof saved === "string" && INTERFACE_LANGUAGES.includes(saved)) return saved;
+    if (environment?.window?.__TAURI__?.core || environment?.__TAURI__?.core) return DEFAULT_LANGUAGE;
     const navigator = environment?.window?.navigator ?? (environment?.document ? environment.navigator : void 0);
     const requested = navigator?.languages?.length ? navigator.languages : [navigator?.language];
     for (const tag2 of requested) {
@@ -3090,6 +3091,7 @@
     };
     let initialized = false, initializing = null, storageTimer = null, settingsRevision = 0, savedRevision = 0, settingsTail = Promise.resolve(), linksPromise = null, linksTail = Promise.resolve(), recoveryTail = Promise.resolve(), closeHandler = null, updateHandler = null, closing = false, updating = false, solidCraftHandlers = null, solidCraftController = null, mcpHandlers = null;
     const chats = /* @__PURE__ */ new Set();
+    let scanning = null;
     async function agentOpen(agentId) {
       const chatId = await invoke("agent_open", { agentId });
       chats.add(chatId);
@@ -3443,13 +3445,15 @@
       },
       getSolidCraftController: () => solidCraftController,
       /** @returns {Promise<Agent[]>} */
-      agentList: () => invoke("agent_list"),
+      agentList: () => scanning ??= invoke("agent_list").finally(() => {
+        scanning = null;
+      }),
       agentOpen,
       onAgentChat,
       agentSend: (chatId, text2) => invoke("agent_send", { chatId, text: text2 }),
       /** Ends the current turn. The chat stays open. @param {string} chatId */
       agentStop: (chatId) => invoke("agent_stop", { chatId }),
-      /** @param {string} chatId @param {'read'|'ask'|'edits'} mode */
+      /** @param {string} chatId @param {'read'|'ask'|'edits'|'full'} mode */
       agentSetMode: (chatId, mode) => invoke("agent_set_mode", { chatId, mode }),
       agentApprove: (chatId, approvalId, allow) => invoke("agent_approve", { chatId, approvalId, allow }),
       agentClose(chatId) {
@@ -3460,7 +3464,7 @@
       mcpClientConnect: (client) => invoke("mcp_client_connect", { client }),
       mcpClientDisconnect: (client) => invoke("mcp_client_disconnect", { client }),
       mcpStatus: () => invoke("mcp_status"),
-      mcpConfigure: (options) => invoke("mcp_configure", { enabled: options.enabled, port: options.port, allowChanges: options.allowChanges }),
+      mcpConfigure: (options) => invoke("mcp_configure", { enabled: options.enabled, port: options.port, allowChanges: options.allowChanges, ...options.universal === void 0 ? {} : { universal: options.universal, compact: options.compact, access: options.access } }),
       mcpRotateToken: () => invoke("mcp_rotate_token"),
       mcpClaim: (requestId) => invoke("mcp_claim", { requestId }),
       mcpComplete: (requestId, result2) => invoke("mcp_complete", { requestId, result: result2 }),
