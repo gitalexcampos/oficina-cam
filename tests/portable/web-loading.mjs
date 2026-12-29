@@ -55,11 +55,11 @@ for (const file of ['photo-contrast-worker.js', vendor + 'opencv.js', vendor + '
 assert.ok(portable.includes(runtimeSource(vendor + 'LICENSE.txt')));
 assert.ok(portable.includes(runtimeSource(vendor + 'opencv.js').replace(/<\/script/gi, '<\\/script')));
 // The web edition is the same bundle, minified without renaming anything.
-const core = html => html.match(/<script id="cam-core">([\s\S]*?)<\/script>/)[1];
+const core = html => html.match(/<script id="cam-core">([\s\S]*?)<\/script>/i)[1];
 assert.equal(core(web), minify(core(portable)).replace(/\r\n?/g, '\n'), 'Web and portable must use the same CAM core');
 function names(html) {
  const linter = new Linter();
- linter.verify(html.match(/<script>([\s\S]*)<\/script>/)[1], [{languageOptions:{sourceType:'script'}}]);
+ linter.verify(html.match(/<script>([\s\S]*)<\/script>/i)[1], [{languageOptions:{sourceType:'script'}}]);
  return new Set(linter.getSourceCode().scopeManager.globalScope.variables.filter(({defs}) => defs.length).map(({name}) => name));
 }
 const portableNames = names(portable), webNames = names(web);
@@ -82,7 +82,7 @@ for (const [language, url] of Object.entries(files)) {
 const policy = web.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/)[1];
 assert.ok(web.indexOf('Content-Security-Policy') < web.indexOf('<script'));
 assert.doesNotMatch(policy, /script-src[^;]*'unsafe-(?:inline|eval)'/);
-const inline = [...web.matchAll(/<script(?![^>]*\btype=)[^>]*>([\s\S]*?)<\/script>/g)];
+const inline = [...web.matchAll(/<script(?![^>]*\btype=)[^>]*>([\s\S]*?)<\/script>/ig)];
 assert.equal(inline.length, 4);
 for (const [, text] of inline) assert.ok(policy.includes("'sha256-" + createHash('sha256').update(text).digest('base64') + "'"));
 console.log('PASS: early boot, same minified app bundle, separate languages and OpenCV on Pages, page policy and embedded offline workers.', {

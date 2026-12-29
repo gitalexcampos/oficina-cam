@@ -1,6 +1,6 @@
 // @ts-check
 import {execFileSync} from 'node:child_process';
-import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {referenceCase,referenceHash,referenceIds} from '../tests/helpers/cam-reference.mjs';
@@ -69,8 +69,17 @@ async function updateBaseline(){
   if('v'+read(resolve(dir,'package.json')).version!==path)throw Error('Version mismatch');
   const cases=await run(dir,true);
   const after={version:path,commit,cases};
-  console.log(json({before:existsSync(baseline)?read(baseline):null,after}));
-  writeFileSync(baseline,json(after));
+  let before=null;
+  try{before=read(baseline);}catch(error){if(error.code!=='ENOENT')throw error;}
+  console.log(json({before,after}));
+  const stage=mkdtempSync(baseline+'.');
+  try{
+   const output=resolve(stage,'baseline.json');
+   writeFileSync(output,json(after),{flag:'wx'});
+   renameSync(output,baseline);
+  }finally{
+   rmSync(stage,{recursive:true,force:true});
+  }
  }finally{
   rmSync(dir,{recursive:true,force:true});
  }

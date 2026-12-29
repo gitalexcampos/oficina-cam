@@ -68,9 +68,12 @@ export function checkAdaptiveCenter(region,entry,requested){
  if(!entry||entry.center!==requested.center||entry.radius!==requested.radius)throw Error(blocked);
 }
 
-export function verifyAdaptiveRamps(result,top){
+export function checkAdaptiveHelixGeometry(result,top){
+ if(!Number.isFinite(top))throw Error(unsafe);
  const {entryCenter:center,entryOrbitDiameter:diameter,layers}=result.adaptive2d;
  const {p}=result;
+ if(!Array.isArray(center)||center.length!==2||!center.every(Number.isFinite)||
+    !Number.isFinite(diameter)||diameter<=0||!layers.length||!layers.every(Number.isFinite))throw Error(unsafe);
  const count=result.paths.length/layers.length;
  if(!Number.isInteger(count)||count<=0)throw Error(unsafe);
  // A lower level only uses the same certified horizontal sweeps as the
@@ -82,6 +85,7 @@ export function verifyAdaptiveRamps(result,top){
   let travel=0;
   for(let k=0;k<row.length;k++){
    const [x,y,z]=row[k];
+   if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))throw Error(unsafe);
    if(Math.abs(Math.hypot(x-center[0],y-center[1])-diameter/2)>.00071)throw Error(unsafe);
    if(!k)continue;
    const [a,b,h]=row[k-1];

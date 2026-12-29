@@ -1,3 +1,4 @@
+import {readRegularFile} from '../security/read-regular-file.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -17,9 +18,9 @@ export function verifyManuals(expected, actual, version, directory){
   const {bytes,sha256}=expected.editions[language],name='manual-'+language+'.html';
   assert.ok(Number.isSafeInteger(bytes)&&bytes>0&&bytes<=24*1024*1024&&/^[0-9a-f]{64}$/.test(sha256),name);
   if(directory){
-   const file=path.join(directory,name),stat=fs.lstatSync(file);
-   assert.ok(stat.isFile()&&stat.size===bytes,'manual length: '+name);
-   assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),sha256,name);
+   const data=readRegularFile(path.join(directory,name),bytes);
+   assert.equal(data.length,bytes,'manual length: '+name);
+   assert.equal(createHash('sha256').update(data).digest('hex'),sha256,name);
   }
   checks.push({name,sha256});
  }

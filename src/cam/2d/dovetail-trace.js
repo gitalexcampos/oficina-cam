@@ -73,9 +73,11 @@ export function lateralChannelPath([a,b],bounds,radius,z,shift=[0,0],blindRadius
 // The library snapshot supplies tool fields only. Work offsets, safe heights,
 // fixtures and the machine's holder are always shared with the finish stage.
 export function jointRoughParameters(p){
- const tool=p.jointRoughTool,rough={...p,tool:'flat',depth:p.jointStepdown,step:p.jointStepover};
- delete rough.leads;
- for(const key of Object.keys(rough))if(key.startsWith('joint')||key.startsWith('slot')||['neckCutting','keyholePlunge','neckDiameter','neckLength','dovetailAngle'].includes(key))delete rough[key];
+ const tool=p.jointRoughTool;
+ const omitted=new Set(['leads','neckCutting','keyholePlunge','neckDiameter','neckLength','dovetailAngle']);
+ const shared=Object.fromEntries(Object.entries(p).filter(([key])=>
+  !key.startsWith('joint')&&!key.startsWith('slot')&&!omitted.has(key)));
+ const rough={...shared,tool:'flat',depth:p.jointStepdown,step:p.jointStepover};
  for(const key of ['diameter','flute','flutes','shankDiameter','reach','rpm','feed','plunge','toolNumber','name','id']){
   if(tool[key]!=null)rough[key]=tool[key];else delete rough[key];
  }

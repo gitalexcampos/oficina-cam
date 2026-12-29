@@ -6,12 +6,20 @@ import {pack} from './package.mjs';
 import {compileRust} from './compile.mjs';
 
 const editors=[
- ['trace','Trace paths','Traçar trilhas','trace','open'],
- ['small','Drill smaller holes','Furar menores','drill','smaller'],
- ['large','Drill larger holes','Furar maiores','drill','larger'],
- ['outline','2D profile','Contorno 2D','profile2d','outline'],
- ['pocket','2D pocket','Bolsão 2D','contours2d','outline']
+ ['trace','Trace paths','Traçar trilhas'],
+ ['small','Drill smaller holes','Furar menores'],
+ ['large','Drill larger holes','Furar maiores'],
+ ['outline','2D profile','Contorno 2D'],
+ ['pocket','2D pocket','Bolsão 2D']
 ];
+// Fixed example programs. No project or manifest data may be interpolated as code.
+const programs=new Map([
+ ['trace',"function run(){return {kind:\"message\",text:JSON.stringify({\"operation\":\"trace\",\"version\":1,\"selection\":\"open\"})};}\n"],
+ ['small',"function run(){return {kind:\"message\",text:JSON.stringify({\"operation\":\"drill\",\"version\":1,\"selection\":\"smaller\"})};}\n"],
+ ['large',"function run(){return {kind:\"message\",text:JSON.stringify({\"operation\":\"drill\",\"version\":1,\"selection\":\"larger\"})};}\n"],
+ ['outline',"function run(){return {kind:\"message\",text:JSON.stringify({\"operation\":\"profile2d\",\"version\":1,\"selection\":\"outline\"})};}\n"],
+ ['pocket',"function run(){return {kind:\"message\",text:JSON.stringify({\"operation\":\"contours2d\",\"version\":1,\"selection\":\"outline\"})};}\n"]
+]);
 export async function buildBoard(dir,{helper=false,privateKey=generateKeyPairSync('ec',{namedCurve:'P-256'}).privateKey}={}){
  try{mkdirSync(dir);}catch(error){if(error.code!=='EEXIST')throw error;}
  if(!lstatSync(dir).isDirectory()||readdirSync(dir).length)throw Error('Use a new or empty directory');
@@ -26,9 +34,9 @@ export async function buildBoard(dir,{helper=false,privateKey=generateKeyPairSyn
  const base={version:1,optional:false,scopes:[],requires:['js']};
  const actions=[{...base,id:'import',name:'Import board',entry:'board.js',input:'files',output:'geometry'}];
  const pt={import:'Importar placa',commands:'Placa'};
- for(const [id,name,label,operation,selection] of editors){
+ for(const [id,name,label] of editors){
   const entry=id+'.js';
-  write(entry,`function run(){return {kind:"message",text:JSON.stringify(${JSON.stringify({operation,version:1,selection})})};}\n`);
+  write(entry,programs.get(id));
   actions.push({...base,id,name,entry,input:'none',output:'operation'});pt[id]=label;
  }
  const modules=[];

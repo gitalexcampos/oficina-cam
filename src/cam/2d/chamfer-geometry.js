@@ -118,7 +118,8 @@ function modelLines(model,p,job){
 // The silhouette of an overhang or of a rounded cap is not a sharp top edge.
 // Prove complete interval coverage by the exposed edges of horizontal faces.
 // Using the union excludes triangulation seams, even on a partial selection.
-function verifyRims(model,p,top,edges,report){
+function resolveMeshRims(model,p,top,edges,report){
+ if(model.dxf)throw Error(rimError);
  if(!model.triangles?.length)throw Error(rimError);
  const cad=p.areaMode==='cad-profile'||p.areaMode==='model-lines'&&edges.some(e=>e.id?.startsWith('step-')),areaFaces=[],sideEdges=[];
  for(const [i,t] of model.triangles.entries()){
@@ -140,11 +141,12 @@ function verifyRims(model,p,top,edges,report){
  const all=sideEdges.length&&edges.some(edge=>!p.chamferAutoSide||edge.side)?spatialQuery(flat.concat(sideEdges)):planar;
  const eps=cad?cadTolerance:.0001;
  for(const edge of edges){
-  if(edge.error)continue;
-  try{verify(edge);}catch(error){report(error,[edge.id]);}
+  // Only an error recorded by this preview may skip a rim. Never trust inherited flags.
+  if(Object.hasOwn(edge,'error')&&edge.error)continue;
+  try{resolveRimSide(edge);}catch(error){report(error,[edge.id]);}
  }
  return planar;
- function verify(edge){
+ function resolveRimSide(edge){
   const automatic=p.chamferAutoSide&&!edge.side,visit=automatic?planar:all;
   const {points}=edge;
   let sign=0;
@@ -240,7 +242,7 @@ function prepareChains(model,p,top,raw,preview){
   const missing=items.filter(e=>!e.side).map(e=>e.id);
   if(p.chamferAutoSide&&missing.length)report(Error(ambiguous),missing);
  }else if(p.areaMode!=='model-lines'||p.chamferAutoSide||chosen.size||items.some(e=>e.id.startsWith('step-'))){
-  try{planar=verifyRims(model,p,top,items,report);}catch(error){report(error);}
+  try{planar=resolveMeshRims(model,p,top,items,report);}catch(error){report(error);}
  }
  let edges=items,defaults;
  if(p.chamferAutoChain){
@@ -595,7 +597,8 @@ export function chamferStockCheck(model,p,top,edges,d){
   const blocked=()=>issue(collision,edge.members?.map(m=>m.id)??[edge.id]);
   if(!Number.isFinite(tipZ)||tipZ<bottom)throw blocked();
   if(!sides.has(edge))sides.set(edge,materialSide(edge,p,r));
-  const signed=sides.get(edge);
+  const signed=sides.get(edge),corner=corners.get(edge);
+  if(typeof signed!=='function'||(corner!=null&&typeof corner!=='function'))throw blocked();
   query(a,b,r+.003,poly=>{
    const radii=poly.map(q=>Math.max(d.tipRadius,r+(q[2]-top)*d.slope));
    if(separated(a,b,poly,radii.map(value=>value+.001)))return;
@@ -608,7 +611,7 @@ export function chamferStockCheck(model,p,top,edges,d){
    // the actual cone instead. Account for NC rounding and chord accuracy.
    const required=p.chamferMode==='existing'?radii:poly.map(()=>d.offset);
    if(intended&&separated(a,b,poly,required.map(v=>Math.max(0,v-.002))))return;
-   if(corners.get(edge)?.(a,b,source.get(poly)))return;
+   if(typeof corner==='function'&&corner(a,b,source.get(poly)))return;
    throw blocked();
   });
  };

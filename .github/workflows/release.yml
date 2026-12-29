@@ -27,6 +27,10 @@ jobs:
   verify:
     name: Testes e versão
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: read
+      security-events: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
@@ -40,6 +44,26 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - name: Require the verified main commit before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$(git rev-parse refs/remotes/origin/main)"
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA" \
+            --jq '.workflow_runs[0].conclusion' | grep -Fx success
+          gh api "$repo/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" > "$RUNNER_TEMP/codeql.json"
+          for language in actions javascript-typescript rust; do
+            jq -e --arg sha "$GITHUB_SHA" --arg category "/language:$language" \
+              'map(select(.category == $category and .commit_sha == $sha)) | .[0] | . != null and .error == ""' \
+              "$RUNNER_TEMP/codeql.json" >/dev/null
+          done
+          gh api --paginate "$repo/code-scanning/alerts?ref=refs/heads/main&state=open&per_page=100" \
+            --jq '.[] | select(.rule.security_severity_level == "critical" or .rule.security_severity_level == "high") | .number' \
+            > "$RUNNER_TEMP/security-blockers"
+          test ! -s "$RUNNER_TEMP/security-blockers"
+          node --test tests/security/*.test.mjs
       - name: Conferir versão da Release
         id: version
         env:
@@ -135,6 +159,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
@@ -191,9 +216,79 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  windows-security:
+    name: Defender / Windows packages
+    needs: [verify, build]
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      exe: ${{ steps.scan.outputs.exe }}
+      msi: ${{ steps.scan.outputs.msi }}
+      application: ${{ steps.scan.outputs.application }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Confirm exact revision before reading the build
+        shell: pwsh
+        env:
+          VERIFIED_SHA: ${{ needs.verify.outputs.commit }}
+        run: |
+          if ((git rev-parse HEAD) -ne $env:VERIFIED_SHA) { throw 'Build revision mismatch.' }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: installers-windows-x64
+          path: packages
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-x64-validation
+          path: application
+      - name: Check installers and extracted payloads without installation
+        id: scan
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: ./scripts/security/windows.ps1 -Directory packages -Version $env:VERSION -Application application/oficina-cam.exe
+
+  windows-install:
+    name: Defender / install ${{ matrix.format }}
+    needs: [verify, windows-security]
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [exe, msi]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: installers-windows-x64
+          path: packages
+      - name: Enable Defender real-time protection on this disposable VM
+        shell: pwsh
+        run: ./scripts/security/windows-protection.ps1
+      - name: Install and open only the previously verified package on a fresh VM
+        shell: pwsh
+        env:
+          COMMIT: ${{ needs.verify.outputs.commit }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          FORMAT: ${{ matrix.format }}
+          PACKAGE_HASH: ${{ needs.windows-security.outputs[matrix.format] }}
+          APP_HASH: ${{ needs.windows-security.outputs.application }}
+        run: |
+          if ((git rev-parse HEAD) -ne $env:COMMIT) { throw 'Build revision mismatch.' }
+          ./scripts/security/windows-install.ps1 -Version $env:VERSION -Format $env:FORMAT -PackageHash $env:PACKAGE_HASH -ApplicationHash $env:APP_HASH
+
   release:
     name: Reunir e publicar Release
-    needs: [verify, build]
+    needs: [verify, build, windows-security, windows-install]
     # Minisign is available in Ubuntu 24.04; keep Linux installer builds on 22.04.
     runs-on: ubuntu-24.04
     permissions:
@@ -202,6 +297,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: installers-*
@@ -225,6 +321,16 @@ jobs:
           RELEASE_VERSION: ${{ needs.verify.outputs.version }}
           RELEASE_SHA: ${{ needs.verify.outputs.commit }}
         run: node scripts/release/desktop-release-manifest.mjs
+      - name: Bind publication to the two installer hashes approved by Defender
+        env:
+          SCANNED_EXE: ${{ needs.windows-security.outputs.exe }}
+          SCANNED_MSI: ${{ needs.windows-security.outputs.msi }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$SCANNED_EXE" =~ ^[a-f0-9]{64}$ && "$SCANNED_MSI" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$SCANNED_EXE" "release-assets/Oficina-CAM_${VERSION}_windows-x64.exe" \
+            "$SCANNED_MSI" "release-assets/Oficina-CAM_${VERSION}_windows-x64.msi" | sha256sum --check --strict
       - name: Criar Release completa
         env:
           GH_TOKEN: ${{ github.token }}

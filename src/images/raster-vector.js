@@ -23,6 +23,8 @@ export function circular(points,pixel){
 export function rasterInkMask(raster,widthMM,heightMM,{threshold,invert,minArea}){
  if(!Number.isInteger(threshold)||threshold<1||threshold>254||typeof invert!=='boolean'||!Number.isFinite(minArea)||minArea<0||![widthMM,heightMM].every(v=>v>0&&v<=2000))throw Error('Confira o limiar, o tamanho e a área mínima.');
  const {width:w,height:h,tones,alpha}=raster,pitchX=widthMM/w,pitchY=heightMM/h,level=threshold+.25;
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h!==tones.length||w*h!==alpha.length)
+  throw Error('Confira o limiar, o tamanho e a área mínima.');
  const field=new Float32Array(w*h),visited=new Uint8Array(w*h);
  for(let i=0;i<field.length;i++)field[i]=(invert?tones[i]:255-tones[i])*alpha[i]/255;
  let removed=0;
@@ -34,7 +36,12 @@ export function rasterInkMask(raster,widthMM,heightMM,{threshold,invert,minArea}
    let end=1;queue[0]=i;visited[i]=1;
    for(let j=0;j<end;j++){
     const k=queue[j],x=k%w;
-    for(const l of [x?k-1:-1,x<w-1?k+1:-1,k-w,k+w])if(l>=0&&l<field.length&&!visited[l]&&field[l]>=level){visited[l]=1;queue[end++]=l;}
+    for(const neighbor of [x?k-1:-1,x<w-1?k+1:-1,k-w,k+w]){
+     const index=Number(neighbor);
+     if(index<0||index>=field.length||visited[index]||!(field[index]>=level))continue;
+     visited[index]=1;
+     queue[end++]=index;
+    }
    }
    if(end*pitchX*pitchY<minArea){removed++;for(let j=0;j<end;j++){field[queue[j]]=0;removedPixels[queue[j]]=1;}}
   }

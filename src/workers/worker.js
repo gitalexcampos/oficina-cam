@@ -50,13 +50,18 @@ function calculationProgress(workerGeneration){
 }
 let surfaceOrders;
 let stockFrame;
-self.onmessage=({data})=>{
+self.onmessage=event=>{
+ if(event.origin&&event.origin!==self.location?.origin)return;
+ if(event.source!=null||event.isTrusted===false||self.document||!event.data||typeof event.data!=='object'||Array.isArray(event.data))return;
+ const {data}=event;
  const updates=data.task?null:calculationProgress(data.workerGeneration);
  const key=data.geometryKey;
  const cacheable=!data.task&&!data.rotaryRetry&&Number.isSafeInteger(data.workerGeneration)&&
   data.p?.operation==='parallel'&&typeof key==='string'&&key.length>0&&key.length<=8192;
  if(!cacheable)surfaceOrders?.clear();
  try{
+ if(data.task!=null&&!['stock-frame','path-preview','analyze-reach','select-cavity','photo-preview'].includes(data.task))
+  throw Error('Operação inválida.');
  if(data.task==='stock-frame'){
   stockFrame??=playbackService((message,buffers)=>self.postMessage(message,buffers));
   return stockFrame(data);

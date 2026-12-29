@@ -174,7 +174,7 @@ export function flatLinePasses(channels,p,origin,limits){
    if(d>length+1e-8)throw Error('A rampa não cabe na linha selecionada. Aumente o ângulo ou reduza o passo vertical.');
    const end=A.map((v,k)=>v+(B[k]-v)*d/length);
    const row=[[...A,start],[...end,z]];
-   if(p.profileRampAngle>10)verifyRampResolution(row,origin);
+   verifyRampResolution(row,origin,p.profileRampAngle??2);
    if(length-d>.0001)row.push([...B,z]);
    row.push([...A,z]);
    paths.push(row.slice(0,2),row.slice(1));pathRampEnds.push(1,0);pathFeeds.push(p.plunge,p.feed);

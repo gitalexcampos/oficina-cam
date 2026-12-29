@@ -17,7 +17,7 @@ export function buildDesktopManuals({desktop,release}){
  const editions={},readers=[];
  for(const directory of [desktop,release])if(directory)fs.mkdirSync(directory,{recursive:true});
  for(const language of Object.keys(manualLanguages)){
-  const html=renderManual(language).html,scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const html=renderManual(language).html,scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
   if(scripts.length!==1||!scripts[0][1].includes(manualLanguageScript))throw Error('Unexpected manual script');
   // Only the *installed* reader runs, in the parent. The sandbox receives no
   // code, and the picker goes through the same cache as the app language.

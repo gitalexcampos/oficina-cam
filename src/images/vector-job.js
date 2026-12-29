@@ -73,8 +73,15 @@ export function vectorProcessor(){
    cache.set(id,value);
    return value;
   }
-  const target=get(output),visible={};
-  for(const kind of view==='both'?['edges','center']:[view])visible[kind]=get(kind);
+  const target=get(output);
+  let visible;
+  switch(view??output){
+   case 'both':visible={edges:get('edges'),center:get('center')};break;
+   case 'center':visible={center:get('center')};break;
+   case 'edges':visible={edges:get('edges')};break;
+   case 'trace':visible={trace:get('trace')};break;
+   default:throw Error('Confira o perfil, o corte e a limpeza da foto.');
+  }
   const original=compare?get(output,true):undefined;
   const cost=inspection?vectorFeasibility(target,inspection):undefined;
   return {target,visible,original,cost,mask,spots,holes,threshold,lowContrast,shades:prepared.prepared?.shades};

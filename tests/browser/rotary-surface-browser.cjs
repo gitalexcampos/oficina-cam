@@ -1,4 +1,4 @@
-// node tests/browser/rotary-surface-browser.cjs <portable folder> <input fixtures> <output folder> [pattern] [--regions] [--t3] [--b]
+// node tests/browser/rotary-surface-browser.cjs <portable folder> <input fixtures> <output folder> [name or names separated by |] [--regions] [--t3] [--b]
 const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const html=path.resolve(process.argv[2],'Oficina-CAM.html'),dir=path.resolve(process.argv[4]);
@@ -15,6 +15,9 @@ file(mountedY?'Maquina-B40.json':'Maquina-A40.json',{format:'oficina-cam-machine
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
  const errors=[];
+ const terms=pattern?.split('|');
+ if(terms?.some(term=>!term))throw Error('Choose one or more nonempty name fragments');
+ let executed=0;
  try{
  for(const [mode,strategy,fn,name] of [
   ['model','spiral','Cabo-canelado.stl','Cabo-Espiral'],
@@ -24,7 +27,8 @@ file(mountedY?'Maquina-B40.json':'Maquina-A40.json',{format:'oficina-cam-machine
   ['relief','spiral','Faixa-ondulada.png','Relevo-Espiral'],
   ['relief','circular','Faixa-ondulada.png','Relevo-Circular']
  ]){
-  if(pattern&&!new RegExp(pattern).test(name))continue;
+  if(terms&&!terms.some(term=>name.includes(term)))continue;
+  executed++;
   const page=await browser.newPage({offline:true,viewport:{width:1480,height:910},acceptDownloads:true});
   page.setDefaultTimeout(8500);
   page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,320));});
@@ -219,6 +223,7 @@ file(mountedY?'Maquina-B40.json':'Maquina-A40.json',{format:'oficina-cam-machine
    console.log(await page.evaluate(()=>[document.getElementById('status')?.innerText,document.querySelector('dialog[open]')?.innerText?.slice(0,120)]));await shot('Erro');throw e;
   }finally{await page.close();}
  }
+ assert.ok(executed>0,'No rotary fixtures matched. Use literal name fragments separated by |.');
  assert.deepEqual(errors,[]);console.log('PASS: offline rotary relief and solid model, simulation, Mach3, edit and project restore.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(String(e.stack||e).slice(0,650));process.exitCode=1;});

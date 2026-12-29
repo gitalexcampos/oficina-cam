@@ -1,15 +1,15 @@
 // Offline author tools. The app never reads a private key or requires Node.
+import {readRegularFile} from '../../scripts/security/read-regular-file.mjs';
 import {createHash,createPrivateKey,createPublicKey,sign} from 'node:crypto';
-import {lstatSync,readFileSync,writeFileSync} from 'node:fs';
+import {lstatSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {verifyPackage,PACKAGE_LIMIT,pathType,check} from '../../src/plugins/plugin-package.js';
 import {compileGuest} from '../../src/plugins/plugin-abi.js';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 function read(path,max){
- const stat=lstatSync(path);
- check(stat.isFile()&&stat.size<=max,'file');
- return readFileSync(path);
+ try{return readRegularFile(path,max);}
+ catch{throw Error('file');}
 }
 function text(path,max){
  return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(read(path,max));

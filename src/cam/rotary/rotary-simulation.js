@@ -13,8 +13,8 @@ export function rotaryViewPoint(point,machine){
 // sparse overrides sparse: an omitted axis inherits global timing limits.
 export function rotaryTimingMachine(machine){
  if(machine?.rotaryA?.orientation!=='B'||!machine.axes)return machine;
- const axes={};
- for(const [key,value] of Object.entries(machine.axes))axes[key==='x'?'y':key==='y'?'x':key]=value;
+ const axes=Object.fromEntries(Object.entries(machine.axes).map(([key,value])=>
+  [key==='x'?'y':key==='y'?'x':key,value]));
  return {...machine,axes};
 }
 // The projected XY field and the body grid seldom share sample centres.
