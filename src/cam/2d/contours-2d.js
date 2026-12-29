@@ -1,3 +1,4 @@
+import {pocketWalls,clipPocketWalls,missingWallSegments,wallLoops} from './pocket-walls.js';
 import {validatePocketGroups} from '../../geometry/vector-pockets.js';
 import {contourOpenEnds} from './open-ends.js';
 import {cutterProfile,planarCutRadius} from '../../tools/cutter.js';
@@ -25,11 +26,12 @@ function contourLinks(paths,p,origin,boundaryAt){
  }
  return {links,count,distance};
 }
+const coverageCounts=['cells','checkedCells','wallSegments','residualPaths','remainingCells'];
 // Finish only residual cells not already covered by the physical cutter.
 // A cell is marked covered only when its whole square fits in a swept disk;
 // the certificate includes G54 rounding and the sagitta of exported arcs.
 // This closes the central strips/cores left when an offset branch collapses.
-function contourResidual(paths,pathArcs,area,p,origin,z,boundary,pocket){
+function contourResidual(paths,pathArcs,area,p,origin,z,boundary,pocket,walls,passIndices){
  // Only the flat footprint clears the floor, even when the shoulder is wider.
  const radius=planarCutRadius(p,z),foot=p.tool==='bull'?cutterProfile(p).flatRadius:p.diameter/2;
  const h=Math.min(area.h,foot/3),x0=area.x0??0,y0=area.y0??0,nx=Math.ceil(area.nx*area.h/h),ny=Math.ceil(area.ny*area.h/h),diagonal=h*Math.SQRT2/2;
@@ -73,8 +75,14 @@ function contourResidual(paths,pathArcs,area,p,origin,z,boundary,pocket){
   const point=pointAt(x,y);
   if(boundary.query(point[0],point[1]).distance>=radius+p.allowance+.003)remaining++;
  }
+ const wallSegments=walls.reduce((sum,row)=>sum+row.length-1,0);
+ if(wallSegments){
+  const rim=paths.filter((_,i)=>passIndices[i]===0);
+  remaining+=missingWallSegments(walls,rim,p.meshTolerance??.1);
+ }
  if(remaining)throw Error('Não foi possível completar a cobertura do acabamento nessa região. Reduza a malha de apoio ou revise a seleção.');
- return {rows,stats:{method:'whole-cell-swept-cutter',resolution:h,cells:nx*ny,checkedCells:checked,residualPaths:rows.length,remainingCells:remaining}};
+ return {rows,stats:{method:'whole-cell-swept-cutter',resolution:h,cells:nx*ny,checkedCells:checked,wallSegments,
+  residualPaths:rows.length,remainingCells:remaining}};
 }
 function contourInsertResidual(paths,pathArcs,passIndices,rows,p,origin,boundary,pass,pocket){
  const groups=[],baseLinks=contourLinks(paths,p,origin,()=>boundary).links;
@@ -233,7 +241,9 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   contours.optimization.directLinks=direct.count;contours.optimization.directDistance=direct.distance;contours.optimization.rapidXYAfter=Math.max(0,contourTravel(paths,startPosition)-direct.distance);
   let pathOffset=0;contours.residualPathIndices=results.flatMap(result=>{const indices=result.contours.residualPathIndices.map(index=>index+pathOffset);pathOffset+=result.paths.length;return indices;});
   contours.coverage={method:'whole-cell-swept-cutter',resolution:Math.max(...results.map(result=>result.contours.coverage.resolution))};
-  for(const key of ['cells','checkedCells','residualPaths','remainingCells'])contours.coverage[key]=results.reduce((sum,result)=>sum+result.contours.coverage[key],0);
+  for(const key of coverageCounts){
+   contours.coverage[key]=results.reduce((sum,result)=>sum+result.contours.coverage[key],0);
+  }
   if(first.mesh){
    const meshes=results.map(result=>result.mesh),mesh={...first.mesh};
    for(const key of ['projectedPoints','subdivisions','simplifiedPoints','refinedContours','unrefinedContours','emittedRefinedContours','emittedFallbackContours'])mesh[key]=meshes.reduce((sum,item)=>sum+item[key],0);
@@ -293,7 +303,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  const extra=Math.SQRT2*h+.003,start=cutRadius+p.allowance+extra,paths=[],groups=[];let actualPasses=0;
  const passCount=Math.ceil(Math.max(0,maximum-start)/p.step);
  checkRoughingSteps(passCount);
- let previousLevel=-Infinity;
+ let previousLevel=-Infinity,firstFallbacks=0;
  for(let pass=0;start+pass*p.step<maximum;pass++){
   if(pass%Math.max(1,Math.ceil(passCount/50))===0)report(.2+.5*pass/passCount);
   const level=start+pass*p.step;
@@ -310,7 +320,36 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
     if(refined&&refined.length>3&&clear(refined)){xy=refined;meshStats.emittedRefinedContours++;}
     else{meshStats.emittedFallbackContours++;if(!clear(loop))throw Error('Não foi possível certificar um contorno na área selecionada. Reduza a malha de apoio ou selecione outra região.');}
    }
+   if(!pass)firstFallbacks=meshStats.emittedFallbackContours;
    const row=xy.map(([x,y])=>[x,y,z]);paths.push(row);fronts.push({points:row,closed:true,pass});
+  }
+ }
+ const guard=cutRadius+p.allowance+.003;
+ // Only a split component needs a membership test. Its bounding box
+ // alone can contain a different pocket. Never clip an ordinary cavity
+ // to the centre mask that lost the neck in the first place.
+ const belongs=([x,y])=>{
+  if(area.gridX===undefined)return true;
+  const i=Math.floor((x-(area.x0??0))/h),j=Math.floor((y-(area.y0??0))/h);
+  return i>=0&&i<area.nx&&j>=0&&j<area.ny&&area.rawMask[j*area.nx+i];
+ };
+ let walls=adaptive?pocketWalls(cavities,guard,tolerance):[];
+ const first=groups[0]?.fronts??[];
+ let restored=false;
+ // Proving the entire offset also proves its accessible subset. Clip only
+ // on a miss, before deciding whether to replace the first offset.
+ const original=first.map(front=>front.points);
+ if(walls.length&&missingWallSegments(walls,original,tolerance)){
+  walls=clipPocketWalls(walls,boundary,guard,tolerance,belongs);
+  const replacement=missingWallSegments(walls,original,tolerance)?wallLoops(walls,boundary,guard,tolerance):null;
+  if(replacement){
+   restored=true;
+   meshStats.emittedFallbackContours-=firstFallbacks;
+   meshStats.emittedRefinedContours+=replacement.length-first.length+firstFallbacks;
+   const fronts=replacement.map(loop=>({points:loop.map(([x,y])=>[x,y,z]),closed:true,pass:0}));
+   paths.splice(0,first.length,...fronts.map(front=>front.points));
+   groups[0]={offset:0,fronts};
+   actualPasses=Math.max(1,actualPasses);
   }
  }
  const rapidXYBefore=contourTravel(paths,startPosition),ordered=[],passIndices=[];let position=sidePlan.seam??startPosition;
@@ -332,15 +371,18 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  // Fitting an arc is optional: failure keeps the accepted source polyline.
  // Both the arc capsule and its coordinate rounding need the same certificate.
  let arcEnabled=true;
- const pathArcs=paths.map(row=>{
-  if(!arcEnabled)return [];
+ // Retain identical perimeter chords across levels. Rotating the seam
+ // can otherwise change the fitted arcs and leave a full-depth fringe.
+ const pathArcs=paths.map((row,index)=>{
+  if(!arcEnabled||restored&&passIndices[index]===0)return [];
   try{return fitMach3Arcs(row,origin,adaptive?tolerance:.08,({points,sagitta})=>{
    for(let i=1;i<points.length;i++)if(boundary.segmentClearance(points[i-1],points[i])<cutRadius+p.allowance+.003+sagitta)return false;return true;
   });}
   catch{arcEnabled=false;return [];}
  });
  report(.8);
- const residual=contourResidual(paths,pathArcs,area,p,origin,z,boundary,pocket),residualPathIndices=contourInsertResidual(paths,pathArcs,passIndices,residual.rows,p,origin,boundary,actualPasses,pocket);
+ const residual=contourResidual(paths,pathArcs,area,p,origin,z,boundary,pocket,walls,passIndices);
+ const residualPathIndices=contourInsertResidual(paths,pathArcs,passIndices,residual.rows,p,origin,boundary,actualPasses,pocket);
  if(!paths.length&&allowEmpty&&!wallLevel)return null;
  if(!paths.length)throw Error(wallLevel?'Não há área livre para a haste acima do corte útil nessa altura. Desbaste o material restante nas paredes antes do Desbaste 2D ou selecione uma ferramenta com corte útil suficiente.':'A fresa não cabe na área nessa altura. Confira o diâmetro, a face e a altura do acabamento.');
  // Keep the certified clearing strokes and all their indices. Only extend
@@ -576,7 +618,7 @@ function distinctPocketContours(model,p,context,planningParameters,groups){
    rapidXYBefore+=info.optimization.rapidXYBefore;
    walls.include(pass);
    if(!coverage)coverage={...info.coverage};
-   else for(const key of ['cells','checkedCells','residualPaths','remainingCells'])coverage[key]+=info.coverage[key];
+   else for(const key of coverageCounts)coverage[key]+=info.coverage[key];
    job.loops+=pass.paths.length;job.done++;completed+=weight;job.z=z;
    if(job.done<job.count){
     job.previousOperations.push({name:'Camada '+job.done,result:contourHistory(pass,p,model,context)});
@@ -609,7 +651,7 @@ export function generateLayeredContours2D(model,p,context,planningParameters=p){
  const {start,target,step,count}=contourDepthPlan(model,p,limits,oz);
  const layers=[],paths=[],pathArcs=[],pathDirectLinks=[],passIndices=[],residualPathIndices=[],previousOperations=[...(context.previousOperations??[])];
  const walls=layeredWallHistory(model,planningParameters,context);
- let first=null,last=null;
+ let first=null,last=null,coverage=null;
  for(let index=1;index<=count;index++){
   const z=oz+Math.max(target,start-index*step)/1000;
   const onContourProgress=part=>progress({message:'Desbaste 2D: camada '+index+'/'+count+'…',fraction:(index-1+part)/count});
@@ -629,12 +671,16 @@ export function generateLayeredContours2D(model,p,context,planningParameters=p){
   layers.push({z,paths:pass.paths.length});
   first??=pass;
   last=pass;
+  if(!coverage)coverage={...pass.contours.coverage};
+  else for(const key of coverageCounts){
+   coverage[key]+=pass.contours.coverage[key];
+  }
   walls.include(pass);
   if(index<count)previousOperations.push({name:'Camada '+index,result:contourHistory(pass,p,model,context)});
  }
  if(!first)throw Error('A fresa não cabe na área nas alturas programadas.');
  return {...first,p,paths,pathArcs,pathDirectLinks,restStock:walls.stock(),
-  contours:{...last.contours,zs:layers.map(layer=>layer.z),layers,targetZ:oz+target/1000,
+  contours:{...last.contours,coverage,zs:layers.map(layer=>layer.z),layers,targetZ:oz+target/1000,
    loops:paths.length,passIndices,residualPathIndices,wallClearance:walls.summary()}};
 }
 export function demoContours2D(){

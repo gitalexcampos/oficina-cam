@@ -208,6 +208,9 @@ Não substitui simulação de produção, revisão humana, qualificação do con
   limites justificados e testes de defeitos. Registre cada parametrização como caso distinto. Atualize esta tabela.
 - A comparação usa a união de casos e o menor limite entre as duas árvores. Retirar um caso falha. Alterar uma entrada
   existente exige preservar o caso anterior. Uma exceção conhecida só subsiste onde ambas a registram, pelo menor valor.
+  Ao retirar uma exceção de película, a medição anterior continua identificada como histórica somente se
+  os hashes do NC e do percurso e a espessura coincidirem com a captura publicada e a proposta cumprir o limite.
+  A regra não concede margem à proposta nem altera a verificação de segurança, carga ou perda local.
   Se a base for anterior ao aferidor, aplicam-se as regras da proposta. A revisão deve conferir o próprio código de medição.
 - Para atualizar a captura, use `npm run cam:baseline -- v0.100.2` com a tag publicada autorizada. O comando extrai
   as fontes em pasta temporária, imprime antes e depois e grava `reference/baseline.json`. Os comandos de comparação

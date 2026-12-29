@@ -121,17 +121,17 @@
   },
   "islands-b": {
     "paths": 18,
-    "points": 3599,
-    "ncBytes": 67844,
-    "segments": 4133,
-    "segmentTotal": 4133,
+    "points": 2893,
+    "ncBytes": 54560,
+    "segments": 3245,
+    "segmentTotal": 3245,
     "sha256": {
       "input": "0740c22041840da6a138f0225dae9d6eb87f4b131b36afb60d2b37e0efa21da2",
-      "paths": "735ebfd0c221b72cc468255b32dc620651a2b4cd2987a7c3d4fc6524568f4d4e",
-      "links": "c94643e830c666f428b20768a6a013b5dd5d11840a33461dd9e762418580329a",
-      "motion": "a601628a29f7cf6bd88edc37f4b26f6565c34812af49d1b17593334bc03a8da5",
-      "mach3": "389eb27b304a4919740925f92c453cf27cfdb3f92428b243fb09f58db26e476e",
-      "display": "447f7547e1b1734315132373296d743542439fbb8543fbbed13c0284e03ae0f8"
+      "paths": "29a89d0e9616e306cbc5af4a6f713a31890b7da1ff0a94a224f9589037e8bae8",
+      "links": "ea24fa441d1829f6c0e7e04cf224afc966e7af33839d8dfdc0b9722f71894d25",
+      "motion": "19aecbe1f15d5783854ba18993a7e57dc365d1d3cc31c02183efdea0f9be58d4",
+      "mach3": "bf5ef81fc62c5a493aba2ea085d8e9d913ab462a846e45525ebb8311932ef7f7",
+      "display": "18ab0a1e97494f94cb82af41a37bd49396cfd1ee6b268441facbfac7d2b53db9"
     }
   },
   "irregular-a": {

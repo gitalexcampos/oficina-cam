@@ -207,9 +207,37 @@ até o valor anterior. A margem de área ou volume não altera essa decisão. N�
 Nas duas peças `ridge`, a fase da grade afeta fortemente a altura. O valor de 0,205567 sobe a 0,439732 em uma
 das grades deslocadas. Use a localização e o volume junto com o máximo.
 
-### Falha de cobertura com duas ilhas
+### Cobertura com duas ilhas (#86)
 
-Reprodução mínima com a malha sintética de #14, sem STEP de produção. O bloco mede 70 × 54 × 12.
+Em `islands-b`, a primeira passada agora separa o perímetro e as duas ilhas em cada camada.
+O NC chega a Y 11,304. A película máxima é 0,005659 mm, dentro dos 0,1 mm pedidos. Na grade de
+0,125 mm restam 0,125 mm² e 0,5875 mm³, com 100% dos pontos dentro da tolerância. Os máximos
+axial e radial continuam em 2,5 e 6 mm. O tempo nominal passa de 106,156 para 108,730 s.
+Na grade de 0,005 mm de `auditWalls`, restam 1,3021 mm² em 1.764,8702 mm² alcançáveis (0,0738%).
+A 0,01 mm restam 0,116 mm². Uma faixa de 0,004 mm nas retas muda de fileira entre as grades.
+Nenhuma das duas encontra coluna tocada apenas no segundo nível.
+A exceção de película foi retirada dos limites. O comparador sinaliza `worse` em tempo, comprimento
+de corte, mergulhos (3 para 4), mediana radial (1,875 para 2 mm) e comprimento em cheio
+(360,337 para 360,720 mm). A tabela acima e a descrição da falha abaixo documentam a versão publicada.
+
+Em cavidades com malha adaptativa, [a verificação de paredes](../src/cam/2d/pocket-walls.js)
+constrói o deslocamento das cadeias com raio, sobremetal, guarda de 0,003 mm e 0,001 mm para
+arredondamento. Usa tangentes nas quinas das ilhas. Se o primeiro passe não cobrir esse deslocamento,
+o cálculo recorta os trechos bloqueados pela geometria na altura atual e, se necessário, reconstrói
+os laços antes da ordenação. As cordas reconstruídas se repetem nas camadas de geometria idêntica,
+independentemente da emenda. A abertura exige as duas guardas mesmo no limite nominal do diâmetro.
+
+O certificado soma `wallSegments` às verificações do núcleo. Para cada segmento alcançável,
+compara o deslocamento do eixo com a varredura, descontando arredondamento e desvio máximo dos arcos.
+Deslocar o eixo em até uma tolerância desloca todo o disco plano em até essa distância, inclusive
+na fresa toroidal. Nas junções, cada aresta pode contribuir com uma tolerância, apenas numa extensão
+de até duas tolerâncias de cada extremo. Isso preserva as quinas de 0,167 mm de `step-b` e `islands-a`.
+O comparador continua medindo a película física com limite independente de 0,1 mm.
+Veja [o teste pelo NC](../tests/auto/2d/contour-neck.test.mjs).
+
+#### Falha em v0.100.2
+
+Reprodução mínima na versão publicada com a malha sintética de #14, sem STEP de produção. O bloco mede 70 × 54 × 12.
 A cavidade vai de (8, 8) a (62, 46), com fundo −5 e ilhas de (17, 24) a (27, 34) e de (41, 15) a (51, 25).
 Use `contours2d` multicamada, fresa plana Ø6, passo 1,2, profundidade 2,5, reserva 0,3, malha adaptativa
 de tolerância 0,1 e apoio 0,4. A partir da raiz, este comando exibe o certificado e o percurso bruto no fundo.
@@ -271,7 +299,7 @@ para usinagem. `step-b` não tem esse estrangulamento e conserva a mediana de 0,
 
 ### Conferências independentes dos programas
 
-- Em `islands-b`, o centro admissível (11,3, 11,3) alcança a quina arredondada em (9,17868, 9,17868).
+- Em `islands-b` de v0.100.2, o centro admissível (11,3, 11,3) alcança a quina arredondada em (9,17868, 9,17868).
   A linha 1444 passa de (12,2, 12,069) a (12,069, 12,2). A distância ao segmento menos R3 dá 1,180161.
 - Em `step-a`, a primeira remoção na coluna indicada é a linha 1218, já a −4,5. O replay #14 confirma
   a mordida de 4,5. Na grade dele, 0,05 mm, ambos encontram 15,7325 mm² de sobra bruta com quinas.
