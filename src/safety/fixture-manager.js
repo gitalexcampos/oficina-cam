@@ -1,3 +1,4 @@
+import {shiftTableFixtures} from './device-geometry.js';
 import {createCollisionInspector} from './simulation-alerts.js';
 import {validateFixtures,fixtureMesh,assertFixtureClearance} from './fixtures.js';
 import {initFixtureUI} from './fixtures-ui.js';
@@ -91,6 +92,12 @@ export function createFixtureManager({getStock,getOrigin,getTarget,getTargetIden
  }
  const unsubscribe=subscribeLanguage(syncBadge);
  return {ui,badge,inspection,getFixtures:()=>structuredClone(fixtures),getFingerprint:()=>JSON.stringify(fixtures),
+  moveTable(previous,next){
+   const moved=shiftTableFixtures(fixtures,previous,next,getOrigin());
+   if(moved===fixtures)return;
+   update(moved,{reason:'add'});
+   ui.refresh({force:true});
+  },
   restore(value=[]){const next=validateFixtures(value);invalidate();fixtures=next;fit();placing=null;gesture=null;ui.setPlacement(false,{notify:false});ui.setSelected(null,{notify:false});ui.refresh({force:true});syncBadge();},
   invalidate,check,isBusy:()=>!!checking,isResultCurrent:value=>fixtureResultMatches(value,fixtures),describeAvoidance:fixturePlanningWarning,assertExport:async target=>{if(!fixtureResultMatches(target,fixtures))throw Error(text('stale'));const next=await check(target);assertFixtureClearance(next);return next;},
   acceptResult(value){if(value?.fixtureFingerprint===JSON.stringify(fixtures)&&value.fixtureReport)publish(value.fixtureReport);},

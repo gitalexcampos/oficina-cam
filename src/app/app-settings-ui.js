@@ -1,3 +1,7 @@
+import {readMachineLibrary} from '../machines/machine-library.js';
+import {pruneLocalModels} from '../machines/machine-model-store.js';
+import {modelCaption} from '../machines/machine-model-labels.js';
+import {subscribeLanguage,getLanguage} from '../i18n/i18n.js';
 import {appStorage,getDesktop,saveDownload} from '../desktop/desktop.js';
 import {APP_SETTINGS_MAX_BYTES,captureAppSettings,serializeAppSettings,parseAppSettings,appSettingsCounts,appSettingsSnapshot,importAppSettings} from './app-settings.js';
 
@@ -6,6 +10,11 @@ export function initAppSettingsUI({storage=appStorage,onImported=()=>{},isBusy=(
  const root=doc.createElement('section');root.className='app-settings-backup';
  const markup='<h3>Transferir configurações</h3><div class="library-actions"><button id="app-settings-export" type="button">Exportar configurações</button><button id="app-settings-import" type="button">Importar configurações</button></div><input id="app-settings-file" type="file" accept=".json,application/json" aria-label="Escolher backup das configurações" hidden><p class="hint">Fresas, máquinas, presets, idioma e janela inicial em um único arquivo.</p><div id="app-settings-preview" class="settings-import-preview" hidden><h3>Substituir configurações?</h3><p id="app-settings-counts"></p><p id="app-settings-unlinked" class="hint" hidden></p><p class="hint">As bibliotecas atuais serão substituídas. O projeto aberto mantém suas ferramentas, máquina e operações.</p><div class="library-actions"><button id="app-settings-apply" type="button">Aplicar importação</button><button id="app-settings-cancel" type="button">Cancelar</button></div></div><p id="app-settings-message" role="status" aria-live="polite"></p>';
  root.innerHTML=(importOnly?markup.replace('<h3>Transferir configurações</h3>',''):markup).replaceAll('id="app-settings-','id="'+idPrefix+'-');
+ if(doc.body&&!importOnly){
+  const hint=doc.createElement('p');hint.className='hint';hint.dataset.i18nSkip='';
+  const update=()=>{hint.textContent=modelCaption('backup',getLanguage());};
+  update();subscribeLanguage(update);root.append(hint);
+ }
  const find=id=>root.querySelector('#'+idPrefix+'-'+id),store=()=>typeof storage==='function'?storage():storage;
  if(importOnly)find('export').hidden=true;
  let pending=null,busy=false,version=0,lastState='';
@@ -41,8 +50,15 @@ export function initAppSettingsUI({storage=appStorage,onImported=()=>{},isBusy=(
  find('apply').onclick=async()=>{
   if(!pending||busy)return;let committed=false;
   try{
-   guardImport();busy=true;refresh();const result=importAppSettings(store(),pending.raw,{expectedSnapshot:pending.snapshot});committed=true;pending=null;find('preview').hidden=true;
-   await onImported(result.data);await getDesktop()?.flush();message('Configurações importadas. O projeto aberto foi preservado.');
+   guardImport();busy=true;refresh();
+   // Restoring a valid backup must still work with damaged settings or blocked IndexedDB.
+   let previous;
+   try{previous=globalThis.indexedDB?readMachineLibrary(store()).map(m=>m.id):[];}catch{previous=null;}
+   const result=importAppSettings(store(),pending.raw,{expectedSnapshot:pending.snapshot});committed=true;pending=null;find('preview').hidden=true;
+   await onImported(result.data);await getDesktop()?.flush();
+   if(!previous)throw Error(modelCaption('storage',getLanguage()));
+   try{await pruneLocalModels(previous,result.data.machines);}catch{throw Error(modelCaption('storage',getLanguage()));}
+   message('Configurações importadas. O projeto aberto foi preservado.');
   }catch(error){message(committed?'Configurações importadas, mas não foi possível concluir a atualização da interface ou do armazenamento: '+error.message:error.message,true);}
   finally{busy=false;refresh();}
  };

@@ -779,9 +779,20 @@ export function validateOperationParameters(input,triangleCount){
  projectInteger(triangleCount,'Quantidade de triângulos',1,projectMaxTriangles);
  return projectParameters(input,triangleCount,{points:0});
 }
+// Optional display state only. A missing or incompatible drawing cannot change machining parameters.
+function savedTablePlacement(value){
+ if(!value||typeof value!=='object')return;
+ const {machineId,revision,x,y,board,support=0}=value;
+ const validId=id=>typeof id==='string'&&/^[\w-]{1,80}$/.test(id);
+ if(!validId(machineId)||!validId(revision))return;
+ if(![x,y,board,support].every(n=>Number.isFinite(n)&&Math.abs(n)<=1000000)||board<0||support<0)return;
+ return {machineId,revision,x,y,board,...(support?{support}:{})};
+}
 function projectView(input){
  if(input===undefined)return undefined;projectObject(input,'Visualização');const out={};
  for(const key of ['yaw','pitch','roll','zoom','panX','panY','simulationSpeed','lightAngle','contrast'])if(Object.hasOwn(input,key))out[key]=projectNumber(input[key],'Visualização '+key);
+ const placement=savedTablePlacement(input.tablePlacement);
+ if(placement)out.tablePlacement=placement;
  const ranges={pitch:[-Math.PI/2,Math.PI/2],roll:[-Math.PI,Math.PI],zoom:[.25,20],lightAngle:[0,360],contrast:[0,100]};
  for(const [key,[min,max]] of Object.entries(ranges))if(Object.hasOwn(out,key)&&(out[key]<min||out[key]>max))throw Error('Visualização '+key+' fora da faixa permitida.');
  if(Object.hasOwn(out,'simulationSpeed')&&![1,10,50,200].includes(out.simulationSpeed))throw Error('Velocidade da simulação inválida.');

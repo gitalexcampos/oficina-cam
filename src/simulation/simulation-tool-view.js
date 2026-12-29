@@ -9,7 +9,7 @@ import {cutterProfile,isUndercutTool,isSpecialMill} from '../tools/cutter.js';
 const shapeKeys=['tool','diameter','flute','taperAngle','cornerRadius','barrelRadius','leadAngle','bodyDiameter','bodyLength','vAngle','tipDiameter','drillAngle','drillKind','drillTipDiameter','drillPilotLength','drillPilotAngle',
  'reach','shankDiameter','holderDiameter','holderLength','dovetailAngle','neckDiameter','neckLength','neckCutting','threadAngle','threadTeeth','threadPitchMin','threadPitchMax'];
 let lastShape;
-function toolShape(p){
+export function toolShape(p){
  const points=p.tool==='form'?JSON.stringify(p.formProfile):null;
  if(lastShape&&points===lastShape.points&&shapeKeys.every(k=>lastShape.key[k]===p[k]))return lastShape;
  const {components,missing}=componentGeometry(p);
@@ -300,4 +300,11 @@ export function syncDovetailSection(doc,sim){
  ctx.fillStyle='#ebf8ff';ctx.fillText(drawingLength(top,lang),x,y-21);
  ctx.fillStyle='#162632';ctx.fillText(drawingLength(base,lang),x,b+18);
  ctx.fillStyle='#ebf8ff';ctx.fillText(drawingLength(depth,lang),579,90,113);
+}
+
+export function drawTipLabel(ctx,tip,label,color){
+ ctx.save();ctx.beginPath();ctx.arc(tip[0],tip[1],3,0,2*Math.PI);
+ ctx.strokeStyle='#17232c';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.fill();
+ ctx.font='11px sans-serif';ctx.lineJoin='round';ctx.lineWidth=3;
+ ctx.strokeText(label,tip[0]+10,tip[1]-8);ctx.fillStyle=color;ctx.fillText(label,tip[0]+10,tip[1]-8);ctx.restore();
 }

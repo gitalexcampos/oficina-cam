@@ -23,6 +23,14 @@ export function validateFixtures(input=[]){
   if(!name||name.length>80||/[\u0000-\u001f\u007f]/.test(name))throw Error('Nome do fixador: informe até 80 caracteres.');
   if(!['box','cylinder'].includes(type))throw Error('Formato do fixador inválido.');
   const out={id,name,type};
+  if(value.viseCapacity!==undefined){
+   if(!positive(value.viseCapacity,10000)||type!=='box')throw Error('Fixador inválido.');
+   out.viseCapacity=value.viseCapacity;
+  }
+  if(value.anchor!==undefined){
+   if(value.anchor!=='table')throw Error('Fixador inválido.');
+   out.anchor='table';
+  }
   for(const key of ['x','y','z']){if(!finite(value[key],100000))throw Error('Posição do fixador inválida: '+key+'.');out[key]=value[key];}
   for(const [key,fallback] of Object.entries({width:20,depth:10,height:15,diameter:10})){
    const n=value[key]===undefined?fallback:value[key];if(!positive(n,10000))throw Error('Dimensão do fixador inválida: '+key+'.');out[key]=n;

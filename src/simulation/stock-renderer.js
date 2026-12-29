@@ -358,6 +358,11 @@ ${textured?overhead?`
    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.useProgram(program);
    const origin=project([0,0,0]),basis=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>project(axis).map((value,i)=>value-origin[i]));if(![...origin,...basis.flat()].every(Number.isFinite))throw Error('Projeção da superfície inválida.');let lo=Infinity,hi=-Infinity;
    for(const x of [stock.x0,stock.x0+stock.nx*stock.dx])for(const y of [stock.y0,stock.y0+stock.ny*stock.dy])for(const z of [stock.bottom,cache.fields.maxHeight]){const value=project([x,y,z])[2];lo=Math.min(lo,value);hi=Math.max(hi,value);}
+   if(options.scene) for(const p of options.scene.bounds){
+    const depth=project(p)[2];
+    lo=Math.min(lo,depth);
+    hi=Math.max(hi,depth);
+   }
    const middle=(lo+hi)/2,span=Math.max(1,(hi-lo)/2)*1.1,view=basis.map(axis=>axis[2]),viewLength=Math.hypot(...view)||1;
    gl.uniform4f(locations.X,2*basis[0][0]/W,2*basis[1][0]/W,2*basis[2][0]/W,2*origin[0]/W-1);gl.uniform4f(locations.Y,-2*basis[0][1]/H,-2*basis[1][1]/H,-2*basis[2][1]/H,1-2*origin[1]/H);gl.uniform4f(locations.Z,-basis[0][2]/span,-basis[1][2]/span,-basis[2][2]/span,(middle-origin[2])/span);
    const angle=Number.isFinite(options.lightAngle)?options.lightAngle:-.8,raking=options.lighting==='raking',elevation=raking?.22:.8,horizontal=Math.cos(elevation);gl.uniform3f(locations.Light,Math.cos(angle)*horizontal,Math.sin(angle)*horizontal,Math.sin(elevation));gl.uniform3f(locations.View,view[0]/viewLength,view[1]/viewLength,view[2]/viewLength);gl.uniform1f(locations.Contrast,Math.max(0,Math.min(1,options.contrast??.6)));gl.uniform1f(locations.Raking,raking?1:0);
@@ -373,8 +378,22 @@ ${textured?overhead?`
     if(overhead)gl.uniform2f(locations.Blank,stock.blankWidth,stock.blankHeight);
     if(gl.getError()!==gl.NO_ERROR)throw Error('Não foi possível carregar a superfície na GPU.');
    }
-   gl.enableVertexAttribArray(locations.position);gl.enableVertexAttribArray(locations.normal);for(const tile of cache.tiles){gl.bindBuffer(gl.ARRAY_BUFFER,tile.vertexBuffer);gl.vertexAttribPointer(locations.position,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(locations.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,tile.indexBuffer);gl.drawElements(gl.TRIANGLES,tile.count,tile.type,0);}ctx.drawImage(canvas,0,0,W,H);stats.draws++;stats.reason=null;failed=null;return true;
+   gl.enableVertexAttribArray(locations.position);gl.enableVertexAttribArray(locations.normal);for(const tile of cache.tiles){gl.bindBuffer(gl.ARRAY_BUFFER,tile.vertexBuffer);gl.vertexAttribPointer(locations.position,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(locations.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,tile.indexBuffer);gl.drawElements(gl.TRIANGLES,tile.count,tile.type,0);}
+   options.scene?.draw(gl,project,W,H,middle,span);
+   ctx.drawImage(canvas,0,0,W,H);stats.draws++;stats.reason=null;failed=null;return true;
   }catch(error){stats.reason=String(error?.message??error);failed={textured,stock,heights:stock?.heights,signature:[stock?.nx,stock?.ny,stock?.dx,stock?.dy,stock?.x0,stock?.y0,stock?.bottom].join(',')};release();return false;}
  };
  return {draw,clear(){release();failed=null;stats.reason=null;},getStats:()=>({...stats}),dispose(){release();if(gl&&!lost)for(const item of programs.values())gl.deleteProgram(item.program);programs.clear();program=null;disposed=true;}};
+}
+
+export function paintStockFallback(ctx,s,project,W,H,visual){
+ if(s.undercut||s.formVoids?.size){drawUndercutCanvas(ctx,s,project,W,H,visual);return;}
+ // Bounded compatibility preview. Sample actual heights; never blur away ridges.
+ const {nx,ny,dx,dy,x0,y0,heights,bottom}=s,step=Math.max(1,Math.ceil(Math.max(nx,ny)/120)),polys=[];
+ const v=(i,j)=>[x0+i*dx,y0+j*dy,heights[Math.min(ny-1,j)*nx+Math.min(nx-1,i)]];
+ const add=(vs,shade)=>{const pts=vs.map(project);polys.push({pts,depth:pts.reduce((n,p)=>n+p[2],0)/pts.length,shade:stockMaterialShade(visual.material,vs,{...visual,stock:s,defaultColor:shade})});};
+ for(let j=0;j<ny;j+=step)for(let i=0;i<nx;i+=step){const i1=Math.min(nx,i+step),j1=Math.min(ny,j+step),a=v(i,j),b=v(i1,j),c=v(i1,j1),d=v(i,j1);add([a,b,c],'#9daab5');add([a,c,d],'#a6b3bd');}
+ for(let i=0;i<nx;i+=step)for(const j of [0,ny]){const a=v(i,j),b=v(Math.min(nx,i+step),j);add([a,b,[b[0],b[1],bottom],[a[0],a[1],bottom]],'#647583');}
+ for(let j=0;j<ny;j+=step)for(const i of [0,nx]){const a=v(i,j),b=v(i,Math.min(ny,j+step));add([a,b,[b[0],b[1],bottom],[a[0],a[1],bottom]],'#738594');}
+ polys.sort((a,b)=>a.depth-b.depth);for(const {pts,shade} of polys){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=shade;ctx.fill();}
 }

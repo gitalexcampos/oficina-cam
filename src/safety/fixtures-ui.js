@@ -1,3 +1,4 @@
+import {devicePanel} from './device-ui.js';
 import {validateFixtures} from './fixtures.js';
 import {getLanguage,subscribeLanguage,translateText} from '../i18n/i18n.js';
 
@@ -93,14 +94,14 @@ export function initFixtureUI({getFixtures,onChange,getStock=()=>({min:[0,0,0],m
    if(!value&&placing){placing=false;onPlace(null);}
    lastSignature=signature;lastSelected=selected;
   }
-  renderLabels();syncBusy();return selected;
+  renderLabels();syncBusy();devices?.();return selected;
  }
  function setPlacement(value,{notify=true}={}){placing=!!value&&!!current();renderLabels();if(notify)onPlace(placing?selected:null);return placing;}
  function setSelected(value,{notify=true}={}){const next=records().some(f=>f.id===value)?value:null;if(next!==selected&&placing)setPlacement(false);selected=next;showMessage();refresh({force:true});if(notify)onSelect(selected);return selected;}
  async function change(list,selection,reason){
   if(busy()){showMessage(label('busy'),true);return false;}
   let next;try{next=validateFixtures(list);}catch(error){showMessage(label('invalid')+' '+errorText(error),true);return false;}
-  pending=true;syncBusy();try{await onChange(next,{selectedId:selection,reason});selected=selection;report=null;renderReport();showMessage();refresh({force:true});onSelect(selected);return true;}catch(error){showMessage(errorText(error),true);return false;}finally{pending=false;syncBusy();}
+  pending=true;syncBusy();try{await onChange(next,{selectedId:selection,reason});selected=selection;report=null;renderReport();showMessage();refresh({force:true});onSelect(selected);return true;}catch(error){showMessage(errorText(error),true);return false;}finally{pending=false;syncBusy();devices?.();}
  }
  async function add(type){
   if(records().length>=64){showMessage(label('limit'),true);return;}
@@ -126,6 +127,7 @@ export function initFixtureUI({getFixtures,onChange,getStock=()=>({min:[0,0,0],m
  find('duplicate').onclick=async()=>{const value=current();if(!value)return;if(records().length>=64){showMessage(label('limit'),true);return;}const duplicate={...value,id:id(),name:(value.name+' '+label('copy')).slice(0,80),x:value.x+(value.type==='box'?value.width:value.diameter)+2*value.clearance+5};await change([...records(),duplicate],duplicate.id,'duplicate');};
  find('remove').onclick=async()=>{if(!current())return;const list=records().filter(f=>f.id!==selected);setPlacement(false);await change(list,list[0]?.id??null,'remove');};
  find('check').onclick=async()=>{if(busy())return;showMessage();try{await onCheck();}catch(error){showMessage(errorText(error),true);}};
+ const devices=devicePanel({root,find,records,current,change,busy,showMessage,getStock,getLanguage,label});
  const unsubscribe=subscribeLanguage(()=>refresh({force:true}));refresh({force:true});
  return {element:root,refresh,setSelected,getSelected:()=>selected,setPlacement,setReport:value=>{report=value??null;renderReport();},destroy:unsubscribe};
 }
