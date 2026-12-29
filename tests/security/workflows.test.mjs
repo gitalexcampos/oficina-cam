@@ -35,5 +35,9 @@ test('publication needs the scanned bytes as well as the existing signatures and
  const win=read('scripts/security/windows.ps1');
  assert.match(win,/-SignatureUpdate[\s\S]+-ScanType[\s\S]+-DisableRemediation[\s\S]+GITHUB_OUTPUT/);
  assert.match(win,/Embedded application differs/);
+ assert.match(win,/\$nsis -notcontains \$appHash -or \$msi -notcontains \$appHash/);
+ assert.match(workflow('security'),/\$original = '[0-9a-f]{64}'\s+\.\/scripts\/security\/windows\.ps1 .* -ReferenceHash \$original/);
+ assert.match(scan,/-Application application\/oficina-cam\.exe/);
+ assert.doesNotMatch(scan,/-ReferenceHash/);
  assert.doesNotMatch(win,/Start-Process|msiexec|Set-MpPreference|Add-MpPreference/i);
 });

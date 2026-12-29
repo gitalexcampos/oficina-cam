@@ -12,6 +12,7 @@ Dependency Review checks newly introduced high and critical advisories, includin
 Dependabot monitors published advisories. Neither can identify every newly compromised package.
 The unprivileged workflow tests the policy and previews findings. Its job has read access and no signing inputs.
 Changes to the scanner, workflows or release scripts also exercise Defender against two hash-pinned public reference packages.
+The reference executable hash comes independently from the corresponding build artifact. Both packages must contain it.
 No installer is executed. For a manual check, run **Security checks** on main.
 
 After CI runs for a PR, **Security review** loads policy from main in a separate runner.
@@ -24,7 +25,10 @@ restores caches or downloads PR artifacts. Only this review needs to send a comm
 3. For a legitimate sensitive change, wait for CI, copy the complete PR head SHA and open Actions → Security review → Run workflow.
    Use **main**, the PR number and the exact 40-character SHA. Only the repository owner can confirm the review.
    The trusted policy runs again. Changes to the head invalidate the approval. Rerunning CI triggers a fresh inspection.
-4. If the status is missing, check the CI trigger and the trusted workflow, including access to the PR ref.
+4. GitHub's [default CodeQL setup](https://docs.github.com/en/code-security/concepts/code-scanning/setup-types) excludes fork PRs.
+   If a fork lacks required analysis, keep the merge blocked. A maintainer can review the patch and submit a reviewed internal PR
+   preserving contributor attribution. Never push unreviewed fork code to a branch with access to repository secrets.
+5. If the status is missing, check the CI trigger and the trusted workflow, including access to the PR ref.
    Resolve failures before merging. Never bypass a failed check by reporting success manually.
 
 The indicator scan is heuristic. It checks new lines and sensitive paths and flags binaries, links and oversized changes.

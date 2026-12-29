@@ -30,7 +30,13 @@ function Expand-CheckedPackage([string]$Package, [string]$Target) {
     foreach ($file in $files) {
         if (!$file.PSIsContainer -and $file.Length -gt 1MB) {
             $header = Get-Content -LiteralPath $file.FullName -AsByteStream -TotalCount 2
-            if (($header -join ',') -eq '77,90') { Get-SecurityDigest $file.FullName }
+            if (($header -join ',') -eq '77,90') {
+                $digest = Get-SecurityDigest $file.FullName
+                Write-Host "Embedded PE ($([IO.Path]::GetExtension($Package))) $($file.Length) bytes SHA256 $digest"
+                $digest
+            } else {
+                Write-Host "Other extracted payload ($([IO.Path]::GetExtension($Package))) $($file.Length) bytes"
+            }
         }
     }
 }

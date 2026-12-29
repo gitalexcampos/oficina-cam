@@ -84,7 +84,9 @@ jobs:
             Invoke-WebRequest -Uri "$base/$file" -OutFile $out
             if ((Get-FileHash $out -Algorithm SHA256).Hash -ne $hashes[$ext]) { throw 'Reference mismatch.' }
           }
-          ./scripts/security/windows.ps1 -Directory $dir.FullName -Version '0.100.2'
+          # SHA-256 of oficina-cam.exe in windows-x64-validation, run 52389642286, artifact 18092095320.
+          $original = 'e36bc36eb3bf82d5f1bd33d2228981eaf68141bdb4e95b015d958ac1540e0463'
+          ./scripts/security/windows.ps1 -Directory $dir.FullName -Version '0.100.2' -ReferenceHash $original
 
   complete:
     name: Security checks passed

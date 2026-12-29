@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string]$Directory,
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
-    [string]$Application
+    [Parameter(Mandatory,ParameterSetName='Build')][string]$Application,
+    [Parameter(Mandatory,ParameterSetName='Reference')][ValidatePattern('^[a-f0-9]{64}$')][string]$ReferenceHash
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -20,6 +21,7 @@ foreach ($extension in 'exe','msi') {
     $hashes[$extension] = Get-SecurityDigest $source
     Copy-Item -LiteralPath $source -Destination $work
 }
+$appHash = $ReferenceHash
 if ($Application) {
     $appHash = Get-SecurityDigest $Application
     Copy-Item -LiteralPath $Application -Destination (Join-Path $work 'oficina-cam.exe')
@@ -34,11 +36,6 @@ if (!$health.AMServiceEnabled -or !$health.AntivirusEnabled -or !$health.Antivir
 Write-Host "Defender $($health.AMEngineVersion), signatures $($health.AntivirusSignatureVersion)"
 $nsis = @(Expand-CheckedPackage (Join-Path $work "$name.exe") (Join-Path $work 'nsis'))
 $msi = @(Expand-CheckedPackage (Join-Path $work "$name.msi") (Join-Path $work 'msi'))
-if (!$Application) {
-    $common = @($nsis | Where-Object { $msi -contains $_ } | Sort-Object -Unique)
-    if ($common.Count -ne 1) { throw 'Could not identify the shared application in the reference packages.' }
-    $appHash = $common[0]
-}
 if ($nsis -notcontains $appHash -or $msi -notcontains $appHash) { throw 'Embedded application differs from the build.' }
 # On-demand custom scan ignores configured exclusions and scans archives in this mode.
 # Never change Defender preferences or restore anything from quarantine.
