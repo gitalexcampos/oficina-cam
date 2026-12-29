@@ -125,13 +125,11 @@ function joinFragments(result,proof,obstacles,frame){
   if(next.covered!==prior.covered||next.atTarget<prior.atTarget||next.p95>prior.p95||next.max>prior.max)return null;
   report.scallopCheck=next;
  }
- const trial={...result,paths:rows,finishingLeads:report};
- // Every retained row starts the same way and every merged row ends
- // at the original departure point for the following transfer.
- for(const [key,items] of Object.entries(result)){
-  if(key.startsWith('path')&&key!=='paths'&&Array.isArray(items)&&items.length===paths.length)
-   trial[key]=kept.map(i=>items[i]);
- }
+ // Keep per-row information aligned without writing arbitrary input keys onto the result.
+ const metadata=Object.entries(result).filter(([key,items])=>
+  key.startsWith('path')&&key!=='paths'&&Array.isArray(items)&&items.length===paths.length);
+ const selected=Object.fromEntries(metadata.map(([key,items])=>[key,kept.map(i=>items[i])]));
+ const trial={...result,...selected,paths:rows,finishingLeads:report};
  if(arcs)trial.pathArcs=arcs;
  return {trial,kept};
 }

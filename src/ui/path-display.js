@@ -40,8 +40,16 @@ export function motionDisplayParts(segment,result){
 export function toolpathDisplay(result,maxSegments=40000,refs=null){
  if(!Number.isFinite(maxSegments)||maxSegments<0)throw Error('Limite de segmentos da visualização inválido.');
  maxSegments=Math.floor(maxSegments);
+ function category(kind){
+  switch(kind){
+   case 'entry':return 'entry';
+   case 'travel':return 'travel';
+   case 'cut':return 'cut';
+   default:throw Error('Limite de segmentos da visualização inválido.');
+  }
+ }
  const kinds=['entry','travel','cut'],counts={entry:0,travel:0,cut:0};
- for(const segment of simulationMotionSegments(result))for(const part of motionDisplayParts(segment,result))counts[part.kind]++;
+ for(const segment of simulationMotionSegments(result))for(const part of motionDisplayParts(segment,result))counts[category(part.kind)]++;
  const count=counts.entry+counts.travel+counts.cut,segments=[],budgets={entry:0,travel:0,cut:0};
  if(count<=maxSegments)Object.assign(budgets,counts);
  else{
@@ -55,7 +63,8 @@ export function toolpathDisplay(result,maxSegments=40000,refs=null){
  for(const segment of simulationMotionSegments(result)){
   motionIndex++;
   for(const part of motionDisplayParts(segment,result)){
-   const kind=part.kind,index=seen[kind]++,budget=budgets[kind];if(!budget)continue;
+   const kind=category(part.kind),index=seen[kind]++,budget=budgets[kind];
+   if(!budget)continue;
    const wanted=budget===1?0:Math.floor(taken[kind]*(counts[kind]-1)/(budget-1));
    if(taken[kind]<budget&&index===wanted){segments.push(part);refs?.indices.push(motionIndex);taken[kind]++;}
   }

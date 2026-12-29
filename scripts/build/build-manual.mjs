@@ -45,11 +45,17 @@ const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
 const referenceEntries=(language='pt')=>{
  const seen=new Set();return Object.entries({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}).filter(([,help])=>{const key=help.title+'|'+help.text;if(seen.has(key))return false;seen.add(key);return true;}).map(([key,help])=>[key,{...help,title:translateText(help.title,language),text:translateText(help.text,language)}]).sort((a,b)=>a[1].title.localeCompare(b[1].title,language));
 };
+// Extract text from generated inline markup only. Consumers still escape it for HTML.
+export function manualText(fragment){
+ let result='';
+ for(const match of fragment.matchAll(/<[^>]*>|([^<]+)/g))if(match[1])result+=match[1];
+ return result;
+}
 function referenceChapter(language,chapters){
  const labels=new Map(chapters.map(chapter=>[chapter.id,chapter.title]));
  for(const chapter of chapters){
   for(const [,id,heading] of chapter.html.matchAll(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g)){
-   labels.set(id,heading.replace(/<[^>]+>/g,''));
+   labels.set(id,manualText(heading));
   }
  }
  const list=referenceEntries(language).map(([key,item])=>{

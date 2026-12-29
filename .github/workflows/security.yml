@@ -1,0 +1,140 @@
+name: Security checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          comment-summary-in-pr: never
+
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      scan: ${{ steps.selection.outputs.scan }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Determine whether the scanner changed
+        id: selection
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo 'scan=true' >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BASE" HEAD -- .github/workflows scripts/security tests/security scripts/release; then
+            echo 'scan=false' >> "$GITHUB_OUTPUT"
+          else
+            test "$?" = 1
+            echo 'scan=true' >> "$GITHUB_OUTPUT"
+          fi
+      - run: node --test tests/security/*.test.mjs
+      - name: Preview findings without PR credentials
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/security/changes.mjs "$BASE" "$HEAD"
+
+  defender:
+    outputs:
+      exe: ${{ steps.scan.outputs.exe }}
+      msi: ${{ steps.scan.outputs.msi }}
+      application: ${{ steps.scan.outputs.application }}
+    needs: policy
+    if: needs.policy.outputs.scan == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Exercise failure paths with inert inputs
+        shell: pwsh
+        run: ./tests/security/windows.ps1
+      - id: scan
+        name: Verify the scanner against two immutable reference hashes without installing or publishing
+        shell: pwsh
+        run: |
+          $base = 'https://github.com/gitalexcampos/oficina-cam/releases/download/v0.100.2'
+          $hashes = @{
+            exe = '762ac1d18fea4ded1f2148d8117de7b90ec9f86dd8986e13f714270f233af477'
+            msi = 'e3d268a6f3e9f81b922e88777c7d75e63f34d8fd315c88ee0a24d18c68ad2f67'
+          }
+          $dir = New-Item -Type Directory -Path (Join-Path $env:RUNNER_TEMP 'reference')
+          foreach ($ext in 'exe','msi') {
+            $file = "Oficina-CAM_0.100.2_windows-x64.$ext"
+            $out = Join-Path $dir.FullName $file
+            Invoke-WebRequest -Uri "$base/$file" -OutFile $out
+            if ((Get-FileHash $out -Algorithm SHA256).Hash -ne $hashes[$ext]) { throw 'Reference mismatch.' }
+          }
+          # SHA-256 of oficina-cam.exe in windows-x64-validation, run 52389642286, artifact 18092095320.
+          $original = 'e36bc36eb3bf82d5f1bd33d2228981eaf68141bdb4e95b015d958ac1540e0463'
+          ./scripts/security/windows.ps1 -Directory $dir.FullName -Version '0.100.2' -ReferenceHash $original
+
+  install-reference:
+    name: Defender / reference install ${{ matrix.format }}
+    needs: defender
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [exe, msi]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Enable Defender real-time protection on this disposable VM
+        shell: pwsh
+        run: ./scripts/security/windows-protection.ps1
+      - name: Install only the pinned reference on a fresh VM
+        shell: pwsh
+        env:
+          FORMAT: ${{ matrix.format }}
+          PACKAGE_HASH: ${{ needs.defender.outputs[matrix.format] }}
+          APP_HASH: ${{ needs.defender.outputs.application }}
+        run: |
+          ./scripts/security/windows-install.ps1 -Reference -Version '0.100.2' -Format $env:FORMAT -PackageHash $env:PACKAGE_HASH -ApplicationHash $env:APP_HASH
+
+  complete:
+    name: Security checks passed
+    needs: [policy, dependencies, defender, install-reference]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - env:
+          POLICY: ${{ needs.policy.result }}
+          SCAN: ${{ needs.policy.outputs.scan }}
+          DEPENDENCIES: ${{ needs.dependencies.result }}
+          DEFENDER: ${{ needs.defender.result }}
+          INSTALL: ${{ needs.install-reference.result }}
+        run: |
+          test "$POLICY" = success
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$DEPENDENCIES" == success ]]
+          [[ "$SCAN:$DEFENDER" == true:success || "$SCAN:$DEFENDER" == false:skipped ]]
+          [[ "$SCAN:$INSTALL" == true:success || "$SCAN:$INSTALL" == false:skipped ]]

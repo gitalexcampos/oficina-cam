@@ -13,14 +13,17 @@ const {pathToFileURL}=require('node:url');
  const {ncMotionRecords}=await import('../helpers/nc-test-parser.mjs');
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
  const site=path.resolve('site');
+ const assets=new Map(fs.readdirSync(site,{withFileTypes:true})
+  .filter(file=>file.isFile()&&/^[\w.-]+\.(js|html|wasm)$/.test(file.name))
+  .map(file=>['/'+file.name,path.join(site,file.name)]));
  const server=http.createServer((request,response)=>{
-  const file=request.url==='/'?'index.html':request.url.slice(1);
-  if(!/^[\w.-]+\.(js|html|wasm)$/.test(file)||!fs.existsSync(path.join(site,file))){
+  const file=assets.get(request.url==='/'?'/index.html':request.url);
+  if(!file){
    response.writeHead(404);return response.end();
   }
   const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.wasm':'application/wasm'};
   response.writeHead(200,{'Content-Type':types[path.extname(file)]});
-  fs.createReadStream(path.join(site,file)).pipe(response);
+  fs.createReadStream(file).pipe(response);
  });
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -32,7 +35,7 @@ const {pathToFileURL}=require('node:url');
     const name='Projeto-'+display+'-NC-'+output+'.ofcam';
     const raw=process.env.CAM_UNITS_DIR?fs.readFileSync(path.join(process.env.CAM_UNITS_DIR,name),'utf8'):referenceFile(display,output);
     const {project,program}=recalculateReference(raw);
-    const page=await browser.newPage({offline:platform==='portable',viewport:{width:1440,height:900},acceptDownloads:true});
+    const page=await browser.newPage({locale:'en-US',offline:platform==='portable',viewport:{width:1440,height:900},acceptDownloads:true});
     const errors=[];
     page.setDefaultTimeout(30000);
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack?.slice(0,350));});

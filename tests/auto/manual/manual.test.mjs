@@ -53,7 +53,7 @@ const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);assert.equa
 for(const [,id] of html.matchAll(/href="#([^"]+)"/g))assert.ok(ids.includes(id),'All deep links resolve: '+id);
 for(const [,src] of html.matchAll(/<img[^>]*\bsrc="([^"]+)"/g))assert.ok(src.startsWith('data:'),'No image network dependency');
 assert.ok(!/<script[^>]+src=|<link[^>]+rel="stylesheet"/.test(html),'Manual is a standalone file');
-const script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];assert.ok(script);new vm.Script(script,{filename:'manual-navigation.js'});
+const script=html.match(/<script>([\s\S]*)<\/script>/i)?.[1];assert.ok(script);new vm.Script(script,{filename:'manual-navigation.js'});
 assert.ok(script.includes("target?.closest('.article')"),'Deep section links activate their parent chapter');
 assert.ok(script.includes("normalize('NFD')"),'Search handles accent variants');
 const app=fs.readFileSync('src/index.html','utf8');

@@ -151,5 +151,7 @@ for(const tool of ['flat','ball']){
 }
 const graphiteLegacy={...base};delete graphiteLegacy.flutes;assert.equal(defaults('graphite',graphiteLegacy).feed,1080);
 const graphiteMutable=defaults('graphite',{...base});graphiteMutable.sources[0].url='https://example.invalid';graphiteMutable.notes.push('changed');
-const graphiteAgain=defaults('graphite',{...base});assert.ok(graphiteAgain.sources[0].url.includes('data.moldino.com'));assert.ok(!graphiteAgain.notes.includes('changed'));
+const graphiteAgain=defaults('graphite',{...base});
+assert.equal(new URL(graphiteAgain.sources[0].url).hostname,'data.moldino.com');
+assert.ok(!graphiteAgain.notes.includes('changed'));
 console.log('PASS: tool-owned material defaults, strategy/length independence, 150%/25% mapping, paired feed/RPM caps, manual records, operation compatibility, flute caps, retained entry settings and invalid/input-isolated data.');

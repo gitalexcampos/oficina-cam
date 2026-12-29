@@ -8,6 +8,7 @@ on:
       - 'cam-core/**'
       - 'package*.json'
       - 'scripts/build/**'
+      - 'scripts/security/read-regular-file.mjs'
       - 'sdk/plugins/**'
       - 'src/**'
       - 'tests/auto/**'

@@ -356,7 +356,11 @@ export function resolveProfileGeometry(model,p,silhouettes){
  return {profiles,original:selections.map(selection=>selection.original),loops:profiles.map(profile=>profile.loop),circle:profiles.length===1?profiles[0].circle:null};
 }
 
-function verifyProfileClearance(row,neighbors,radius){
+function checkProfileNeighbors(row,sources,index,inside,radius,p,batch,shaped){
+ if(sources.length<2)return;
+ if(shaped)return checkShapedToolNeighbors(row,sources,index,p.diameter/2,batch);
+ if(inside)return;
+ const neighbors=sources.filter((_,i)=>i!==index);
  const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
  for(const point of row)for(let axis=0;axis<2;axis++){min[axis]=Math.min(min[axis],point[axis]);max[axis]=Math.max(max[axis],point[axis]);}
  const clearance=radius+.0015;
@@ -489,7 +493,7 @@ export function generateProfile2D(model,p,{origin,limits,profileSpindle='cw',ass
  const append=(row,ramp,continuation,arcs=[])=>{
   if(!arcs.length)row=profileCompact(row);
   if(row.length<2)return;
-  if(ramp&&p.profileRampAngle>10)verifyRampResolution(row,origin);
+  verifyRampResolution(row,origin,ramp?(p.profileRampAngle??2):0);
   paths.push(row);
   pathFeeds.push(ramp?rampFeed:p.feed);
   pathRampEnds.push(ramp?row.length-1:0);
@@ -517,8 +521,7 @@ export function generateProfile2D(model,p,{origin,limits,profileSpindle='cw',ass
     }
     const xy=circle?profileCirclePoints(exact??centerline,!!exact):onEdge?loop
      :profileSafeContours(model,p,geometry,compensation,progress,stats,{bounds:geometry.bounds,single:true})[0];
-    if((shaped||vertical)&&sources.length>1)checkShapedToolNeighbors(xy,sources,index,p.diameter/2,batch);
-    else if(!inside&&sources.length>1)verifyProfileClearance(xy,sources.filter((_,i)=>i!==index),radius);
+    checkProfileNeighbors(xy,sources,index,inside,radius,p,batch,shaped||vertical);
     const rampCircle=useHelix&&(inside||sources.length===1)?exact??centerline:null;
     return {xy,activeTabs:tabsByLoop[index],exact,rampCircle,mixedBoundary:!onEdge&&p.areaMode==='cad-profile'&&!p.profileTabs&&!circle&&(inside||sources.length===1)?geometry:null};
    });

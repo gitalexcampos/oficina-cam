@@ -26,9 +26,24 @@ export function sourcePath(name) {
   return file;
 }
 
+// The XML parser is part of the offline module in all editions. Keep third-party
+// names scoped inside the generated reader and retain both licenses during minification.
+let svgReader;
+function bundleSvgReader(){
+  const notices=['./saxes-LICENSE.txt','../../node_modules/xmlchars/LICENSE']
+    .map(file=>fs.readFileSync(new URL(file,import.meta.url),'utf8')).join('\n');
+  if(notices.includes('*/'))throw Error('Invalid license notice');
+  const code=buildSync({
+    entryPoints:[sourcePath('svg-xml.js')],bundle:true,platform:'browser',target:'es2022',
+    format:'iife',globalName:'oficinaSvgReader',write:false,legalComments:'inline'
+  }).outputFiles[0].text;
+  return '/*! saxes and xmlchars\n'+notices+'*/\n'+code+'\nexport const parseSvgGeometry=oficinaSvgReader.parseSvgGeometry;\n';
+}
+
 // Static ESM imports in the app are single-line and relative. Only adapt the
 // module specifier. Worker URLs and lazy rotary modules are already public URLs.
 export function runtimeSource(name) {
+  if(name==='svg-xml.js')return svgReader??=bundleSvgReader();
   const file = sourcePath(name);
   const source = fs.readFileSync(file, 'utf8');
   if (!name.endsWith('.js') || file.startsWith(path.join(root, 'vendor') + path.sep)) return source;

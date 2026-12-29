@@ -1,4 +1,5 @@
 // Offline qualification. Never rebuild a distribution from this entry point.
+import {readRegularFile} from '../../scripts/security/read-regular-file.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash,generateKeyPairSync} from 'node:crypto';
@@ -25,7 +26,9 @@ function inventory(root){
    for(const name of readdirSync(path).sort())visit(join(path,name));
   }else{
    assert.ok(info.isFile(),'Only regular files in frozen builds');
-   files.push({path:relative(root,path).split(sep).join('/')||basename(root),bytes:info.size,sha256:sha(readFileSync(path))});
+   const bytes=readRegularFile(path,info.size);
+   assert.equal(bytes.length,info.size);
+   files.push({path:relative(root,path).split(sep).join('/')||basename(root),bytes:bytes.length,sha256:sha(bytes)});
   }
  }
  visit(root);

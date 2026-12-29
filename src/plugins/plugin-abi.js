@@ -94,7 +94,7 @@ export function compileGuest(bytes,mod){
  let code;
  try{code=new WebAssembly.Module(bytes);}catch{throw Error('invalid');}
  valid(!WebAssembly.Module.imports(code).length&&WebAssembly.Module.exports(code).some(e=>e.kind==='memory'&&e.name==='memory'));
- return {code,abi,pages};
+ return {code,abi,pages,functions:new Set(mod.functions.map(fn=>fn.id))};
 }
 
 function encode(type,batch){
@@ -148,10 +148,14 @@ export function invokeBinary(compiled,fn,bytes,budget,record){
  requirePlugin(compiled.pages<=budget.pages,'limit');
  budget.pages-=compiled.pages;
  const guest=new WebAssembly.Instance(compiled.code).exports;
- valid(guest[compiled.abi]()===1);
+ valid(compiled.functions.has(fn.id)&&Object.hasOwn(guest,fn.id));
+ const entry=Object.getOwnPropertyDescriptor(guest,fn.id)?.value;
+ valid(typeof entry==='function'&&entry.length===2);
+ valid(compiled.abi==='planner_abi'||compiled.abi==='helper_abi');
+ valid((compiled.abi==='planner_abi'?guest.planner_abi():guest.helper_abi())===1);
  const ptr=guest.alloc(bytes.length);
  span(guest.memory,ptr,bytes.length).set(bytes);
- valid(guest[fn.id](ptr,bytes.length)===0);
+ valid(entry(ptr,bytes.length)===0);
  // Every export may grow memory, detaching all previous views.
  const out=guest.result_ptr(),length=guest.result_len();
  valid(length>0);

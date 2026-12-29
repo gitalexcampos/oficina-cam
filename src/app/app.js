@@ -2363,7 +2363,7 @@ async function importVectorFile(file){
  try{
   const svg=/\.svg$/i.test(file.name);
   if(file.size>8e6)throw Error('Escolha um desenho vetorial de até 8 MB.');
-  const text=await file.text();let parsed=svg?readSVG(text):readDXF(text);
+  const text=svg?await file.arrayBuffer():await file.text();let parsed=svg?readSVG(text):readDXF(text);
   if(!current())return;
   const settings=svg?await confirmSVGImport(parsed,file.name):await confirmDXFImport(parsed);
   if(!settings||!current()||!projectTabCanLeave())return {ok:false,cancelled:true};

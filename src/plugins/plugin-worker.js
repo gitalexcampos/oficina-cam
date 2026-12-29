@@ -186,7 +186,10 @@ async function run(packet){
  return {result,elapsed};
 }
 
-if(typeof DedicatedWorkerGlobalScope==='function'&&self instanceof DedicatedWorkerGlobalScope)self.onmessage=async({data})=>{
+if(typeof DedicatedWorkerGlobalScope==='function'&&self instanceof DedicatedWorkerGlobalScope)self.onmessage=async event=>{
+ if(event.origin&&event.origin!==self.location?.origin)return;
+ if(event.source!=null||event.isTrusted===false||self.document||!event.data||typeof event.data!=='object'||Array.isArray(event.data))return;
+ const {data}=event;
  self.onmessage=null;
  const nonce=typeof data?.nonce==='string'&&data.nonce.length===32?data.nonce:null;
  try{self.postMessage({version:1,nonce,...await run(data)});}

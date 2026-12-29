@@ -9,14 +9,17 @@ const files=['photo-contrast-worker.js','vendor/opencv-4.10.0/opencv.js'];
 const source=fs.readFileSync(path.join(site,'index.html'),'utf8');
 const split=source.indexOf('<script type="text/plain" id="vector-worker-source">');
 assert.ok(split>0);
+const scripts=new Map([...files,...fs.readdirSync(site).filter(name=>/^language-[a-z]{2}\.js$/.test(name))]
+ .map(file=>[file,path.join(site,file)]));
 const requests=[],errors=[];
 let release;
 const server=http.createServer((req,res)=>{
  const name=req.url.slice(1).split('?')[0],language=/^language-[a-z]{2}\.js$/.test(name);
  if(!language)requests.push(name);
- if(files.includes(name)||language){
+ const script=scripts.get(name);
+ if(script){
   res.writeHead(200,{'Content-Type':'text/javascript'});
-  return fs.createReadStream(path.join(site,name)).pipe(res);
+  return fs.createReadStream(script).pipe(res);
  }
  if(!['slow','fail','normal'].includes(name)){res.writeHead(404);return res.end();}
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
@@ -33,7 +36,7 @@ const server=http.createServer((req,res)=>{
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const root='http://127.0.0.1:'+server.address().port+'/';
-  const page=await browser.newPage({viewport:{width:1366,height:768}});
+  const page=await browser.newPage({locale:'en-US',viewport:{width:1366,height:768}});
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(20000);
   await page.addInitScript(()=>{
@@ -87,7 +90,8 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>document.getElementById('vector-method').value==='local'&&
    document.getElementById('vector-visual').getAttribute('aria-busy')==='false'&&
    !document.getElementById('relief-accept').disabled&&/36 contornos/.test(document.getElementById('relief-size').textContent)).catch(async error=>{
-    console.error('Local contrast',requests,errors,await by('relief-size').textContent(),await by('vector-warning').textContent());
+    console.error('Local contrast',JSON.stringify({requests,errors,size:await by('relief-size').textContent(),
+     warning:await by('vector-warning').textContent()}));
     throw error;
    });
   assert.deepEqual(requests.filter(n=>files.includes(n)),files);
