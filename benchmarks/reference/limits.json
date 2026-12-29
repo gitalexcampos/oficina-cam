@@ -148,9 +148,6 @@
         {
           "axialMax": 2.5,
           "missingLayers": 0,
-          "known": {
-            "filmThickness": 1.180162485
-          },
           "noise": {
             "area": 26.75,
             "volume": 125.56875,

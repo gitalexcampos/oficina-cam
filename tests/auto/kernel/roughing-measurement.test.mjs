@@ -17,6 +17,22 @@ const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-7,x+' vs '+y);
 const box=(x,y,u,v)=>[{x,y},{x:u,y},{x:u,y:v},{x,y:v}];
 const line=(a,b)=>({a,b,run:Math.hypot(b[0]-a[0],b[1]-a[1])});
 
+test('a retired wall defect is historical only for the exact published NC and a conforming successor',()=>{
+ const id='islands-b',release=published.cases[id],policy=strictPolicy(limits);
+ const before={...release,operations:release.operations.map(op=>({...op,nx:1,x0:0,y0:0,field:[0],load:[0]}))};
+ const after=structuredClone(before);
+ after.operations[0].metrics.filmThickness=.01;
+ const check=(a,b)=>compare(id,a,b,policy).operations[0].rows.find(row=>row.key==='filmThickness');
+ assert.equal(check(before,after).result,'better');
+ assert.equal(check(before,after).beforeViolation,'known defect');
+ assert.equal(check({...before,ncHash:'changed'},after).result,'failed');
+ assert.equal(check(before,before).result,'failed');
+ assert.equal(check(after,before).afterViolation,'unregistered violation');
+ const changed=structuredClone(before);
+ changed.operations[0].metrics.filmThickness+=.001;
+ assert.equal(check(changed,after).result,'failed');
+});
+
 test('semicircle contact and projected ae on a straight pass at any orientation',()=>{
  for(const angle of [0,.4,1.7,Math.PI]){
   const point=(u,v)=>[12+u*Math.cos(angle)-v*Math.sin(angle),12+u*Math.sin(angle)+v*Math.cos(angle),-1];

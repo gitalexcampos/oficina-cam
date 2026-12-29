@@ -25,7 +25,7 @@ function decideLoss(row,op){
  }else row.result='failed';
 }
 
-function rowFor(group,key,before,after,limit,policy,op,thresholds,anchor){
+function rowFor(group,key,before,after,limit,policy,op,thresholds,anchor,publishedBase=false){
  const row={group,key,before,after,limit,delta:null,result:'not measured',warning:false};
  if(before==null&&after==null)return row;
  if(!Number.isFinite(after)){
@@ -74,7 +74,11 @@ function rowFor(group,key,before,after,limit,policy,op,thresholds,anchor){
   for(const [side,value] of [['before',before],['after',after]]){
    if(value==null||value<=limit+epsilon)continue;
    if(cutting&&['contactMax','radialMax'].includes(key)&&value<=limit+noise+epsilon)continue;
-   const recorded=known!=null&&value<=known+margin+epsilon;
+   // Retiring a film defect must not invalidate the exact published replay.
+   // Require both digests, the recorded measurement and a conforming successor.
+   const retired=publishedBase&&side==='before'&&key==='filmThickness'&&after<=limit+epsilon&&
+    Math.abs(value-original)<=epsilon;
+   const recorded=retired||known!=null&&value<=known+margin+epsilon;
    row[side+'Violation']=recorded?'known defect':'unregistered violation';
    if(!recorded&&key==='volume'&&value<=limit+noise+epsilon)delete row[side+'Violation'];
    else if(!recorded)row.result='failed';
@@ -88,7 +92,7 @@ function counts(row){
  return row.result==='failed'||!row.informational&&!['film','cost'].includes(row.group);
 }
 
-function operation(a,b,limits,op,policy,anchor){
+function operation(a,b,limits,op,policy,anchor,publishedBase){
  if(!a||!b||a.operation!==b.operation)throw Error('Missing or changed operation');
  const rows=[];
  const redistributed=a.thresholds&&a.layers&&b.layers&&
@@ -99,7 +103,7 @@ function operation(a,b,limits,op,policy,anchor){
   const av=key==='ms'?a.ms:a.metrics[key],bv=key==='ms'?b.ms:b.metrics[key];
   if(group==='film'&&av==null&&bv==null)continue;
   if(!(key in a.metrics)&&!(key in b.metrics)&&!(key in op))continue;
-  const row=rowFor(group,key,av,bv,limit,policy,op,a.thresholds,anchor);
+  const row=rowFor(group,key,av,bv,limit,policy,op,a.thresholds,anchor,publishedBase);
   // The median can switch from the short last layer to the first one
   // just by changing their relative lengths. Compare peaks and local loads.
   if(redistributed&&key==='axialTypical'&&limit==null){
@@ -141,8 +145,9 @@ export function compare(id,a,b,policy){
   const limits=policy.cases[id];
   if([a,b].some(v=>v.operations.length!==limits.operations.length))throw Error('Missing operation '+id);
   const operations=limits.operations.map((op,i)=>{
-   const anchor=published.cases[id]?.operations[i]?.metrics;
-   return operation(a.operations[i],b.operations[i],limits,op,policy,anchor);
+   const release=published.cases[id],anchor=release?.operations[i];
+   const publishedBase=!!anchor&&release.ncHash===a.ncHash&&anchor.pathHash===a.operations[i]?.pathHash;
+   return operation(a.operations[i],b.operations[i],limits,op,policy,anchor?.metrics,publishedBase);
   });
   const rows=[];
   if(operations.length>1){
