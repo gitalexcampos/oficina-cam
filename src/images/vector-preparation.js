@@ -208,10 +208,10 @@ function inkThreshold({tones, alpha}, invert) {
 function paperContrast({width, tones, alpha}) {
  const hist = new Uint32Array(256), edges = new Uint8Array(tones.length);
  let count = 0;
- for (let i = width + 1; i < tones.length; i++) {
+ for (let i = Number(width) + 1; i < tones.length; i++) {
   if (i % width === 0 || alpha[i] < 240 || alpha[i - 1] < 240 || alpha[i - width] < 240) continue;
   edges[i] = Math.max(Math.abs(tones[i] - tones[i - width]), Math.abs(tones[i] - tones[i - 1]));
-  hist[edges[i]]++;
+  hist[Number(edges[i])]++;
   count++;
  }
  let contrast = 255;
@@ -240,7 +240,7 @@ function paperLevels(raster) {
    for (let col = Math.max(0, x - step); col < Math.min(width, x + step); col++) {
     const i = row * width + col;
     if (alpha[i] < 240) continue;
-    hist[tones[i]]++;
+    hist[Number(tones[i])]++;
     n++;
     sum += tones[i];
     edge = Math.max(edge, edges[i]);

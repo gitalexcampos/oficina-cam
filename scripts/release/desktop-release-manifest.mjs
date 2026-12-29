@@ -1,3 +1,4 @@
+import {readRegularFile} from '../security/read-regular-file.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -40,7 +41,7 @@ export function createDesktopReleaseManifest({directory,version,commit,pubkey,ma
  const platforms={},checks=[],allowed=new Set(['latest.json','SHA256SUMS.txt']);let installerCount=0,verified=0;
  for(const [id,expected] of Object.entries(required)){
   const manifestName=`manifest-${id}.json`;allowed.add(manifestName);
-  const manifest=JSON.parse(fs.readFileSync(path.join(directory,manifestName),'utf8'));
+  const manifest=JSON.parse(readRegularFile(path.join(directory,manifestName)).toString('utf8'));
   if(manifest.platform!==id||manifest.target!==expected.target||manifest.version!==version||manifest.commit!==commit)throw Error('Manifesto divergente: '+id);
   const expectedNames=new Set();
   for(const [extension,updaterTarget] of Object.entries(expected.files)){
@@ -50,9 +51,7 @@ export function createDesktopReleaseManifest({directory,version,commit,pubkey,ma
   if(manifest.files.length!==expectedNames.size||new Set(manifest.files.map(f=>f.name)).size!==expectedNames.size)throw Error('Arquivos ausentes ou duplicados: '+id);
   for(const entry of manifest.files){
    if(!expectedNames.has(entry.name))throw Error('Arquivo inesperado: '+entry.name);
-   const file=path.join(directory,entry.name),info=fs.lstatSync(file);
-   if(!info.isFile()||info.isSymbolicLink())throw Error('Artefato inválido: '+entry.name);
-   const bytes=fs.readFileSync(file),hash=crypto.createHash('sha256').update(bytes).digest('hex');
+   const bytes=readRegularFile(path.join(directory,entry.name)),hash=crypto.createHash('sha256').update(bytes).digest('hex');
    if(hash!==entry.sha256||bytes.length!==entry.bytes)throw Error('Checksum divergente: '+entry.name);
    allowed.add(entry.name);checks.push(`${hash}  ${entry.name}`);
   }
@@ -62,7 +61,7 @@ export function createDesktopReleaseManifest({directory,version,commit,pubkey,ma
    if(entry.kind!==kind||(entry.updaterTarget??null)!==updaterTarget)throw Error('Destino de atualização divergente: '+name);
    if(kind==='installer')installerCount++;
    if(!updaterTarget)continue;
-   const signature=fs.readFileSync(path.join(directory,name+'.sig'),'utf8').trim();
+   const signature=readRegularFile(path.join(directory,name+'.sig')).toString('utf8').trim();
    signatureText(signature,version);
    verifySignature({file:path.join(directory,name),signature,pubkey,version});verified++;
    platforms[updaterTarget]={signature,url:`${repo}/releases/download/v${version}/${name}`};

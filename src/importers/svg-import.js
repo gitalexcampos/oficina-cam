@@ -32,6 +32,11 @@ function rootMapping(root){
  return {matrix:[sx*mmPerPixel,0,0,-sy*mmPerPixel,tx*mmPerPixel,-ty*mmPerPixel],ambiguous:!physical,viewport:w!==null&&h!==null?[w*mmPerPixel,h*mmPerPixel]:null};
 }
 export function readSVG(text,scale=1){
+ if(text instanceof ArrayBuffer){
+  if(text.byteLength>8e6)throw Error('Escolha um SVG de até 8 MB.');
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(text);}
+  catch{throw Error('Documento SVG inválido.');}
+ }
  if(typeof text!=='string'||text.length>8e6||!Number.isFinite(scale)||scale<=0)throw Error('Escolha um SVG de até 8 MB.');
  if(/<!\s*(?:DOCTYPE|ENTITY)|<\?xml-stylesheet/i.test(text))throw Error('SVG com conteúdo ativo ou referência externa não pode ser importado.');
  const doc=new DOMParser().parseFromString(text,'application/xml'),root=doc.documentElement;
@@ -40,8 +45,11 @@ export function readSVG(text,scale=1){
  const unsupported='Elementos SVG ignorados';
  const nodes=doc.getElementsByTagName('*');if(nodes.length>80000)throw Error('O vetor excede o limite de segmentos.');
  for(const node of nodes){
-  if(['script','foreignObject','animate','set','animateTransform','animateMotion'].includes(node.localName)||Array.from(node.attributes).some(a=>/^on/i.test(a.localName)))throw Error('SVG com conteúdo ativo ou referência externa não pode ser importado.');
-  if(node.localName==='style')throw Error('Expanda estilos CSS e efeitos antes de importar o SVG.');
+  const tag=node.localName.toLowerCase();
+  if(['script','foreignobject','animate','set','animatetransform','animatemotion'].includes(tag)||
+   Array.from(node.attributes).some(a=>/^on/i.test(a.localName)))
+   throw Error('SVG com conteúdo ativo ou referência externa não pode ser importado.');
+  if(tag==='style')throw Error('Expanda estilos CSS e efeitos antes de importar o SVG.');
  }
  function walk(node,base,parent,level){
   if(++visited>80000||level>128)throw Error('O vetor excede o limite de segmentos.');

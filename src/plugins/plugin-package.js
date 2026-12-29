@@ -331,7 +331,7 @@ export async function verifyPackage(raw,edition,available=new Set(['js','ribbon'
  check(normalized.length===spki.length&&normalized.every((n,i)=>n===spki[i]),'signature');
  check(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,signature,signed),'signature');
  list(p.files,files.size,files.size);
- const icons={},translations={};
+ const icons=new Map(),translations=new Map();
  for(const [index,f] of p.files.entries()){
   shape(f,['path','data']);
   const declared=p.manifest.files[index];
@@ -339,11 +339,12 @@ export async function verifyPackage(raw,edition,available=new Set(['js','ribbon'
   const bytes=decode(f.data,declared.size);
   check(bytes.length===declared.size&&await hash(bytes)===declared.sha256,'file');
   checkFile(files.get(f.path),bytes);
-  if(files.get(f.path)==='png')icons[f.path]=f.data;
+  if(files.get(f.path)==='png')icons.set(f.path,f.data);
   if(files.get(f.path)==='json'){
    const labels=JSON.parse(decoder.decode(bytes));
-   for(const [language,path] of Object.entries(p.manifest.translations))if(path===f.path)translations[language]=labels;
+   for(const [language,path] of Object.entries(p.manifest.translations))if(path===f.path)translations.set(language,labels);
   }
  }
- return {manifest:p.manifest,fingerprint:await hash(spki),identity:await hash(signed),unavailable,wireBytes,icons,translations};
+ return {manifest:p.manifest,fingerprint:await hash(spki),identity:await hash(signed),unavailable,wireBytes,
+  icons:Object.fromEntries(icons),translations:Object.fromEntries(translations)};
 }

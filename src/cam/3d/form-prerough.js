@@ -37,12 +37,13 @@ export function validateFormPrerough(p){
 // A tool library snapshot must never override the setup, work offset, holder,
 // fixtures, machine or safe travel height of the parent operation.
 export function formPreroughParameters(p){
- const tool=p.formRoughTool,rough={...p,operation:'rough',tool:'flat',depth:p.formRoughStepdown,
+ const tool=p.formRoughTool;
+ // The finishing selection must not be applied to the validated roughing spans.
+ const omitted=new Set(['leads','zRegion','zPrecleared','zSlopeMin','zSlopeMax','cadFaces','cadParallelFaces']);
+ const shared=Object.fromEntries(Object.entries(p).filter(([key])=>
+  !key.startsWith('form')&&!key.startsWith('parallel')&&!omitted.has(key)));
+ const rough={...shared,operation:'rough',tool:'flat',depth:p.formRoughStepdown,
   step:Math.min(p.step||tool.diameter/2,tool.diameter*.8),allowance:p.allowance+p.formRoughAllowance};
- // The finish stage owns the CAD selection. The internal rough operation
- // follows its validated spans directly and cannot resolve CAD faces itself.
- for(const key of Object.keys(rough))if(key.startsWith('form')||key.startsWith('parallel')||
-  ['leads','zRegion','zPrecleared','zSlopeMin','zSlopeMax','cadFaces','cadParallelFaces'].includes(key))delete rough[key];
  for(const key of ['diameter','flute','flutes','shankDiameter','reach','rpm','feed','plunge','toolNumber','name','id']){
   if(tool[key]!=null)rough[key]=tool[key];else delete rough[key];
  }

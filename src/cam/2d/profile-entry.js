@@ -24,10 +24,16 @@ export function contourAngleLimit(mode,tool){
 
 const resolutionError='A rampa é curta demais para a precisão de saída. Reduza o ângulo ou aumente a descida.';
 
-export function verifyRampResolution(row,origin){
+// Every line and profile uses the same policy. Only steeper opt-in ramps
+// require the extra NC-resolution proof. Legacy shallow entries stay unchanged.
+export function verifyRampResolution(row,origin,angle=90){
+ if(!Number.isFinite(angle))throw Error(resolutionError);
+ if(angle<=10)return;
+ if(!Array.isArray(row)||row.length<2||!origin?.position)throw Error(resolutionError);
  const tick=(q,k)=>{
   const axis=origin.axes?.[k];
   const v=axis?axis.reduce((s,x,i)=>s+x*(q[i]-origin.position[i]),0):q[k]-origin.position[k];
+  if(!Number.isFinite(v))throw Error(resolutionError);
   return v.toFixed(3);
  };
  for(let i=1;i<row.length;i++){

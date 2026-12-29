@@ -1,3 +1,4 @@
+import {manualText} from '../../../scripts/build/build-manual.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {renderManual} from '../../../scripts/build/build-manual.mjs';
@@ -80,7 +81,7 @@ for(const lang of Object.keys(manualLanguages)){
  for(const profile of postProcessors){
   const row=post.split('<tr><td>'+profile.name+'</td>')[1]?.split('</tr>')[0];
   assert.ok(row,lang+' '+profile.name);
-  const values=[...row.matchAll(/<td>(.*?)<\/td>/g)].map(m=>m[1].replace(/<[^>]*>/g,''));
+  const values=[...row.matchAll(/<td>(.*?)<\/td>/g)].map(m=>manualText(m[1]));
   assert.deepEqual(values.slice(0,4),['.'+profile.extension,yes,profile.indexed?yes:no,profile.inverseTime?yes:no],lang+' '+profile.name);
  }
 }

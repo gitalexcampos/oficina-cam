@@ -99,11 +99,15 @@ jobs:
           fi
           echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
           echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-          ref: ${{ steps.base.outputs.sha }}
-          path: cam-base
+      - name: Extract the validated comparison tree from the existing clone
+        env:
+          COMMIT: ${{ steps.base.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$COMMIT" = "$BASE_SHA"
+          test "$(git rev-parse --verify "$COMMIT^{commit}")" = "$COMMIT"
+          mkdir cam-base
+          git archive --format=tar "$COMMIT" | tar -x -C cam-base
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'

@@ -128,6 +128,20 @@ async fn authorize(root: PathBuf, o: Object) -> Result<String, ()> {
         signed_host(&catalog, &o)
     }).await.map_err(|_| ())?.ok_or(())
 }
+fn object_url(name: &str, account: &str, folder: &str, object: &str) -> Result<reqwest::Url, ()> {
+    let origin = format!("https://{name}");
+    if host(&origin) != Some(name) || ![account, folder, object].into_iter().all(segment) {
+        return Err(());
+    }
+    let mut url = reqwest::Url::parse(&origin).map_err(|_| ())?;
+    let filename = format!("{object}.ofcam");
+    url.path_segments_mut().map_err(|_| ())?
+        .extend(["v1", account, folder, filename.as_str()]);
+    if url.scheme() != "https" || url.domain() != Some(name) || url.port_or_known_default() != Some(443) {
+        return Err(());
+    }
+    Ok(url)
+}
 async fn transfer(root: PathBuf, o: Object, body: Vec<u8>) -> Result<Vec<u8>, ()> {
     let name = authorize(root.clone(), o.clone()).await?;
     let addresses: Vec<_> = tokio::net::lookup_host((name.as_str(), 443)).await.map_err(|_| ())?.take(33).collect();
@@ -140,7 +154,7 @@ async fn transfer(root: PathBuf, o: Object, body: Vec<u8>) -> Result<Vec<u8>, ()
     let client = reqwest::Client::builder().https_only(true).no_proxy()
         .redirect(reqwest::redirect::Policy::none()).retry(reqwest::retry::never())
         .timeout(WAIT).resolve_to_addrs(&name, &addresses).build().map_err(|_| ())?;
-    let url = format!("https://{name}/v1/{}/{}/{}.ofcam", o.account, o.folder, o.name);
+    let url = object_url(&name, &o.account, &o.folder, &o.name)?;
     let mut req = client.request(o.method.parse().map_err(|_| ())?, url)
         .header("x-account", &o.account).header("cache-control", "no-store").header("accept-encoding", "identity");
     if o.method == "PUT" {
@@ -199,6 +213,16 @@ pub async fn plugin_object(app: tauri::AppHandle, request: Request<'_>) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_approved_https_origin_and_object_segments_are_used() {
+        let url = object_url("objects.example.com", "demo", "copies", "a").unwrap();
+        assert_eq!(url.as_str(), "https://objects.example.com/v1/demo/copies/a.ofcam");
+        assert!(object_url("objects.example.com:80", "demo", "copies", "a").is_err());
+        assert!(object_url("objects.example.com", "../x", "copies", "a").is_err());
+        assert!(object_url("objects.example.com", "demo", "copies", "a?b").is_err());
+    }
+
     #[test]
     fn verify_the_installed_signed_purpose_on_each_request() {
         use ring::{rand::SystemRandom, signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_FIXED_SIGNING}};

@@ -5,8 +5,8 @@ import vm from 'node:vm';
 // Inspect the actual Blob parts in a built or exported file. Only evaluate
 // the URL declarations and their optional shared core, never app startup.
 export async function readPortableWorkers(file=new URL('../../portable-output/Oficina-CAM.html',import.meta.url),{fixtures=false}={}){
- const html=fs.readFileSync(file,'utf8'),app=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
- const core=html.match(/<script id="cam-core">([\s\S]*?)<\/script>/)?.[1];
+ const html=fs.readFileSync(file,'utf8'),app=html.match(/<script>([\s\S]*)<\/script>/i)?.[1];
+ const core=html.match(/<script id="cam-core">([\s\S]*?)<\/script>/i)?.[1];
  assert.ok(app&&core,'portable app scripts exist');
  // The page runs both scripts in one scope, the shared core first.
  const script=core+'\n'+app;

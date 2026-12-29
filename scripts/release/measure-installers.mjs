@@ -1,5 +1,6 @@
 // Read-only measurements of two unsigned validation builds on the same runner.
 // Use package names, not glob order: a reused Cargo target can contain both builds.
+import {readRegularFile} from '../security/read-regular-file.mjs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -24,8 +25,7 @@ for(const [folder,extension] of formats[platform]){
  const matches=fs.readdirSync(dir).filter(f=>f.endsWith(extension)&&['Oficina CAM','oficina-cam'].some(p=>f.startsWith(p+'_'+version+'_')));
  assert.equal(matches.length,1,folder+' '+version);
  const file=path.join(dir,matches[0]);
- assert.ok(fs.lstatSync(file).isFile());
- const bytes=fs.readFileSync(file);
+ const bytes=readRegularFile(file);
  const item={file:matches[0],bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
  assert.ok(item.bytes>0);
  if(extension==='.deb'){
