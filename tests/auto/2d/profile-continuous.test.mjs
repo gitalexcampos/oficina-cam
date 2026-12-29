@@ -151,7 +151,7 @@ test('Continuous 2D Contour · start and exit respect distinct lead selections',
 test('Continuous 2D Contour · invalid settings, inadequate flute length and open selections are rejected',()=>{
  for(const [key,values] of Object.entries({
   profileRampStep:[0,-1,.0009,10001,NaN,Infinity],profileRampFeed:[0,-1,1000001,NaN,Infinity],
-  profileRampAngle:[0,11],profileFinishTurns:[0,-1,1.5,11,NaN,Infinity]
+  profileRampAngle:[0,45.1],profileFinishTurns:[0,-1,1.5,11,NaN,Infinity]
  }))for(const value of values)assert.throws(()=>contour({[key]:value}),Error,key+' = '+value);
  assert.throws(()=>contour({flute:3}));
  assert.throws(()=>contour({profileRampStep:.001}),/limite de cálculo/i);
@@ -170,4 +170,71 @@ test('Inactive continuous settings do not affect legacy single and multiple cont
   assert.equal(gcode(contour({profilePassMode,profileFinishTurns:3})),gcode(old));
   if(profilePassMode==='multiple')assert.equal(gcode(generate(block,{...p,profilePassMode:undefined})),gcode(old));
  }
+});
+
+test('Steep multi-pass entries follow only the necessary part of the compensated loop',()=>{
+ for(const profileRampAngle of [10.1,15,30,45,60,89.9]){
+  const r=contour({profilePassMode:'multiple',profileRampAngle});
+  assert.equal(r.paths.length,6);
+  for(let i=0;i<6;i+=2){
+   const ramp=r.paths[i],cut=r.paths[i+1];
+   const run=ramp.slice(1).reduce((s,q,j)=>s+xy({a:ramp[j],b:q}),0);
+   const drop=ramp[0][2]-ramp.at(-1)[2];
+   near(run,drop/Math.tan(profileRampAngle*Math.PI/180),.002);
+   assert.deepEqual(ramp.at(-1),cut[0]);
+   assert.deepEqual(cut[0],cut.at(-1));
+   if(i)assert.deepEqual(r.paths[i-1].at(-1),ramp[0]);
+   assert.equal(r.pathFeeds[i],params.plunge);
+   assert.equal(r.pathFeeds[i+1],params.feed);
+   assert.ok(cut.every(q=>q[2]===cut[0][2]));
+  }
+  replay(r,['mach3','estlcam','grbl','linuxcnc']);
+  const s=motionPlan(r).segments;
+  assert.equal(s.filter(m=>m.kind==='plunge').length,1);
+  assert.ok(s.every(m=>m.b[2]>=-5&&!(m.a[2]<=0&&m.b[2]<m.a[2]&&xy(m)===0)));
+  assert.ok(!/NaN|Infinity/.test(gcode(r)));
+ }
+});
+test('Angle limits do not authorize vertical motion or change single passes',()=>{
+ for(const angle of [11,30,45]){
+  const r=contour({profileRampAngle:angle,profileRampStep:1});
+  assert.equal(r.profile2d.ramps[0].turns,5);
+ }
+ for(const [profilePassMode,profileRampAngle] of [['single',10.1],['multiple',90],['multiple',91],['continuous',45.1]]){
+  assert.throws(()=>contour({profilePassMode,profileRampAngle}),/rampa/i);
+ }
+ assert.throws(()=>contour({profilePassMode:'multiple',profileRampAngle:89.9,depth:.1}),/rampa/i);
+});
+test('A holding tab cannot turn the end of a partial ramp into a steeper dive',()=>{
+ const settings={profilePassMode:'multiple',profileRampAngle:15,depth:5,profileTabs:true,
+  profileTabPosition:'manual',profileTabWidth:4,profileTabHeight:2,profileTabShape:'rectangular'};
+ const trial=contour({...settings,profileTabs:false});
+ const row=trial.paths[0],point=row.at(-1);
+ const tab=[Math.max(0,Math.min(40,point[0])),Math.max(0,Math.min(30,point[1]))];
+ const r=contour({...settings,profileTabPoints:[tab]});
+ const ramp=replay(r).filter(s=>s.feed===params.plunge);
+ assert.ok(ramp.some(s=>s.b[2]>s.a[2]),'cross the bridge while ramping');
+ for(const s of ramp)assert.ok(s.a[2]-s.b[2]<=Math.tan(Math.PI/12)*xy(s)+.0015);
+ near(ramp.at(-1).b[2],-5);
+});
+
+test('Partial entries preserve STEP quadrants, cut direction and selected lead positions',()=>{
+ const common={profilePassMode:'multiple',profileRampAngle:30};
+ for(const profileDirection of ['climb','conventional']){
+  const circle={circle:{center:[20,15],radius:9},z:0,points:[[29,15],[20,24],[11,15],[20,6]]};
+  const r=contour({...common,profileDirection,areaMode:'cad-profile',cadProfiles:[circle],silhouetteSide:'inside'});
+  for(const i of [1,3,5]){
+   assert.equal(r.pathArcs[i].length,4);
+   assert.deepEqual(r.paths[i-1].at(-1),r.paths[i][0]);
+   assert.deepEqual(r.paths[i].at(-1),r.paths[i][0]);
+   if(i>1)assert.deepEqual(r.paths[i-2].at(-1),r.paths[i-1][0]);
+  }
+  assert.match(gcode(r),/^G[23] /m);
+ }
+ const ref=(x,y)=>({x,y,mode:'required',kind:'edge'});
+ const r=contour({...common,leads:{enabled:true,entry:ref(18,0),exit:ref(40,15),
+  in:{radius:1,angle:90,length:.5,vertical:.2,side:'auto'}}});
+ near(r.leadMarkers[0].actual[0],18);
+ near(r.leadMarkers[1].actual[1],15);
+ replay(r);
 });

@@ -48,8 +48,9 @@ export class PlungeChoices{
   this.edit();
   if(!trusted(event)||!plungeReview(p)||p.tool!=='flat')return;
   const id=event.currentTarget?.id??event.target?.id;
-  if(event.type==='click'?!['library-use','operation-library-use'].includes(id):
-     event.type!=='input'||id!=='tool'&&!(id==='profilePassMode'&&isVerticalProfile(p)))return;
+  const angle=id==='profileRampAngle'&&event.target?.valueAsNumber===90;
+  const selected=isVerticalProfile(p)&&(id==='profilePassMode'||angle);
+  if(event.type==='click'?!['library-use','operation-library-use'].includes(id):event.type!=='input'||id!=='tool'&&!selected)return;
   this.#draft=cutter(p,toolNumber);
   // Direct selection of a custom flat drill clears its dimensions. Let the
   // operator complete that cutter one field at a time until first use.

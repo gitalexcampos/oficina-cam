@@ -2391,8 +2391,8 @@
               "profileRampAngle": {
                 "type": "number",
                 "minimum": 0.1,
-                "maximum": 10,
-                "description": "Maximum ramp angle, degrees"
+                "maximum": 89.9,
+                "description": "Maximum ramp angle in degrees. Single or form tools 10, continuous 45, multiple 89.9. No vertical plunge via MCP."
               },
               "profileRampStep": {
                 "type": "number",
@@ -2889,8 +2889,8 @@
               "profileRampAngle": {
                 "type": "number",
                 "minimum": 0.1,
-                "maximum": 10,
-                "description": "Maximum ramp angle, degrees"
+                "maximum": 89.9,
+                "description": "Maximum ramp angle in degrees. Single or form tools 10, continuous 45, multiple 89.9. No vertical plunge via MCP."
               },
               "profileRampStep": {
                 "type": "number",

@@ -1,3 +1,4 @@
+import {contourAngleLimit} from '../cam/2d/profile-entry.js';
 import {chainSelectedEdges} from '../cam/2d/edge-chains.js';
 import {formLateralShift} from '../cam/2d/form-lateral.js';
 import {isLateralForm} from '../tools/cutter.js';
@@ -157,6 +158,27 @@ export function drawContourLines(ctx,view,options,project,line,picking,selected,
  return placed;
 }
 
+// Keep the internal vertical mode for saved jobs and all existing guards.
+// Only an intentional edit at exactly 90° can turn a ramp into a plunge.
+export function bindContourAngle($,selectPlungeTool){
+ const angle=$('profileRampAngle'),mode=$('profilePassMode');
+ mode.addEventListener('input',()=>{
+  if(angle.valueAsNumber===90&&mode.value!=='vertical')angle.value=angle.dataset.beforeVertical||angle.defaultValue;
+  delete angle.dataset.beforeVertical;
+ });
+ angle.addEventListener('input',event=>{
+  if(!event.isTrusted)return;
+  if(mode.value==='multiple'&&angle.valueAsNumber===90&&!$('profile-vertical-option').disabled){
+   mode.value='vertical';
+   $('plunge').value='';
+   selectPlungeTool(event);
+  }else if(mode.value==='vertical'&&angle.valueAsNumber!==90){
+   mode.value='multiple';
+   selectPlungeTool(event);
+  }
+ });
+}
+
 export function syncContourPasses($,area,xyz){
  const vertical=$('profilePassMode').value==='vertical';
  const mode=$('profilePassMode').value,continuous=mode==='continuous';
@@ -168,7 +190,15 @@ export function syncContourPasses($,area,xyz){
  $('profile-vertical-option').disabled=!xyz||!closed||$('tool').value!=='flat'||$('profileWidth').valueAsNumber!==0||!!$('lead-enabled')?.checked;
  $('profile-vertical-note').hidden=!vertical;
  $('profile-vertical-feed-note').hidden=Number($('plunge').value)>0;
- $('profile-angle-field').hidden=vertical;
+ const angle=$('profileRampAngle');
+ const axial=vertical||mode==='multiple'&&!$('profile-vertical-option').disabled;
+ angle.max=String(axial?90:contourAngleLimit(mode,$('tool').value));
+ if(vertical&&angle.valueAsNumber!==90){
+  angle.dataset.beforeVertical=angle.value;
+  angle.value='90';
+ }
+ $('profile-angle-field').hidden=false;
+ $('profile-angle-limit').textContent=' ≤ '+angle.max+'°';
  $('profileWidth').readOnly=vertical&&$('profileWidth').valueAsNumber===0;
  $('profile-ramp-fields').hidden=!continuous||!compatible;
  $('profile-ramp-incompatible').hidden=compatible||!continuous;

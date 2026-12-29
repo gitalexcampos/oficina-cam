@@ -33,7 +33,7 @@ const specific={
  adaptive2d:{cavitySeeds:points,adaptiveLoad:number('Radial load, mm',.001),adaptive2dHelixDiameter:number('Helix diameter',.001),
   adaptiveRampAngle:number('Ramp angle',.1,45),adaptive2dFinish:bool,adaptive2dReserve:number('Wall reserve mm',.001)},
  contours2d:{cavitySeeds:points,contourMultiLayer:bool,contourHeight:choice('previous','surface','lower'),silhouetteSide:choice('inside','outside')},
- profile2d:{silhouetteSide:choice('inside','outside'),profilePassMode:choice('single','multiple','continuous'),profileWidth:number('Extra radial channel width, mm',0,10000),profileRampAngle:number('Maximum ramp angle, degrees',.1,10),
+ profile2d:{silhouetteSide:choice('inside','outside'),profilePassMode:choice('single','multiple','continuous'),profileWidth:number('Extra radial channel width, mm',0,10000),profileRampAngle:number('Maximum ramp angle in degrees. Single or form tools 10, continuous 45, multiple 89.9. No vertical plunge via MCP.',.1,89.9),
   profileRampStep:{...number('Continuous ramp maximum descent per revolution, mm',.001,10000),default:.5},
   profileRampFeed:number('Continuous ramp feed, mm/min. Defaults to the plunge feed.',.001),
   profileFinishTurns:{...integer(1,10),default:1,description:'Full finishing laps at final depth after the continuous ramp'},

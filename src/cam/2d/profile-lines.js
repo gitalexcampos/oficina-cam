@@ -1,5 +1,5 @@
 import {cutterProfile,isLateralForm,isUndercutTool,planarCutRadius} from '../../tools/cutter.js';
-import {profileRapidHeight} from './profile-entry.js';
+import {profileRapidHeight,contourAngleLimit,verifyRampResolution} from './profile-entry.js';
 import {stockMargins} from '../../geometry/stock.js';
 
 // Straight, independent open passes in setup XY. Never join ends by proximity.
@@ -60,7 +60,7 @@ export function validateProfileLines(p,limits){
  const lateral=isLateralForm(p),sideEntry=lateral||isUndercutTool(p);
  if(!['flat','bull','tapered-flat','roundover','form','dovetail','t-slot','keyhole'].includes(p.tool)||p.profileTabs||p.profileWidth||p.assemblyIds||p.rotaryAngle!==undefined||p.cylinderTrace||p.rotaryFinish||
     !['single','multiple'].includes(p.profilePassMode??'multiple')||sideEntry&&p.profilePassMode!=='single')throw Error(optionsError);
- if(!sideEntry&&!((p.profileRampAngle??2)>=.1&&(p.profileRampAngle??2)<=10))throw Error(optionsError);
+ if(!sideEntry&&!((p.profileRampAngle??2)>=.1&&Number.isFinite(p.profileRampAngle??2)&&(p.profileRampAngle??2)<=contourAngleLimit(p.profilePassMode,p.tool)))throw Error(optionsError);
  if(!limits)return;
  if(Math.abs(limits.top-p.top)>.001001||limits.spoilboardTop!==undefined)throw Error(optionsError);
  const depth=p.top-limits.bottom;
@@ -174,6 +174,7 @@ export function flatLinePasses(channels,p,origin,limits){
    if(d>length+1e-8)throw Error('A rampa não cabe na linha selecionada. Aumente o ângulo ou reduza o passo vertical.');
    const end=A.map((v,k)=>v+(B[k]-v)*d/length);
    const row=[[...A,start],[...end,z]];
+   if(p.profileRampAngle>10)verifyRampResolution(row,origin);
    if(length-d>.0001)row.push([...B,z]);
    row.push([...A,z]);
    paths.push(row.slice(0,2),row.slice(1));pathRampEnds.push(1,0);pathFeeds.push(p.plunge,p.feed);

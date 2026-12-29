@@ -14,7 +14,7 @@ import {displayLength,setMeasureReadout,reportMillimeters} from '../ui/unit-disp
 import {readAdaptivePasses,syncAdaptiveFinishUI} from '../ui/adaptive-finish-ui.js';
 import {initFormFinishUI} from '../ui/form-3d-ui.js';
 import {initDovetailJointUI} from '../ui/dovetail-joint-ui.js';
-import {syncContourPasses,flipProfileArrow,hitLineArrow,profileLineSources,selectContourLine,readLineParameters,syncProfileLineUI,drawContourLines} from '../ui/profile-line-ui.js';
+import {bindContourAngle,syncContourPasses,flipProfileArrow,hitLineArrow,profileLineSources,selectContourLine,readLineParameters,syncProfileLineUI,drawContourLines} from '../ui/profile-line-ui.js';
 import {drawSimulationTool,syncDovetailSection} from '../simulation/simulation-tool-view.js';
 import {attachPlayback,playbackTarget} from '../simulation/stock-playback.js';
 import {monitorSimulation} from '../safety/simulation-safety.js';
@@ -638,8 +638,8 @@ $('tool').addEventListener('input',()=>{
  for(const key of ['dovetailAngle','neckDiameter','neckLength','diameter','flute','reach','shankDiameter','feed','plunge','rpm','flutes','feedPerTooth','cuttingSpeed','libraryToolId','operation-library-select'])$(key).value='';
  $('operation-library-use').disabled=true;
 });
+bindContourAngle($,selectPlungeTool);
 $('profilePassMode').addEventListener('input',()=>{
- // A previous milling preset can estimate plunge from the lateral feed.
  // Entering vertical mode requires an explicit rate or reapplying the tool.
  if($('profilePassMode').value==='vertical')$('plunge').value='';
  if($('profilePassMode').value==='continuous'&&!$('profileRampFeed').value)
