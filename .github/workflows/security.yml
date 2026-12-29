@@ -58,6 +58,10 @@ jobs:
         run: node scripts/security/changes.mjs "$BASE" "$HEAD"
 
   defender:
+    outputs:
+      exe: ${{ steps.scan.outputs.exe }}
+      msi: ${{ steps.scan.outputs.msi }}
+      application: ${{ steps.scan.outputs.application }}
     needs: policy
     if: needs.policy.outputs.scan == 'true'
     runs-on: windows-2025
@@ -69,7 +73,8 @@ jobs:
       - name: Exercise failure paths with inert inputs
         shell: pwsh
         run: ./tests/security/windows.ps1
-      - name: Verify the scanner against two immutable reference hashes without installing or publishing
+      - id: scan
+        name: Verify the scanner against two immutable reference hashes without installing or publishing
         shell: pwsh
         run: |
           $base = 'https://github.com/gitalexcampos/oficina-cam/releases/download/v0.100.2'
@@ -88,9 +93,36 @@ jobs:
           $original = 'e36bc36eb3bf82d5f1bd33d2228981eaf68141bdb4e95b015d958ac1540e0463'
           ./scripts/security/windows.ps1 -Directory $dir.FullName -Version '0.100.2' -ReferenceHash $original
 
+  install-reference:
+    name: Defender / reference install ${{ matrix.format }}
+    needs: defender
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [exe, msi]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Enable Defender real-time protection on this disposable VM
+        shell: pwsh
+        run: ./scripts/security/windows-protection.ps1
+      - name: Install only the pinned reference on a fresh VM
+        shell: pwsh
+        env:
+          FORMAT: ${{ matrix.format }}
+          PACKAGE_HASH: ${{ needs.defender.outputs[matrix.format] }}
+          APP_HASH: ${{ needs.defender.outputs.application }}
+        run: |
+          ./scripts/security/windows-install.ps1 -Reference -Version '0.100.2' -Format $env:FORMAT -PackageHash $env:PACKAGE_HASH -ApplicationHash $env:APP_HASH
+
   complete:
     name: Security checks passed
-    needs: [policy, dependencies, defender]
+    needs: [policy, dependencies, defender, install-reference]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -100,7 +132,9 @@ jobs:
           SCAN: ${{ needs.policy.outputs.scan }}
           DEPENDENCIES: ${{ needs.dependencies.result }}
           DEFENDER: ${{ needs.defender.result }}
+          INSTALL: ${{ needs.install-reference.result }}
         run: |
           test "$POLICY" = success
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$DEPENDENCIES" == success ]]
           [[ "$SCAN:$DEFENDER" == true:success || "$SCAN:$DEFENDER" == false:skipped ]]
+          [[ "$SCAN:$INSTALL" == true:success || "$SCAN:$INSTALL" == false:skipped ]]
