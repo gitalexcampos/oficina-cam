@@ -120,7 +120,8 @@ export function createIndexedSimulation(source,config,options,kit,engine){
  const plan=makePlan(source.rotaryNC,timingMachine,engine);
  const stock=kit.createRotaryVolume(config,quality);
  let inner,group,revision;
- const sim={indexed:true,plan,source,stock,options,config,
+ const sim={indexed:true,plan,source,stock,options,config,timingMachine,
+  machineAttachment:()=>kit.rotaryFixtureSolids(kit.rotaryStockAxis(machine.rotaryA,config),config.length,0),
   machinePoint:p=>rotaryViewPoint(p,machine),
   get result(){return group.program;},
   get rotation(){return (config.reverse?-1:1)*this.angle*Math.PI/180;},
@@ -237,6 +238,7 @@ export function indexedFrame(sim,view,renderer,host){
  const machine=sim.options?.machine??host.machine;
  const lateral=machine?.rotaryA?.orientation==='B';
  const raw=p=>projectViewDirection(rotaryViewPoint(p,machine),yaw,pitch,roll);
+ const scene=host.machineScene;
  const assembly=showTool?sim.safety?.bounds:null;
  const rx=length*1.12+(assembly?.radius??0),ry=radius*1.08;
  const extra=showTool?(assembly?.height??Math.max(...sim.plan.groups.flatMap(g=>g.program.operations.map(({result:r})=>r.p.flute)))):0;
@@ -244,6 +246,7 @@ export function indexedFrame(sim,view,renderer,host){
  const bounds=[];
  for(const x of [-rx,rx])for(const y of [-ry,ry])for(const z of [-ry,top])bounds.push(raw([x,y,z]));
  if(host.hardware)for(const p of host.hardware.bounds)bounds.push(raw(p));
+ if(scene)for(const p of scene.bounds)bounds.push(raw(p));
  const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1]);
  const midX=(Math.min(...xs)+Math.max(...xs))/2,midY=(Math.min(...ys)+Math.max(...ys))/2;
  const scale=Math.max(.001,Math.min((W-84)/(Math.max(...xs)-Math.min(...xs)||1),(H-100)/(Math.max(...ys)-Math.min(...ys)||1))*zoom);
@@ -262,7 +265,7 @@ export function indexedFrame(sim,view,renderer,host){
  const line=lineFor(project),baseLine=lineFor(world);
  const floor=host.hardware?Math.min(-ry,...host.hardware.bounds.map(p=>p[2])):-ry;
  const span=Math.max(rx,-floor)*1.55;
- for(let i=-10;i<=10;i++){
+ if(!scene)for(let i=-10;i<=10;i++){
   const d=i*span/10;
   baseLine([d,-span,floor],[d,span,floor],'#34454a55');
   baseLine([-span,d,floor],[span,d,floor],'#34454a55');
@@ -270,20 +273,28 @@ export function indexedFrame(sim,view,renderer,host){
  ctx.setLineDash([6,5]);
  baseLine([-rx,0,0],[rx,0,0],'#eeb253cc',1.6);
  ctx.setLineDash([]);
- host.hardware?.paint(ctx,world,rot,false);
+ if(!scene)host.hardware?.paint(ctx,world,rot,false);
  if(host.stock){
   // The renderer shades in stock coordinates. Transform the fixed world
   // light into the same frame as the camera before undoing the actual turn.
   const lightAngle=(host.visual?.lightAngle??-.8)-(lateral?Math.PI/2:0);
-  renderer.draw(ctx,sim.stock,body,W,H,{...host.visual,rotation:rot,lightAngle});
+  const z=bounds.map(p=>p[2]);
+  const mid=(Math.max(...z)+Math.min(...z))/2;
+  const depth=Math.max(1,(Math.max(...z)-Math.min(...z))*.55);
+  renderer.draw(ctx,sim.stock,body,W,H,{...host.visual,rotation:rot,lightAngle,scene,world,mid,depth});
+  if(scene&&renderer.getStats?.().backend==='cpu')scene.unavailable();
  }else{
   // The model in the editor may already be oriented at a nonzero index.
   const a=rot-(c.reverse?-1:1)*view.angle*Math.PI/180,cos=Math.cos(a),sin=Math.sin(a);
   const {originX:x,originY:y,originZValue:z}=view.setup;
   const modelPoint=([u,v,w])=>world([u-x,(v-y)*cos-(w-z)*sin,(v-y)*sin+(w-z)*cos]);
-  host.drawModel(view.model,modelPoint);
+  const overlay=scene&&{unavailable:scene.unavailable,
+   bounds:scene.bounds.map(([u,v,w])=>[u+x,v*cos+w*sin+y,w*cos-v*sin+z]),
+   draw:(gl,_,w,h,middle,span)=>scene.draw(gl,world,w,h,middle,span)
+  };
+  host.drawModel(view.model,modelPoint,null,overlay);
  }
- host.hardware?.paint(ctx,world,rot,true);
+ if(!scene)host.hardware?.paint(ctx,world,rot,true);
  if(sim.kind!=='index'||sim.cylindrical){
   host.paths(sim.result,project);
   const active=sim.result.operations?.[sim.operationIndex??0]?.result;
@@ -298,7 +309,7 @@ export function indexedFrame(sim,view,renderer,host){
    limits:sim.cylindrical||sim.kind==='index'?null:active.limits};
   host.limits(project,[[ox-length,oy-y],[ox+length,oy-y],[ox+length,oy+y],[ox-length,oy+y]],sim.result.origin,plane);
  }
- if(showTool)host.drawTool(project,line,scale);
+ if(showTool&&!scene)host.drawTool(project,line,scale);
  // Register the rotation on the chuck itself when its rear face hides
  // the end of the blank, including a completely round uncut cylinder.
  const end=world([length,0,0])[2]>world([-length,0,0])[2]?1:-1;

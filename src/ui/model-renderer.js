@@ -104,10 +104,17 @@ export function createModelRenderer(configuration={}){
    if(tint)tint.bind(gl,program);
    const origin=project([0,0,0]),basis=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>project(axis).map((value,i)=>value-origin[i]));if(![...origin,...basis.flat()].every(Number.isFinite))throw Error('Projeção do modelo inválida.');let lo=Infinity,hi=-Infinity;
    for(const x of [cache.bounds.min[0],cache.bounds.max[0]])for(const y of [cache.bounds.min[1],cache.bounds.max[1]])for(const z of [cache.bounds.min[2],cache.bounds.max[2]]){const value=project([x,y,z])[2];lo=Math.min(lo,value);hi=Math.max(hi,value);}
+   if(options.scene) for(const p of options.scene.bounds){
+    const depth=project(p)[2];
+    lo=Math.min(lo,depth);
+    hi=Math.max(hi,depth);
+   }
    const middle=(lo+hi)/2,span=Math.max(1,(hi-lo)/2)*1.1,view=basis.map(axis=>axis[2]),viewLength=Math.hypot(...view)||1,right=basis.map(axis=>axis[0]),rightLength=Math.hypot(...right)||1,up=basis.map(axis=>-axis[1]),upLength=Math.hypot(...up)||1;
    gl.uniform4f(locations.X,2*basis[0][0]/W,2*basis[1][0]/W,2*basis[2][0]/W,2*origin[0]/W-1);gl.uniform4f(locations.Y,-2*basis[0][1]/H,-2*basis[1][1]/H,-2*basis[2][1]/H,1-2*origin[1]/H);gl.uniform4f(locations.Z,-basis[0][2]/span,-basis[1][2]/span,-basis[2][2]/span,(middle-origin[2])/span);
    const light=view.map((value,i)=>.65*value/viewLength+.7*up[i]/upLength-.45*right[i]/rightLength),lightLength=Math.hypot(...light)||1;gl.uniform3f(locations.Light,...light.map(v=>v/lightLength));gl.uniform3f(locations.View,...view.map(v=>v/viewLength));gl.uniform1f(locations.HighlightAll,options.areaMode==='silhouette'?1:0);
    gl.enableVertexAttribArray(locations.position);gl.enableVertexAttribArray(locations.normal);gl.enableVertexAttribArray(locations.selected);gl.bindBuffer(gl.ARRAY_BUFFER,cache.vertexBuffer);gl.vertexAttribPointer(locations.position,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(locations.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ARRAY_BUFFER,cache.selectionBuffer);gl.vertexAttribPointer(locations.selected,1,gl.FLOAT,false,4,0);gl.drawArrays(gl.TRIANGLES,0,cache.count);
+
+   options.scene?.draw(gl,project,W,H,middle,span);
    ctx.drawImage(canvas,0,0,W,H);stats.draws++;stats.reason=null;return true;
   }catch(error){stats.reason=String(error?.message??error);failed=model;release();return false;}
  };

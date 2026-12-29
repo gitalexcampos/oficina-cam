@@ -87,6 +87,7 @@ function fragment(materialShader){
 precision highp float;
 precision highp int;
 uniform highp sampler3D uStock;
+uniform vec2 uDepth;
 uniform vec3 uDir,uView,uLight,uLow,uPitch,uSize;
 uniform float uRaking,uContrast,uMaterial;
 in vec3 origin;
@@ -128,6 +129,7 @@ void main(){
  if(!found)discard;
  vec3 hit=q+t*uDir,face=normalize(-side*sign(uDir));
  vPosition=uLow+hit*uPitch;
+ gl_FragDepth=.5+.5*(uDepth.x-dot(vPosition,uView))/uDepth.y;
  vec3 x=vec3(1.25,0,0),y=x.yxz,z=x.yzx;
  vec3 grad=vec3(density(hit-x)-density(hit+x),density(hit-y)-density(hit+y),density(hit-z)-density(hit+z))/uPitch;
  vec3 n=dot(grad,face)>0.001?normalize(mix(face,normalize(grad),0.85)):face;
@@ -161,7 +163,7 @@ function setupGL(canvas,gl,helpers){
   const info=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error(info||'WebGL2');
  }
  const maxSize=gl.getParameter(gl.MAX_3D_TEXTURE_SIZE),u={};
- for(const name of ['Stock','Dir','View','Light','Low','Pitch','Size','Raking','Contrast','Material','Corner','Across','Down','Board','Grid','Grain','Surface','Preview']){
+ for(const name of ['Depth','Stock','Dir','View','Light','Low','Pitch','Size','Raking','Contrast','Material','Corner','Across','Down','Board','Grid','Grain','Surface','Preview']){
   u[name]=gl.getUniformLocation(program,'u'+name);
  }
  // Reuse the exact same periodic grain texture as the XYZ renderer.
@@ -196,10 +198,12 @@ function setupGL(canvas,gl,helpers){
   const scale=Math.min(ratio,Math.sqrt((options.preview?490000:2400000)/(w*h)));
   const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-  gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  if(options.scene){gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);}else gl.disable(gl.DEPTH_TEST);
   gl.useProgram(program);
   maps.bind(u,1);
   sync(v);
+  gl.uniform2f(u.Depth,options.mid??0,options.depth??1e7);
   gl.uniform1i(u.Stock,2);gl.uniform3f(u.Size,v.nx,v.ny,v.nz);
   gl.uniform4f(u.Board,v.x0,v.y0,v.dx*v.nx,v.dy*v.ny);
   gl.uniform4f(u.Grid,v.dx,v.dy,v.z0,v.dz*v.nz);
@@ -209,9 +213,12 @@ function setupGL(canvas,gl,helpers){
   gl.uniform3fv(u.View,c.view);gl.uniform3fv(u.Light,c.light);
   gl.uniform1f(u.Material,id);gl.uniform1f(u.Contrast,c.contrast);
   gl.uniform1f(u.Raking,c.raking);gl.uniform1f(u.Preview,options.preview?1:0);
+  if(c.x1>c.x0&&c.y1>c.y0){
   gl.enable(gl.SCISSOR_TEST);
   gl.scissor(Math.floor(c.x0*width/w),Math.floor((h-c.y1)*height/h),Math.ceil((c.x1-c.x0)*width/w)+1,Math.ceil((c.y1-c.y0)*height/h)+1);
   gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);
+  }
+  options.scene?.draw(gl,options.world,w,h,options.mid,options.depth);
   const error=gl.getError();if(error!==gl.NO_ERROR)throw Error('WebGL2 '+error);
   ctx.drawImage(canvas,0,0,w,h);
   return true;
@@ -294,7 +301,7 @@ export function createRotaryRenderer(helpers={}){
  let gpu=null,cpu=null,attempted=false,backend=null,reason=null;
  function initialize(){
   attempted=true;
-  const canvas=makeCanvas(),gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false});
+  const canvas=makeCanvas(),gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:true,stencil:false});
   if(!gl){reason='WebGL2';return;}
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();gpu=null;reason='context-lost';});
   canvas.addEventListener('webglcontextrestored',()=>{attempted=false;});
@@ -303,7 +310,7 @@ export function createRotaryRenderer(helpers={}){
  function draw(ctx,v,project,w,h,options={}){
   if(!v||!ctx||w<=0||h<=0||v.cells?.length!==v.nx*v.ny*v.nz)return false;
   const c=camera(v,project,w,h,options),id=helpers.stockMaterialId(options.material);
-  if(c.x1<=c.x0||c.y1<=c.y0)return true;
+  if(!options.scene&&(c.x1<=c.x0||c.y1<=c.y0))return true;
   try{
    if(!attempted)initialize();
    if(gpu&&gpu.draw(ctx,v,c,w,h,options,id)){backend='webgl2';reason=null;return true;}

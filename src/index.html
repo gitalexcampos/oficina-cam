@@ -103,6 +103,14 @@
 <div class="simulation-panel" aria-label="Simulação de usinagem">
 <label class="sim-check sim-paths"><input id="sim-show-paths" type="checkbox"> Mostrar percursos</label>
 <div class="sim-heading"><div><span class="eyebrow">SIMULAÇÃO DE USINAGEM</span><strong id="sim-scope" class="sim-scope">Operação atual</strong><p id="sim-state" role="status">Calcule um percurso para simular.</p></div><label>Visualização<select id="sim-view" disabled><option value="stock">Material simulado</option><option value="model">Modelo STL</option></select></label></div>
+<div class="machine-preview" data-i18n-skip>
+ <label class="sim-check sim-paths"><input id="sim-machine" type="checkbox" aria-describedby="sim-machine-info" disabled>
+  <span id="sim-machine-label"></span></label>
+ <p id="sim-machine-info" class="sim-material-note" role="status" hidden></p>
+ <button type="button" id="sim-machine-run" hidden></button>
+ <p id="sim-machine-result" class="sim-material-note" role="status" hidden></p>
+ <button type="button" id="sim-machine-go" hidden></button>
+</div>
 <div id="sim-safety" data-i18n-skip hidden>
  <div class="sim-alert-message" role="status" aria-live="polite"><strong id="sim-alert-title"></strong><span id="sim-alert-hit"></span><span id="sim-alert-missing"></span></div>
  <label class="sim-check"><input id="sim-transparent" type="checkbox"><span id="sim-alert-option"></span></label>

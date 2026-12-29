@@ -82,6 +82,9 @@ fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'stat
         "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG", "карта высот PNG", "PNG yükseklik haritası", "mapa wysokości PNG", "PNG 高度圖"], &["png"]),
         "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM", "проект Oficina CAM", "Oficina CAM projesi", "projekt Oficina CAM", "Oficina CAM 專案"], &["ofcam", "json"]),
         "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC", "программа ЧПУ", "CNC programı", "program CNC", "CNC 程式"], &["tap", "nc", "ngc", "gcode"]),
+        "fixtures" => (["fixtures", "fixadores", "fijaciones", "Spannmittel", "fissaggi", "fixations",
+            "крепления", "bağlama elemanları", "mocowania", "夾具"], &["json"]),
+        "ofmachine" => (["3D machine", "máquina 3D", "máquina 3D", "3D-Maschine", "macchina 3D", "machine 3D", "3D-станок", "3B tezgâh", "maszyna 3D", "3D 機台"], &["ofmachine"]),
         "ofpost" => (["post-processor", "pós-processador", "posprocesador", "Postprozessor", "post-processore", "post-processeur", "постпроцессор", "Post işlemci", "postprocesor", "後處理器"], &["ofpost"]),
         "cps" => (["CPS source", "código CPS", "código CPS", "CPS-Quelltext", "sorgente CPS", "code source CPS", "исходный код CPS", "CPS kaynak kodu", "kod źródłowy CPS", "CPS 原始碼"], &["cps"]),
         "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils", "библиотека инструментов", "Takım kütüphanesi", "biblioteka narzędzi", "刀具庫"], &["json"]),
@@ -312,6 +315,7 @@ pub fn run() {
             read_app_data, write_app_data, write_recovery_chunk, open_external, desktop_ready, take_project_launches, confirm_close, close_window,
             updater::desktop_update_info, updater::check_desktop_update, updater::install_desktop_update,
             updater::restart_desktop_after_update, solidcraft::solidcraft_status, solidcraft::solidcraft_export,
+            solidcraft::solidcraft_machine_snapshot,
             mcp_clients::mcp_clients_status, mcp_clients::mcp_client_connect, mcp_clients::mcp_client_disconnect,
             agent_chat::models::model_list, agent_chat::models::model_save, agent_chat::models::model_remove,
             agent_chat::custom::command_load, agent_chat::custom::command_save,
@@ -449,7 +453,7 @@ mod tests {
         assert_eq!(suggested_filename("C:\\Users\\modelo.stl"), "modelo.stl");
         assert!(file_kind("arbitrary", None).is_err());
         assert_eq!(file_kind("model", None).unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]);
-        for kind in ["model", "step", "stl", "png", "project", "gcode", "ofpost", "tools", "presets", "export"] {
+        for kind in ["model", "step", "stl", "png", "project", "gcode", "ofpost", "ofmachine", "fixtures", "tools", "presets", "export"] {
             assert!(file_kind(kind, None).is_ok());
         }
         assert_eq!(file_kind("project", None).unwrap().0, "Oficina CAM project");

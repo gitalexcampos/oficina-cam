@@ -263,6 +263,10 @@ impl Client {
         } else {
             json!({"command":"file.export_stl","params":{"path":path,"ascii":false,"bodies":[body],"chord":0.01,"lay_on_print_faces":false},"param_check":"strict"})
         };
+        self.finish_export(request)
+    }
+
+    fn finish_export(&mut self, request: Value) -> Result<(), String> {
         let mut reply = self.exchange("engine.execute", request)?;
         let deadline = Instant::now() + Duration::from_secs(180);
         while reply["running"] == true {
@@ -387,6 +391,60 @@ fn export(client: &mut Client, document_id: &str, body_id: &str, revision: u64, 
     Ok(Export { bytes_base64: STANDARD.encode(bytes), format, name: format!("{clean_name}.{format}"), document_id: document.id.clone(), document_name: document.name.clone(), document_key: document.document_key.clone(), body_id: body.id.clone(), body_name: body.name.clone(), revision })
 }
 
+// Only the machine editor requests a whole visible assembly. No caller-chosen
+// destination, exporter or script is accepted here. Part links remain body-only.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DrawingSelection {
+    document_id: String,
+    document_key: Option<String>,
+    revision: u64,
+    name: String,
+}
+
+fn check_drawing(status: &Status, drawing: &DrawingSelection) -> Result<(), String> {
+    if status.busy || status.active_document_id != drawing.document_id || drawing.revision > MAX_SAFE_INTEGER {
+        return Err(changed());
+    }
+    let doc = status.documents.iter().find(|d| d.active && d.id == drawing.document_id).ok_or_else(changed)?;
+    if doc.name != drawing.name || doc.revision != Some(drawing.revision) || doc.document_key != drawing.document_key {
+        return Err(changed());
+    }
+    Ok(())
+}
+
+fn read_assembly(path: &Path) -> Result<Vec<u8>,String> {
+    let info = fs::symlink_metadata(path).map_err(|_| malformed())?;
+    if !info.file_type().is_file() || !(20..=64*1024*1024).contains(&info.len()) { return Err(malformed()); }
+    let mut bytes = Vec::with_capacity(info.len() as usize);
+    fs::File::open(path).map_err(|_| malformed())?.take(info.len()+1)
+        .read_to_end(&mut bytes).map_err(|_| malformed())?;
+    if bytes.len() as u64 != info.len() || !bytes.starts_with(b"glTF\x02\x00\x00\x00")
+        || bytes[8..12] != (bytes.len() as u32).to_le_bytes() { return Err(malformed()); }
+    Ok(bytes)
+}
+
+fn machine_snapshot(client: &mut Client, selection: &DrawingSelection) -> Result<Vec<u8>,String> {
+    check_drawing(&client.snapshot()?, selection)?;
+    let temp = tempfile::Builder::new().prefix("oficina-cam-assembly-").tempdir().map_err(|_| malformed())?;
+    let path = temp.path().join("machine.glb");
+    client.reader.get_ref().set_read_timeout(Some(Duration::from_secs(65))).map_err(|_| malformed())?;
+    client.finish_export(json!({"command":"file.export","param_check":"strict",
+        "params":{"path":path,"chord":0.45,"visible_only":true}}))?;
+    check_drawing(&client.snapshot()?, selection)?;
+    read_assembly(&path)
+}
+
+#[tauri::command]
+pub async fn solidcraft_machine_snapshot(selection: DrawingSelection, state: tauri::State<'_, SolidCraftState>)
+    -> Result<tauri::ipc::Response,String> {
+    let lane = state.lane.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = lane.try_lock().map_err(|_| failure("BusyError","A conexão com o SolidCraft está ocupada."))?;
+        machine_snapshot(&mut Client::discover()?, &selection).map(tauri::ipc::Response::new)
+    }).await.map_err(|_| malformed())?
+}
+
 #[tauri::command]
 pub async fn solidcraft_status(state: tauri::State<'_, SolidCraftState>) -> Result<Status, String> {
     let lane = state.lane.clone();
@@ -490,6 +548,34 @@ mod tests {
         let requests=task.join().unwrap();
         assert_eq!(requests[0]["token"],token);
         assert!(requests.iter().skip(1).all(|request|request.get("token").is_none()));
+    }
+
+    #[test]
+    fn assembly_snapshot_is_explicit_bounded_and_bound_to_the_tab() {
+        let document = Document { id:"a".into(), name:"router".into(), document_key:None, active:true,
+            revision:Some(6), bodies:vec![] };
+        let mut other = document.clone();
+        other.active = false;
+        other.id = "b".into();
+        let mut status = Status { connected:true, documents:vec![document,other],
+            active_document_id:"a".into(), busy:false };
+        let request = DrawingSelection { document_id:"a".into(), name:"router".into(), document_key:None, revision:6 };
+        check_drawing(&status,&request).unwrap();
+        status.documents[0].revision = Some(7);
+        assert!(check_drawing(&status,&request).is_err());
+        status.documents[0].revision = Some(6);
+        status.active_document_id = "b".into();
+        assert!(check_drawing(&status,&request).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("machine.glb");
+        let mut bytes = vec![0;20];
+        bytes[..8].copy_from_slice(b"glTF\x02\x00\x00\x00");
+        fs::write(&file,&bytes).unwrap();
+        assert!(read_assembly(&file).is_err());
+        bytes[8..12].copy_from_slice(&20_u32.to_le_bytes());
+        fs::write(&file,&bytes).unwrap();
+        assert_eq!(read_assembly(&file).unwrap(),bytes);
+        assert!(read_assembly(dir.path()).is_err());
     }
 
     #[test]

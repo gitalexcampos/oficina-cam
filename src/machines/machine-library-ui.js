@@ -1,3 +1,6 @@
+import {machineModelSection} from './machine-model-ui.js';
+import {writeLocalModel} from './machine-model-store.js';
+import {modelCaption} from './machine-model-labels.js';
 import {translateText} from '../i18n/i18n.js';
 import {appStorage,getDesktop,saveDownload} from '../desktop/desktop.js';
 import {defaultMachineProfile,validateMachineProfile,machineHolderKey,tappingMachineKey,isBuiltInMachineName} from './machine-profile.js';
@@ -93,11 +96,35 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  root.innerHTML='<h2>Máquina</h2><p id="machine-current" class="hint" data-i18n-prefix="No projeto:"></p><label>Escolher da biblioteca<select id="machine-list"></select></label><div class="machine-actions"><button id="machine-new" type="button">+ Nova máquina</button><button id="machine-project" type="button">Dados do projeto</button></div><form id="machine-form"><label>Nome<input id="machine-name" maxlength="80" required></label><div class="field-grid">'+numberField('maxFeed','Velocidade máxima · mm/min',.001,1000000)+numberField('acceleration','Aceleração · mm/s²',.001,100000)+'</div><h3>Porta-ferramenta</h3><div class="field-grid">'+numberField('holderDiameter','Ø porta-ferramenta · mm',.001,2000,false)+numberField('holderLength','Comprimento do porta-ferramenta · mm',.001,2000,false)+'</div><p class="hint">Em branco: geometria desconhecida.</p><label data-i18n-skip style="display:flex;align-items:center;gap:7px"><input id="machine-rotary" type="checkbox" style="width:auto;margin:0"><span id="machine-rotary-label"></span></label><fieldset id="machine-rotary-fields" hidden disabled data-i18n-skip></fieldset>'+tappingFields+machineRetractFields()+'<details class="machine-advanced"><summary>Parâmetros avançados</summary><div class="field-grid">'+numberField('rapidFeed','Avanço rápido · mm/min',.001,1000000)+numberField('junctionDeviation','Desvio nos cantos · mm',0,100)+numberField('toolChangeSeconds','Troca manual estimada · s',0,86400)+'</div><p class="hint">O desvio serve à estimativa. Não configura o G64/CV do Mach3. Troca em 0 s não acrescenta tempo manual.</p><h3>Limites por eixo</h3><p class="hint">Em branco: herda o valor geral.</p><div class="machine-axes">'+['x','y','z'].map(axis=>'<fieldset><legend>'+axis.toUpperCase()+'</legend><label>Velocidade · mm/min<input id="machine-'+axis+'-maxFeed" type="number" min="0.001" max="1000000" step="any" placeholder="Geral"></label><label>Aceleração · mm/s²<input id="machine-'+axis+'-acceleration" type="number" min="0.001" max="100000" step="any" placeholder="Geral"></label></fieldset>').join('')+'</div></details><div class="machine-actions"><button id="machine-apply" type="submit">Aplicar ao projeto</button><button id="machine-save" type="button">Salvar na biblioteca</button><button id="machine-delete" type="button">Excluir</button></div></form><div id="machine-delete-confirm" class="machine-delete-confirm" hidden><p id="machine-delete-text"></p><button id="machine-delete-yes" type="button">Excluir da biblioteca</button><button id="machine-delete-no" type="button">Cancelar</button></div><p id="machine-message" role="status" aria-live="polite"></p><div class="machine-actions"><button id="machine-export" type="button">Exportar biblioteca</button><label class="machine-import">Importar biblioteca<input id="machine-import" type="file" accept=".json,application/json"></label></div><p class="hint">O projeto guarda uma cópia da máquina. Alterar a biblioteca não modifica outros projetos nem o G-code.</p>';
  const find=id=>root.querySelector('#machine-'+id),fields=['name','maxFeed','acceleration','rapidFeed','junctionDeviation','toolChangeSeconds','holderDiameter','holderLength'];let records=[],original=null;
  const store=()=>typeof storage==='function'?storage():storage;
+ const registered=id=>records.some(record=>record.id===id)?id:'';
+ const modelUI=machineModelSection({root,current:()=>registered(original?.id),language:()=>getLanguage?.()??'en',
+  profile:()=>original,
+  async install(profile,record){
+   const current=readMachineLibrary(store());
+   const prior=current.find(p=>p.id===profile.id);
+   if(prior&&!same(prior,profile))throw Error('conflict');
+   if(!prior)serializeMachineLibrary([...current,profile]);
+   await writeLocalModel(profile.id,record,null,record.revision);
+   try{
+    const live=readMachineLibrary(store());
+    if(JSON.stringify(live)!==JSON.stringify(current))throw Error('conflict');
+    if(!prior)importMachineLibrary(store(),serializeMachineLibrary([profile]));
+    await getDesktop()?.flush();
+   }catch(error){
+    await writeLocalModel(profile.id,null,record.revision);
+    throw error;
+   }
+   refresh();
+   fill(profile,profile);
+   message('Confira os dados e aplique ao projeto.');
+   onChanged();
+  },
+  flush:()=>getDesktop()?.flush(),exists:id=>readMachineLibrary(store()).some(record=>record.id===id)});
  const message=(text,error=false)=>{find('message').textContent=text;find('message').dataset.kind=error?'error':'info';};
  const same=(a,b)=>{const {id:ai,...aa}=validateMachineProfile(a),{id:bi,...bb}=validateMachineProfile(b);for(const value of [aa,bb]){const diameter=value.holderDiameter??null,length=value.holderLength??null;delete value.holderDiameter;delete value.holderLength;value.holderDiameter=diameter;value.holderLength=length;}return JSON.stringify(aa)===JSON.stringify(bb);};
  const action=async fn=>{try{await fn();}catch(error){if(error.name!=='AbortError')message(error.message,true);}};
  function currentLabel(){const machine=getCurrent(),label=find('current');if(isBuiltInMachineName(machine))delete label.dataset.i18nPrefix;else label.dataset.i18nPrefix='No projeto:';label.textContent='No projeto: '+machine.name;}
- function render(){find('list').replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Configuração do projeto / nova máquina';find('list').append(placeholder);for(const record of records){const option=document.createElement('option');option.value=record.id;option.textContent=record.name;if(isBuiltInMachineName(record))option.setAttribute('data-i18n-authored','');find('list').append(option);}find('list').value=records.some(value=>value.id===original?.id)?original.id:'';find('delete').disabled=!original;currentLabel();}
+ function render(){find('list').replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Configuração do projeto / nova máquina';find('list').append(placeholder);for(const record of records){const option=document.createElement('option');option.value=record.id;option.textContent=record.name;if(isBuiltInMachineName(record))option.setAttribute('data-i18n-authored','');find('list').append(option);}find('list').value=records.some(value=>value.id===original?.id)?original.id:'';find('delete').disabled=!original;currentLabel();void modelUI?.refresh();}
  function refresh(){records=readMachineLibrary(store());render();}
  const tapping=find('tapping'),tapPanel=find('tapping-fields');
  const tapChecks=['synchronized','positionFeedback','reversible'],tapLimits=['minRPM','maxRPM','overrun'];
@@ -132,7 +159,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
    factoryName.shown=displayName(factoryName);
    find('name').value=factoryName.shown;
   }
-  retract.language();
+  retract.language();modelUI?.language();
   find('rotary-label').textContent=text(['Quarto eixo rotativo','Rotary fourth axis','Cuarto eje rotativo','Vierte Drehachse','Quarto asse rotativo','Quatrième axe rotatif','Четвёртая поворотная ось','Dördüncü döner eksen','Czwarta oś obrotowa','旋轉第四軸'])+' · A / B';
   editor?.language();
  }
@@ -187,7 +214,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  find('list').onchange=()=>{const record=records.find(value=>value.id===find('list').value);if(record){fill(record,record);message('Confira os dados e aplique ao projeto.');}else resetToProject();};
  find('new').onclick=()=>{fill({...defaultMachineProfile(),name:''});message('Preencha o nome e os limites da máquina.');};
  find('project').onclick=()=>action(()=>{refresh();resetToProject();});
- find('form').oninput=event=>{if(event?.target===find('name'))factoryName=null;find('delete-confirm').hidden=true;message('Dados em edição. Aplique ao projeto ou salve na biblioteca.');};
+ find('form').oninput=event=>{if(event?.target?.id==='mm-import')return;if(event?.target===find('name'))factoryName=null;find('delete-confirm').hidden=true;message('Dados em edição. Aplique ao projeto ou salve na biblioteca.');};
  find('form').onsubmit=event=>{event.preventDefault();void action(async()=>{if(isBusy())throw Error('Aguarde a operação de arquivo em andamento.');const value=readForm(),holderChanged=machineHolderKey(value)!==machineHolderKey(getCurrent());const changedA=JSON.stringify(value.rotaryA)!==JSON.stringify(getCurrent().rotaryA);
   const changedTapping=tappingMachineKey(value)!==tappingMachineKey(getCurrent());
   const changedReference=JSON.stringify(value.retractReference)!==JSON.stringify(getCurrent().retractReference);
@@ -204,12 +231,19 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  find('save').onclick=()=>action(()=>{const saved=saveLibraryMachine(store(),readForm(),original);refresh();fill(saved,saved);message('Máquina salva na biblioteca. Use Aplicar ao projeto para atualizar este trabalho.');onChanged();});
  find('delete').onclick=()=>{if(!original)return;find('delete-text').textContent='Excluir “'+displayName(original)+'” da biblioteca? A máquina deste projeto será preservada.';find('delete-confirm').hidden=false;};
  find('delete-no').onclick=()=>find('delete-confirm').hidden=true;
- find('delete-yes').onclick=()=>action(()=>{const snapshot=structuredClone(original);deleteLibraryMachine(store(),original);refresh();fill(snapshot);message('Cadastro excluído. O projeto mantém sua máquina.');onChanged();});
+ find('delete-yes').onclick=()=>action(async()=>{
+  const snapshot=structuredClone(original);
+  deleteLibraryMachine(store(),original);refresh();fill(snapshot);
+  message('Cadastro excluído. O projeto mantém sua máquina.');onChanged();
+  try{
+   if(globalThis.indexedDB){await getDesktop()?.flush();await writeLocalModel(snapshot.id,null,undefined);}
+  }catch{message(modelCaption('storage',getLanguage?.()),true);}
+ });
  find('export').onclick=()=>action(async()=>{const raw=serializeMachineLibrary(readMachineLibrary(store()));if(await saveDownload(raw,'oficina-cam-maquinas.json',{kind:'tools',type:'application/json'}))message('Biblioteca exportada.');});
  async function importFile(file){if(!file)return;await action(async()=>{if(file.size>1024*1024)throw Error('O backup deve ter até 1 MB.');const report=importMachineLibrary(store(),await file.text());refresh();message(report.added+' máquina(s) importada(s); '+report.skipped+' idêntica(s) ignorada(s).');onChanged();});}
  find('import').onchange=async event=>{await importFile(event.target.files[0]);event.target.value='';};
  if(getDesktop())find('import').onclick=event=>{event.preventDefault();void action(async()=>{const handle=await getDesktop().pick('tools');if(handle)await importFile(await handle.getFile());});};
  globalThis.window?.addEventListener('storage',event=>{if(event.key===MACHINE_LIBRARY_KEY||event.key===null)void action(()=>{refresh();message('Biblioteca atualizada em outra aba. O formulário e o projeto foram preservados.');onChanged();});});
  try{seedDefaultMachines(store());refresh();resetToProject();}catch(error){fill(validateMachineProfile(getCurrent()));message(error.message,true);}
- return {element:root,refresh,resetToProject,language};
+ return {element:root,refresh,resetToProject,language,modelId:()=>registered(getCurrent().id)};
 }
