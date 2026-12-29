@@ -50,4 +50,5 @@ foreach ($entry in $hashes.GetEnumerator()) {
     "$($entry.Key)=$($entry.Value)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
     Write-Host "$($entry.Key) SHA256 $($entry.Value)"
 }
+"application=$appHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 Write-Host "Verified source application SHA256 $appHash"

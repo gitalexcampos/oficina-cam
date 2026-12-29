@@ -36,3 +36,32 @@ foreach ($format in 'NSS','MSI') {
 # Actions propagates the last native exit code. End with the verified positive case.
 Invoke-CheckedProgram $pwsh @('-NoProfile','-NonInteractive','-Command','exit 0')
 Write-Output 'Scanner error codes, missing files and digest checks passed.'
+
+# Exercise the installation gate without launching any package or touching Defender.
+$healthy = @{
+    AMServiceEnabled = $true
+    AntivirusEnabled = $true
+    RealTimeProtectionEnabled = $true
+    BehaviorMonitorEnabled = $true
+    OnAccessProtectionEnabled = $true
+    AntivirusSignatureVersion = '1.2.3'
+    AntivirusSignatureLastUpdated = Get-Date
+}
+Assert-DefenderProtection $healthy
+foreach ($key in $healthy.Keys) {
+    $missing = $healthy.Clone()
+    $missing.Remove($key)
+    Assert-Refused { Assert-DefenderProtection $missing }
+}
+$healthy.AntivirusSignatureLastUpdated = (Get-Date).AddHours(-49)
+Assert-Refused { Assert-DefenderProtection $healthy }
+Assert-DefenderRecord 1001 100
+foreach ($id in 1006,1007,1008,1009,1116,1117,1118,1119,1121,1123,5001,5008,5010,5012) {
+    Assert-Refused { Assert-DefenderRecord $id 101 }
+}
+foreach ($file in 'windows-install.ps1','windows-ready.ps1') {
+    $src = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "../../scripts/security/$file")
+    [void][System.Management.Automation.Language.Parser]::ParseInput($src,[ref]$tokens,[ref]$errors)
+    if ($errors.Count) { throw $errors[0] }
+}
+Write-Output 'Installation gate rejects missing monitoring, old definitions, detections and interruptions.'

@@ -42,7 +42,7 @@ Wait for successful push CI and all three CodeQL analyses on the exact main comm
 findings before starting a release. The release workflow stops if checks or analyses are missing, or those alerts remain open.
 Resolve alerts individually on their evidence. Never dismiss warnings in bulk to unblock a build.
 
-The Windows job has no signing inputs or publication rights. It inspects EXE and MSI packages, extracted NSIS/MSI payloads
+The static Windows job has no signing inputs or publication rights. It inspects EXE and MSI packages, extracted NSIS/MSI payloads
 and the original executable in an isolated directory. Each embedded executable must match the build with exactly the package type marker
 written by [Tauri CLI 2.13.0](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.0/crates/tauri-bundler/src/bundle.rs#L37-L95).
 The comparison hashes the original three-byte UNK value in place of NSS (NSIS) or MSI. It checks all other bytes.
@@ -56,6 +56,23 @@ The publication job verifies both SHA-256 values after collecting artifacts and 
 For a detection, keep the file quarantined, record the threat name, affected item, engine version and package hash.
 Ask Microsoft for review if a false positive is suspected. Do not add exclusions or restore detected files to proceed.
 A clean run is evidence only for the tested files, engine and signatures. It does not certify runtime behavior or CNC safety.
+
+### Installation and first launch
+
+Only after the static scan succeeds, two separate disposable GitHub-hosted Windows Server 2025 machines
+install the verified EXE and MSI respectively. Security PR checks use the pinned public 0.100.2 packages.
+For a release the two tests use the exact artifacts from that run and check each against the digest from
+the independent package scan. Neither installation job has a signing key or publication permissions.
+
+Each job requires current signatures, real-time, on-access and behavior protection and a working Defender
+Operational log. It checks the installed application against the original build before launch, scans the
+installation directory and checks for a responsive WebView2 startup control and clean exit. It checks the
+event history even when installation or startup fails. Missing evidence, a detection, a quarantine, an
+interruption or changed bytes stops publication. Inspect the failed job and the reported event ID and
+record number before a new attempt. No exclusions or quarantine restores are part of this test.
+
+This exercises unattended installation and first launch in a fresh profile. It does not reproduce Windows 11
+SmartScreen reputation, a browser download, an upgrade over an existing installation or every user's local policy.
 
 ## Local checks
 
