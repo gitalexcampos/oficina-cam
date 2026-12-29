@@ -1,4 +1,4 @@
-import {syncContourPasses} from '../../../src/ui/profile-line-ui.js';
+import {bindContourAngle,syncContourPasses} from '../../../src/ui/profile-line-ui.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {showPocketSelection} from '../../../src/ui/pocket-selection.js';
@@ -290,8 +290,11 @@ assert.deepEqual(visibleTools(),['flat','drill']);assert.equal($('tool').value,'
  const markup=html.split('<select id="profilePassMode">')[1].split('</select>')[0];
  assert.deepEqual([...markup.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),['multiple','single','continuous','vertical']);
  assert.match(markup,/<option value="multiple" selected>/);
- let onMode;
- select.addEventListener=(type,fn)=>{if(type==='input')onMode=fn;};
+ const listeners=[];
+ select.addEventListener=(type,fn)=>{if(type==='input')listeners.push(fn);};
+ const onMode=()=>listeners.forEach(fn=>fn());
+ $('profileRampAngle').defaultValue='2';
+ bindContourAngle($,()=>{});
  vm.runInContext(controlBinding('profilePassMode','addEventListener'),c);
  const choose=mode=>{select.value=mode;onMode();c.invalidate();};
  const defaults={...base,profileWidth:0,profileTabs:false,profileTabPoints:[]};
@@ -307,7 +310,9 @@ assert.deepEqual(visibleTools(),['flat','drill']);assert.equal($('tool').value,'
  c.applyMaterialPreset({feed:1800,plunge:270});assert.equal($('plunge').value,'270');
  choose('vertical');assert.equal($('plunge').value,'');assert.equal($('feed').value,'1800');
  assert.equal($('profile-vertical-note').hidden,false);assert.equal($('profile-vertical-feed-note').hidden,false);
- assert.ok($('profile-angle-field').hidden&&$('profile-ramp-fields').hidden&&$('step-field').hidden);
+ assert.equal($('profile-angle-field').hidden,false);
+ assert.equal($('profileRampAngle').value,'90');
+ assert.ok($('profile-ramp-fields').hidden&&$('step-field').hidden);
  assert.equal($('depthlabel').style.display,'block');assert.equal($('material-presets').hidden,true);
  assert.deepEqual(visibleTools(),['flat']);assert.ok($('profileWidth').readOnly);
  assert.throws(()=>c.applyMaterialPreset({feed:1700,plunge:260}),/preset/);
@@ -523,3 +528,13 @@ for(const [drawing,step,mode] of [[null,false,'cavity'],[null,true,'cad-pocket']
  assert.equal(c.readParameters().areaMode,mode,'a new operation starts in the appropriate geometry mode');
 }
 console.log('PASS: 2D Adaptive shares mesh face, silhouette and DXF controls and picks the original STEP floor from the face or cavity button.');
+
+for(const language of INTERFACE_LANGUAGES){
+ const help=translateText(CAM_HELP.profileRampAngle.text,language);
+ assert.match(help,/45°/);
+ assert.match(help,/90°/);
+ if(language==='pt')continue;
+ assert.notEqual(help,CAM_HELP.profileRampAngle.text,language);
+ const error='A rampa é curta demais para a precisão de saída. Reduza o ângulo ou aumente a descida.';
+ assert.notEqual(translateText(error,language),error,language);
+}

@@ -170,3 +170,13 @@ test('preflight rejects altered paths, parameters, arcs and shortcuts before the
   assert.throws(()=>programGcodeLines(program(r)).next(),/alterado/);
  }
 });
+
+test('DXF partial ramps round-trip without granting a vertical choice',()=>{
+ const p={...base,...windowDXF,profilePassMode:'multiple',profileRampAngle:25};
+ const project={name:'Window',modelName:'windows.dxf',originalModel:dxf,rotation:[0,0,0],setup:{},draft:{parameters:p,toolNumber:1},
+  operations:[{id:1,name:'Window',toolNumber:1,parameters:p}],tools:[]};
+ const opened=parseProject(serializeProject(project)),saved=opened.operations[0].parameters;
+ assert.equal(saved.profileRampAngle,25);
+ assert.equal(gcode(generate(dxf,p)),gcode(generate(opened.originalModel,saved)));
+ assert.throws(()=>generate(dxf,{...p,profileRampAngle:90},null,{verticalProfileAuthorized:true}));
+});

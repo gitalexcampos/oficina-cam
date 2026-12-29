@@ -3,7 +3,7 @@ import {bindLeadPositions,closedLeadSeam,closedLeadExit,leadMarkerPair} from '..
 import {leadTransition} from '../leads/lead-motion.js';
 import {cutterProfile,isLateralForm,planarCutRadius} from '../../tools/cutter.js';
 import {appendHelix,helixDivisions} from '../helix.js';
-import {profileRapidHeight} from './profile-entry.js';
+import {profileRapidHeight,contourAngleLimit,verifyRampResolution,partialContourLayer} from './profile-entry.js';
 import {validateProfileLines} from './profile-lines.js';
 import {samplePlanarField,planarOffsets} from '../../geometry/planar-kernel.js';
 import {createSelectionGeometry} from '../../geometry/selection-geometry.js';
@@ -152,7 +152,7 @@ export function validateProfile2D(p,limits){
  if(!vertical&&!['single','multiple','continuous'].includes(p.profilePassMode??'multiple'))throw Error('Escolha passagem única, múltiplas passagens ou rampa contínua.');
  const positive=(value,label,min,max)=>{if(!Number.isFinite(value)||value<min||value>max)throw Error(label+' fora da faixa permitida.');};
  positive(p.profileWidth??0,'Largura adicional',0,10000);
- if(!vertical)positive(p.profileRampAngle??2,'Ângulo da rampa',.1,10);
+ if(!vertical)positive(p.profileRampAngle??2,'Ângulo da rampa',.1,contourAngleLimit(p.profilePassMode,p.tool));
  if(p.profileTabs!==undefined&&typeof p.profileTabs!=='boolean')throw Error('Ativação das guias inválida.');
  if(p.profileTabs){
   if(!['rectangular','triangular'].includes(p.profileTabShape??'rectangular'))throw Error('Forma da guia inválida.');
@@ -449,6 +449,7 @@ export function generateProfile2D(model,p,{origin,limits,profileSpindle='cw',ass
  if(vertical&&(model.assemblyParts!==undefined||model.assemblyIssues!==undefined||
     p.areaMode==='cavity'&&selectedCavities(p).some(c=>c.clippedToModelBounds)))throw Error(verticalProfileError);
  const continuous=p.profilePassMode==='continuous',finishTurns=continuous?(p.profileFinishTurns??1):1;
+ const partial=p.profilePassMode==='multiple'&&p.profileRampAngle>10;
  const ramps=[],rampFeed=continuous?(p.profileRampFeed??p.plunge):p.plunge;
  let rampSamples=0;
  const target=resolveProfileGeometry(model,p),loops=target.loops,inside=p.silhouetteSide==='inside';
@@ -488,6 +489,7 @@ export function generateProfile2D(model,p,{origin,limits,profileSpindle='cw',ass
  const append=(row,ramp,continuation,arcs=[])=>{
   if(!arcs.length)row=profileCompact(row);
   if(row.length<2)return;
+  if(ramp&&p.profileRampAngle>10)verifyRampResolution(row,origin);
   paths.push(row);
   pathFeeds.push(ramp?rampFeed:p.feed);
   pathRampEnds.push(ramp?row.length-1:0);
@@ -558,6 +560,7 @@ export function generateProfile2D(model,p,{origin,limits,profileSpindle='cw',ass
    // rounded stock surface, never into stock. A horizontal lead ends there.
    const rampTop=continuous?ceilZ(limits.stockTop):entryTop;
    let previousDepth=rampTop;
+   let rampStart=0;
    const autoSide=inside!==reverse?'left':'right';
    const selection=(binding||vertical)&&inside&&p.areaMode==='cavity'?selectedCavities(p)[sourceIndex]:null;
    const cavity=selection?.loops.length>1?createCavityGeometry(model,{areaCavity:selection}):null;
@@ -588,7 +591,17 @@ export function generateProfile2D(model,p,{origin,limits,profileSpindle='cw',ass
    for(let layer=0;layer<levels.length;layer++){
     progress?.({message:'Contorno 2D: altura '+(layer+1)+'/'+levels.length+' · passagem '+(pass+1)+'/'+offsets.length+'…'});
     const depth=ceilZ(levels[layer]),floorAt=sample=>Math.max(depth,sample.floor),startHeight=Math.max(previousDepth,rotated[0].floor),drop=Math.max(0,startHeight-depth),ramp=[];
-    if(vertical){
+    let partialCut;
+    if(partial){
+     const lap=partialContourLayer({
+      samples:rotated,circle:exact,clockwise:profileArea(xy)<0,count:xy.length-1,
+      start:rampStart,from:startHeight,to:depth,slope,budget:1500000-rampSamples
+     });
+     rampStart=lap.end;
+     rampSamples+=lap.ramp.length+lap.cut.length;
+     append(lap.ramp,true,layer>0||hasApproach);
+     partialCut=lap.cut;
+    }else if(vertical){
      // Both ends share the actual compensated seam. Reuse the preceding
      // cut's end so that no link, diagonal entry or extra finish lap is needed.
      const point=exact?xy[0]:rotated[0].point;
@@ -624,7 +637,7 @@ export function generateProfile2D(model,p,{origin,limits,profileSpindle='cw',ass
      append(ramp,true,layer>0||hasApproach);
     }
     }
-    const cut=exact?xy.map(point=>[...point,depth]):rotated.map(sample=>[...sample.point,floorAt(sample)]);
+    const cut=partialCut??(exact?xy.map(point=>[...point,depth]):rotated.map(sample=>[...sample.point,floorAt(sample)]));
     let arcs=[];
     if(exact)arcs=stepCircleArcs(cut,origin,exact.center);
     else if(mixedBoundary)arcs=fitMach3Arcs(cut,origin,tolerance,({points,sagitta})=>{

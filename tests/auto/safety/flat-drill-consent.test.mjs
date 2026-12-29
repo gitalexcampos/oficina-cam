@@ -245,3 +245,18 @@ test('automation cannot inject or recalculate a vertical profile, even with a fo
  await assert.rejects(draft.calculate(draft.ticket,v.id,assert.fail),{code:'UNSUPPORTED_OPERATION'});
  assert.throws(()=>createCalculationJobs().start(s,v.id,authority,assert.fail),{code:'UNSUPPORTED_OPERATION'});
 });
+
+test('Only a trusted 90 degree edit can authorize vertical entry for this cutter',()=>{
+ const {parameters:p,toolNumber:t}=vertical();
+ const choices=new PlungeChoices();
+ for(const angle of [89.9,91,90]){
+  const event=new class extends OperatorEvent{
+   get target(){return {id:'profileRampAngle',valueAsNumber:angle};}
+  }('input');
+  choices.select(event,p,t);
+  assert.equal(choices.matches(p,t),angle===90);
+  assert.equal(choices.matches({...p,diameter:3},t),false);
+ }
+ choices.select(new Event('input'),p,t);
+ assert.equal(choices.matches(p,t),false);
+});

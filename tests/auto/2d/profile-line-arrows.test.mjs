@@ -111,3 +111,11 @@ test('Profile arrows · reject stale picks, displaced sources, curves and revers
   assert.throws(()=>verify({...p,profileLines:[reversed]}),/linha selecionada/);
  }
 });
+
+test('Open lines use the selected steep ramp, never a rounded axial plunge',()=>{
+ const r=plan({...base,profileRampAngle:45});
+ const [a,b]=r.paths[0];
+ assert.ok(Math.abs(Math.hypot(a[0]-b[0],a[1]-b[1])-(a[2]-b[2]))<1e-6);
+ assert.throws(()=>plan({...base,profileRampAngle:90}));
+ assert.throws(()=>plan({...base,profileRampAngle:89.9,depth:.05}),/rampa/i);
+});
