@@ -24,20 +24,20 @@ function verifyBlock(packed,raw){
   check(written===raw.length);
  }
 }
-function blocks(input,save,invoke){
- if(save){
-  const output=new Uint8Array(8+input.length+5*Math.ceil(input.length/BLOCK));
-  const view=new DataView(output.buffer);
-  view.setUint32(0,magic,true);view.setUint32(4,input.length,true);
-  let used=8;
-  for(let i=0;i<input.length;i+=BLOCK){
-   const raw=input.subarray(i,i+BLOCK),packed=invoke(raw);
-   verifyBlock(packed,raw);
-   view.setUint32(used,packed.length,true);used+=4;
-   output.set(packed,used);used+=packed.length;
-  }
-  return output.subarray(0,used);
+function packBlocks(input,invoke){
+ const output=new Uint8Array(8+input.length+5*Math.ceil(input.length/BLOCK));
+ const view=new DataView(output.buffer);
+ view.setUint32(0,magic,true);view.setUint32(4,input.length,true);
+ let used=8;
+ for(let i=0;i<input.length;i+=BLOCK){
+  const raw=input.subarray(i,i+BLOCK),packed=invoke(raw);
+  verifyBlock(packed,raw);
+  view.setUint32(used,packed.length,true);used+=4;
+  output.set(packed,used);used+=packed.length;
  }
+ return output.subarray(0,used);
+}
+function unpackBlocks(input,invoke){
  const view=new DataView(input.buffer,input.byteOffset,input.byteLength);
  check(input.length>=8&&view.getUint32(0,true)===magic);
  const n=view.getUint32(4,true);
@@ -81,7 +81,8 @@ export async function processObject({raw,edition,identity,action,input,expected}
   const file=JSON.parse(raw).files.find(f=>f.path===mod.path);
   const compiled=compileGuest(Uint8Array.from(atob(file.data),c=>c.charCodeAt(0)),mod);
   const budget={transfer:MAX+WIRE,output:save?WIRE:MAX,pages:16*1024};
-  const result=blocks(save?bytes:body,save,block=>{
+  const transform=save?packBlocks:unpackBlocks;
+  const result=transform(save?bytes:body,block=>{
    check(++calls<=1024);
    return invokeBinary(compiled,fn,block,budget,{});
   });
@@ -94,7 +95,10 @@ export async function processObject({raw,edition,identity,action,input,expected}
  const project=parseProject(strict.decode(bytes),{externalTransfer:true});
  return {project,digest:hash,calls};
 }
-if(typeof DedicatedWorkerGlobalScope==='function'&&self instanceof DedicatedWorkerGlobalScope)self.onmessage=async({data})=>{
+if(typeof DedicatedWorkerGlobalScope==='function'&&self instanceof DedicatedWorkerGlobalScope)self.onmessage=async event=>{
+ if(event.origin&&event.origin!==self.location?.origin)return;
+ if(event.source!=null||event.isTrusted===false||self.document||!event.data||typeof event.data!=='object'||Array.isArray(event.data))return;
+ const {data}=event;
  self.onmessage=null;
  try{
   const result=await processObject(data);

@@ -1,7 +1,7 @@
 const {chromium}=require('playwright-core'),path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
- const page=await browser.newPage({viewport:{width:1500,height:960}}),out=path.resolve(process.argv[2]),fixture=n=>path.join(__dirname,'../fixtures/vectors',n),$=id=>page.locator('#'+id),errors=[];
+ const page=await browser.newPage({locale:'en-US',viewport:{width:1500,height:960}}),out=path.resolve(process.argv[2]),fixture=n=>path.join(__dirname,'../fixtures/vectors',n),$=id=>page.locator('#'+id),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept(d.type()==='prompt'?'SVG':undefined));
  await page.addInitScript(()=>{delete window.showOpenFilePicker;delete window.showSaveFilePicker;});
  async function select(name){const c=page.waitForEvent('filechooser');await $('ribbon-model').click();await (await c).setFiles(fixture(name));}
@@ -22,9 +22,16 @@ const {chromium}=require('playwright-core'),path=require('node:path'),fs=require
   const report=readSVG(wrap('<image href="https://example.invalid/x.png"/><text>abc</text><use href="#a"/><circle cx="2" cy="2" r="2"/>')).warnings;
   const transparent=read('<path fill="transparent" d="M2 2h10v10z"/>');if(vcarveTopology(transparent).length)throw Error('transparent fill');
   const cropped=readSVG(wrap('<line x1="-1" x2="2"/>'));if(!cropped.warnings.some(w=>w.includes('fora da página')))throw Error('viewport');
-  let blocked=0;for(const s of ['<script/>','<foreignObject/>','<path onclick="x" d="M0 0L1 1"/>','<style>path{fill:red}</style>','<defs><style>path{fill:none}</style></defs>','<defs><g onload="run()"/></defs>'])try{read(s);}catch{blocked++;}
+  const rejected=['<script/>','<foreignObject/>','<path onclick="x" d="M0 0L1 1"/>',
+   '<style>path{fill:red}</style>','<defs><style>path{fill:none}</style></defs>','<defs><g onload="run()"/></defs>',
+   '<ScRiPt/>','<FOREIGNObject/>','<g ONLOAD="run()"/>','<STYLE/>'];
+  let blocked=0;
+  for(const shape of rejected){
+   try{read(shape);}catch{blocked++;}
+  }
+  try{readSVG(Uint8Array.of(0xc3,0x28).buffer);}catch{blocked++;}
   return [vcarveRegions(none,[0])[0].holes.length,vcarveRegions(even,[0])[0].holes.length,dxfPaths(shapes).map(p=>p.kind),report.length,blocked];
- });assert.deepEqual(checks,[0,1,['closed','closed','closed'],3,6]);
+ });assert.deepEqual(checks,[0,1,['closed','closed','closed'],3,11]);
  const holes=await page.evaluate(()=>{
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="40mm" viewBox="0 0 60 40">'+
    '<rect width="60" height="40"/><circle cx="20" cy="10" r="3.4"/>'+

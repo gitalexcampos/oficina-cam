@@ -70,7 +70,8 @@ function maxima(input,w,h,profile,signal){
  const offsets=[1,1+w,w,w-1,-1,-1-w,-w,1-w];
  // Hysteresis follows weaker maxima only if they touch a strong component.
  for(let j=0;j<count;j++)for(const d of offsets){
-  const q=queue[j]+d;
+  const q=Number(queue[j]+d);
+  if(q<0||q>=n)continue;
   if(!active[q]&&score[q]){active[q]=1;queue[count++]=q;}
  }
  const links=new Uint8Array(n);
@@ -105,7 +106,11 @@ function traceEdges(input,w,h,profile,emit,signal){
     if(weight>best){next=k;best=weight;}
    }
    if(best<-.2)break;
-   links[i]&=~(1<<next);i+=offsets[next];links[i]&=~(1<<((next+4)%8));
+   const current=Number(i),neighbor=Number(current+offsets[next]);
+   if(!Number.isInteger(neighbor)||neighbor<0||neighbor>=links.length)throw Error('Confira o perfil, o corte e a limpeza da foto.');
+   links[current]&=~(1<<next);
+   links[neighbor]&=~(1<<((next+4)%8));
+   i=neighbor;
    previous=next;length+=next%2?Math.SQRT2:1;
    points.push([px[i],py[i]]);
    if(points.length>150000)throw Error('O vetor excede o limite de segmentos.');

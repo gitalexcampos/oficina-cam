@@ -1,3 +1,4 @@
+import {manualText} from '../../../scripts/build/build-manual.mjs';
 import {fieldGuide} from '../../../docs/manual/shared/field-guides.mjs';
 import {additionalEditions} from '../../../docs/manual/shared/localization.mjs';
 import assert from 'node:assert/strict';
@@ -34,7 +35,8 @@ const capture=(id,language)=>{
 const built=Object.fromEntries(languages.map(language=>[language,renderManual(language)]));
 const collect=(source,pattern)=>[...source.matchAll(pattern)].map(match=>match[1]);
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const plain=html=>html.replace(/<[^>]*>/g,'').replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&quot;','"');
+const entities=new Map([['&amp;','&'],['&lt;','<'],['&gt;','>'],['&quot;','"']]);
+const plain=html=>manualText(html).replace(/&(?:amp|lt|gt|quot);/g,entity=>entities.get(entity));
 const anchors=html=>collect(html,/\bid="([^"]+)"/g).sort();
 const articles=html=>[...html.matchAll(/<article\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
 const expectedShell={
@@ -288,7 +290,7 @@ for(const language of languages){
 // Execute the emitted script, rather than only checking its syntax. This small
 // DOM keeps routing, chapter selection, search and language-change events real.
 function runNavigation(language){
- const html=built[language].html,script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];assert.ok(script);
+ const html=built[language].html,script=html.match(/<script>([\s\S]*?)<\/script>/i)?.[1];assert.ok(script);
  const nodes=new Map(),windowEvents=new Map();
  function node(id=''){
   const listeners=new Map(),attributes=new Map(),classes=new Set();
@@ -358,7 +360,7 @@ try{
 }
 assert.throws(()=>renderManual('ja'),/Unsupported manual language/);
 // Keep Turkish finishing and setup instructions aligned with the visible controls.
-const turkishText=plain(built.tr.html.replace(/<script[\s\S]*?<\/script>/g,''));
+const turkishText=plain(built.tr.html.split(/<script\b/i,1)[0]);
 for(const key of ['Crista Constante','Contorno 3D em Z','Orientação','Bloco e orientação','Aplicar orientação','3D','Contorno 2D','Bloco']){
  assert.ok(turkishText.includes(translateText(key,'tr')),key);
 }

@@ -1,7 +1,7 @@
 import {planWallFinish} from './adaptive-wall-finish.js';
 import {adaptiveSlotDomain,planAdaptiveSlotTurns} from './adaptive-slot-turns.js';
 import {planarCoverageGrid} from './adaptive-2d.js';
-import {checkAdaptiveCenter,planPickedHelix,verifyAdaptiveRamps} from './adaptive-helix-picks.js';
+import {checkAdaptiveCenter,planPickedHelix,checkAdaptiveHelixGeometry} from './adaptive-helix-picks.js';
 import {addAdaptiveLeads,adaptiveApproachRefused} from '../leads/adaptive-leads.js';
 import {fitAdaptive2DHelix,adaptive2DHelixOrbit,adaptive2DHelixSteps} from './adaptive-2d-entry.js';
 import {createEngagementRoughing} from './adaptive-3d-load.js';
@@ -152,7 +152,7 @@ export function planPlanarRoughing(options){
   // planner use a verified open edge, as it would in an unmarked pocket.
   if(fallback&&!customAdaptiveShape(p)){
    const job=planPlanarRoughing({...options,region:{...region,helixPick:null}});
-   if(job.adaptive2d.entryMode!=='stock-edge')verifyAdaptiveRamps(job,options.top);
+   if(job.adaptive2d.entryMode!=='stock-edge')checkAdaptiveHelixGeometry(job,options.top);
    if(!job.leadMarkers.length)job.leadMarkers.push({role:'entry'});
    return job;
   }
@@ -287,7 +287,7 @@ function planRegion({model,p,origin,limits,region,protect,bounds,top,bottom,safe
  if(!best&&open)return null;
  if(!best)throw failure??Error(noCoverage);
  best=compareTransfers(best,proposals.get(best),{bounds,machine,safeModel});
- if(region.helixPick)verifyAdaptiveRamps(best,top);
+ if(region.helixPick)checkAdaptiveHelixGeometry(best,top);
  if(p.leads)addAdaptiveLeads(best,bounds,safeModel);
  best.adaptive2d.layoutsCompared=compared;
  progress({message:layersMessage,fraction:1});

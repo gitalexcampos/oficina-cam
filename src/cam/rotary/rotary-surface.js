@@ -784,7 +784,10 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
 // Sole entry for this optional module worker. Never route radial points into
 // the conventional XYZ generator, and keep the selected holder fingerprint.
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
- self.onmessage=async({data})=>{
+ self.onmessage=async event=>{
+ if(event.origin&&event.origin!==self.location?.origin)return;
+ if(event.source!=null||event.isTrusted===false||self.document||!event.data||typeof event.data!=='object'||Array.isArray(event.data))return;
+ const {data}=event;
   try{
    const {model,p,context}=data;
    const {machineHolderFingerprint,message,lang}=context;

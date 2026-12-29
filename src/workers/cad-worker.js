@@ -1,7 +1,10 @@
 /* The generated OCCT JavaScript and WebAssembly are served locally. */
 importScripts('occt-import-js.js');
 
-self.onmessage=async ({data:{buffer,format,tolerance}})=>{
+self.onmessage=async event=>{
+ if(event.origin&&event.origin!==self.location?.origin)return;
+ if(event.source!=null||event.isTrusted===false||self.document||!event.data||typeof event.data!=='object'||Array.isArray(event.data))return;
+ const {data:{buffer,format,tolerance}}=event;
  try{
   const occt=await occtimportjs();
   const options={linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:tolerance,angularDeflection:0.25};

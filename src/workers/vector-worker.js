@@ -1,7 +1,10 @@
 import {vectorProcessor} from '../images/vector-job.js';
 
 const processVector=vectorProcessor();
-self.onmessage=({data:{id,request}})=>{
+self.onmessage=event=>{
+ if(event.origin&&event.origin!==self.location?.origin)return;
+ if(event.source!=null||event.isTrusted===false||self.document||!event.data||typeof event.data!=='object'||Array.isArray(event.data))return;
+ const {data:{id,request}}=event;
  const start=performance.now();
  try{
   const result=processVector(request);

@@ -44,7 +44,10 @@ function localResponse({width, height, tones, alpha, kernel, smooth}) {
   return diff;
  } finally { for(const mat of mats.reverse()) mat.delete(); }
 }
-self.onmessage = async ({data}) => {
+self.onmessage=async event=>{
+ if(event.origin&&event.origin!==self.location?.origin)return;
+ if(event.source!=null||event.isTrusted===false||self.document||!event.data||typeof event.data!=='object'||Array.isArray(event.data))return;
+ const {data}=event;
  try {
   await ready;
   const diff=localResponse(data);

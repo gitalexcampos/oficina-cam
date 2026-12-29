@@ -85,11 +85,12 @@ export function validateCpsData(data,p){
  if(!p.xyz||p.arcMode!=='incremental'||!p.xy||p.xz||p.yz||p.lengthComp!==table||p.preselect||p.toolBy!=='number'||
     p.spindle!=='cw'||p.coolantMode!=='off'||p.offsets.includes('.')||[p.axisX,p.axisY,p.axisZ,p.axisA].join('')!=='XYZA'||
     !/^(nc|ngc|tap|gcode|cnc|txt|mpf|iso|eia|min|ncc)$/i.test(p.extension))invalid('unsupported profile settings');
- const values={},properties=[];
+ const entries=new Map(),properties=[];
  for(const prop of data.properties){
   checkKeys(prop,['id','title','description','type','value','values','measure']);
   const {id,type,value}=prop;
-  if(typeof id!=='string'||!/^[a-zA-Z_][\w.-]{0,79}$/.test(id)||id in values)invalid('invalid property id');
+  if(typeof id!=='string'||!/^[a-zA-Z_][\w.-]{0,79}$/.test(id)||
+     Object.hasOwn(Object.prototype,id)||entries.has(id))invalid('invalid property id');
   const row={id,type,title:text(prop.title,256),description:text(prop.description,2048),value};
   if(prop.measure!==undefined){
    if(type!=='number'||!['feed','spatial'].includes(prop.measure))invalid('unit');
@@ -113,8 +114,10 @@ export function validateCpsData(data,p){
   }
   const current=data.values?.[id];
   if(!valid(value)||!valid(current))invalid('property · '+id);
-  values[id]=current;properties.push(row);
+  entries.set(id,current);
+  properties.push(row);
  }
+ const values=Object.fromEntries(entries);
  checkKeys(data.values,Object.keys(values));
  const cps={source:data.source,properties,values,warnings:data.warnings.map(v=>text(v,1024))};
  if(dialect){
