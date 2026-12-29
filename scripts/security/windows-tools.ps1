@@ -67,3 +67,31 @@ function Expand-CheckedPackage([string]$Package, [string]$Target, [string]$Sourc
         }
     }
 }
+
+# Pure checks are shared by the isolated install job and its inert regression tests.
+function Assert-DefenderProtection($State) {
+    if (!$State.AMServiceEnabled -or !$State.AntivirusEnabled -or !$State.RealTimeProtectionEnabled -or
+        !$State.BehaviorMonitorEnabled -or !$State.OnAccessProtectionEnabled -or !$State.AntivirusSignatureVersion -or
+        !$State.AntivirusSignatureLastUpdated -or $State.AntivirusSignatureLastUpdated -lt (Get-Date).AddHours(-48)) {
+        throw 'Defender monitoring is unavailable, incomplete or out of date. Installation verification is inconclusive.'
+    }
+}
+
+function Assert-DefenderRecord([int]$Id, [long]$Record) {
+    if ($Id -in 1006,1007,1008,1009,1116,1117,1118,1119,1121,1123) {
+        throw "Defender detection or action during installation check (event $Id, record $Record)."
+    }
+    if ($Id -in 5001,5008,5010,5012) {
+        throw "Defender monitoring interrupted (event $Id, record $Record)."
+    }
+}
+
+function Assert-InstallPayload([string]$Path, [string]$Kind, [string]$SourceHash) {
+    $item = Get-Item -LiteralPath (Split-Path -Parent $Path) -Force
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected installation directory link.' }
+    $digest = Get-SecurityDigest $Path
+    if (!(Test-BundledApplication ([IO.File]::ReadAllBytes($Path)) $Kind $SourceHash)) {
+        throw 'The installed executable differs from the verified build.'
+    }
+    return $digest
+}
