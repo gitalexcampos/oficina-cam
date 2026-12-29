@@ -34,9 +34,9 @@ if (!$health.AMServiceEnabled -or !$health.AntivirusEnabled -or !$health.Antivir
     throw 'Defender unavailable or security intelligence older than 48 hours.'
 }
 Write-Host "Defender $($health.AMEngineVersion), signatures $($health.AntivirusSignatureVersion)"
-$nsis = @(Expand-CheckedPackage (Join-Path $work "$name.exe") (Join-Path $work 'nsis'))
-$msi = @(Expand-CheckedPackage (Join-Path $work "$name.msi") (Join-Path $work 'msi'))
-if ($nsis -notcontains $appHash -or $msi -notcontains $appHash) { throw 'Embedded application differs from the build.' }
+$nsis = @(Expand-CheckedPackage (Join-Path $work "$name.exe") (Join-Path $work 'nsis') $appHash)
+$msi = @(Expand-CheckedPackage (Join-Path $work "$name.msi") (Join-Path $work 'msi') $appHash)
+if ($nsis.Count -ne 1 -or $msi.Count -ne 1 -or $nsis -notcontains $appHash -or $msi -notcontains $appHash) { throw 'Embedded application differs from the build.' }
 # On-demand custom scan ignores configured exclusions and scans archives in this mode.
 # Never change Defender preferences or restore anything from quarantine.
 Invoke-CheckedProgram $defender @('-Scan','-ScanType','3','-File',$work,'-DisableRemediation')
@@ -50,4 +50,4 @@ foreach ($entry in $hashes.GetEnumerator()) {
     "$($entry.Key)=$($entry.Value)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
     Write-Host "$($entry.Key) SHA256 $($entry.Value)"
 }
-Write-Host "Shared application SHA256 $appHash"
+Write-Host "Verified source application SHA256 $appHash"

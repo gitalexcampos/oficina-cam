@@ -12,7 +12,7 @@ Dependency Review checks newly introduced high and critical advisories, includin
 Dependabot monitors published advisories. Neither can identify every newly compromised package.
 The unprivileged workflow tests the policy and previews findings. Its job has read access and no signing inputs.
 Changes to the scanner, workflows or release scripts also exercise Defender against two hash-pinned public reference packages.
-The reference executable hash comes independently from the corresponding build artifact. Both packages must contain it.
+The reference executable hash comes independently from the corresponding build artifact. Both packages must match it, accounting for the Tauri marker described below.
 No installer is executed. For a manual check, run **Security checks** on main.
 
 After CI runs for a PR, **Security review** loads policy from main in a separate runner.
@@ -43,7 +43,11 @@ findings before starting a release. The release workflow stops if checks or anal
 Resolve alerts individually on their evidence. Never dismiss warnings in bulk to unblock a build.
 
 The Windows job has no signing inputs or publication rights. It inspects EXE and MSI packages, extracted NSIS/MSI payloads
-and the original executable in an isolated directory. Their embedded executable digests must match the build.
+and the original executable in an isolated directory. Each embedded executable must match the build with exactly the package type marker
+written by [Tauri CLI 2.13.0](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.0/crates/tauri-bundler/src/bundle.rs#L37-L95).
+The comparison hashes the original three-byte UNK value in place of NSS (NSIS) or MSI. It checks all other bytes.
+This read-only comparison never edits a package or a payload. Defender examines the original files.
+If the bundler or executable signing changes, investigate any mismatch before changing this check.
 Microsoft Defender must be active for on-demand scans and its security intelligence updated within 48 hours.
 The custom scan uses -DisableRemediation to inspect archives and ignore scanner exclusions without changing machine preferences.
 An unavailable scanner, failed update, incomplete extraction, changed bytes or a nonzero scan result stops publication.

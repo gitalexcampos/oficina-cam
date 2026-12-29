@@ -1,6 +1,5 @@
 // @ts-check
 import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {report,scan} from './changes.mjs';
 
@@ -10,6 +9,17 @@ export function decide(result,manual){
  if(result==='review'&&manual)return ['success','Owner reviewed these changes at this exact SHA.'];
  if(result==='review')return ['failure','Sensitive changes. Review the report and confirm the SHA in Security review.'];
  throw Error('Unknown scan result');
+}
+
+// Accept only the four metadata fields needed from Actions. Never read the raw event or contributor files.
+export function reviewEvent(env){
+ const {REVIEW_SHA:sha,REVIEW_PR:pr,CI_EVENT:event,CI_PATH:path}=env;
+ if(pr&&!/^[1-9][0-9]{0,9}$/.test(pr))throw Error('Invalid PR number');
+ if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){
+  if(!pr)throw Error('Missing PR number');
+  return {inputs:{sha,pr}};
+ }
+ return {workflow_run:{event,path,head_sha:sha,pull_requests:pr?[{number:Number(pr)}]:[]}};
 }
 
 export async function review(env,event,request=fetch,verify=verifyGit){
@@ -73,7 +83,7 @@ function verifyGit(pr,sha,repo){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+ const event=reviewEvent(process.env);
  const state=await review(process.env,event);
  if(state&&state!=='success')process.exitCode=1;
 }

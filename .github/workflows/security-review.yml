@@ -43,4 +43,8 @@ jobs:
       - name: Inspect Git objects using the trusted policy
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_EVENT: ${{ github.event.workflow_run.event }}
+          CI_PATH: ${{ github.event.workflow_run.path }}
+          REVIEW_SHA: ${{ github.event.workflow_run.head_sha || inputs.sha }}
+          REVIEW_PR: ${{ github.event.workflow_run.pull_requests[0].number || inputs.pr }}
         run: node scripts/security/review.mjs

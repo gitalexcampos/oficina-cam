@@ -11,7 +11,34 @@ function Get-SecurityDigest([string]$File) {
     return (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
-function Expand-CheckedPackage([string]$Package, [string]$Target) {
+# Tauri CLI 2.13.0, crates/tauri-bundler/src/bundle.rs::patch_binary.
+# Hash the original build representation without modifying the extracted file or bytes.
+function Test-BundledApplication([byte[]]$Bytes, [ValidateSet('NSS','MSI')][string]$Kind, [string]$SourceHash) {
+    $prefix = '__TAURI_BUNDLE_TYPE_VAR_'
+    $token = $prefix + $Kind
+    $unpacked = [Text.Encoding]::ASCII.GetBytes('UNK')
+    $text = [Text.Encoding]::Latin1.GetString($Bytes)
+    $pos = $text.IndexOf($token, [StringComparison]::Ordinal)
+    $firstUnknown = $text.IndexOf($prefix + 'UNK', [StringComparison]::Ordinal)
+    # A token may also occur as a literal. Only the exact original SHA-256 proves the match.
+    for ($n = 0; $pos -ge 0 -and $n -lt 8; $n++) {
+        if ($firstUnknown -ge 0 -and $firstUnknown -lt $pos) { return $false }
+        $offset = $pos + $prefix.Length
+        $after = $pos + $token.Length
+        $hash = [Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256)
+        try {
+            $hash.AppendData($Bytes, 0, $offset)
+            $hash.AppendData($unpacked)
+            $hash.AppendData($Bytes, $after, ($Bytes.Length - $after))
+            if ([Convert]::ToHexString($hash.GetHashAndReset()) -eq $SourceHash) { return $true }
+        } finally { $hash.Dispose() }
+        $pos = $text.IndexOf($token, $after, [StringComparison]::Ordinal)
+    }
+    return $false
+}
+
+function Expand-CheckedPackage([string]$Package, [string]$Target, [string]$SourceHash) {
+    $kind = if ($Package.EndsWith('.msi')) { 'MSI' } else { 'NSS' }
     $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
     Invoke-CheckedProgram $sevenZip @('x', '-y', '-bso0', "-o$Target", '--', $Package)
     # Some versions of 7-Zip expose the embedded MSI cabinet as a stream.
@@ -33,9 +60,9 @@ function Expand-CheckedPackage([string]$Package, [string]$Target) {
             if (($header -join ',') -eq '77,90') {
                 $digest = Get-SecurityDigest $file.FullName
                 Write-Host "Embedded PE ($([IO.Path]::GetExtension($Package))) $($file.Length) bytes SHA256 $digest"
-                $digest
-            } else {
-                Write-Host "Other extracted payload ($([IO.Path]::GetExtension($Package))) $($file.Length) bytes"
+                if (Test-BundledApplication ([IO.File]::ReadAllBytes($file.FullName)) $kind $SourceHash) {
+                    $SourceHash
+                }
             }
         }
     }

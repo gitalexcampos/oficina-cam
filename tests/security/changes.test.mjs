@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {inspect,scan} from '../../scripts/security/changes.mjs';
-import {decide,review} from '../../scripts/security/review.mjs';
+import {decide,review,reviewEvent} from '../../scripts/security/review.mjs';
 
 test('sensitive diffs require owner review and critical findings cannot be approved',()=>{
  for(const file of ['.github/workflows/ci.yml','tools/extra.dll','src-tauri/permissions/test.toml',
@@ -56,6 +56,9 @@ test('privileged gate only publishes against the exact PR head, including a fork
  const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_run'};
  const pr={number:12,state:'open',base:{ref:'main',repo:{full_name:repo}},head:{sha}};
  const event={workflow_run:{event:'pull_request',path:'.github/workflows/ci.yml',head_sha:sha}};
+ assert.deepEqual(reviewEvent({...env,REVIEW_SHA:sha,CI_EVENT:'pull_request',CI_PATH:event.workflow_run.path}).workflow_run.pull_requests,[]);
+ assert.equal(reviewEvent({...env,REVIEW_SHA:sha,REVIEW_PR:'12'}).workflow_run.pull_requests[0].number,12);
+ assert.throws(()=>reviewEvent({...env,REVIEW_PR:'12/commits'}),/Invalid PR/);
  const states=[];
  const request=async(url,opts)=>{
   if(opts.method==='POST'){
@@ -70,7 +73,7 @@ test('privileged gate only publishes against the exact PR head, including a fork
  assert.equal(await review(env,event,request,()=> 'clean'),'success');
  assert.equal(await review(env,event,request,()=> 'review'),'failure');
  const manual={...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'gitalexcampos',GITHUB_TRIGGERING_ACTOR:'gitalexcampos'};
- const input={inputs:{pr:'12',sha}};
+ const input=reviewEvent({...manual,REVIEW_PR:'12',REVIEW_SHA:sha});
  await assert.rejects(review({...manual,GITHUB_TRIGGERING_ACTOR:'contributor'},input,request),/Owner/);
  await assert.rejects(review({...manual,GITHUB_REF:'refs/heads/other'},input,request),/protected/);
  await assert.rejects(review(manual,{inputs:{pr:'12',sha:'c'.repeat(40)}},request),/changed/);

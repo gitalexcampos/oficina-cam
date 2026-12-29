@@ -23,6 +23,8 @@ test('publication needs the scanned bytes as well as the existing signatures and
  const release=workflow('release');
  const scan=release.split('\n  windows-security:')[1].split('\n  release:')[0];
  assert.match(scan,/windows-x64-validation/);
+ assert.doesNotMatch(scan,/^\s+ref:/m);
+ assert.match(scan,/git rev-parse HEAD/);
  assert.match(scan,/installers-windows-x64/);
  assert.doesNotMatch(scan,/secrets\.|contents: write/);
  assert.match(release,/needs: \[verify, build, windows-security\]/);

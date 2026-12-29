@@ -229,8 +229,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ needs.verify.outputs.commit }}
           persist-credentials: false
+      - name: Confirm exact revision before reading the build
+        shell: pwsh
+        env:
+          VERIFIED_SHA: ${{ needs.verify.outputs.commit }}
+        run: |
+          if ((git rev-parse HEAD) -ne $env:VERIFIED_SHA) { throw 'Build revision mismatch.' }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: installers-windows-x64
