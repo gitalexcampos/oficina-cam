@@ -53,6 +53,7 @@ test('installer startup uses two clean Windows VMs with no signing or publishing
   assert.match(block,/contents: read/);
   assert.match(block,/persist-credentials: false/);
   assert.doesNotMatch(block,/secrets\.|contents: write|actions\/upload-artifact|continue-on-error/);
+  assert.match(block,/windows-protection\.ps1[\s\S]+windows-install\.ps1/);
   assert.match(block,/outputs\[matrix\.format\]/);
   assert.match(block,/outputs\.application/);
   assert.match(block,/-PackageHash \$env:PACKAGE_HASH -ApplicationHash \$env:APP_HASH/);
@@ -73,4 +74,17 @@ test('installer startup uses two clean Windows VMs with no signing or publishing
  assert.match(install,/Assert-InstallPayload[\s\S]*Start-Isolated \$exe[\s\S]*windows-ready\.ps1[\s\S]*CloseMainWindow/);
  assert.match(install,/finally \{[\s\S]*Confirm-History \$checkpoint/);
  assert.doesNotMatch(install,/Set-MpPreference|Add-MpPreference|Remove-MpThreat|Restore-MpThreat/i);
+});
+
+test('host preparation can only turn protection on, never add exclusions or accept disabled monitoring',()=>{
+ const setup=read('scripts/security/windows-protection.ps1');
+ const install=read('scripts/security/windows-install.ps1');
+ assert.match(setup,/github-hosted[\s\S]+Set-MpPreference @protection/);
+ assert.equal((setup.match(/Set-MpPreference/g)||[]).length,1);
+ assert.equal((setup.match(/Disable\w+ = \$false/g)||[]).length,5);
+ assert.doesNotMatch(setup,/\$true|Add-MpPreference|Set-MpPreference -|Restore-MpThreat/i);
+ for(const kind of ['Path','Extension','Process']){
+  assert.ok(setup.includes('Remove-MpPreference -Exclusion'+kind));
+  assert.ok(install.includes('$settings.Exclusion'+kind));
+ }
 });

@@ -59,7 +59,7 @@ Assert-DefenderRecord 1001 100
 foreach ($id in 1006,1007,1008,1009,1116,1117,1118,1119,1121,1123,5001,5008,5010,5012) {
     Assert-Refused { Assert-DefenderRecord $id 101 }
 }
-foreach ($file in 'windows-install.ps1','windows-ready.ps1') {
+foreach ($file in 'windows-install.ps1','windows-ready.ps1','windows-protection.ps1') {
     $src = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "../../scripts/security/$file")
     [void][System.Management.Automation.Language.Parser]::ParseInput($src,[ref]$tokens,[ref]$errors)
     if ($errors.Count) { throw $errors[0] }

@@ -108,6 +108,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Enable Defender real-time protection on this disposable VM
+        shell: pwsh
+        run: ./scripts/security/windows-protection.ps1
       - name: Install only the pinned reference on a fresh VM
         shell: pwsh
         env:

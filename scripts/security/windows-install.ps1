@@ -22,6 +22,12 @@ function Confirm-Protection {
         $state.AMEngineVersion, $state.AntivirusSignatureVersion, $state.RealTimeProtectionEnabled,
         $state.BehaviorMonitorEnabled, $state.OnAccessProtectionEnabled)
     Assert-DefenderProtection $state
+    $settings = Get-MpPreference -ErrorAction Stop
+    if ($settings.ExclusionPath -or $settings.ExclusionExtension -or $settings.ExclusionProcess -or
+        $settings.DisableRealtimeMonitoring -or $settings.DisableBehaviorMonitoring -or $settings.DisableIOAVProtection -or
+        $settings.DisableScriptScanning -or $settings.DisableArchiveScanning) {
+        throw 'Defender still has exclusions or disabled checks.'
+    }
     if (!(Get-WinEvent -ListLog $logName).IsEnabled) { throw 'Defender event log is disabled.' }
 }
 

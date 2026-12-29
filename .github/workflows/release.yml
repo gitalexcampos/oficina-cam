@@ -271,6 +271,9 @@ jobs:
         with:
           name: installers-windows-x64
           path: packages
+      - name: Enable Defender real-time protection on this disposable VM
+        shell: pwsh
+        run: ./scripts/security/windows-protection.ps1
       - name: Install and open only the previously verified package on a fresh VM
         shell: pwsh
         env:

@@ -64,6 +64,9 @@ install the verified EXE and MSI respectively. Security PR checks use the pinned
 For a release the two tests use the exact artifacts from that run and check each against the digest from
 the independent package scan. Neither installation job has a signing key or publication permissions.
 
+The [runner image](https://github.com/actions/runner-images/blob/main/images/windows/scripts/build/Configure-WindowsDefender.ps1)
+starts with protection disabled and whole drives excluded. Only on these disposable VMs, the preparation step
+turns on monitoring and removes exclusions. If any remain or the protection is unavailable, installation is blocked.
 Each job requires current signatures, real-time, on-access and behavior protection and a working Defender
 Operational log. It checks the installed application against the original build before launch, scans the
 installation directory and checks for a responsive WebView2 startup control and clean exit. It checks the
