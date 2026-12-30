@@ -1,5 +1,12 @@
 // Polish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_PL = {
+ "Falta calcular":"Do obliczenia",
+ "Alterada":"Zmieniona",
+ "Desatualizada":"Nieaktualna",
+ "Erro de cálculo":"Błąd obliczeń",
+ "Colisão detectada":"Wykryto kolizję",
+ "Revisar região":"Sprawdź obszar",
+ "Calculada":"Obliczona",
  "Esta parede não forma área vista de cima. Escolha o fundo ou a cavidade.":"Ściana nie ma pola w widoku z góry. Wybierz dno lub kieszeń.",
  "Toque no primeiro canto.":"Dotknij pierwszego narożnika.",
  "Toque no canto oposto.":"Dotknij przeciwległego narożnika.",
