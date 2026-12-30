@@ -190,7 +190,7 @@ c.applyParameterInputs(base);
 assert.equal(c.readParameters().contourOrder,undefined,'profile operation must not receive a roughing order');
 const geometryActions=html.match(/<div class="geometry-selection-actions">([\s\S]*?)<\/div>/)[1];
 assert.deepEqual([...geometryActions.matchAll(/<button id="([^"]+)"/g)].map(match=>match[1]),
- ['pick-curved-boundary','pick-cavity','pick-silhouette','pick-model-lines','pick-dxf-profile','area-clear']);
+ ['pick-stock','pick-curved-boundary','pick-cavity','pick-silhouette','pick-model-lines','pick-dxf-profile','area-clear']);
 assert.match(html,/<button id="area-clear"[^>]*>[^<]*<\/button><\/div><div id="silhouette-side-field"/);
 assert.doesNotMatch(html,/<div id="profile-geometry" hidden><h3>Seleção de contorno<\/h3>/);
 c.draftFaceOutline=()=>({bounds:{min:[0,0],max:[40,30]}});

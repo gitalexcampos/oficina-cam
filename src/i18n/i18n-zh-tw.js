@@ -1,5 +1,6 @@
 // Traditional Chinese (Taiwan) interface phrases. Preserve user input and NC words verbatim.
 export const I18N_ZH_TW = {
+ "Silhueta":"輪廓",
  "Falta calcular":"尚未計算",
  "Alterada":"已修改",
  "Desatualizada":"已過期",

@@ -1,5 +1,6 @@
 // Turkish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_TR = {
+ "Silhueta":"Silüet",
  "Falta calcular":"Hesaplanmadı",
  "Alterada":"Değiştirildi",
  "Desatualizada":"Güncel değil",

@@ -141,7 +141,7 @@ export const workflowChapters = [
 <p>Komutu açın. Uyumlu takım ve gerekiyorsa hazır ayar seçin. Kesim alanını, Z sınırlarını ve bağlantıları belirleyin. Yolu hesaplayın. Uyarıları inceleyip işlemi ekleyin ve projeyi kaydedin.</p>
 <h2 id="operacoes-editar">Düzenleyin</h2>
 <p>Soldaki işlem satırında düzenleme komutunu kullanın. Parametreleri değiştirip yeniden hesaplayın. Var olan işlemi güncelleyin. İkinci bir örnek istiyorsanız çoğaltın ve bağımsız düzenleyin.</p>
-<h2 id="operacoes-controles">Liste ve sıra</h2>
+<h2 id="operacoes-controles">Liste ve sıra</h2><p>Geometri bölümünde düğme satırından bölgeyi seçin. Sabit Z Kontur ve Sabit Tepe Yüksekliği için XY bölgesi yüzleri veya cebi de sınırlayabilir.</p>
 <p>Kutular simülasyona ve çıktıya katılan işlemleri belirler. Sıra yukarıdan aşağıdır. Örneğin önce kaba işleme, sonra finiş, en son parçayı serbest bırakan kontur uygulanır. Gereksiz adımı silmeden önce kalan malzeme bağımlılıklarını kontrol edin.</p>
 <h2 id="operacoes-recalculo">Yeniden hesaplama</h2>
 <p>Değişen takım geometrisi, iş parçası, yön, sıfır, bağlamalar veya önceki yollar bekleyen işlemler oluşturabilir. İlk hatayı giderin. Bir .ofcam dosyasını açtığınızda 2B Kaba İşleme için gereken önceki işlemlerden beklemede olanları önce ağaç sırasıyla yeniden hesaplayın. Taslak takım yolu hesaplanırken veya cep aranırken yeniden hesaplama yapılamaz. İşlemin bitmesini bekleyin ya da işlemi iptal edin. Önceki stok gerekiyorsa bağımlı işlemi tek başına dışa aktarmayın.</p>
