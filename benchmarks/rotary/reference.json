@@ -1,0 +1,108 @@
+{
+  "center/rough": {
+    "blocks": 1012,
+    "minZ": 10.495,
+    "clearance": 0.495,
+    "residual": 1248,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "aaa87aba2a82edc6286fddc5507841dae04bb306ae9bf966111b4e53e2c5f732"
+  },
+  "center/finish": {
+    "blocks": 577,
+    "minZ": 9.997,
+    "clearance": -0.003,
+    "residual": 0,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "7d7dfc487c9cad29d1288ff83462472226af580601ca4b4f33c88b51b2bef9e8"
+  },
+  "eccentric/rough": {
+    "blocks": 1137,
+    "minZ": 6.509,
+    "clearance": 0.495,
+    "residual": 960,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "eb507c9316a2069fd54fca685ed0c1201b8146d0447f3b4f08a65f3251288514"
+  },
+  "eccentric/finish": {
+    "blocks": 577,
+    "minZ": 6.005,
+    "clearance": -0.006,
+    "residual": 0,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "ec1c2bfc515f979ad10115d892543b4dac24095068a3f583d1e26a8eeccc4b75"
+  },
+  "leg-5/rough": {
+    "blocks": 4169,
+    "minZ": 5.518,
+    "clearance": 0.481,
+    "residual": 1432,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "799f72f62b78f855cc31073404ab8393c5d1bcfb9f277fa724e45382c0bb8056"
+  },
+  "leg-5/finish": {
+    "blocks": 7123,
+    "minZ": 5.013,
+    "clearance": -0.02,
+    "residual": 16,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "10b09e41a28684b486d252015721c958ee29ebd9e5e1357ffc2bd87374b19b50"
+  },
+  "leg-9/rough": {
+    "blocks": 4671,
+    "minZ": 1.54,
+    "clearance": 0.482,
+    "residual": 1496,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "b3cf114c639a17cf90daf347fd164ddcff10a2e4919cc5473370a0a40bed72e9"
+  },
+  "leg-9/finish": {
+    "blocks": 7563,
+    "minZ": 1.034,
+    "clearance": -0.019,
+    "residual": 16,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "cce6689b4e1c1376c2ecfdb26cfe040ef5f969556bda21fcf4e76ffe356a6257"
+  },
+  "leg-14/rough": {
+    "refused": "radial gap"
+  },
+  "leg-14/finish": {
+    "refused": "radial gap"
+  },
+  "indexed/rough": {
+    "blocks": 655,
+    "minZ": 9.259,
+    "clearance": 0.502,
+    "residual": 4288,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "5e03055d202b375f888de65ece65164036dc4359edbde04d3eebc0d2cd636ee5"
+  },
+  "indexed/finish": {
+    "blocks": 171,
+    "minZ": 8.759,
+    "clearance": 0.002,
+    "residual": 2784,
+    "gouged": 0,
+    "collisions": 0,
+    "rapidHits": 0,
+    "motion": "6935112908a5ee76a9276a066fd60d7ca7cdeec2b304b0139f22196587cb03a0"
+  }
+}
