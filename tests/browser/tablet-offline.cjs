@@ -55,7 +55,28 @@ async function run(){
   assert.equal(await page.locator('.project-tree').isVisible(),false);
   await touch('.touch-more .touch-trigger');
   await touch('#app-settings-button');
+  await touch('.touch-edit-setting');
+  const editor=page.locator('#tablet-shortcuts');
+  assert.ok(await editor.isVisible());
+  const shortcuts=()=>page.locator('.touch-quick button').evaluateAll(buttons=>buttons.map(item=>item.dataset.shortcut));
+  const dragIcon=async(from,to)=>{
+   const a=await page.locator(from).boundingBox();
+   const b=await page.locator(to).boundingBox();
+   await fingers('Start',[1,a.x+a.width/2,a.y+a.height/2]);
+   await fingers('Move',[1,b.x+b.width/2,b.y+b.height/2]);
+   await fingers('End');
+  };
+  await dragIcon('.touch-catalog [data-shortcut=face] svg','.touch-pins');
+  assert.deepEqual(await shortcuts(),['contours2d','parallel','face']);
+  await dragIcon('.touch-quick [data-shortcut=parallel]','.touch-ops .touch-trigger');
+  assert.deepEqual(await shortcuts(),['contours2d','face']);
+  await page.dragAndDrop('.touch-catalog [data-shortcut=parallel]','.touch-quick [data-shortcut=face]');
+  assert.deepEqual(await shortcuts(),['contours2d','parallel','face']);
+  await touch('.touch-edit-done');
+  assert.equal(await editor.isVisible(),false);
+  assert.ok(await layout.isVisible(),'editing shortcuts must not start an operation');
   await layout.selectOption('classic');
+  assert.equal(await page.locator('.touch-edit,.touch-edit-setting,#tablet-shortcuts').count(),0);
   assert.equal(await isTablet(),false);
   await page.reload();
   await touch('#startup-continue');
@@ -78,6 +99,24 @@ async function run(){
   await page.keyboard.press('Enter');
   await layout.selectOption('tablet');
   assert.equal(await isTablet(),true);
+  assert.deepEqual(await shortcuts(),['contours2d','parallel','face'],'persist across offline reload and layout changes');
+  await touch('.touch-edit');
+  assert.ok(await editor.isVisible());
+  await touch('.touch-pins [data-shortcut=face]');
+  await touch('.touch-edit');
+  assert.deepEqual(await shortcuts(),['contours2d','parallel']);
+  await touch('.touch-more .touch-trigger');
+  await page.locator('.touch-more').getByText('Machines',{exact:true}).tap();
+  assert.ok(await page.locator('#tab-machine[aria-selected=true]').isVisible());
+  assert.ok(await page.locator('#tab-library').isVisible()&&await page.locator('#tab-presetlibrary').isVisible());
+  for(const [left,right] of [['maxFeed','acceleration'],['holderDiameter','holderLength']]){
+   const a=await page.locator('#machine-'+left).boundingBox();
+   const b=await page.locator('#machine-'+right).boundingBox();
+   assert.ok(Math.abs(a.y-b.y)<1&&a.height===b.height);
+  }
+  await touch('.ribbon [data-panel=setup]');
+  assert.equal(await page.locator('#tab-machine').count(),0);
+  assert.ok(await page.locator('#tab-stock').isVisible());
   await touch('#close-inspector');
   await touch('[data-shortcut="parallel"]');
   assert.ok(await page.locator('#tab-strategy').isVisible());

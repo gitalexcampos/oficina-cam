@@ -24,7 +24,7 @@ const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,i
  pauseSimulation(){calls.push('pause');},onPanelChange(panel){calls.push(panel);},onTabChange(id){tabChanges.push(id);},
  beforePanelChange(next,details){guardCalls.push({next,...details});return decision;},
 };
-vm.createContext(ctx);vm.runInContext(['selectTab','showPresetReview','canLeave','close','open','returnToOperation'].map(functionSource).join('\n'),ctx);
+vm.createContext(ctx);vm.runInContext(['selectTab','showPresetReview','canLeave','close','drawPanelTabs','setTabletLibrary','open','returnToOperation'].map(functionSource).join('\n'),ctx);
 
 assert.equal(ctx.close(),false);assert.equal(ctx.active,'operation');assert.equal(inspector.hidden,false);assert.deepEqual(calls,[]);
 assert.equal(guardCalls[0].next,null);assert.equal(guardCalls[0].reason,'close');assert.equal(guardCalls[0].current,'operation');
@@ -426,6 +426,34 @@ assert.equal(reliefEdits,1);assert.equal(refreshes.length,2);
 {
  let refreshes=0;ctx.machineLibrary={refresh(){refreshes++;}};ctx.sets.setup={title:'Configuração da montagem',pages:['machine']};ctx.pages.machine={label:'Máquina',node:{...element(),id:'panel-machine'}};
  ctx.open('setup','machine',{force:true});assert.equal(ctx.pages.machine.node.hidden,false);assert.equal(refreshes,1);assert.equal(operationFooter.hidden,true);assert.equal(tabs.children[0].dataset.page,'machine');
+ ctx.setTabletLibrary(true);
+ assert.deepEqual(Array.from(ctx.sets.library.pages),['library','presetlibrary','machine']);
+ assert.equal(ctx.active,'library');
+ assert.equal(tabs.children[2].attributes['aria-selected'],'true');
+ assert.equal(refreshes,1,'moving the tab keeps the live machine form intact');
+ ctx.open('setup','machine',{force:true});
+ assert.equal(ctx.active,'library','direct setup links follow the tablet machine tab');
+ ctx.setTabletLibrary(false);
+ assert.equal(ctx.active,'setup');
+ assert.equal(refreshes,2);
+ assert.equal(tabs.children[0].dataset.page,'machine');
+ assert.equal(ctx.sets.library.pages.includes('machine'),false);
+ ctx.setTabletLibrary(true);
+ ctx.open('operation','tool',{force:true});
+ ctx.open('library','machine',{force:true});
+ ctx.setTabletLibrary(false);
+ assert.equal(ctx.libraryReturn.hidden,false);
+ const guard=ctx.beforePanelChange;
+ let protectedDraft=false;
+ ctx.beforePanelChange=(next,{current})=>{
+  protectedDraft=next===null&&current==='library';
+  return next==='operation';
+ };
+ assert.equal(ctx.close(),false);
+ assert.ok(protectedDraft,'a layout switch must not bypass the pending operation guard');
+ assert.equal(ctx.returnToOperation(),true);
+ assert.equal(ctx.pages.tool.node.hidden,false);
+ ctx.beforePanelChange=guard;
  const registration=source.match(/\bpage\s*\(\s*['"]orientation['"][\s\S]*?(?=\bconst\s+strategy\s*=)/)?.[0];
  const declarations=source.match(/\bconst\s+sets\s*=\s*\{[\s\S]*?\}\s*;/)?.[0];
  assert.ok(registration&&declarations);

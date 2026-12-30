@@ -102,7 +102,7 @@ function machineTappingProfile(tapping){
 
 export function validateTappingMachine(machine,p){
  if(!machine?.tapping||!Number.isFinite(machine.maxFeed))
-  throw Error('Habilite o rosqueamento sincronizado com macho em Configuração → Máquina.');
+  throw Error('Habilite o rosqueamento sincronizado com macho em Máquinas.');
  const m=validateMachineProfile(machine),t=m.tapping;
  if(!Number.isInteger(p?.rpm)||p.rpm<t.minRPM||p.rpm>t.maxRPM)
   throw Error('A rotação do macho deve ser inteira e ficar na faixa verificada da máquina.');

@@ -5,6 +5,22 @@ import vm from 'node:vm';
 import {createHash,webcrypto} from 'node:crypto';
 import {webManifest,webMarkup} from '../../../scripts/build/web-install.mjs';
 import {tabletLayout} from '../../../src/ui/tablet.js';
+import {tabletShortcutIds,moveTabletShortcut} from '../../../src/ui/tablet-shortcuts.js';
+
+test('tablet shortcuts keep order, reject stale identifiers and distinguish empty from unset',()=>{
+ const known=new Set(['contours2d','parallel','face','trace','rotary-trace']);
+ const defaults=['contours2d','parallel'];
+ assert.deepEqual(tabletShortcutIds(null,known),defaults);
+ assert.deepEqual(tabletShortcutIds({},known),defaults);
+ assert.deepEqual(tabletShortcutIds([],known),[]);
+ assert.deepEqual(tabletShortcutIds(['face',null,'face','stale','rotary-trace','trace'],known),['face','rotary-trace','trace']);
+ const updated=moveTabletShortcut(defaults,'face',true,'parallel');
+ assert.deepEqual(updated,['contours2d','face','parallel']);
+ assert.deepEqual(moveTabletShortcut(updated,'parallel',true,'face'),['contours2d','parallel','face']);
+ assert.deepEqual(moveTabletShortcut(updated,'face',true,'face'),updated);
+ assert.deepEqual(moveTabletShortcut(updated,'face',false),defaults);
+ assert.deepEqual(moveTabletShortcut(['face'],'face',false),[]);
+});
 
 test('automatic layout follows input or small windows and respects explicit device preferences',()=>{
  for(const width of [600,768,800,1024,1180,1280,1366,1376,2560]){

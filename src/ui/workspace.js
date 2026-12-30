@@ -271,7 +271,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  const sets={reach:{title:'Alcance da ferramenta',pages:['reach']},project:{title:'Configurações do aplicativo',pages:['project',...(pages.ai?['ai']:[]),...(pages.plugins?['plugins']:[])]},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])]},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC',pages:['output']},library:{title:'Biblioteca de ferramentas e presets',pages:presetLibrary?['library','presetlibrary']:['library']}};
  let active=null,returnFocus=null,libraryReturnContext=false;
  function syncStrategyPresentation(){const name=getEditingOperation(),saved=typeof name==='string'&&name.length>0;strategyPicker.hidden=saved;strategyName.hidden=!saved;strategyName.textContent=saved?name:'';}
- function returnToOperation(){if(active!=='library'||!libraryReturnContext)return false;const tab=libraryReturnContext.activeTab;return open('operation',tab,{reason:'return-operation',afterOpen:()=>$('tab-'+tab).focus({preventScroll:true})});}
+ function returnToOperation(){if(!libraryReturnContext||!['library','setup'].includes(active))return false;const tab=libraryReturnContext.activeTab;return open('operation',tab,{reason:'return-operation',afterOpen:()=>$('tab-'+tab).focus({preventScroll:true})});}
  function selectTab(id,{force=false}={}){
   if(id==='plugins')void showPlugins();
   if(typeof isAssembly==='function'&&isAssembly()&&id==='orientation')id='stock';
@@ -290,7 +290,15 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  // The application may defer navigation while asking about an unsaved operation.
  // Only the accepted resume callback bypasses the guard. Operation parameter
  // tabs remain ordinary editing; the separate preset editor guards its draft.
- function canLeave(next,options,resume){if(options.force||active===null||active===next)return true;if(active==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});const allowed=beforePanelChange(next,{current:active,reason:options.reason??(next===null?'close':'switch'),resume})!==false;if(!allowed&&active==='library')showPresetReview();return allowed;}
+ function canLeave(next,options,resume){
+  if(options.force||active===null||active===next)return true;
+  // A live machine form may move to classic Setup while an operation is being edited.
+  const current=active==='setup'&&libraryReturnContext?'library':active;
+  if(current==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});
+  const allowed=beforePanelChange(next,{current,reason:options.reason??(next===null?'close':'switch'),resume})!==false;
+  if(!allowed&&current==='library')showPresetReview();
+  return allowed;
+ }
  function close(options={}){if(!canLeave(null,options,()=>close({...options,force:true})))return false;pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;libraryReturnContext=false;libraryReturn.hidden=true;for(const b of ribbon.querySelectorAll('[data-panel][aria-expanded]'))b.setAttribute('aria-expanded','false');$('app-settings-button')?.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});onPanelChange(null);return true;}
  function operationPages(){
   return ['strategy','tool','area','heights',...(leadUI?.available()?['linking']:[])];
@@ -300,7 +308,51 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
   const current=sets.operation.pages.find(id=>!pages[id].node.hidden);
   open('operation',current==='linking'?'strategy':current,{force:true});
  }
+ function drawPanelTabs(set,selected){
+  tabs.replaceChildren();
+  for(const id of set.pages){
+   const b=make('button','',pages[id].label);
+   b.dataset.page=id;
+   b.id='tab-'+id;
+   b.setAttribute('role','tab');
+   b.setAttribute('aria-controls',pages[id].node.id);
+   b.setAttribute('aria-selected',String(id===selected));
+   b.tabIndex=id===selected?0:-1;
+   pages[id].node.setAttribute('aria-labelledby',b.id);
+   b.onclick=()=>selectTab(id);
+   b.onkeydown=e=>{
+    if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const count=set.pages.length;
+    const next=(set.pages.indexOf(id)+(e.key==='ArrowRight'?1:-1)+count)%count;
+    const index=e.key==='Home'?0:e.key==='End'?count-1:next;
+    if(selectTab(set.pages[index])!==false)tabs.children[index].focus();
+   };
+   tabs.append(b);
+  }
+ }
+ // Change only the navigation. Never reload a form or discard an edit on resize.
+ function setTabletLibrary(tablet){
+  if(!pages.machine)return;
+  const owner=tablet?'library':'setup';
+  const previous=tablet?'setup':'library';
+  if(sets[owner].pages.includes('machine'))return;
+  const shown=active==='library'||active==='setup';
+  const selected=shown&&sets[active].pages.find(id=>!pages[id].node.hidden);
+  sets[previous].pages=sets[previous].pages.filter(id=>id!=='machine');
+  sets[owner].pages.push('machine');
+  sets.library.title=tablet?'Biblioteca':'Biblioteca de ferramentas e presets';
+  if(!shown)return;
+  if(selected==='machine'&&active!==owner){
+   active=owner;
+   for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===active));
+   onPanelChange(active);
+  }
+  $('inspector-title').textContent=sets[active].title;
+  drawPanelTabs(sets[active],selected);
+ }
  function open(which,tab,options={}){
+  if(tab==='machine'&&pages.machine)which=sets.library.pages.includes('machine')?'library':'setup';
   if(which==='operation'&&pages.linking){
    sets.operation.pages=operationPages();
    if(tab==='linking'&&!sets.operation.pages.includes(tab))tab='strategy';
@@ -309,7 +361,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
   if(typeof isAssembly==='function'&&isAssembly()){
    if(which==='model'||which==='setup'&&(!tab||tab==='orientation')){which='setup';tab='stock';}
   }
-  if(!canLeave(which,options,()=>open(which,tab,{...options,force:true})))return false;if(which!==active)pauseSimulation();if(typeof reachReturn!=='undefined'&&reachReturn){if(which==='reach'&&active!=='reach')reachReturnContext=active==='operation'?(sets.operation.pages.find(id=>!pages[id].node.hidden)||'strategy'):false;reachReturn.hidden=which!=='reach'||!reachReturnContext;if(which==='reach')reachAnalysis.refresh();}if(which==='library'){if(active!=='library')libraryReturnContext=active==='operation'?{activeTab:tab==='presetlibrary'||pages.strategy.node.hidden===false?'strategy':'tool'}:false;}else libraryReturnContext=false;libraryReturn.hidden=which!=='library'||!libraryReturnContext;const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';syncStrategyPresentation();content.scrollTop=0;tabs.replaceChildren();for(const id of set.pages){const b=make('button','',pages[id].label);b.dataset.page=id;b.id='tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',pages[id].node.id);pages[id].node.setAttribute('aria-labelledby',b.id);b.onclick=()=>selectTab(id);b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let index=set.pages.indexOf(id);index=e.key==='Home'?0:e.key==='End'?set.pages.length-1:(index+(e.key==='ArrowRight'?1:-1)+set.pages.length)%set.pages.length;if(selectTab(set.pages[index])!==false)tabs.children[index].focus();}};tabs.append(b);}selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));$('app-settings-button')?.setAttribute('aria-expanded',String(which==='project'));onPanelChange(which);options.afterOpen?.();return true;}
+  if(!canLeave(which,options,()=>open(which,tab,{...options,force:true})))return false;if(which!==active)pauseSimulation();if(typeof reachReturn!=='undefined'&&reachReturn){if(which==='reach'&&active!=='reach')reachReturnContext=active==='operation'?(sets.operation.pages.find(id=>!pages[id].node.hidden)||'strategy'):false;reachReturn.hidden=which!=='reach'||!reachReturnContext;if(which==='reach')reachAnalysis.refresh();}if(which==='library'){if(active!=='library'&&!libraryReturnContext)libraryReturnContext=active==='operation'?{activeTab:tab==='presetlibrary'||pages.strategy.node.hidden===false?'strategy':'tool'}:false;}else if(active!=='setup'||which!=='setup')libraryReturnContext=false;libraryReturn.hidden=!libraryReturnContext;const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';syncStrategyPresentation();content.scrollTop=0;drawPanelTabs(set,tab);selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));$('app-settings-button')?.setAttribute('aria-expanded',String(which==='project'));onPanelChange(which);options.afterOpen?.();return true;}
  function panelCommand(parent,label,image,panel,beforeAction){const b=command(parent,label,image,()=>{beforeAction?.();return active===panel?close():open(panel);});b.dataset.panel=panel;b.dataset.camHelp=({setup:'setup',library:'library',simulation:'simulation',output:'output',project:'project',reach:'analyze-reach'})[panel];b.setAttribute('aria-expanded','false');return b;}
  let activeGrouping=null;
  function ribbonGrouping(parent,key,label,addPrimary,addChoices){
@@ -535,8 +587,17 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
   if(window.requestIdleCallback)window.requestIdleCallback(connect,{timeout:2000});else setTimeout(connect,100);
  }
  queueMicrotask(()=>installTabletWorkspace({doc:document,ribbon,tree,inspector,fileCommands,ops,actions,libraryCommands,
-  translate:translateText,subscribe:subscribeLanguage}));
+  translate:translateText,subscribe:subscribeLanguage,setTabletLibrary}));
  const getViewState=()=>({workbench:currentWorkbench(),pluginWorkbench:pluginHost?.current(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
- const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);pluginHost?.restore(state?.pluginWorkbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
+ const restoreViewState=state=>{
+  closeContextMenu();
+  sets.operation.pages=operationPages();
+  setWorkbench(state?.workbench);
+  pluginHost?.restore(state?.pluginWorkbench);
+  if(!state?.panel||!sets[state.panel])return close({force:true,reason:'project-tab'});
+  const machine=state.tab==='machine'&&pages.machine;
+  const tab=machine||sets[state.panel].pages.includes(state.tab)?state.tab:undefined;
+  return open(state.panel,tab,{force:true,reason:'project-tab'});
+ };
  return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions,reviewExternal:op=>pluginHost?.review(op),resetPluginView:()=>pluginHost?.restore()};
 }

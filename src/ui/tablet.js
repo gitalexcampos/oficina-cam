@@ -1,4 +1,5 @@
 // @ts-check
+import {installTabletShortcuts} from './tablet-shortcuts.js';
 // The layout is a per-device preference, independent of pointer event handling.
 const layoutKey='oficina-cam.workspace-layout.v1';
 export function tabletLayout(coarse,width,height,preference='auto'){
@@ -13,7 +14,7 @@ const picks=[
  'z-pick-region','profile-pick-tabs','asm-pick-parts','rr-pick'
 ].map(id=>'#'+id).concat('.lead-buttons button[id$="-pick"]');
 
-export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,ops,actions,libraryCommands,translate,subscribe}){
+export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,ops,actions,libraryCommands,translate,subscribe,setTabletLibrary}){
  const web=!!doc.querySelector('meta[name="oficina-web"]');
  const win=doc.defaultView;
  const coarse=win.matchMedia('(pointer: coarse)');
@@ -93,6 +94,8 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
    cleanup.push(()=>slot.replaceWith(node));
   }
   body.classList.add('tablet');
+  setTabletLibrary(true);
+  cleanup.push(()=>setTabletLibrary(false));
   const tabs=byId('project-tabs');
   const version=byId('web-version');
   const updater=byId('desktop-update');
@@ -190,6 +193,7 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   }
   /** @param {Element|null} [open] */
   function menu(open=null){
+   if(open!==opsGroup)shortcuts.close();
    for(const group of menus){
     group.classList.toggle('touch-expanded',open===group);
     group.querySelector('.touch-trigger').setAttribute('aria-expanded',String(open===group));
@@ -200,30 +204,6 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
    const trigger=button(group,'touch-trigger',label,()=>menu(group.classList.contains('touch-expanded')?null:group));
    cleanup.push(()=>group.classList.remove(id,'touch-expanded'));
    return trigger;
-  }
-  // Delegate to the existing commands, including their capability and busy checks.
-  const quick=add(ribbon,'div','touch-quick');
-  opsGroup.before(quick);
-  for(const id of ['contours2d','parallel']){
-   const source=ops.querySelector('[data-cam-help="'+id+'"]');
-   const shortcut=button(quick,'touch-shortcut','',()=>{
-    menu();
-    source.click();
-   });
-   labels.delete(shortcut);
-   shortcut.dataset.shortcut=id;
-   shortcut.append(source.querySelector('svg').cloneNode(true));
-   const text=add(shortcut,'span','');
-   function sync(){
-    const label=source.querySelector('span').textContent;
-    text.textContent=label;
-    shortcut.title=label;
-    shortcut.setAttribute('aria-label',label);
-    shortcut.hidden=source.hidden;
-    shortcut.disabled=source.disabled;
-   }
-   observe(source,sync,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','hidden']});
-   sync();
   }
   const switcher=byId('ribbon-four-axis');
   const choices=byId('workbench-options');
@@ -241,9 +221,10 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   observe(choices,modeIcon,{attributes:true,subtree:true,attributeFilter:['aria-pressed'],childList:true});
   cleanup.push(()=>switcher.querySelector('.touch-mode-icon')?.remove());
   modeIcon();
-  const operation=dropdown(opsGroup,'touch-ops','Operação');
+  const operation=dropdown(opsGroup,'touch-ops','Operações');
   const simulate=dropdown(actionGroup,'touch-sim','Simular');
   const tools=dropdown(moreGroup,'touch-more','Mais opções');
+  const shortcuts=installTabletShortcuts({doc,ops,operation,settings:label,translate,menu,on,cleanup});
   function panel(dock){
    menu();
    body.dataset.dock=dock;
@@ -277,6 +258,7 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   }
   function localize(){
    status(offlineText,missing);
+   shortcuts.localize();
    treeName.textContent=translate('Projeto');
    for(const el of tree.querySelectorAll('.touch-context'))el.setAttribute('aria-label',translate('Mais opções'));
    for(const [node,label] of labels){
@@ -326,7 +308,7 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
    observe(byId(id),selection,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-pressed']});
   }
   on(doc,'pointerdown',e=>{
-   if(!menus.some(group=>group.contains(e.target)))menu();
+   if(!shortcuts.contains(e.target)&&!menus.some(group=>group.contains(e.target)))menu();
   },true);
   on(doc,'keydown',e=>{
    if(e.key==='Escape'&&menus.some(group=>group.classList.contains('touch-expanded'))){
