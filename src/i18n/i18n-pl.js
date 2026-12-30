@@ -1,5 +1,8 @@
 // Polish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_PL = {
+ "Esta parede não forma área vista de cima. Escolha o fundo ou a cavidade.":"Ściana nie ma pola w widoku z góry. Wybierz dno lub kieszeń.",
+ "Toque no primeiro canto.":"Dotknij pierwszego narożnika.",
+ "Toque no canto oposto.":"Dotknij przeciwległego narożnika.",
  "Azul indica superfícies compatíveis. Rosa indica a seleção.":"Niebieski oznacza pasujące powierzchnie, różowy zaznaczenie.",
  "Face plana (0°). Escolha uma parede na faixa de inclinação.":"Płaska ściana (0°). Wybierz ścianę w zakresie nachylenia.",
  "Esta face está fora das alturas de usinagem.":"Ściana poza wysokościami obróbki.",

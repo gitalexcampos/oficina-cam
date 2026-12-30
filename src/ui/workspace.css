@@ -710,3 +710,6 @@ dialog.mm-editor[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto a
  text-underline-offset:3px;cursor:pointer;min-width:0;width:auto}
 .operation-footer #calculation-status{display:block;min-height:2.8em;max-height:4.2em;overflow:auto}
 .operation-footer #calculation-status:not([data-kind=error]):not([data-kind=busy]){visibility:hidden}
+
+.cad-app:not(.tablet) .viewport:has(#area-message:not([hidden])) .legend{bottom:auto;top:100px;pointer-events:none}
+.cad-app:not(.tablet) .viewport #area-message{bottom:12px;pointer-events:none}

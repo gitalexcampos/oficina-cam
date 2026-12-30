@@ -30,7 +30,7 @@ function harness(){
  const context={showPocketSelection,syncContourPasses,startOriginPicker,camWorkspace:null,rotary:null,zeroPick:null,
   simActive:false,simulationPanelOpen:false,originHoles:()=>[],originalModel:null,assembly:null,fixtureManager:null,projectSource:null,cadProfileSelections:[],
   operation:'parallel',profileTabPoints:[],pickingProfileTabs:false,
-  cavitySelections:[],cavityWorker:null,pickingArea:true,pickingZero:false,selectedFaces:new Set(),
+  cavitySelections:[],cavityWorker:null,pickingArea:true,zRegionPicking:false,pickingZero:false,selectedFaces:new Set(),
   faceProjection:([x,y,z])=>[20+2*x,100-2*y,z],pitch:Math.PI/2,yaw:0,
   model:{size:[30,20,10],triangles:[]},version:0,worker:null,result:null,calculationTimer:0,
   entries:[],editingId:null,editingDirty:false,selectedOperationId:null,draftPending:false,projectDefaultParameters:{},simPlaying:false,sim:null,projectRestoring:false,projectDirty:false,

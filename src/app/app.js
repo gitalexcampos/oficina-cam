@@ -114,6 +114,7 @@ import {remapConfigurationRegions} from '../projects/configuration-cad-update.js
 import {stageConfigurationModels,stageConfigurationImport} from '../projects/project-configurations.js';
 import {configurationBindings,shareRecoveredCADFaces} from '../projects/configuration-cad.js';
 import {readConfigurationImport} from '../projects/configuration-import.js';
+import {createGeometryFeedback,regionCorner,outsideRoughingArea} from '../ui/geometry-feedback.js';
 import {createWallPreview,wallCandidate} from '../ui/wall-preview.js';
 import {Z_CONTOUR_PRECLEAR_MESSAGE,zContourHighlight} from '../cam/3d/z-contour.js';
 import {cadFaceIdAt,cadFaceSelection,cadFaceOutline} from '../geometry/selection-geometry.js';
@@ -1816,9 +1817,9 @@ function updateAreaUI(){
  $('area-clear').textContent='Limpar todas as seleções';
  $('area-clear').disabled&&=!(['zContour','scallop'].includes(operation)&&zRegion);
  const pickingCADCavity=pickingArea&&mode==='cad-pocket'&&$('pick-cavity').dataset.cadPicking==='true';
- const pickingFaces=pickingArea&&!pickingCADCavity&&['faces','cad-profile','cad-pocket'].includes(mode);
+ const pickingFaces=pickingArea&&!zRegionPicking&&!pickingCADCavity&&['faces','cad-profile','cad-pocket'].includes(mode);
  $('pick-curved-boundary').textContent=pickingFaces?'✓ Concluir faces':'◒ Limitar por faces';$('pick-curved-boundary').setAttribute('aria-pressed',String(pickingFaces));$('curved-face-fields').hidden=!faces||!!(sharedCAD||cadParallel);
- const pickingCavity=pickingArea&&(cavity||pickingCADCavity);
+ const pickingCavity=pickingArea&&!zRegionPicking&&(cavity||pickingCADCavity);
  const pocketCount=pickingCADCavity?Number(!!cadPocketSelection):cavitySelections.length;
  $('pick-cavity').textContent=cavityWorker?'✕ Cancelar busca':pickingCavity?'✓ Concluir ('+pocketCount+')':'◎ Limitar por cavidade';
  $('pick-cavity').setAttribute('aria-pressed',String(pickingCavity));
@@ -1948,6 +1949,7 @@ function updateAreaUI(){
  if(pickingProfileTabs){$('area-message').hidden=false;$('area-message').textContent='Clique perto do contorno rosa para adicionar uma guia. Clique na marca para retirar. Concluir ou Esc para terminar.';}
 }
 function setAreaPicking(active,mode=$('areaMode').value,{cadCavity=false}={}){
+ $.geometryFeedback?.clear();
  if(active&&typeof assemblyTargets!=='undefined')assemblyTargets?.stop();
  zRegionPicking=false;zRegionFirst=null;
  cadFaceLoops=[];$('pick-cavity').dataset.cadPicking=String(active&&cadCavity);
@@ -2403,8 +2405,8 @@ function visibleMeshHitAt(x,y,modelMesh=model,faceProjectionFn=faceProjection){
  return {index,vertices,point:vertices[0].map((_,axis)=>vertices.reduce((sum,vertex,i)=>sum+weights[i]*vertex[axis],0))};
 }
 function pickZRegionAt(x,y){
- const hit=visibleMeshHitAt(x,y);if(!hit){status('Clique dentro da projeção do modelo.','error');return;}
- const point=hit.point.slice(0,2).map((value,i)=>Math.max(0,Math.min(model.size[i],value)));
+ const point=regionCorner(faceProjection,x,y,model.size);
+ if(!point)return status('Clique dentro da projeção do modelo.','info');
  if(!zRegionFirst){zRegionFirst=point;updateAreaUI();draw();return;}
  if(point.some((v,i)=>Math.abs(v-zRegionFirst[i])<.001)){status('Selecione dois cantos opostos da região XY.','error');return;}
  zRegion=[zRegionFirst,point];if($('areaMode').value!=='faces'&&$('areaMode').value!=='cavity')$('areaMode').value='stock';
@@ -2436,6 +2438,8 @@ function pickMappedCADFace(hit){
  const id=hit&&cadFaceIdAt(model,hit.index);
  if(!id){status(hit?'Não foi possível identificar a face CAD selecionada.':'Clique sobre a superfície da peça.','error');return;}
  const remove=cadSelectedIds.includes(id);
+ if(!remove&&typeof operation!=='undefined'&&operation==='adaptive3d'&&outsideRoughingArea(model,id,operation))
+  return status(outsideRoughingArea(model,id,operation),'info');
  const candidate=!remove&&typeof operation!=='undefined'&&['zContour','scallop'].includes(operation)?wallCandidate(model,readParameters(),currentLimits(),id):null;
  if(candidate&&!candidate.accepted)return status(candidate.message,'info');
  cadSelectedIds=remove?cadSelectedIds.filter(value=>value!==id):[...cadSelectedIds,id];
@@ -2762,16 +2766,14 @@ const visiblePaths=pickingZero?[]:visibleToolpathResults();
 paintPaths(visiblePaths,project);
 if(inspect?.length&&$('showpath').checked)fixtureManager.inspection.paint(ctx,project,inspect);
 function paintPaths(results,project,group=false){
- paintViewportPaths(results,{ctx,project,group,canvas,renderer:pathRenderer,cache:pathDisplayCache,model,width:W,height:H,
+ paintViewportPaths(results,{ctx,project,group,canvas,opacity:pickingArea&&!simActive ? .23 : 1,renderer:pathRenderer,cache:pathDisplayCache,model,width:W,height:H,
  preparation,hidden:document.hidden,capture,moving:cameraOnly&&!pickingArea&&!pickingZero,simulation:simActive,highlight:r=>rotaryUI.highlight(ctx,project,r),
  showMissed:()=>{$('scallop-legend').hidden=false;}});
 }
 if(reachDisplay)$('boundary-legend').hidden=true;
 if(!reachDisplay&&['faces','cavity'].includes(displayMode)&&!pickingZero&&(!zPreview||displayMode==='cavity')){const outline=displayArea?simulationFaceOutline(displayArea):draftFaceOutline();for(const [a,b] of outline?.edges??[])line(a,b,'#ffb6f2',2.5);$('boundary-legend').hidden=!outline?.edges.length;}
-if(zPreview&&zRegion&&!pickingZero){
- const [[x0,y0],[x1,y1]]=zRegion,vertices=[[x0,y0,top],[x0,y1,top],[x1,y1,top],[x1,y0,top]];
- for(let i=0;i<4;i++)line(vertices[i],vertices[(i+1)%4],'#ffb6f2',2);
-}
+if(!reachDisplay&&!simActive&&!pickingZero&&!capture)$.geometryFeedback?.paint(ctx,project,line,top,zPreview&&zRegion,zPreview&&zRegionFirst,
+ operation==='adaptive3d'&&displayMode==='stock'&&!model.assemblyParts&&camWorkspace?.getViewState?.().tab==='area'&&box);
 if(!scene&&simActive&&sim&&!pickingZero&&$('sim-show-tool').checked)drawTool(project,line,scale);
 if(heightView)drawLimits(project,box,heightView.origin,heightView);
  if((['vcarve','trace','profile2d','chamfer'].includes(operation)||['contours2d','adaptive2d'].includes(operation)&&['silhouette','dxf-profile'].includes($('areaMode').value))&&!simActive&&!simulationPanelOpen&&!pickingZero)drawProfileGeometry(project,line);
@@ -3104,6 +3106,10 @@ function drawTool(project,line,scale){
  drawTipLabel(ctx,project(pos),label,color);
 }
 new ResizeObserver(()=>{let r=canvas.getBoundingClientRect(),dpi=window.devicePixelRatio||1;W=r.width;H=r.height;canvas.width=Math.round(W*dpi);canvas.height=Math.round(H*dpi);ctx.setTransform(dpi,0,0,dpi,0,0);draw();}).observe(canvas);
+$.geometryFeedback=createGeometryFeedback({canvas,hit:visibleMeshHitAt,refresh:()=>cameraRedraw.request(),read:()=>({
+ model,operation,active:pickingArea&&!drag&&!simActive&&!worker,region:zRegionPicking,project:faceProjection,
+ mode:$('areaMode').value,angle:Number($('faceAngle').value),parameters:readParameters,limits:currentLimits
+})});
 function endViewDrag(){if(typeof assemblyPointer!=='undefined'&&assemblyPointer){assemblyUI?.pointerUp(0,0,assemblyPointer.id,true);assemblyPointer=null;}if(fixturePointer){fixtureManager?.pointerUp(0,0,fixturePointer.id,{cancel:true});fixturePointer=null;}drag=null;pointerStart=null;canvas.classList.remove('is-panning','is-rotating');}
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
@@ -3126,20 +3132,10 @@ canvas.onpointerleave=e=>{
  if(!drag&&zeroPick?.preview&&e.pointerType!=='touch')pointAtZeroHole(-Infinity,-Infinity);
 };
 canvas.onpointermove=e=>{
- if(!drag&&pickingArea&&e.pointerType!=='touch'&&['contours2d','adaptive2d'].includes(operation)){
-  pocketPointer(canvas,e);
-  cameraRedraw.request();
- }
  if(!drag&&pickingZero&&e.pointerType!=='touch'){
   const r=canvas.getBoundingClientRect();pointAtZeroHole(e.clientX-r.left,e.clientY-r.top);
  }
- if(!drag&&(operation==='chamfer'||operation==='profile2d'||canvas.dataset.lineArrow)){
-  const r=canvas.getBoundingClientRect();
-  const x=e.clientX-r.left,y=e.clientY-r.top;
-  const hover=!simActive&&!simulationPanelOpen&&!pickingZero&&(operation==='chamfer'?chamferEditor.hit(x,y):profileArrowAt(x,y));
-  if(hover){canvas.dataset.lineArrow='1';canvas.style.cursor='pointer';}
-  else if(canvas.dataset.lineArrow){delete canvas.dataset.lineArrow;canvas.style.cursor='';}
- }
+ if(!drag)$.geometryFeedback.arrows(e,operation,!simActive&&!simulationPanelOpen&&!pickingZero,chamferEditor,profileArrowAt);
  if(assemblyPointer?.id===e.pointerId){const r=canvas.getBoundingClientRect();assemblyUI.pointerMove(e.clientX-r.left,e.clientY-r.top,e.pointerId);return;}
  if(fixturePointer?.id===e.pointerId){const r=canvas.getBoundingClientRect();fixtureManager.pointerMove(e.clientX-r.left,e.clientY-r.top,e.pointerId);return;}
  if(!drag||e.pointerId!==drag.id)return;
@@ -3186,7 +3182,7 @@ canvas.onpointerup=e=>{
 };
 bindCameraNavigation(canvas,()=>({panX,panY,zoom,offsetY:arrangingAssembly()?0:cameraFrame?.anchorY??0}),
  (v,touch)=>{({panX,panY,zoom}=v);if(touch)markCameraChanged();cameraRedraw.request();},
- id=>{if([assemblyPointer?.id,fixturePointer?.id,drag?.id].includes(id))endViewDrag();});
+ id=>{$.geometryFeedback.clear();if([assemblyPointer?.id,fixturePointer?.id,drag?.id].includes(id))endViewDrag();});
 $('iso').onclick=()=>{yaw=-.65-workAxisAngle();pitch=.8;roll=0;draw();};$('sideview').onclick=()=>{yaw=-workAxisAngle();pitch=0;roll=0;draw();};$('view-limits').onclick=()=>{setZeroPicking(false);$('showlimits').checked=true;yaw=0;pitch=0;roll=0;zoom=1;panX=panY=0;$('view').scrollIntoView({behavior:'smooth',block:'center'});draw();};$('showlimits').onchange=draw;$('topview').onclick=()=>{yaw=-workAxisAngle();pitch=Math.PI/2;roll=0;draw();};$('fit').onclick=()=>{fixtureManager?.fit();zoom=1;panX=panY=0;draw();};$('showpath').onchange=draw;setModel(model,'Superfície de exemplo');
 
 orientationCube=createViewCube(document.querySelector('.axis'),next=>{yaw=next.yaw-workAxisAngle();pitch=next.pitch;roll=0;draw();});orientationCube.update(yaw,pitch);
