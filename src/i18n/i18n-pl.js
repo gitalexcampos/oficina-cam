@@ -1,5 +1,6 @@
 // Polish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_PL = {
+ "Silhueta":"Sylwetka",
  "Falta calcular":"Do obliczenia",
  "Alterada":"Zmieniona",
  "Desatualizada":"Nieaktualna",

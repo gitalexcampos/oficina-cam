@@ -52,5 +52,6 @@ for(const [source,en,es,de,it,fr,ru,tr,pl,zh] of [
  ["Erro de cálculo","Calculation error","Error de cálculo","Berechnungsfehler","Errore di calcolo","Erreur de calcul","Ошибка расчёта","Hesaplama hatası","Błąd obliczeń","計算錯誤"],
  ["Colisão detectada","Collision detected","Colisión detectada","Kollision erkannt","Collisione rilevata","Collision détectée","Обнаружено столкновение","Çarpışma algılandı","Wykryto kolizję","偵測到碰撞"],
  ["Revisar região","Review region","Revisar región","Bereich prüfen","Controlla zona","Vérifier la zone","Проверить область","Bölgeyi inceleyin","Sprawdź obszar","檢查區域"],
- ["Calculada","Calculated","Calculada","Berechnet","Calcolata","Calculée","Рассчитана","Hesaplandı","Obliczona","已計算"]
+ ["Calculada","Calculated","Calculada","Berechnet","Calcolata","Calculée","Рассчитана","Hesaplandı","Obliczona","已計算"],
+ ["Silhueta","Silhouette","Silueta","Silhouette","Silhouette","Silhouette","Силуэт","Silüet","Sylwetka","輪廓"]
 ])I18N_CATALOG[source]={en,es,de,it,fr,ru,tr,pl,'zh-TW':zh};

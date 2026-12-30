@@ -116,6 +116,7 @@ import {stageConfigurationModels,stageConfigurationImport} from '../projects/pro
 import {configurationBindings,shareRecoveredCADFaces} from '../projects/configuration-cad.js';
 import {readConfigurationImport} from '../projects/configuration-import.js';
 import {createGeometryFeedback,regionCorner,outsideRoughingArea} from '../ui/geometry-feedback.js';
+import {initRegionPicker} from '../ui/region-picker.js';
 import {createWallPreview,wallCandidate} from '../ui/wall-preview.js';
 import {Z_CONTOUR_PRECLEAR_MESSAGE,zContourHighlight} from '../cam/3d/z-contour.js';
 import {cadFaceIdAt,cadFaceSelection,cadFaceOutline} from '../geometry/selection-geometry.js';
@@ -570,6 +571,7 @@ function updateMeshUI(){
  load.min=adaptive&&diameter>0?String(diameter*.011):'0.01';
  $('pathControl').value='continuous';$('meshMode').value='adaptive';$('mesh-tolerance-field').hidden=operation==='trace';$('resolution-field').hidden=['face','thread','bore','screwSeat','tap'].includes(operation);$('resolution-label').textContent=operation==='trace'?'Resolução da simulação · mm':'Malha de apoio · mm';
 }
+$.regions=initRegionPicker($);
 $.walls=createWallPreview(()=>draw());
 $.guidance=operationGuidance($,tab=>camWorkspace?.open('operation',tab,{force:true}));
 $.operationDraft=createOperationDraft({get:$,read:readParameters,dirty:()=>projectDirty,revision:()=>projectRevision,
@@ -1658,12 +1660,7 @@ function updateProfileUI(){
  if(operation==='trace'&&!vector)area.value='model-lines';
  if(active&&(lateral||['dovetail','t-slot','keyhole'].includes($('tool')?.value)))area.value='model-lines';
  if(vector&&(chamfer||active&&area.value!=='model-lines'||pocket||['vcarve','trace'].includes(operation)))area.value='dxf-profile';
- const faceModes=['faces','cad-profile','cad-pocket'];
- const faceMode=faceModes.includes(area.value)?area.value:facePickerMode();
- for(const value of faceModes){
-  const option=area.querySelector?.('option[value="'+value+'"]');
-  if(option)option.hidden=value!==faceMode;
- }
+ $.regions?.options(facePickerMode());
  const vectorOption=area.querySelector?.('option[value="dxf-profile"]');if(vectorOption)vectorOption.hidden=!vector;
  $('pick-dxf-profile').hidden=!vector;
  if($('vcarve-legend'))$('vcarve-legend').hidden=operation!=='vcarve';
@@ -1944,6 +1941,7 @@ function updateAreaUI(){
  const preclear=$('finishing-preclear');
  if(preclear)preclear.hidden=$('tool').value==='form'&&$('form-auto-rough')?.checked||
   !['zContour','scallop'].includes(operation)&&!(operation==='parallel'&&['barrel','form'].includes($('tool').value));
+ $.regions?.sync(operation,!!model.dxf);
  if(pickingProfileTabs){$('area-message').hidden=false;$('area-message').textContent='Clique perto do contorno rosa para adicionar uma guia. Clique na marca para retirar. Concluir ou Esc para terminar.';}
 }
 function setAreaPicking(active,mode=$('areaMode').value,{cadCavity=false}={}){

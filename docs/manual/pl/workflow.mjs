@@ -141,7 +141,7 @@ export const workflowChapters = [
 <p>Otwórz polecenie. Wybierz zgodne narzędzie i, jeśli trzeba, preset. Określ obszar skrawania, granice Z i połączenia. Oblicz ścieżkę. Przejrzyj ostrzeżenia, dodaj operację i zapisz projekt.</p>
 <h2 id="operacoes-editar">Edytuj</h2>
 <p>Użyj polecenia edycji w wierszu operacji po lewej stronie. Zmień parametry i oblicz ponownie. Zaktualizuj istniejącą operację. Jeśli potrzebujesz drugiego egzemplarza, powiel ją i edytuj niezależnie.</p>
-<h2 id="operacoes-controles">Lista i kolejność</h2>
+<h2 id="operacoes-controles">Lista i kolejność</h2><p>W sekcji Geometria wybierz obszar w rzędzie przycisków. W konturze Z i stałej wysokości grzbietu obszar XY może też ograniczać ściany lub kieszeń.</p>
 <p>Pola wyboru określają operacje biorące udział w symulacji i w pliku wyjściowym. Kolejność biegnie z góry na dół. Na przykład najpierw wykonuje się obróbkę zgrubną, potem obróbkę wykańczającą, a na końcu kontur uwalniający część. Przed usunięciem zbędnego kroku sprawdź zależności od pozostałego materiału.</p>
 <h2 id="operacoes-recalculo">Ponowne obliczanie</h2>
 <p>Zmiana geometrii narzędzia, przedmiotu, orientacji, punktu zerowego, mocowań lub poprzednich ścieżek może spowodować, że operacje staną się oczekujące. Usuń pierwszy błąd. Po otwarciu pliku <code>.ofcam</code> najpierw przelicz w kolejności drzewa oczekujące operacje, od których zależy obróbka zgrubna 2D. Podczas obliczania ścieżki dla wersji roboczej operacji lub wyszukiwania kieszeni polecenie <strong>Przelicz operacje ponownie</strong> jest niedostępne. Poczekaj na zakończenie zadania albo je anuluj. Jeśli wymagany jest materiał po poprzednich operacjach, nie eksportuj samej operacji zależnej.</p>

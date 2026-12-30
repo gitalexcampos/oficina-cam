@@ -309,7 +309,7 @@ export const workflowChapters = [
 <h2 id="operacoes-editar">Editar uma operação salva</h2>
 <p>Abra o cartão para editar. O tipo de operação permanece fixo. No Desbaste 2D ou 3D, você pode mudar a estratégia em Passadas. Recalcule, confira e atualize a operação. Para passar do desbaste ao acabamento, crie outra operação.</p>
 <p>Alterar parâmetros invalida o resultado da edição. Calcule e use <strong>Atualizar operação</strong> para substituir a versão guardada. <strong>Descartar edição</strong> abandona as mudanças do painel e mantém a operação salva. Ao trocar de painel ou fechar, a confirmação oferece atualizar, descartar ou continuar. A fresa do projeto continua preenchida mesmo que não exista na biblioteca local.</p>
-<h2 id="operacoes-controles">Controles da sequência</h2>
+<h2 id="operacoes-controles">Controles da sequência</h2><p>Em Geometria, escolha a região na linha de botões. No Contorno em Z e na Crista, a região XY também pode limitar faces ou uma cavidade.</p>
 <table><thead><tr><th>Controle</th><th>Efeito</th></tr></thead><tbody>
 <tr><td>Caixa de seleção</td><td>Inclui a etapa na exibição dos percursos, na simulação e na exportação; não a remove do projeto.</td></tr>
 <tr><td>Subir / Descer</td><td>Muda a posição na sequência. O programa e a simulação seguem essa ordem.</td></tr>
