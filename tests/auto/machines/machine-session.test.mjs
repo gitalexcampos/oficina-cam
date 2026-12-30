@@ -7,6 +7,7 @@ import {generate,normalize,gcode} from '../../../src/cam/engine.js';
 import {Simulation} from '../../../src/simulation/simulation.js';
 import {monitorSimulation} from '../../../src/safety/simulation-safety.js';
 import {operationTimeEstimate} from '../../../src/cam/time-estimate.js';
+import {limitZoom} from '../../../src/ui/spacemouse-camera.js';
 const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);const start=match.index+(source[match.index]==='\n'?1:0);for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){const text=source.slice(start,end);try{new vm.Script(text);return text;}catch{}}throw Error('Cannot isolate '+name);}
 const nodes=new Map(),constructed=[],events=[],path={p:{feed:1800,tool:'flat',diameter:4,flute:10,safe:5},paths:[[[0,0,0],[10,0,0]]]},entry={id:1,result:path,parameters:{...path.p},selected:true},draft={parameters:{operation:'parallel',feed:1800},name:'Acabamento'};
@@ -17,7 +18,7 @@ const c={operation:'parallel',worker:null,recalculationRun:null,updateDrillingUI
  captureSharedSetup:()=>({}),status:message=>events.push(message),toolReachUI:{cancel:()=>events.push('cancel-reach')},allowGeometryChange:false,recalculationProgress:null,
  captureProjectDraft:()=>draft,originalModel:{size:[10,10,2],triangles:[]},appliedRotation:[0,0,0],setupIds:[],operationParameters:e=>e.parameters,collectProjectTools:()=>[],projectSource:null,yaw:0,pitch:0,roll:0,zoom:1,panX:0,panY:0,
 };
-vm.createContext(c);vm.runInContext(['applyProjectMachine','watchSimulation','prepareSimulation','currentModelName','captureProjectState','setupChanged'].map(appFunction).join('\n'),c);c.$('sim-quality').value='detail';
+c.limitZoom=limitZoom;vm.createContext(c);vm.runInContext(['applyProjectMachine','watchSimulation','prepareSimulation','currentModelName','captureProjectState','setupChanged'].map(appFunction).join('\n'),c);c.$('sim-quality').value='detail';
 const plain=value=>JSON.parse(JSON.stringify(value)),original=plain({entries:c.entries,draft,result:c.result});
 c.prepareSimulation(path);assert.equal(constructed.at(-1).options.machine,c.selectedMachine);assert.equal(constructed.at(-1).options.quality,'detail');
 c.sim.time=17;c.simTarget=25;c.simActive=true;c.simPlaying=true;const old=c.sim,next={...defaultMachineProfile(),name:'Router oficina',acceleration:50,axes:{z:{maxFeed:900}}};events.length=0;c.applyProjectMachine(next);

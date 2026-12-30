@@ -13,6 +13,7 @@ import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
 import {rotateModel} from '../../../src/cam/engine.js';
 import {updateSetupParameters} from '../../../src/projects/setup-update.js';
 import {remapProjectRegions} from '../../../src/projects/project-regions.js';
+import {limitZoom} from '../../../src/ui/spacemouse-camera.js';
 
 // Run the app's actual lifecycle transactions and click handlers. The small
 // manager port models only owned fixture storage; its geometry/worker/gesture
@@ -66,7 +67,7 @@ function harness(){
  $('project-name').value='Fixture project';$('filename').textContent='Part.stl';
  for(const [key,value]of Object.entries(parameters))$(key).value=String(value);
  for(const [key,value]of Object.entries({'sim-quality':'standard','sim-material':'default','sim-view':'stock','sim-speed':'1','sim-lighting':'studio','sim-light-angle':'45','sim-contrast':'50'}))$(key).value=value;
- c.remapConfigurationRegions=remapConfigurationRegions;c.translateText=translateText;vm.createContext(c);vm.runInContext([...functions,'currentModelName','setModelNameLabels'].map(appFunction).join('\n'),c);
+ c.limitZoom=limitZoom;c.remapConfigurationRegions=remapConfigurationRegions;c.translateText=translateText;vm.createContext(c);vm.runInContext([...functions,'currentModelName','setModelNameLabels'].map(appFunction).join('\n'),c);
  return {c,$,events,get fixtures(){return structuredClone(fixtures);},set fixtures(value){fixtures=validateFixtures(value);}};
 }
 

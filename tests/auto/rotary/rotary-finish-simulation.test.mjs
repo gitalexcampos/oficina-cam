@@ -143,7 +143,7 @@ for(const tri of preview.view.model.triangles){
 assert(deep>2&&deep<2.5&&shallow>4.4&&shallow<5);
 const ctx=new Proxy({measureText:()=>({width:58})},{get:(o,k)=>o[k]??(()=>{})});
 let draws=0;
-const view=cylindricalFrame(preview,null,{ctx,W:900,H:650,frameOnly:false,showTool:false,showPaths:true,stock:false,
+const view=cylindricalFrame(preview,null,{ctx,W:900,H:650,showTool:false,showPaths:true,stock:false,
  zoom:1,panX:0,panY:0,yaw:0,pitch:0,roll:0,projectViewDirection:p=>p,drawModel(){draws++;}});
 assert(view.scale>0&&draws===1);
 

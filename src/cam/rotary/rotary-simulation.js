@@ -230,28 +230,31 @@ export function createIndexedSimulation(source,config,options,kit,engine){
 // All screen coordinates, including the moving stock, are derived from the
 // same fixed G54. The camera does not follow the bounding box as the part turns.
 export function indexedFrame(sim,view,renderer,host){
- const {W,H,ctx,yaw,pitch,roll,panX,panY,zoom,projectViewDirection,showTool,frameOnly}=host;
+ const {W,H,ctx,yaw,pitch,roll,panX,panY,zoom,projectViewDirection,showTool}=host;
  const c=sim.config,[ox,oy,oz]=sim.result.origin.position;
  const rot=sim.rotation,cs=Math.cos(rot),sn=Math.sin(rot);
  const radius=c.shape==='box'?Math.hypot(c.width,c.height)/2:c.width/2;
  const length=c.length/2;
  const machine=sim.options?.machine??host.machine;
  const lateral=machine?.rotaryA?.orientation==='B';
- const raw=p=>projectViewDirection(rotaryViewPoint(p,machine),yaw,pitch,roll);
+ const place=p=>rotaryViewPoint(p,machine);
+ const raw=p=>projectViewDirection(place(p),yaw,pitch,roll);
  const scene=host.machineScene;
  const assembly=showTool?sim.safety?.bounds:null;
  const rx=length*1.12+(assembly?.radius??0),ry=radius*1.08;
  const extra=showTool?(assembly?.height??Math.max(...sim.plan.groups.flatMap(g=>g.program.operations.map(({result:r})=>r.p.flute)))):0;
  const top=showTool?sim.plan.safeZ+extra:host.limits?Math.max(ry,sim.plan?.safeZ??0):ry;
- const bounds=[];
- for(const x of [-rx,rx])for(const y of [-ry,ry])for(const z of [-ry,top])bounds.push(raw([x,y,z]));
- if(host.hardware)for(const p of host.hardware.bounds)bounds.push(raw(p));
- if(scene)for(const p of scene.bounds)bounds.push(raw(p));
+ const points=[];
+ for(const x of [-rx,rx])for(const y of [-ry,ry])for(const z of [-ry,top])points.push(place([x,y,z]));
+ if(host.hardware)for(const p of host.hardware.bounds)points.push(place(p));
+ if(scene)for(const p of scene.bounds)points.push(place(p));
+ const bounds=points.map(p=>projectViewDirection(p,yaw,pitch,roll));
  const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1]);
  const midX=(Math.min(...xs)+Math.max(...xs))/2,midY=(Math.min(...ys)+Math.max(...ys))/2;
  const scale=Math.max(.001,Math.min((W-84)/(Math.max(...xs)-Math.min(...xs)||1),(H-100)/(Math.max(...ys)-Math.min(...ys)||1))*zoom);
- const frame={width:W,height:H,center:[0,0,0],midX,midY,scale};
- if(frameOnly)return frame;
+ // The whole turning envelope, centered on the axis like everything drawn below.
+ const model=[place([-length,-radius,-radius]),place([length,radius,radius])];
+ const frame={width:W,height:H,center:[0,0,0],midX,midY,scale,points,padding:[84,100],model};
  const world=p=>{const [a,b,z]=raw(p);return [W/2+panX+(a-midX)*scale,H/2+panY+(b-midY)*scale,z];};
  const body=([x,y,z])=>world([x,cs*y-sn*z,sn*y+cs*z]);
  const project=([x,y,z])=>world([x-ox,y-oy,z-oz]);

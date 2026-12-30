@@ -35,3 +35,21 @@ test('a late callback after pagehide cannot consume a restored page’s input',(
  move();move();callbacks[0]();assert.deepEqual(paints,[1,3]);
  callbacks[1]();assert.deepEqual(paints,[1,3,4]);
 });
+
+test('scheduled motion paints once per frame, with the latest pose',()=>{
+ const {paints,callbacks,redraw,move}=camera();
+ for(let i=0;i<5;i++)redraw.schedule();
+ assert.deepEqual(paints,[]);
+ assert.equal(callbacks.length,1);
+ callbacks[0]();
+ assert.equal(paints.length,1);
+ redraw.schedule();
+ redraw.presented();
+ callbacks[1]();
+ assert.equal(paints.length,1,'another paint already showed this pose');
+ redraw.schedule();
+ move();
+ assert.equal(callbacks.length,3);
+ callbacks[2]();
+ assert.deepEqual(paints,[0,1],'mouse and SpaceMouse share the frame');
+});

@@ -61,7 +61,7 @@ import {initAppSettingsUI} from './app-settings-ui.js';
 import {refreshLanguagePreferences} from '../i18n/language-ui.js';
 import {_3Dconnexion} from '../vendor/3dconnexion.min.js';
 import {initSpaceMouse,SPACEMOUSE_ATTRIBUTION} from '../ui/spacemouse.js';
-import {createSpaceMouseCamera} from '../ui/spacemouse-camera.js';
+import {createSpaceMouseCamera,limitZoom} from '../ui/spacemouse-camera.js';
 import {exportBinarySTL,stlExportFilename} from '../importers/stl-export.js';
 import {syncToolPresets,readPresetLibrary,getPresetForTool} from '../tools/preset-library.js';
 import {initPresetLibraryUI} from '../tools/preset-library-ui.js';
@@ -280,7 +280,7 @@ function initSpaceMouseControls(){
  const license=$('spacemouse-sdk-license');if(license)$('spacemouse-license').href=URL.createObjectURL(new Blob([license.textContent],{type:'text/plain;charset=utf-8'}));
  let auto=null;
  canvas.tabIndex=0;canvas.setAttribute('aria-label','Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse');
- spaceMouseCamera=createSpaceMouseCamera({getFrame:()=>cameraFrame,getView:()=>({yaw,pitch,roll,zoom,panX,panY}),setView:v=>{({yaw,pitch,roll,zoom,panX,panY}={yaw,pitch,roll,zoom,panX,panY,...v});},getModelExtents:()=>{const [w,d,z]=model.size;return [0,0,-z,w,d,0];},redraw:()=>draw({frameOnly:true}),onChange:()=>{draw({cameraOnly:true});markCameraChanged();}});
+ spaceMouseCamera=createSpaceMouseCamera({getFrame:()=>cameraFrame,getView:()=>({yaw,pitch,roll,zoom,panX,panY}),setView:v=>{({yaw,pitch,roll,zoom,panX,panY}={yaw,pitch,roll,zoom,panX,panY,...v});},onChange:()=>{cameraRedraw.schedule();markCameraChanged();}});
  spaceMouse=initSpaceMouse({Driver:_3Dconnexion,viewport:canvas,navigation:spaceMouseCamera,canNavigate:()=>!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]')&&!startupUI?.isOpen()&&!projectIOBusy&&!pickingArea&&!pickingProfileTabs&&!pickingZero&&!document.querySelector('dialog[open]'),onStatus:s=>{$('spacemouse-status').textContent=s.message;$('spacemouse-status').dataset.state=s.state;$('spacemouse-connect').disabled=s.connected||s.connecting;$('spacemouse-disconnect').disabled=!s.connected&&!s.connecting;auto?.statusChanged(s);}});
  auto=initSpaceMouseAutoConnect({controller:spaceMouse,storage:appStorage(),desktop:!!getDesktop(),isReady:()=>!!cameraFrame,onPreference:enabled=>{$('spacemouse-auto').checked=enabled;$('spacemouse-auto-status').textContent='';},onManualRequired:()=>{$('spacemouse-auto-status').textContent='Use Conectar para autorizar o serviço local neste navegador.';}});
  $('spacemouse-auto').onchange=e=>auto.setEnabled(e.target.checked);
@@ -2523,7 +2523,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&typeof leadUI!=='un
 
 const canvas=$('view'),ctx=canvas.getContext('2d'),stockRenderer=createStockRenderer(),modelRenderer=createModelRenderer({onRestore:()=>draw()});let W=0,H=0;
 const pathRenderer=new URLSearchParams(location.search).get('webglPaths')!=='0'
- ?createPathRenderer({onChange:()=>draw(),diagnostics:new URLSearchParams(location.search)}):null;
+ ?createPathRenderer({onChange:()=>spaceMouseCamera?.isMoving()?cameraRedraw.schedule():draw(),diagnostics:new URLSearchParams(location.search)}):null;
 const asyncPaths=new URLSearchParams(location.search).get('asyncPaths')!=='0'
  ?createPathPreparation({cache:pathDisplayCache,view:pathPreviewView,redraw:draw,createWorker:()=>new Worker('./worker.js',{type:'module'})}):null;
 let editorSuspended=document.hidden,editorClosed=false;
@@ -2640,36 +2640,36 @@ function setSimulationPanelOpen(open){
  if(open&&pickingZero)setZeroPicking(false);
  if(open===simulationPanelOpen)return;
  simulationPanelOpen=open;$('sim-timeline').hidden=!open;
- if(open){simulationViewBefore={yaw,pitch,roll,zoom,panX,panY,showLimits:$('showlimits').checked};$('sim-show-paths').checked=false;try{prepareSimulation(exportTarget());}catch(error){clearSimulation();status(error.message,'error');}}
+ if(open){simulationViewBefore={yaw,pitch,roll,zoom:limitZoom(zoom),panX,panY,showLimits:$('showlimits').checked};$('sim-show-paths').checked=false;try{prepareSimulation(exportTarget());}catch(error){clearSimulation();status(error.message,'error');}}
  else{clearSimulation();$('showpath').checked=true;$('sim-show-paths').checked=false;if(simulationViewBefore){({yaw,pitch,roll,zoom,panX,panY}=simulationViewBefore);$('showlimits').checked=simulationViewBefore.showLimits;simulationViewBefore=null;}}
  updateSimulationUI();draw();
 }
-function draw({frameOnly=false,capture=false,cameraOnly=false}={}){
+function draw({capture=false,cameraOnly=false}={}){
  if(typeof editorSuspended!=='undefined'&&editorSuspended)return;
- if(!frameOnly)profileArrows=[];
- if(!frameOnly&&typeof cameraRedraw!=='undefined')cameraRedraw.presented();
+ profileArrows=[];
+ if(typeof cameraRedraw!=='undefined')cameraRedraw.presented();
  const preparation=!capture&&asyncPaths||null;
- if(preparation&&!frameOnly){
+ if(preparation){
   delete canvas.dataset.pathPreparation;
   preparation.sync();
  }
- if(pathRenderer&&!frameOnly){
+ if(pathRenderer){
   delete canvas.dataset.pathRenderer;
   if(!model||!W||pickingZero)pathRenderer.clear();
  }
- const {read,reused}=cameraRedraw.layers.begin(cameraOnly&&!frameOnly&&!capture&&!assembly&&!rotary&&!pickingZero,
+ const {read,reused}=cameraRedraw.layers.begin(cameraOnly&&!capture&&!assembly&&!rotary&&!pickingZero,
   [model,result,operation,simActive,simulationPanelOpen,sim,sim?.operationIndex,pickingZero,version,editingId,
    draftPending,selectedOperationId,camWorkspace?.getViewState?.().panel,projectSessionVersion,candidateContentRevision()]);
  if(!reused)$('scallop-legend').hidden=true;
  if(typeof assembly!=='undefined'&&assembly&&assemblyUI){
   orientationCube?.update(yaw+workAxisAngle(),pitch,roll);
-  if(!frameOnly)updateAssemblyView();
-  if(arrangingAssembly()){if(!frameOnly)pathRenderer?.clear();return;}
+  updateAssemblyView();
+  if(arrangingAssembly()){pathRenderer?.clear();return;}
  }
  const reachDisplay=read('reach',()=>syncViewportLegend($,toolReachUI,simActive||simulationPanelOpen));
  if(!assembly)orientationCube?.update(yaw+read('angle',workAxisAngle),pitch,roll);
  if(!model||!W)return;
- if(!frameOnly)ctx.clearRect(0,0,W,H);
+ ctx.clearRect(0,0,W,H);
  const {mx,my,top,bottom,overrun,showLimits,areaMode}=read('form',()=>readViewportInputs($,operation));
  const [w,d,z]=model.size,blockBottom=-z-bottom;
 const inspect=fixtureManager?.inspection?.current(entries,editingId,editingDirty,rotary?.view.angle,simActive||pickingZero);
@@ -2680,9 +2680,9 @@ if((!projected||projected.regional)&&!simActive&&!simulationPanelOpen&&typeof cy
  try{projected=cylTrace.heightPreview(readParameters());}catch{/* Incomplete draft: retain the source view. */}
 }
 if(simActive&&sim?.indexed||projected){
- if(!frameOnly&&!capture)pathRenderer?.beginFrame?.();
+ if(!capture)pathRenderer?.beginFrame?.();
  const playback=projected||sim;
- cameraFrame=(playback.cylindrical?cylTrace:rotaryUI).frame(playback,{ctx,W,H,machineScene:playback===sim?stockRenderer.machine?.frame(sim):null,frameOnly,yaw,pitch,roll,panX,panY,zoom,projectViewDirection,
+ cameraFrame=(playback.cylindrical?cylTrace:rotaryUI).frame(playback,{ctx,W,H,machineScene:playback===sim?stockRenderer.machine?.frame(sim):null,yaw,pitch,roll,panX,panY,zoom,projectViewDirection,
   stock:$('sim-view').value==='stock',showTool:$('sim-show-tool').checked,drawTool,
   limits:$('showlimits').checked?drawLimits:null,visual:{...stockAppearance(),preview:!!projected||simPlaying||Math.abs(simTarget-sim.time)>1e-7},
   cylinderPaths:(group,project)=>pathRenderer?.cylinder(ctx,group,project,W,H),
@@ -2692,7 +2692,7 @@ if(simActive&&sim?.indexed||projected){
    if(!modelRenderer.draw(ctx,mesh,project,W,H,{areaMode,selectedFaces,scene})){scene?.unavailable();paintFallback(mesh,project,areaMode,selectedFaces);}
   }
  });
- if(!frameOnly&&!capture)pathRenderer?.endFrame?.();
+ if(!capture)pathRenderer?.endFrame?.();
  return;
 }
 const region=simActive&&sim?.stock?.region;
@@ -2704,23 +2704,22 @@ const machinePoint=hardware&&(([x,y,z])=>{const s=rotary.view.setup;return [x+s.
 // Keep artwork and the stock solver in part coordinates. Rotate the
 // physical view (including picking and guards) about Z as a single unit.
 const mountedY=!!(typeof rotaryUI!=='undefined'&&rotaryUI&&(cylinder||typeof rotary!=='undefined'&&rotary)&&selectedMachine.rotaryA?.orientation==='B');
-const raw=([x,y,v])=>{
- const point=[x-w/2,y-d/2,v];
- return projectViewDirection(mountedY?rotaryUI.viewPoint(point,selectedMachine):point,yaw,pitch,roll);
-};
+const mount=mountedY?point=>rotaryUI.viewPoint(point,selectedMachine):point=>point;
+const place=([x,y,v])=>mount([x-w/2,y-d/2,v]);
+const raw=point=>projectViewDirection(place(point),yaw,pitch,roll);
 const assemblyBounds=simActive&&sim&&$('sim-show-tool').checked?sim.safety?.bounds:null;
 const extent=Math.max(mx,my)+(simActive&&sim&&!assemblyBounds?0:Math.max(overrun,assemblyBounds?.radius??0));
 const heightView=showLimits&&!pickingZero&&!radial?read('heights',limitView):null;
 const safeTop=Number.isFinite(heightView?.safeZ)?heightView.safeZ+heightView.origin.position[2]:-Infinity;
 const scene=simActive?stockRenderer.machine?.frame(sim):null;
-const bounds=(scene?.bounds??read('bounds',()=>viewportBounds({size:model.size,extent,bottom:blockBottom,region,cylinder,
+const framePoints=(scene?.bounds??read('bounds',()=>viewportBounds({size:model.size,extent,bottom:blockBottom,region,cylinder,
  upper:Math.max(assemblyBounds?.top??0,top,safeTop),limits:radial?null:heightView?.limits??read('limits',currentLimits),
  zero:heightView?.origin??read('zero',currentOrigin),axes:workAxes,hardware:hardware?.bounds.map(machinePoint),
  leads:!simActive&&!simulationPanelOpen?leadUI?.framingPoints(result):null,fixtures:fixtureManager?.framingPoints()
-}))).map(raw);
-const minX=Math.min(...bounds.map(v=>v[0])),maxX=Math.max(...bounds.map(v=>v[0])),minY=Math.min(...bounds.map(v=>v[1])),maxY=Math.max(...bounds.map(v=>v[1])),scale=Math.min((W-80)/(maxX-minX||1),(H-(pickingZero?125:scene?140:65))/(maxY-minY||1))*zoom;
-cameraFrame={width:W,height:H,anchorY:pickingZero?-10:scene?-55:0,center:[w/2,d/2,0],midX:(minX+maxX)/2,midY:(minY+maxY)/2,scale};
-if(frameOnly)return;
+}))).map(place);
+const bounds=framePoints.map(point=>projectViewDirection(point,yaw,pitch,roll)),padding=[80,pickingZero?125:scene?140:65];
+const minX=Math.min(...bounds.map(v=>v[0])),maxX=Math.max(...bounds.map(v=>v[0])),minY=Math.min(...bounds.map(v=>v[1])),maxY=Math.max(...bounds.map(v=>v[1])),scale=Math.min((W-padding[0])/(maxX-minX||1),(H-padding[1])/(maxY-minY||1))*zoom;
+cameraFrame={width:W,height:H,anchorY:pickingZero?-10:scene?-55:0,center:[w/2,d/2,0],midX:(minX+maxX)/2,midY:(minY+maxY)/2,scale,points:framePoints,padding,model:[place([0,0,-z]),place([w,d,0])]};
 const project=point=>{const [a,b,c]=raw(point);return [W/2+panX+(a-(minX+maxX)/2)*scale,H/2+panY-(pickingZero?10:scene?55:0)+(b-(minY+maxY)/2)*scale,c];};
 faceProjection=project;
 const line=(a,b,color,width=1)=>{let p=project(a),q=project(b);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
@@ -4529,7 +4528,7 @@ function collectProjectTools(){
 function captureProjectState(singleConfiguration=false,includeUnits=!singleConfiguration){
  const draft=captureProjectDraft(),p=draft.parameters;
  const continuous=typeof camWorkspace!=='undefined'&&camWorkspace?.currentWorkbench?.()==='continuous';
- const state={...(continuous?{workbench:'continuous',...(rotaryStock?{rotaryStock:{...rotaryStock}}:{})}:{}),...(typeof rotary!=='undefined'&&rotary?{rotary:rotary.config}:{}),...(typeof assembly!=='undefined'&&assembly?{assembly}:{}),fixtures:fixtureManager?.getFixtures()??[],postProcessor:selectedPostProcessor,machine:{...structuredClone(selectedMachine),holderDiameter:selectedMachine.holderDiameter??null,holderLength:selectedMachine.holderLength??null},name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),originalModel,rotation:appliedRotation.slice(),setup:captureSharedSetup(p),draft,operations:entries.map(e=>({id:e.id,name:e.name,...(e.collisionBlocked&&fixtureManager.inspection.valid(e)?{collisionBlocked:true}:{}),coolant:e.coolant,toolNumber:e.toolNumber,selected:e.selected!==false,parameters:structuredClone(operationParameters(e)),needsAreaReview:!!e.needsAreaReview})),tools:collectProjectTools(),source:projectSource,view:{yaw,pitch,roll,zoom,panX,panY,...(typeof stockRenderer!=='undefined'?stockRenderer.machine?.saved():null),showPath:$('showpath').checked,showLimits:$('showlimits').checked,simulationQuality:$('sim-quality').value,simulationMaterial:$('sim-material').value||'default',simulationView:$('sim-view').value,simulationSpeed:Number($('sim-speed').value),lighting:$('sim-lighting').value,lightAngle:Number($('sim-light-angle').value),contrast:Number($('sim-contrast').value),showTool:$('sim-show-tool').checked}};
+ const state={...(continuous?{workbench:'continuous',...(rotaryStock?{rotaryStock:{...rotaryStock}}:{})}:{}),...(typeof rotary!=='undefined'&&rotary?{rotary:rotary.config}:{}),...(typeof assembly!=='undefined'&&assembly?{assembly}:{}),fixtures:fixtureManager?.getFixtures()??[],postProcessor:selectedPostProcessor,machine:{...structuredClone(selectedMachine),holderDiameter:selectedMachine.holderDiameter??null,holderLength:selectedMachine.holderLength??null},name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),originalModel,rotation:appliedRotation.slice(),setup:captureSharedSetup(p),draft,operations:entries.map(e=>({id:e.id,name:e.name,...(e.collisionBlocked&&fixtureManager.inspection.valid(e)?{collisionBlocked:true}:{}),coolant:e.coolant,toolNumber:e.toolNumber,selected:e.selected!==false,parameters:structuredClone(operationParameters(e)),needsAreaReview:!!e.needsAreaReview})),tools:collectProjectTools(),source:projectSource,view:{yaw,pitch,roll,zoom:limitZoom(zoom),panX,panY,...(typeof stockRenderer!=='undefined'?stockRenderer.machine?.saved():null),showPath:$('showpath').checked,showLimits:$('showlimits').checked,simulationQuality:$('sim-quality').value,simulationMaterial:$('sim-material').value||'default',simulationView:$('sim-view').value,simulationSpeed:Number($('sim-speed').value),lighting:$('sim-lighting').value,lightAngle:Number($('sim-light-angle').value),contrast:Number($('sim-contrast').value),showTool:$('sim-show-tool').checked}};
  if(typeof activeProjectTab==='function'&&activeProjectTab()?.configurationBook?.assisted)state.assisted=true;
  if(includeUnits&&typeof unitUI!=='undefined'&&unitUI)state.units=unitUI.snapshot();
  return singleConfiguration||typeof configurationDocument!=='function'?state:configurationDocument(activeProjectTab()?.configurationBook,state);

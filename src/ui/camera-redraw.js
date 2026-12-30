@@ -1,27 +1,35 @@
 // Apply every camera delta immediately. Paint the first event synchronously
 // and collapse any further events before the next frame into its latest view.
 // A simulation tick, resize or project change can paint that view first.
+// SpaceMouse messages do not follow the display, so schedule() only paints
+// in the next frame. Painting the first one at once would draw twice per frame.
 export function createCameraRedraw(draw,frames=globalThis,layers=null){
  let pending=null,dirty=false;
  function flush(){
   if(!dirty)return;
   dirty=false;draw();
  }
- function request(){
-  if(pending){dirty=true;return;}
+ function wait(){
   const ticket={};pending=ticket;
   ticket.id=frames.requestAnimationFrame(()=>{
    if(ticket!==pending)return;
    pending=null;flush();
   });
-  draw();
+ }
+ function request(){
+  if(pending){dirty=true;return;}
+  wait();draw();
+ }
+ function schedule(){
+  dirty=true;
+  if(!pending)wait();
  }
  function cancel(){
   if(pending)frames.cancelAnimationFrame(pending.id);
   pending=null;dirty=false;
   layers?.clear();
  }
- return {request,flush,cancel,layers,presented(){dirty=false;}};
+ return {request,schedule,flush,cancel,layers,presented(){dirty=false;}};
 }
 
 // One visual consumer for the editor's worker slot. Retain the newest
