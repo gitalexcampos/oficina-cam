@@ -27,3 +27,15 @@ Object.assign(I18N_CATALOG,I18N_HOLES_ERRORS,I18N_HOLES_UI,I18N_CHAMFER,I18N_SCR
 for(const [source,tr] of Object.entries(I18N_TR))I18N_CATALOG[source]={...I18N_CATALOG[source],tr};
 for(const [source,pl] of Object.entries(I18N_PL))I18N_CATALOG[source]={...I18N_CATALOG[source],pl};
 for(const [source,zh] of Object.entries(I18N_ZH_TW))I18N_CATALOG[source]={...I18N_CATALOG[source],'zh-TW':zh};
+
+// Geometry guidance (source, then the nine interface translations).
+for(const [source,en,es,de,it,fr,ru,tr,pl,zh] of [
+ ["Falta:","Missing:","Falta:","Fehlt:","Manca:","Manque :","Не хватает:","Eksik:","Brakuje:","尚缺："],
+ ["Escolher região","Choose region","Elegir región","Bereich wählen","Scegli zona","Choisir la zone","Выбрать область","Bölge seçin","Wybierz obszar","選擇區域"],
+ ["Confirmar desbaste","Confirm roughing","Confirmar desbaste","Schruppen bestätigen","Conferma sgrossatura","Confirmer l’ébauche","Подтвердить черновую обработку","Kaba işlemeyi onaylayın","Potwierdź obróbkę zgrubną","確認粗加工"],
+ ["Rever inclinação","Check slope","Revisar inclinación","Neigung prüfen","Verifica pendenza","Vérifier la pente","Проверить уклон","Eğimi kontrol edin","Sprawdź nachylenie","檢查斜率"],
+ ["Rever alturas","Check heights","Revisar alturas","Höhen prüfen","Verifica altezze","Vérifier les hauteurs","Проверить высоты","Yükseklikleri kontrol edin","Sprawdź wysokości","檢查高度"],
+ ["Sem superfície na faixa","No surface in range","Sin superficie en el intervalo","Keine Fläche im Bereich","Nessuna superficie nell’intervallo","Aucune surface dans la plage","Нет поверхности в диапазоне","Aralıkta yüzey yok","Brak powierzchni w zakresie","範圍內無曲面"],
+ ["Atualize ou descarte a edição para mudar de operação.","Update or discard your edits to switch operations.","Actualice o descarte la edición para cambiar de operación.","Zum Wechseln Änderungen übernehmen oder verwerfen.","Aggiorna o scarta le modifiche per cambiare operazione.","Validez ou annulez les modifications pour changer d’opération.","Сохраните или отмените изменения для смены операции.","İşlem değiştirmek için düzenlemeyi güncelleyin veya atın.","Zaktualizuj lub odrzuć zmiany, aby przełączyć operację.","請先更新或捨棄編輯，再切換作業。"],
+ ["Rever seleção","Review selection","Revisar selección","Auswahl prüfen","Verifica selezione","Vérifier la sélection","Проверить выбор","Seçimi gözden geçirin","Sprawdź wybór","檢查選取範圍"]
+])I18N_CATALOG[source]={en,es,de,it,fr,ru,tr,pl,'zh-TW':zh};

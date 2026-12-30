@@ -96,6 +96,7 @@ import {formLateralShift} from '../cam/2d/form-lateral.js';
 import {openFormEditor} from '../ui/form-editor.js';
 import {isLateralForm,isSpecialMill,isMillCompatible,cutterProfile,cutterLabel,validateTaper,validateDovetail,validateSlotTool,isSlotTool,isUndercutTool} from '../tools/cutter.js';
 import {createViewCube,projectViewDirection} from '../ui/view-cube.js';
+import {operationGuidance,operationNeeds} from '../ui/operation-needs.js';
 import {createOperationDraft} from '../ui/operation-draft-state.js';
 import {finishingContext} from '../ui/preclear-region.js';
 import {initLeadUI,pocketLeadLoops} from '../ui/lead-ui.js';
@@ -566,6 +567,7 @@ function updateMeshUI(){
  load.min=adaptive&&diameter>0?String(diameter*.011):'0.01';
  $('pathControl').value='continuous';$('meshMode').value='adaptive';$('mesh-tolerance-field').hidden=operation==='trace';$('resolution-field').hidden=['face','thread','bore','screwSeat','tap'].includes(operation);$('resolution-label').textContent=operation==='trace'?'Resolução da simulação · mm':'Malha de apoio · mm';
 }
+$.guidance=operationGuidance($,tab=>camWorkspace?.open('operation',tab,{force:true}));
 $.operationDraft=createOperationDraft({get:$,read:readParameters,dirty:()=>projectDirty,revision:()=>projectRevision,
  setDirty:value=>{projectDirty=value;syncProjectTabs();}});
 function invalidate({operationChanged=true,target,refresh=true,opening=false}={}){
@@ -732,6 +734,8 @@ $('generate').onclick=()=>{
  if(typeof externalBlocked==='function'&&externalBlocked())return;
  if(typeof leadUI!=='undefined')leadUI?.stop();
  if(cavityWorker){status('Aguarde a seleção da cavidade ou cancele a busca.','busy');return;}
+ if($.guidance?.route())return;
+ const restorePicker=typeof pickingArea==='boolean'&&pickingArea&&!zRegionPicking?$('areaMode').value:null;
  $.operationDraft?.calculate();invalidate();const current=version;let activeWorker=null,attempt=null;
  const finish=()=>{attempt?.stop();clearTimeout(calculationTimer);calculationTimer=0;if(activeWorker)activeWorker.terminate();if(worker===activeWorker)worker=null;$('cancel-calc').hidden=true;$('generate').disabled=false;$('generate').textContent='Calcular percurso →';};
  const fail=(message,inspection)=>{
@@ -741,6 +745,7 @@ $('generate').onclick=()=>{
   const name=typeof cylTrace!=='undefined'&&cylTrace?.surface.current()?cylTrace.surface.tr(cylTrace.surface.operation()):
    operation==='adaptive2d'&&['trochoidal','auto'].includes($('roughing2dStrategy').value)
     ?adaptiveStrategyName({adaptiveStrategy:$('roughing2dStrategy').value}):operationNames[operation];
+  if(restorePicker&&!pickingArea&&!inspection)setAreaPicking(true,restorePicker);
   if(inspection)fixtureManager.inspection.begin(inspection);
   status(inspection?fixtureManager.inspection.label(inspection):'Não foi possível calcular: '+name+' · '+message,'error');renderProgram();
   if(inspection||typeof rotary!=='undefined'&&rotary)draw();
@@ -985,6 +990,7 @@ $('code').onclick=async()=>{
 };
 $('close').onclick=()=>$('modal').close();
 function renderProgram(){
+ $.guidance?.update($.needs??[],editingDirty);
  if(typeof unitUI!=='undefined')unitUI?.renderOutput();
  if(typeof retractPanel!=='undefined')retractPanel?.update();
  if(typeof toolFilesPanel!=='undefined')toolFilesPanel?.update();
@@ -1426,7 +1432,8 @@ function applyParameterInputs(p,{refresh=true}={}){
  if(typeof leadUI!=='undefined')leadUI?.restore(savedLeads);
 }
 function editOperation(id,force=false){
- if(editingDirty||recalculationRun)return;
+ if(editingDirty)return status('Atualize ou descarte a edição para mudar de operação.','info');
+ if(recalculationRun)return;
  const entry=entries.find(e=>e.id===id);if(!entry)return;
  if(typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){presetLibraryUI.beforeLeave(()=>editOperation(id,force));return;}
  if(!force&&editingId===null&&draftPending){confirmOperationLeave(()=>editOperation(id,true));return;}
@@ -1919,19 +1926,10 @@ function updateAreaUI(){
   }
  }
  if(['zContour','scallop'].includes(operation)){
-  $('zSlopeMin').min=operation==='scallop'?'0':'1';$('zSlopeMax').max=operation==='scallop'?'85':'90';
   $('pick-curved-boundary').hidden=operation==='zContour'&&(!(model.assemblyParts?hasAssemblySTEP():projectSource?.step)||!model.cadFaceRanges?.length);
-  $('cavity-fields').hidden=true;$('area-usage-hint').hidden=true;
-  $('profile-area-mode').hidden=true;
-  $('area-summary').hidden=true;
-  if(zRegionPicking)$('area-message').hidden=true;
-  $('z-pick-region').setAttribute('aria-pressed',String(zRegionPicking));
-  const limits=currentLimits(),p=readParameters();
-  let count=0;try{if(limits)count=zContourHighlight(model,p,limits).size;}catch{}
-  const hint=$('z-contour-selection');
-  hint.textContent=zRegionPicking?(zRegionFirst?'Clique no canto oposto.':'Clique no primeiro canto da região na vista superior.'):operation==='scallop'?'Escolha uma cavidade, faces ou uma região XY.':'Escolha uma cavidade, faces STEP ou uma região XY.';
-  if(!zRegionPicking&&count){const label=document.createElement('span');label.textContent='Facetas no intervalo de inclinação';hint.replaceChildren(label,' · '+count);}
- }
+  if($.guidance)$.needs=$.guidance.finish(model,readParameters(),currentLimits(),zContourHighlight,draftNeedsAreaReview,zRegionPicking,zRegionFirst);
+ }else if($.guidance)$.needs=operation==='parallel'?operationNeeds(readParameters(),null,null):[];
+ $.guidance?.update($.needs,editingDirty);
  if(typeof chamferEditor!=='undefined'){
   if(operation==='chamfer'){
    $('trace-segments-field').hidden=true;

@@ -213,7 +213,9 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
    let label=hint&&!hint.hidden?hint.textContent:target.textContent;
    if(target.id==='asm-pick-parts')label+=' · '+parts.querySelectorAll('input:checked').length;
    else if(!zero&&target.closest('#panel-area')&&!count.hidden)label+=' · '+count.textContent;
-   if(summary.textContent!==label)summary.textContent=label;
+   const pending=byId('operation-needs');
+    if(!zero&&pending&&!pending.hidden&&pending.querySelector('button'))label+=' · '+pending.textContent;
+    if(summary.textContent!==label)summary.textContent=label;
    finish.textContent=zero||target.id==='rr-pick'?translate('Cancelar'):translate('Concluir');
   }
   function localize(){
@@ -264,7 +266,7 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   observe(byId('project-name'),()=>panel('tree'),{attributes:true,attributeFilter:['data-file-name']});
   observe(heading,()=>{restore.textContent=heading.textContent;},{childList:true,subtree:true,characterData:true});
   observe(inspector,selection,{attributes:true,attributeFilter:['aria-pressed'],subtree:true});
-  for(const id of ['pick-zero','area-message','zero-pick-message','area-summary']){
+  for(const id of ['pick-zero','area-message','zero-pick-message','area-summary','operation-needs']){
    observe(byId(id),selection,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-pressed']});
   }
   on(doc,'pointerdown',e=>{
