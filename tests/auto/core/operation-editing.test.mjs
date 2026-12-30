@@ -1,3 +1,4 @@
+import {createOperationDraft} from '../../../src/ui/operation-draft-state.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
@@ -48,6 +49,8 @@ function harness(){
  const functions=['readParameters','captureProjectParameters','captureSharedSetup','setupChanged','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyNewOperationTool','calculateSavedOperations','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  vm.runInContext(strategyBinding()+'\n'+controlBinding('discard-edit','onclick'),context);
+ context.$.operationDraft=createOperationDraft({read:context.readParameters,get:context.$,dirty:()=>context.projectDirty,
+  revision:()=>0,setDirty:value=>{context.projectDirty=value;}});
  let resumes=0;
  const leave=()=>context.beforePanelChange(null,{current:'operation',resume:()=>resumes++});
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
@@ -72,7 +75,7 @@ function harness(){
  assert.equal(c.$('depth').value,'0.4');
  assert.equal(c.$('meshTolerance').value,'0.15');
  c.$('meshTolerance').value='0.1875';
- c.$('resolution').value='';
+ c.$('resolution').value='';c.invalidate();
  c.startNewOperation('zContour',()=>{});
  assert.equal(c.$('meshTolerance').value,'0.1875','reopening the active draft must not reset numeric inputs');
  leave();c.$('operation-confirm-discard').click();
@@ -165,6 +168,8 @@ function harness(){
  c.camWorkspace={open(panel){opened.push([panel,c.editingId,c.$('operation-name').value]);}};
  assert.equal(c.saveOperation(),true);
  c.startNewOperation('face',()=>{});
+ assert.equal(c.draftPending,false);
+ c.$('feed').value='975';c.invalidate();
  c.editOperation(1);
  assert.equal(c.$('operation-confirm').open,true);
  assert.deepEqual(opened,[]);
@@ -205,8 +210,8 @@ for(const op of ['face','adaptive3d','contours2d','parallel']){
  c.startNewOperation(op,()=>opened++);
  assert.equal(opened,1,op+' opens directly after setup');assert.equal(c.$('operation-confirm').open,false);
  assert.equal(c.readParameters().allowance,['parallel','contours2d','face'].includes(op)?0:.4,op+' starts with its own allowance default');
- assert.equal(c.operation,op);assert.equal(c.draftPending,true);assert.equal(c.entries.length,0);assert.equal(c.$('marginY').value,'3');
- c.$('feed').value='975';c.$('top').value='1';c.setupChanged();
+ assert.equal(c.operation,op);assert.equal(c.draftPending,false);assert.equal(c.entries.length,0);assert.equal(c.$('marginY').value,'3');
+ c.$('feed').value='975';c.invalidate();c.$('top').value='1';c.setupChanged();
  const next=op==='face'?'parallel':'face';c.startNewOperation(next,()=>opened++);
  assert.equal(opened,1,'a genuine draft still blocks a strategy switch');assert.equal(c.$('operation-confirm').open,true);
  c.$('operation-confirm-cancel').click();assert.equal(c.operation,op);assert.equal(c.$('feed').value,'975');assert.equal(c.draftPending,true);
@@ -272,7 +277,7 @@ for(const next of ['parallel','face']){
  assert.equal(c.$('operation-library-select').value,defaultLibraryTools()[1].id);assert.equal(c.$('operation-library-use').disabled,false);
  assert.deepEqual(['tool','diameter','flute','feed','plunge','rpm','reach','tool-number'].map(id=>c.$(id).value),['ball','4','12','1800','300','15000','40','2']);
  assert.equal(c.$('step').value,String(base.step),'new Ø4 cutter retains the valid configured lateral step');
- c.$('feed').value='1250';c.$('allowance').value='0.37';c.startNewOperation('parallel',()=>{});assert.equal(c.$('feed').value,'1250');assert.equal(c.$('allowance').value,'0.37','reopening an existing draft preserves its allowance');
+ c.$('feed').value='1250';c.$('allowance').value='0.37';c.invalidate();c.startNewOperation('parallel',()=>{});assert.equal(c.$('feed').value,'1250');assert.equal(c.$('allowance').value,'0.37','reopening an existing draft preserves its allowance');
  c.draftPending=false;c.startNewOperation('face',()=>{});
  assert.deepEqual(['tool','diameter','flute','rpm','tool-number'].map(id=>c.$(id).value),['flat','4','15','15000','1']);
  for(const op of ['face','adaptive3d','contours2d']){c.draftPending=false;c.startNewOperation(op,()=>{});assert.equal(c.$('operation-library-select').value,defaultLibraryTools()[0].id);assert.equal(c.$('libraryToolId').value,defaultLibraryTools()[0].id);assert.equal(c.$('tool-number').value,'1');assert.equal(c.$('operation-library-use').disabled,false);}
@@ -446,3 +451,21 @@ for(const editing of [false,true]){
 }
 console.log('PASS: per-operation face/cavity snapshots, fresh geometry after add/update/discard, pending operations, immutable saved selections, restored edits and canceled/failed-save preservation.');
 console.log('PASS: first ribbon operation opens directly after setup; genuine drafts retain the save/discard guard.');
+
+{
+ const {context:c}=harness();
+ c.draftPending=false;
+ for(const op of ['face','adaptive3d','contours2d','parallel','zContour','scallop']){
+  c.startNewOperation(op,()=>{});
+  assert.equal(c.draftPending,false,op);
+  assert.equal(c.projectDirty,false,op);
+  assert.equal(c.$('operation-confirm').open,false,op);
+ }
+ const field=c.$('feed'),value=field.value;
+ field.value='951';c.invalidate();
+ assert.ok(c.projectDirty&&c.draftPending);
+ field.value=value;c.invalidate();
+ assert.ok(!c.projectDirty&&!c.draftPending);
+ c.$.operationDraft.calculate();c.invalidate();
+ assert.ok(c.draftPending);
+}

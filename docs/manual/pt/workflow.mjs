@@ -297,7 +297,7 @@ export const workflowChapters = [
     summary: 'Rascunhos, edição, seleção, recálculo e a ordem usada na simulação e no G-code.',
     html: `
 <p>Uma operação guarda uma estratégia, uma cópia dos dados da fresa, parâmetros de corte, limites e seleções próprias. A árvore reúne essas etapas na ordem de execução. Cada configuração aceita até 20 operações. Um <a href="#gcode-montagens">programa conjunto</a> pode reunir no máximo 20 operações marcadas, somando todas as configurações incluídas.</p>
-<h2 id="operacoes-criar">Da programação ao cartão da árvore</h2>
+<h2 id="operacoes-criar">Da programação ao cartão da árvore</h2><p>É possível abrir outra operação sem aviso se nada mudou. Alterações em parâmetros, ferramenta ou seleção e um cálculo novo protegem a edição.</p>
 <ol>
 <li>Clique na estratégia desejada na barra superior para abrir um rascunho.</li>
 <li>Confira a ferramenta sugerida. A fresagem costuma começar com T1 e o Paralelo 3D com T2. Furação sugere uma broca por padrão. Gravação em Linha e Entalhe em V procuram fresa em V. Confira dimensões e avanços na operação.</li>
