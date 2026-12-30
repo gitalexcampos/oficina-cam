@@ -1,7 +1,7 @@
 // For an isolated web, portable or desktop page. Use only generated projects.
 // node tests/helpers/operation-ui.mjs <empty fixture directory>
 // After startup use #project-file.setInputFiles(...) with demo9.ofcam, etc.
-// Wait for #project-name.value === 'Grid' and the active count of stale rows.
+// Wait for #project-name.value === 'Grid' and the active count of pending rows.
 // const sample=require('./tests/browser/operation-ui-sample.cjs');
 // const result=await page.evaluate(sample,{active:9,n:30});
 // active is the pre-add count in the visible setup (9 for 29/49 fixtures).
@@ -12,7 +12,7 @@ module.exports=async function operationUISample({active,n=30}){
  const list=q('#program-list'),rows=()=>[...list.querySelectorAll('.program-row')],ids=()=>rows().map(r=>r.dataset.operationId);
  const initial=ids(),samples=[],background=[],longtasks=[];
  const fail=msg=>{throw Error(msg+' '+JSON.stringify({active,n,ids:ids(),status:q('#status')?.textContent?.slice(0,78),dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id)}))};
- if(initial.length!==active||rows().some(r=>r.dataset.state!=='stale'))fail('initial state');
+ if(initial.length!==active||rows().some(r=>r.dataset.state!=='pending'))fail('initial state');
  const observer=new PerformanceObserver(entries=>{for(const e of entries.getEntries())longtasks.push([e.startTime,e.duration])});
  if(PerformanceObserver.supportedEntryTypes.includes('longtask'))observer.observe({type:'longtask'});
  const t0=performance.now();let prev=await frame();
@@ -30,10 +30,11 @@ module.exports=async function operationUISample({active,n=30}){
   record={};
   const before=rows();
   await go('open','button[data-cam-help="face"]:not([data-op])');
+  await go('modify','#operation-name',field=>{field.value='Draft';field.dispatchEvent(new Event('input',{bubbles:true}));});
   await go('close','#close-inspector');
   if(!q('#operation-confirm')?.open)fail('add prompt');
   await go('add','#operation-confirm-save');
-  if(rows().length!==active+1||rows().at(-1).dataset.state!=='stale')fail('add state');
+  if(rows().length!==active+1||rows().at(-1).dataset.state!=='pending')fail('add state');
   const id=ids().at(-1);
   const inserted=()=>list.querySelector('[data-operation-id="'+id+'"]');
   record.retained=before.filter(e=>e.isConnected).length;
@@ -49,7 +50,7 @@ module.exports=async function operationUISample({active,n=30}){
    if(ids().at(-2)!==id)fail('move');
   }
   await go('remove',()=>inserted().querySelector('.program-actions button:last-child'));
-  if(ids().join('/')!==initial.join('/')||rows().some(e=>e.dataset.state!=='stale'))fail('restore');
+  if(ids().join('/')!==initial.join('/')||rows().some(e=>e.dataset.state!=='pending'))fail('restore');
   samples.push(record);
  }
  const idle=[];last=await frame();

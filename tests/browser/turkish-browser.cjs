@@ -29,6 +29,11 @@ async function probe(page) {
  await check('limitTopRef','Kütüğün üstü');
  await check('limitBottomRef','Kütüğün altı');
  await by('tree-setup').click();
+ assert.equal(await by('operation-confirm').isVisible(),false,'opening a contour alone must not create an edit');
+ await contour.click();
+ const number=by('tool-number');
+ await number.fill((await number.inputValue())==='2'?'3':'2');
+ await by('tree-setup').click();
  await by('operation-confirm-save').click();
  await page.locator('.operation-node').first().waitFor();
  const row=page.locator('.operation-node').first();
