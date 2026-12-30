@@ -704,3 +704,9 @@ dialog.mm-editor[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto a
 #table-placement input{font-variant-numeric:tabular-nums}
 #table-placement .hint{font-size:12px;line-height:1.45;color:#bfd2de}
 #table-warning{color:#ffcc8d;font-size:13px}
+
+#operation-needs{font-size:12px;line-height:1.4;color:#ffcf8b;margin:0 0 6px}
+#operation-needs button{padding:2px 4px;color:inherit;font:inherit;background:none;border:0;text-decoration:underline;
+ text-underline-offset:3px;cursor:pointer;min-width:0;width:auto}
+.operation-footer #calculation-status{display:block;min-height:2.8em;max-height:4.2em;overflow:auto}
+.operation-footer #calculation-status:not([data-kind=error]):not([data-kind=busy]){visibility:hidden}
