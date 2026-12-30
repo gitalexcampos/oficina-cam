@@ -102,7 +102,7 @@ import {createOperationDraft} from '../ui/operation-draft-state.js';
 import {finishingContext} from '../ui/preclear-region.js';
 import {initLeadUI,pocketLeadLoops} from '../ui/lead-ui.js';
 import {leadGeometryKey,leadPositionRefs} from '../cam/leads/options.js';
-import {bindCameraNavigation,moveViewDrag,bindTouchGestures,anchoredView} from '../ui/touch-gestures.js';
+import {bindCameraNavigation,moveViewDrag,withinTap,bindTouchGestures,anchoredView} from '../ui/touch-gestures.js';
 import {initWorkspace,flatFinishIcon} from '../ui/workspace.js';
 import {planarWallWarning} from '../cam/2d/planar-wall-warning.js';
 import {initContextHelp} from '../ui/help.js';
@@ -3147,7 +3147,7 @@ canvas.onpointerup=e=>{
  }
  if(fixturePointer?.id===e.pointerId){const r=canvas.getBoundingClientRect();fixturePointer=null;fixtureManager.pointerUp(e.clientX-r.left,e.clientY-r.top,e.pointerId);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);return;}
  if(!drag||e.pointerId!==drag.id)return;
- const select=drag.mode==='rotate'&&e.button===0&&!drag.moved&&pointerStart&&Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])<5;
+ const select=drag.mode==='rotate'&&e.button===0&&!drag.moved&&pointerStart&&withinTap(pointerStart,e);
  if(select)cameraRedraw.flush();
  endViewDrag();if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
  if(recalculationRun)return;

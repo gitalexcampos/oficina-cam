@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bindTouchGestures,anchoredView,moveViewDrag} from '../../../src/ui/touch-gestures.js';
+import {bindTouchGestures,anchoredView,moveViewDrag,withinTap} from '../../../src/ui/touch-gestures.js';
 import {createReliefSession} from '../../../src/images/relief-session.js';
 import {displayProjection} from '../../../src/images/relief-preview.js';
 
@@ -107,4 +107,23 @@ test('relief preview offsets use backing pixels without disturbing depth',()=>{
  const p=[1,2,3],a=displayProjection(stock,view,400,400)(p);
  const b=displayProjection(stock,{...view,panX:10,panY:20},400,400,2)(p);
  assert.deepEqual(b,[a[0]+20,a[1]+40,a[2]]);
+});
+
+test('finger jitter neither rotates the camera nor loses a tap, but a returning drag stays a drag',()=>{
+ const start=[10,10],view={yaw:0,pitch:0,panX:0,panY:0};
+ const finger={pointerType:'touch',clientX:18,clientY:10};
+ for(const pointerType of ['pen','mouse']){
+  assert.equal(withinTap(start,{...finger,pointerType,clientX:14}),true);
+  assert.equal(withinTap(start,{...finger,pointerType,clientX:15}),false);
+ }
+ for(const zero of [true,false]){
+  const drag={mode:'rotate',x:10,y:10,moved:false};
+  assert.ok(withinTap(start,finger));
+  assert.equal(moveViewDrag(drag,start,finger,view,zero),view);
+  assert.equal(drag.moved,false);
+  const rotated=moveViewDrag(drag,start,{...finger,clientX:19},view,zero);
+  assert.notEqual(rotated.yaw,view.yaw);
+  moveViewDrag(drag,start,{...finger,clientX:10},rotated,zero);
+  assert.equal(drag.moved,true);
+ }
 });
