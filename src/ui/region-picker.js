@@ -5,10 +5,11 @@ const labels={
  'pick-silhouette':'Silhueta','pick-model-lines':'Linhas'
 };
 export function regionModes(op,vector,available){
- if(vector||!['adaptive3d','zContour','scallop','parallel'].includes(op))return [];
+ if(vector||!['adaptive3d','zContour','scallop','parallel','profile2d','chamfer','contours2d','adaptive2d'].includes(op))return [];
  const finish=op==='zContour'||op==='scallop';
  return Object.keys(labels).filter(id=>{
-  if(id==='pick-stock')return !finish;
+  if(id==='pick-stock')return !finish&&op!=='profile2d'&&op!=='chamfer';
+  if(id==='pick-model-lines'&&op!=='profile2d'&&op!=='chamfer')return false;
   if(id==='pick-silhouette'&&finish)return false;
   return available(id);
  });
