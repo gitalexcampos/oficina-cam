@@ -95,6 +95,10 @@ fn hash(bytes: &[u8]) -> String {
 }
 fn signed_host(c: &Value, o: &Object) -> Option<String> {
     let row = c["records"].as_array()?.iter().find(|r| r["id"] == o.id)?;
+    // The free catalog only approves offline reports. No directory receipt grants object transport.
+    if row["current"].get("receipt").is_some() || o.id.starts_with("io.github.gitalexcampos.plugins.") {
+        return None;
+    }
     let owner = c["publishers"].as_array()?.iter().find(|p| p["id"] == row["publisher"])?;
     if c["token"] != o.token || c["safe"] != false || row["enabled"] != true || owner["revoked"] != false
         || row["current"]["identity"] != o.identity || row["hidden"].as_array()?.iter().any(|id| id == &o.action) {

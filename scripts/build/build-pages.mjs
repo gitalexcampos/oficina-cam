@@ -20,7 +20,10 @@ fs.unlinkSync(portable);
 copyCADAssets(output);
 // Only the HTTPS edition ships the on-demand plugin manager. Desktop
 // already copies runtime assets. Standalone HTML remains self-contained.
-const plugins=['plugin-settings.js','plugin-catalog.js','plugin-store.js','plugin-labels.js','plugin-package.js','plugin-verifier-worker.js',
+const plugins=['plugin-setup-report.js','plugin-setup-labels.js','plugin-official.js',
+ 'plugin-directory.js','plugin-directory-root.js','plugin-directory-download.js','plugin-directory-labels.js',
+ 'plugin-community-root.js','plugin-market-labels.js','plugin-market-root.js',
+ 'plugin-settings.js','plugin-catalog.js','plugin-store.js','plugin-labels.js','plugin-package.js','plugin-verifier-worker.js',
  'plugin-object-worker.js','plugin-connectors.js','plugin-transport.js','plugin-transfer-ui.js','plugin-return.html','plugin-rotary.js','plugin-rotary-ui.js',
  'plugin-cuts-ui.js','plugin-cuts.js','plugin-recipe.js','plugin-vector-ui.js','plugin-geometry.js','plugin-service.js','plugin-ui.js','plugin-registry.js','plugin-action.js','plugin-runtime.js','plugin-protocol.js','plugin-worker.js'];
 for(const name of plugins){

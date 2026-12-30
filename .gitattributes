@@ -1,1 +1,4 @@
 src/vendor/opencv-4.10.0/opencv.js -text -diff
+plugins/official/**/*.ofplugin -text
+tests/fixtures/official-catalog/*.json -text
+tests/fixtures/official-catalog/**/*.ofplugin -text

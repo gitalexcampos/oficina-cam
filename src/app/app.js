@@ -3410,10 +3410,7 @@ function pluginContext(committing=false){
  return {tabId:tab.id,projectId:tab.id,setupId:tab.configurationBook?.activeId??tab.id,
   revision:projectRevision,authorization:'local:'+projectSessionVersion};
 }
-// Private ports for a single, explicitly approved transfer. The worker
-// receives ordinary project data only, with no session, path or save handles.
-// These ports are private to the trusted UI. Native drawings and selections
-// never enter the sandbox, even when a different document is inspected.
+// Host-only ports. Never pass drawings, paths, session or save handles to a guest.
 function vectorView(drawing){
  if(!drawing||drawing.segments.length>256)return null;
  const paths=dxfPaths(drawing);
@@ -3428,9 +3425,14 @@ function externalBlocked(){
  return !!blocked;
 }
 const pluginProject={
- // The review never owns a project handle. Validate a complete, detached
- // replacement, then exchange the book synchronously after the last lease
- // and revision checks. Cancel, close, save failure and stale jobs leave it.
+ setup:()=>({
+  entries,operationState,programReady,machiningTimeSummary,selectedMachine,selectedPostProcessor,editingId,editingDirty,
+  running:recalculationRun?.currentId,config:activeConfiguration(),offset:activeWorkOffset(),unit:unitUI.snapshot().display,
+  origin:currentOrigin(true),size:model.size,parameters:readParameters(),fixtures:fixtureManager.getFixtures(),cutterLabel,
+  wrapped:entries.some(isWrapped),wrappedTiming:()=>cylTrace.timing(entries),indexed:rotary?.config,
+  indexedTiming:()=>rotaryUI.setupTiming(entries),translateText,operationNames,rotationPending
+ }),
+ // Swap only after lease and revision checks. Preserve the original book on failure.
  stageRecipe(expected,recipe){
   const tab=activeProjectTab(),book=tab.configurationBook;
   const current={...captureProjectState(true),units:unitUI?.snapshot()};
@@ -3483,8 +3485,7 @@ const pluginProject={
    else cylTrace.surface.open(id);
   }
  },
- // Only the bounded recipe can be saved. The calculated candidate stays
- // outside the native draft, MCP selection and ordinary export target.
+ // Save only the bounded recipe. Keep the candidate out of native drafts, MCP and ordinary export.
  cuts:{
   engine:{resolveOrigin,toWork,fromWork,gcodeLines,Simulation,simulationMotionSegments,validateFixtures,createFixtureCollisionQuery,stageLocalOutput},
   context(){
@@ -3534,8 +3535,7 @@ const pluginProject={
    const plan=resolveVectorEditor(request,{paths:view.paths,thickness:view.size[2],mode:camWorkspace.currentWorkbench(),channel:'workbench',
     authorize:d=>!rotary&&!assembly&&!currentSetupHistory()&&supportsRibbonOperation(d.id)});
    const op=plan.operation,number=op==='drill'?exampleToolNumber():null;
-   // projectTabCanLeave and the pending guard above keep this call on
-   // the synchronous path. A confirmation may not retain this selection.
+   // Keep this selection synchronous. The pending guard and projectTabCanLeave prevent deferred confirmation.
    startNewOperation(op,()=>{
     for(const id of ['areaMode','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset',
      'depth','contourDepthMode','contourDepth','silhouetteSide'])if(Object.hasOwn(plan,id))$(id).value=String(plan[id]);

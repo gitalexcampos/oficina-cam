@@ -68,13 +68,63 @@ export function copyCuts(value,max=limits.points){
  });
  return {kind:'cuts',unit:'mm',paths};
 }
+// SDK 2. Only these bounded values may cross the read-only setup port.
+export function copySummary(value){
+ exact(value,['schema','stock','zero','offset','fixtures','tools','operations','seconds']);
+ requirePlugin(value.schema==='setup-summary');
+ const optional=n=>n===null?null:finite(n);
+ const vector=v=>array(v,3,3,finite);
+ const index=(n,max)=>{
+  requirePlugin(Number.isSafeInteger(n)&&n>=0&&n<max);
+  return n;
+ };
+ const tools=array(value.tools,0,40,t=>{
+  exact(t,['number','diameter','reach']);
+  requirePlugin(index(t.number,1000)>0&&finite(t.diameter)>0);
+  return {number:t.number,diameter:t.diameter,reach:optional(t.reach)};
+ });
+ const operations=array(value.operations,0,20,o=>{
+  exact(o,['state','tools','seconds']);
+  const state=index(o.state,8);
+  if(state!==0)requirePlugin(o.seconds===null&&o.tools.length===0);
+  return {state,tools:array(o.tools,0,2,i=>index(i,tools.length)),seconds:optional(o.seconds)};
+ });
+ requirePlugin(typeof value.offset==='string'&&/^G5[4-9]$/.test(value.offset));
+ const fixtures=array(value.fixtures,0,64,f=>array(f,9,9,finite));
+ const copy={schema:value.schema,stock:vector(value.stock),zero:vector(value.zero),offset:value.offset,
+  fixtures,tools,operations,seconds:optional(value.seconds)};
+ requirePlugin(byteCount(copy)<=8192,'limit');
+ return copy;
+}
+export function copyReport(value,toolCount){
+ exact(value,['kind','sections','tools']);
+ requirePlugin(value.kind==='setup-report');
+ function order(refs,size){
+  const items=array(refs,size,size,n=>{
+   requirePlugin(Number.isInteger(n)&&n>=0&&n<size);
+   return n;
+  });
+  requirePlugin(new Set(items).size===size);
+  return items;
+ }
+ const report={kind:value.kind,sections:order(value.sections,4),tools:order(value.tools,toolCount)};
+ requirePlugin(byteCount(report)<=2048,'limit');
+ return report;
+}
 export function copyInput(value){
+ if(value?.schema==='setup-summary')return copySummary(value);
  if(value===null)return null;
  if(value&&Object.hasOwn(value,'text'))return copyMessage(value);
  if(value&&Object.hasOwn(value,'points'))return copyBatch('region',value);
  return copyBatch(value&&Object.hasOwn(value,'unit')?'measurements':'bytes',value);
 }
 export function checkAction(action,input,contributions){
+ if(action?.output==='setup-report'){
+  requirePlugin(action.version===1&&action.input==='setup-summary'&&action.entry.endsWith('.js')&&
+   action.scopes.length===1&&action.scopes[0]==='setup.summary.read'&&action.requires.length===1&&
+   action.requires[0]==='js'&&!action.helpers&&!action.connector,'denied');
+  return copySummary(input).tools.length;
+ }
  requirePlugin(action?.version===1&&!action.scopes.length&&action.requires.every(item=>['js','wasm'].includes(item)),'denied');
  const cuts=action.output==='cuts',js=action.entry.endsWith('.js');
  if(js&&action.input==='files'&&action.output==='geometry'){
@@ -113,6 +163,7 @@ export function checkStep(step){
  else{plainText(step.state);copyMessage(step.reply);}
 }
 export function checkOutput(result,action,max){
+ if(action.output==='setup-report')return copyReport(result,max);
  if(action.output==='cuts')return copyCuts(result,max);
  requirePlugin(result?.kind==='message'||action.output==='message'&&result?.kind==='pause');
  const field=result.kind==='message'?'text':'state';
