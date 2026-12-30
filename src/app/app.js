@@ -2923,7 +2923,7 @@ function clearSimulation(){
  $('sim-detail').textContent='A qualidade altera apenas a simulação. O percurso e o G-code são preservados.';
 }
 function updateSimulationDetail(basic=false){
- if(!sim)return;if(sim.indexed)return rotaryUI.detail(sim);const s=sim.stock,h=Math.max(s.dx,s.dy),names={standard:'Rápida',detail:'Detalhada',finish:'Acabamento'};
+ if(!sim)return;if(sim.indexed)return rotaryUI.detail(sim);const s=sim.displayStock??sim.stock,h=Math.max(s.dx,s.dy),names={standard:'Rápida',detail:'Detalhada',finish:'Acabamento'};
  $('sim-detail').textContent=names[s.quality??'standard']+' · amostras XY a cada '+h.toFixed(3)+' mm · '+s.nx+' × '+s.ny+'. '+(s.samplingLimited?'Limite de detalhe para este tamanho de bloco. ':'')+'Detalhes próximos desse espaçamento ou menores podem não aparecer.'+(basic?' Visualização simplificada neste navegador.':'');
 }
 function describeSimulation(){
@@ -3093,7 +3093,7 @@ function stockAppearance(){
 }
 function drawStock(project,scene){
  const visual={...stockAppearance(),scene,preview:simPlaying||Math.abs(simTarget-sim.time)>1e-7};
- const s=sim.stock,rendered=stockRenderer.draw(ctx,s,project,W,H,visual);
+ const s=sim.displayStock??sim.stock,rendered=stockRenderer.draw(ctx,s,project,W,H,visual);
  updateSimulationDetail(!rendered);if(rendered)return;
  if(scene)stockRenderer.machine.fail('graphics');
  paintStockFallback(ctx,s,project,W,H,visual);

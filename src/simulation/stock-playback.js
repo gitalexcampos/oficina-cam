@@ -14,8 +14,7 @@ export function attachPlayback(play,machine,fixtures,createWorker){
   pending=null;generation++;
   worker?.terminate();worker=null;
  }
- function publish(frame){
-  const {state,patches,reset}=frame,{stock}=play;
+ function updateGrid(stock,patches,reset){
   if(reset){
    stock.heights.set(stock.initialHeights);stock.formVoids?.clear();
    stock.voidChanges?.fill(stock.revision+1);
@@ -30,7 +29,22 @@ export function attachPlayback(play,machine,fixtures,createWorker){
     else stock.formVoids?.delete(index);
    }
   }
+ }
+ function publish({state,patches,reset,visual}){
+  updateGrid(play.stock,patches,reset);
+  if(visual){
+   updateGrid(play.displayStock,visual.patches,reset);
+   play.displayStock.revision=visual.revision;
+   play.displayStock.removed=visual.removed;
+  }
   play.restoreFrame(state);
+ }
+ function copyGrid(stock,frame,transfer){
+  frame.heights=stock.heights.slice();
+  frame.formVoids=stock.formVoids;
+  frame.voidChanges=stock.voidChanges?.slice();
+  transfer.push(frame.heights.buffer);
+  if(frame.voidChanges)transfer.push(frame.voidChanges.buffer);
  }
  function request(target,playing,current,ready,retry){
   if(unavailable)return false;
@@ -51,19 +65,19 @@ export function attachPlayback(play,machine,fixtures,createWorker){
     worker=createWorker();
     initial={result:play.result,options:play.options,machine,fixtures,revision:play.stock.revision,
      duration:play.plan.duration,count:play.plan.segmentCount,nx:play.stock.nx,ny:play.stock.ny};
+    const view=play.displayStock;
+    if(view)initial.visual={nx:view.nx,ny:view.ny,removed:view.removed,revision:view.revision};
     if(play.time||play.index||play.safety.event||play.safety.checkpoint().acknowledged){
-     const {heights,formVoids,voidChanges}=play.stock;
      initial.snapshot=play.frameState();
-     initial.heights=heights.slice();initial.formVoids=formVoids;initial.voidChanges=voidChanges?.slice();
-     transfer.push(initial.heights.buffer);
-     if(initial.voidChanges)transfer.push(initial.voidChanges.buffer);
+     copyGrid(play.stock,initial,transfer);
+     if(view)copyGrid(view,initial.visual,transfer);
     }
    }
    worker.onerror=worker.onmessageerror=fail;
    worker.onmessage=({data})=>{
     if(pending?.id!==id)return;
     if(!current()){cancel();retry();return;}
-    if(data?.id!==id||!data.state||!Array.isArray(data.patches)){fail();return;}
+    if(data?.id!==id||!data.state||!Array.isArray(data.patches)||!!data.visual!==!!play.displayStock){fail();return;}
     clearTimeout(pending.timer);pending=null;
     publish(data);
     if(data.reached&&play.time>=play.plan.duration-1e-7)cancel();

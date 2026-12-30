@@ -29,7 +29,9 @@ pub extern "C" fn simulation_init(
     y0: f64,
     bottom: f64,
 ) -> *mut f64 {
-    if nx == 0 || ny == 0 || nx > 900 || ny > 900 || dx <= 0. || dy <= 0. {
+    // Preserve the exact memory cap while allowing a rectangular grid.
+    // Check before multiplication, including on 32-bit wasm targets.
+    if nx == 0 || ny == 0 || nx > 810_000 / ny || dx <= 0. || dy <= 0. {
         return std::ptr::null_mut();
     }
     let mut heights = Vec::new();
@@ -266,7 +268,11 @@ mod tests {
 
     #[test]
     fn allocation_limits_and_tangent_cells() {
-        assert!(simulation_init(901, 1, 1., 1., 0., 0., -5.).is_null());
+        assert!(!simulation_init(901, 1, 1., 1., 0., 0., -5.).is_null());
+        assert!(!simulation_init(2250, 360, 1., 1., 0., 0., -5.).is_null());
+        assert!(simulation_init(2250, 361, 1., 1., 0., 0., -5.).is_null());
+        assert!(simulation_init(usize::MAX, 2, 1., 1., 0., 0., -5.).is_null());
+        assert!(simulation_init(2, usize::MAX, 1., 1., 0., 0., -5.).is_null());
         assert!(simulation_init(1, 0, 1., 1., 0., 0., -5.).is_null());
         assert!(!simulation_init(3, 3, 1., 1., 0., 0., -5.).is_null());
         let plunge = |removed| {

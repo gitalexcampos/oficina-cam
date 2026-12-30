@@ -106,6 +106,7 @@ export const toolChapters = [
 <p>Ahşap, MDF, kontrplak veya metal görünümünü seçin. Görsel malzeme, takım yolunu ve kesme değerlerini değiştirmez. Yakın denetim için ilgili bölgeyi büyütün. Yüzey görünümü lif kopmasını ve titreşimi ölçmez.</p>
 <h2 id="simulacao-seguranca">Güvenlik</h2>
 <p>Kesici, sap, tutucu, bağlama, ilk ve son Z hareketi ile geçişleri denetleyin. Döner işte çene ve punta yakınlarını da inceleyin. Bir uyarı varsa fiziksel nedeni giderip yeniden hesaplayın.</p>
+<p>Uzun kütüklerde 3B önizleme örnekleri yüzeye dağıtır. Küçük deliklerde en yüksek kaliteyi seçip çapı gösterilen aralıkla karşılaştırın. Hızlı görünümde delik kare görünebilir veya kaybolabilir. Çarpışma denetimi ve kaldırılan hacim referans ızgarasını kullanmaya devam eder.</p>
 <h2 id="simulacao-o-que-confere">Neler doğrulanabilir?</h2>
 <p>Simülasyon hesaplanan yolu, gerçek kontrol ünitesi ise NC programını izler. Çözünürlük küçük ayrıntıları etkiler. Makrolar, telafiler, dönme yönü, gevşeklik ve gerçek hızlanma ayrıca doğrulanmalıdır.</p>
 <h2 id="simulacao-furos">Delik ve dişler</h2>

@@ -90,8 +90,9 @@ function run(rust){
  const first=start(narrow,'detail');
  first.cut([[1,1,0],[19,1,-2]]);
  const other=start(narrow,'finish');
- assert.equal(other.stock.nx,900);
- assert.equal(first.stock.nx,400);
+ assert.deepEqual([other.stock.nx,other.stock.ny],[2881,281]);
+ assert.deepEqual([first.stock.nx,first.stock.ny],[1280,125]);
+ assert.ok(other.stock.sampleCount<=900**2&&first.stock.sampleCount<=400**2);
  assert.notEqual(first.stock.heights.buffer,other.stock.heights.buffer);
  other.cut([[0,1,-1],[39,1,-1]],tools[1]);
  first.cut([[10,1,-3],[36,1,-3]],tools[5]);

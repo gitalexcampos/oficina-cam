@@ -277,7 +277,7 @@ export function sweptTaperHeight(x,y,a,b,profile){
  for(let n=0;n<40;n++){if(fl<fh){hi=h;h=l;fh=fl;l=hi-k*(hi-lo);fl=at(l);}else{lo=l;l=h;fl=fh;h=lo+k*(hi-lo);fh=at(h);}}
  return Math.min(best,fl,fh,at((lo+hi)/2));
 }
-function stockSampling(result,options,width,depth){
+function stockSampling(result,options,width,depth,original){
  const quality=options.quality??'standard';
  if(!['standard','detail','finish'].includes(quality))throw Error('Qualidade de simulação inválida.');
  const stages=result.operations?.map(entry=>entry.result)??[result];
@@ -312,9 +312,33 @@ function stockSampling(result,options,width,depth){
    if(lip>0)requestedSpacing=Math.min(requestedSpacing,lip/({standard:5,detail:9,finish:14}[quality]));
   }
  }
- const h=Math.max(requestedSpacing,extent/maxAxisSamples),count=length=>Math.max(1,quality==='standard'?Math.ceil(length/h):Math.min(maxAxisSamples,Math.ceil(length/h))),nx=count(width),ny=count(depth);
+ // Keep one identical spacing in X and Y until the last rounding. Search
+ // on integer cell counts, since sqrt(area / budget) can exceed the cap.
+ const h=Math.max(requestedSpacing,extent/maxAxisSamples);
+ const count=(length,spacing,limit)=>Math.max(1,Math.min(limit,Math.ceil(length/spacing)));
+ const oldLimit=quality==='standard'?Infinity:maxAxisSamples;
+ const oldX=count(width,h,oldLimit),oldY=count(depth,h,oldLimit);
+ let nx=oldX,ny=oldY;
+ const budget=maxAxisSamples*maxAxisSamples;
+ if(!original&&options.indexedColumns===undefined&&!options.region&&result.p.rotaryAngle===undefined&&
+    !result.p.rotaryFinish&&!result.p.cylinderTrace&&requestedSpacing<h&&nx*ny<budget){
+  // A material texture is one texel per cell. Bound extreme ribbon shapes
+  // independently of the square-equivalent quality budget.
+  const textureLimit=4096;
+  let low=Math.max(requestedSpacing,extent/textureLimit),high=h;
+  const fits=s=>count(width,s,textureLimit)*count(depth,s,textureLimit)<=budget;
+  if(fits(low))high=low;
+  else for(let i=0;i<40;i++){
+   const mid=(low+high)/2;
+   if(fits(mid))high=mid;
+   else low=mid;
+  }
+  nx=count(width,high,textureLimit);
+  ny=count(depth,high,textureLimit);
+ }
  const effectiveSpacing=Math.max(width/nx,depth/ny);
- return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny,...(undercut?{undercut:true}:{}),...(barrelBands?{barrelBands:true}:{})};
+ return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny,
+  ...(nx!==oldX||ny!==oldY?{refined:true}:{}),...(undercut?{undercut:true}:{}),...(barrelBands?{barrelBands:true}:{})};
 }
 // Start a standalone undercut with the preparation the user confirmed. It
 // is part of the initial stock, so it is not counted as removal by a smooth
@@ -364,7 +388,7 @@ function seedHolePreparation(stock,stage){
  if(protectedBoss)for(const hole of holes)visit(hole,pilot,true);
  for(const hole of holes)visit(hole,radius,false);
 }
-export function createStock(result,options={}){
+export function createStock(result,options={},original=false){
  const [w,d,z]=result.modelSize,{p}=result,[mx,my]=stockMargins(p);
  const region=options.region;
  // Restrict only the sample domain. In particular, never crop or translate
@@ -374,7 +398,7 @@ export function createStock(result,options={}){
   region.x0>=region.x1||region.y0>=region.y1))throw Error('Qualidade de simulação inválida.');
  const x0=region?.x0??-mx,y0=region?.y0??-my;
  const width=region?region.x1-x0:w+2*mx,depth=region?region.y1-y0:d+2*my;
- const sampling=stockSampling(result,region?{quality:'finish'}:options,width,depth);
+ const sampling=stockSampling(result,region?{quality:'finish',region}:options,width,depth,original);
  // A rotation about X leaves every material column at the very same X.
  // Sample those exact centres so a neighbouring cut does not project into
  // protected end stock. Y and Z still follow the rotated section.
@@ -569,8 +593,23 @@ export function removeSweep(stock,a,b,p){
  }
 }
 export class Simulation {
- constructor(result,options={}){this.result=result;this.timingProfile=options.machine?validateMachineProfile(options.machine):3000;this.options={...options,...(options.machine?{machine:this.timingProfile}:{})};this.plan=simulationPlanSummary(result,this.timingProfile);this.stock=createStock(result,this.options);this.reset();}
- reset(){this.background?.cancel();this.rebuild=null;this.safety?.reset();this.stock.heights.set(this.stock.initialHeights);this.stock.formVoids?.clear();this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.stock.voidChanges?.fill(this.stock.revision);this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
+ constructor(result,options={}){this.result=result;this.timingProfile=options.machine?validateMachineProfile(options.machine):3000;this.options={...options,...(options.machine?{machine:this.timingProfile}:{})};this.plan=simulationPlanSummary(result,this.timingProfile);this.stock=createStock(result,this.options);
+  // The visual grid must never change a safety stop, report, volume or
+  // playback time. Keep the original grid only if the samples differ.
+  if(this.stock.refined){
+   this.displayStock=this.stock;
+   this.stock=createStock(result,this.options,true);
+  }
+  this.reset();
+ }
+ reset(){
+  this.background?.cancel();this.rebuild=null;this.safety?.reset();
+  for(const s of [this.stock,this.displayStock]){
+   if(!s)continue;
+   s.heights.set(s.initialHeights);s.formVoids?.clear();s.removed=0;
+   s.revision=(s.revision??0)+1;s.voidChanges?.fill(s.revision);
+  }
+  this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
  get currentSegment(){if(!this.segment&&this.index<this.plan.segmentCount)this.segment=this.cursor.next().value;return this.segment??this.lastSegment;}
  get currentParameters(){return this.result.operations?.[this.operationIndex].result.p??this.result.p;}
  frameState(){
@@ -635,6 +674,7 @@ export class Simulation {
   }
   if(end>this.time&&s.kind!=='rapid'&&s.kind!=='dwell'){
    removeSweep(this.stock,this.position,next,this.currentParameters);
+   if(this.displayStock)removeSweep(this.displayStock,this.position,next,this.currentParameters);
    this.safety?.swept?.(this.currentParameters,this.position,next,!!s.arc);
   }
   this.position=next;this.kind=s.kind;this.pathIndex=s.pathIndex;this.time=end;

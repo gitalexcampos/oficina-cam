@@ -33,7 +33,12 @@ function observeSweeps(stock){
 }
 
 export function playbackService(send){
- let play,collect;
+ let play,collect,visual;
+ function restore(stock,data){
+  stock.heights.set(data.heights);
+  if(data.formVoids)stock.formVoids=data.formVoids;
+  if(data.voidChanges)stock.voidChanges=data.voidChanges;
+ }
  return message=>{
   const {initial,id,target,playing,resume}=message;
   if(initial){
@@ -43,21 +48,34 @@ export function playbackService(send){
    play.stock.revision=initial.revision;
    monitorSimulation(play,initial.machine,initial.fixtures);
    if(initial.snapshot){
-    const {heights,formVoids,voidChanges}=initial;
-    play.stock.heights.set(heights);
-    if(formVoids)play.stock.formVoids=formVoids;
-    if(voidChanges)play.stock.voidChanges=voidChanges;
+    restore(play.stock,initial);
+    if(play.displayStock)restore(play.displayStock,initial.visual);
     play.restoreFrame(initial.snapshot);
     if(target>play.time)play.restoreCursor();
    }
    collect=observeSweeps(play.stock);
+   visual=null;
+   if(play.displayStock){
+    const s=play.displayStock;
+    if(s.nx!==initial.visual?.nx||s.ny!==initial.visual?.ny)throw Error('visual playback mismatch');
+    s.revision=initial.visual.revision;
+    s.removed=initial.visual.removed;
+    visual=observeSweeps(s);
+   }
   }
   if(!play||!Number.isFinite(target))throw Error('playback');
   if(resume)play.safety.resume();
+  const before=play.displayStock?.revision;
   const revision=play.stock.revision,rewinding=target<play.time-1e-8;
   play.safety.beginFrame();
   const reached=play.advance(target,playing?400:10000,playing?6:8);
   const {patches,transfers,reset}=collect(revision,rewinding);
-  send({id,reached,patches,reset,state:play.frameState()},transfers);
+  const frame={id,reached,patches,reset,state:play.frameState()};
+  if(visual){
+   const delta=visual(before,rewinding);
+   transfers.push(...delta.transfers);
+   frame.visual={patches:delta.patches,revision:play.displayStock.revision,removed:play.displayStock.removed};
+  }
+  send(frame,transfers);
  };
 }
