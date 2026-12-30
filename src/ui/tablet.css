@@ -407,6 +407,19 @@ body.cad-app.tablet {
 @media(max-width:355px){
  .tablet.cad-app .ribbon .touch-quick:not([hidden]){display:none}
 }
+/* The version is the install action only after the full revision has been staged. */
+.tablet.cad-app #project-tabs #web-version[data-update]{
+ display:flex;gap:6px;align-items:center;background:#19483c;color:#c4ffdf;border:1px solid #55b989;
+ border-radius:6px;height:36px;min-height:36px;padding-inline:9px;
+}
+.tablet #web-version[data-update]::after{content:'↑ ' attr(data-update);font-size:12px;font-weight:600}
+.tablet #web-version-dialog:has(.touch-update-status) p:not(.touch-update-status){display:none}
+.tablet #web-version-dialog .touch-update-status{line-height:1.5;overflow-wrap:anywhere}
+.tablet #web-version-dialog .touch-update-now:not([hidden]){background:#90d1fc;color:#132b3d;border:0}
+.tablet #web-version-dialog .touch-update-now[hidden]{display:none}
+@media(max-width:600px){
+ .tablet #web-version[data-update]::after{content:'↑';font-size:18px}
+}
 .tablet .touch-offline{padding:9px;color:#a9dcbe;overflow-wrap:anywhere;font-size:12px;border-top:1px solid #4a5766}
 .tablet .touch-missing{color:#ffd181}
 .tablet .touch-more:has(.touch-missing)>.touch-trigger{color:#ffd181;border-color:currentColor}

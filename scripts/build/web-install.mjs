@@ -48,5 +48,8 @@ export function writeOfflineApp(output,plugins){
  const files=Object.fromEntries(assets.map(name=>[name,hash(read(name))]));
  const worker=source('scripts/build/offline-worker.js').toString();
  const revision=hash(JSON.stringify(files)+worker);
- write('oficina-sw.js','const revision="'+revision+'", files='+JSON.stringify(files)+';\n'+worker);
+ const version=read('index.html').toString().match(/<meta name="application-version" content="([^"]+)"/)?.[1];
+ if(!version)throw Error('Metadado da versão ausente.');
+ const preamble='const revision="'+revision+'", buildVersion='+JSON.stringify(version)+', files='+JSON.stringify(files);
+ write('oficina-sw.js',preamble+';\n'+worker);
 }

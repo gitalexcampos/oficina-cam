@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createHash,webcrypto} from 'node:crypto';
 import {webManifest,webMarkup} from '../../../scripts/build/web-install.mjs';
+import {tabletUpdateBlock} from '../../../src/ui/tablet-offline.js';
 import {tabletLayout} from '../../../src/ui/tablet.js';
 import {tabletShortcutIds,moveTabletShortcut} from '../../../src/ui/tablet-shortcuts.js';
 
@@ -65,12 +66,14 @@ function fakeOrigin(){
  const content={'index.html':'index','language-tr.js':'Turkish','cps-worker.js':'cps','occt-import-js.wasm':'step'};
  const files=Object.fromEntries(Object.entries(content).map(([k,v])=>[k,createHash('sha256').update(v).digest('hex')]));
  const warnings=[];
+ const windows=[{type:'window',url:scope+'?project=1#local',id:1,postMessage:m=>warnings.push(m.name)}];
+ let activations=0;
  const handlers={};
  const source=fs.readFileSync('scripts/build/offline-worker.js','utf8');
  vm.runInNewContext(source,{
-  revision:'new',files,URL,Response,crypto:webcrypto,
-  self:{registration:{scope},addEventListener:(event,fn)=>{handlers[event]=fn;},
-   clients:{matchAll:()=>[{postMessage:m=>warnings.push(m.name)}]}},
+  revision:'new',buildVersion:'test',files,URL,Response,crypto:webcrypto,setTimeout,clearTimeout,
+  self:{registration:{scope,waiting:{}},addEventListener:(event,fn)=>{handlers[event]=fn;},
+   skipWaiting:()=>{activations++;},clients:{matchAll:()=>windows}},
   caches:{
    keys:()=>[...stored.keys()],
    delete:k=>stored.delete(k),
@@ -88,8 +91,61 @@ function fakeOrigin(){
   handlers[type]({request:{url,method},waitUntil:take,respondWith:take});
   return result;
  }
- return {content,warnings,stored,event,scope,prefix};
+ async function message(data,source=windows[0],confirmUntil=Date.now()+5000){
+  let result,job;
+  const port={postMessage(value){
+   if(value.state==='verified')port.onmessage({data:{confirmUntil}});
+   else result=value;
+  }};
+  handlers.message({data,source,ports:[port],waitUntil:value=>{job=value;}});
+  await job;
+  return result;
+ }
+ return {content,warnings,stored,event,scope,prefix,windows,message,activationCount:()=>activations};
 }
+
+test('tablet updates wait for idle activity and all open, unsaved or pending projects',()=>{
+ const clear=()=>false;
+ const idle={projectTabNavigationBusy:clear,toolLibrary:{hasUnsavedChanges:clear},anyProjectTabUnsaved:clear,
+  projectTabHasWork:clear,projectTabs:[{}]};
+ assert.equal(tabletUpdateBlock(idle),'');
+ assert.ok(tabletUpdateBlock(null));
+ for(const activity of [{projectTabsBusy:true},{projectRestoring:true},{projectTabNavigationBusy:()=>true},
+  {pickingArea:true},{pickingProfileTabs:true},{pickingZero:true},{leadUI:{picking:()=>true}},
+  {startupUI:{isBusy:()=>true}},{fixtureManager:{isBusy:()=>true}},{simPlaying:true},
+  {toolLibrary:{hasUnsavedChanges:()=>true}},{presetLibraryUI:{hasUnsavedChanges:()=>true}},
+  {machineLibraryUI:{hasUnsavedChanges:()=>true}},{settingsBackupUI:{hasPendingImport:()=>true}},
+  {projectAutosave:{getState:()=>({pending:true})}},{projectAutosave:{getState:()=>({busy:true})}},
+  {anyProjectTabUnsaved:()=>true},{projectTabHasWork:()=>true},{projectTabs:[{},{}]}]){
+  assert.ok(tabletUpdateBlock({...idle,...activity}),Object.keys(activity)[0]);
+ }
+});
+
+test('only one Oficina window can apply a verified revision and an evicted file must match before repair',async()=>{
+ const {event,windows,stored,prefix,scope,content,activationCount,message}=fakeOrigin();
+ await event('install');
+ const apply={type:'oficina-apply',revision:'new'};
+ assert.equal((await message({type:'oficina-version'})).version,'test');
+ assert.equal(await message(apply,{type:'window',url:scope+'other.html',id:1}),undefined);
+ assert.equal(await message({...apply,revision:'wrong'}),undefined);
+ windows.push({type:'window',url:scope+'index.html?v=5',id:2});
+ assert.equal((await message(apply)).state,'windows');
+ windows[1].url=scope+'unrelated/';
+ assert.equal((await message(apply,windows[0],Date.now()-1)).state,'cancelled');
+ assert.equal((await message(apply,windows[0],0)).state,'cancelled');
+ const cache=stored.get(prefix+'new');
+ cache.delete(scope+'language-tr.js');
+ content['language-tr.js']='wrong';
+ assert.equal((await message(apply)).state,'missing');
+ cache.set(scope+'language-tr.js',new Response('truncated'));
+ assert.equal((await message(apply)).state,'missing');
+ assert.equal(activationCount(),0);
+ assert.ok(stored.has(prefix+'old'));
+ content['language-tr.js']='Turkish';
+ assert.equal((await message(apply)).state,'accepted');
+ assert.equal(activationCount(),1);
+ assert.equal(await cache.get(scope+'language-tr.js').clone().text(),'Turkish');
+});
 
 test('a partial release cannot replace a complete cache, including fixed-name lazy assets',async()=>{
  const {content,warnings,stored,event,prefix}=fakeOrigin();

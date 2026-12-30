@@ -1,4 +1,5 @@
 // @ts-check
+import {installTabletOffline} from './tablet-offline.js';
 import {installTabletShortcuts} from './tablet-shortcuts.js';
 // The layout is a per-device preference, independent of pointer event handling.
 const layoutKey='oficina-cam.workspace-layout.v1';
@@ -14,7 +15,8 @@ const picks=[
  'z-pick-region','profile-pick-tabs','asm-pick-parts','rr-pick'
 ].map(id=>'#'+id).concat('.lead-buttons button[id$="-pick"]');
 
-export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,ops,actions,libraryCommands,translate,subscribe,setTabletLibrary}){
+export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,ops,actions,libraryCommands,translate,subscribe,
+ setTabletLibrary,webActivity}){
  const web=!!doc.querySelector('meta[name="oficina-web"]');
  const win=doc.defaultView;
  const coarse=win.matchMedia('(pointer: coarse)');
@@ -142,50 +144,8 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   const offline=add(more,'div','touch-offline');
   offline.setAttribute('role','status');
   offline.setAttribute('data-i18n-skip','');
-  const worker=web?win.navigator.serviceWorker:null;
   offline.hidden=!web;
-  let offlineText='Preparando uso offline…',missing='';
-  function status(message,asset=''){
-   offlineText=message;
-   missing=asset;
-   offline.textContent=translate(message)+(asset?' · '+asset:'');
-   offline.classList.toggle('touch-missing',!!asset);
-  }
-  function offlineReady(){
-   // First install leaves this page uncontrolled until the user chooses to reopen.
-   status(worker.controller?'Disponível offline':'Salve o projeto e reabra o aplicativo para usar offline.');
-  }
-  function registering(registration){
-   if(!registration)return status('Conecte-se para preparar o uso offline.');
-   function watch(){
-    const job=registration.installing;
-    if(!job)return;
-    on(job,'statechange',()=>{
-     if(job.state==='redundant'&&!missing&&!registration.active)status('Conecte-se para preparar o uso offline.');
-     if(job.state==='installed'&&registration.active)status('Salve os projetos e feche todas as abas para atualizar.');
-     if(job.state==='activated')offlineReady();
-    });
-   }
-   if(registration.waiting)status('Salve os projetos e feche todas as abas para atualizar.');
-   else if(registration.active)offlineReady();
-   watch();
-   on(registration,'updatefound',watch);
-  }
-  function prepare(){
-   if(!worker)return status('Conecte-se para preparar o uso offline.');
-   worker.register('./oficina-sw.js',{updateViaCache:'none'}).then(registering,()=>{
-    if(!missing)status('Conecte-se para preparar o uso offline.');
-   });
-  }
-  if(worker){
-   on(worker,'message',event=>{
-    if(event.data?.type==='oficina-missing'){
-     status('Falta para uso offline',event.data.name);
-    }
-   });
-   on(win,'online',prepare);
-  }
-  if(web)prepare();
+  const offlineUI=web&&version?installTabletOffline({win,doc,version,offline,on,cleanup,translate,webActivity}):null;
   const opsGroup=ops.parentElement,actionGroup=actions.parentElement,moreGroup=more.parentElement;
   const menus=[opsGroup,actionGroup,moreGroup];
   function toggle(node,name){
@@ -257,7 +217,7 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
    finish.textContent=zero||target.id==='rr-pick'?translate('Cancelar'):translate('Concluir');
   }
   function localize(){
-   status(offlineText,missing);
+   offlineUI?.localize();
    shortcuts.localize();
    treeName.textContent=translate('Projeto');
    for(const el of tree.querySelectorAll('.touch-context'))el.setAttribute('aria-label',translate('Mais opções'));

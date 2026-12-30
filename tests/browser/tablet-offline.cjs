@@ -8,6 +8,23 @@ async function run(){
  const webRoot=path.resolve('site');
  const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.webmanifest':'application/manifest+json',
   '.wasm':'application/wasm','.css':'text/css','.png':'image/png'};
+ const baseHTML=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
+ const baseWorker=fs.readFileSync(path.join(webRoot,'oficina-sw.js'),'utf8');
+ const hash=content=>require('node:crypto').createHash('sha256').update(content).digest('hex');
+ const release=baseHTML.match(/<meta name="application-version" content="([^"]+)"/)[1];
+ const next=release+'-test';
+ const nextHTML=baseHTML.replace('name="application-version" content="'+release+'"','name="application-version" content="'+next+'"');
+ const nextWorker=baseWorker.replace(/const revision="[a-f0-9]+"/,'const revision="'+hash(nextHTML)+'"')
+  .replace('buildVersion="'+release+'"','buildVersion="'+next+'"').replace(hash(baseHTML),hash(nextHTML));
+ let stage='initial';
+ function serveStaged(target,res){
+  if(stage==='offline'){res.destroy();return true;}
+  if(stage==='initial')return false;
+  if(target==='/oficina-sw.js')res.end(stage==='broken'?nextWorker.replace(hash(nextHTML),hash('incomplete')):nextWorker);
+  else if(target==='/'||target==='/index.html')res.end(stage==='broken'?'interrupted':nextHTML);
+  else return false;
+  return true;
+ }
  const server=require('node:http').createServer((req,res)=>{
   const target=new URL(req.url,'http://localhost/').pathname;
   const filename=path.resolve(webRoot,target==='/'?'index.html':target.slice(1));
@@ -15,13 +32,14 @@ async function run(){
    res.writeHead(404);return res.end();
   }
   res.writeHead(200,{'Content-Type':types[path.extname(filename)]||'application/octet-stream','Cache-Control':'no-store'});
-  fs.createReadStream(filename).pipe(res);
+  if(!serveStaged(target,res))fs.createReadStream(filename).pipe(res);
  }).listen(0,'127.0.0.1');
  await require('events').once(server,'listening');
  const origin='http://127.0.0.1:'+server.address().port+'/';
  const browser=await chromium.launch({executablePath:process.env.OFICINA_BROWSER});
  try{
-  const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:1024,height:768},acceptDownloads:true});
+  const context=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:1024,height:768},acceptDownloads:true});
+  const page=await context.newPage();
   page.setDefaultTimeout(20000);
   const touch=selector=>page.locator(selector).first().tap();
   const failures=[];
@@ -73,6 +91,8 @@ async function run(){
   await page.dragAndDrop('.touch-catalog [data-shortcut=parallel]','.touch-quick [data-shortcut=face]');
   assert.deepEqual(await shortcuts(),['contours2d','parallel','face']);
   await touch('.touch-edit-done');
+  // Chromium can dispatch the synthesized click on the frame after touchend.
+  await editor.waitFor({state:'hidden'});
   assert.equal(await editor.isVisible(),false);
   assert.ok(await layout.isVisible(),'editing shortcuts must not start an operation');
   await layout.selectOption('classic');
@@ -163,7 +183,9 @@ async function run(){
   await touch('.touch-finish');
   for(const [width,height] of [[1024,768],[768,1024],[768,370]]){
    await page.setViewportSize({width,height});
-   await page.waitForFunction(w=>document.querySelector('#view').clientWidth>=w,width-320);
+   // The last rotation changes height only. Wait for the app's visualViewport handler.
+   await page.waitForFunction(([w,h])=>innerWidth===w&&document.body.style.getPropertyValue('--touch-height')===h+'px'
+    &&document.querySelector('#view').clientWidth>=w-320,[width,height]);
    assert.equal((await page.locator('.ribbon').boundingBox()).height,56);
    assert.ok(await page.locator('#tab-area').isVisible());
    assert.ok(await page.locator('.touch-fold').isVisible());
@@ -190,8 +212,49 @@ async function run(){
   await touch('#export');
   const data=fs.readFileSync(await (await file).path(),'utf8');
   assert.match(data,/G0?1[ X]/);
+  // Neither the broken package nor the verified one can replace an active project.
+  stage='broken';
+  await context.setOffline(false);
+  const checkUpdate=()=>page.evaluate(async()=>(await navigator.serviceWorker.getRegistration()).update().then(()=>true));
+  await checkUpdate();
+  await page.waitForFunction(()=>document.querySelector('.touch-missing')?.textContent.includes('Update incomplete'));
+  await page.evaluate(async()=>{
+   const registration=await navigator.serviceWorker.getRegistration();
+   const job=registration.installing;
+   if(job?.state==='installing')await new Promise(resolve=>job.addEventListener('statechange',resolve,{once:true}));
+   if(registration.waiting||registration.installing)throw Error('incomplete update still pending');
+  });
+  assert.equal(await page.locator('#web-version[data-update]').count(),0);
+  assert.equal(await page.locator('#web-version').textContent(),'v'+release);
+  stage='complete';
+  await checkUpdate();
+  await page.locator('#web-version[data-update]').waitFor();
+  await touch('#web-version');
+  const status='.touch-update-status';
+  assert.equal(await page.locator(status).innerText(),'Save and close your projects before updating.');
+  assert.equal(await page.locator('#web-version').textContent(),'v'+release);
+  assert.equal(await page.inputValue('#sim-progress'),progress);
+  const other=await context.newPage();
+  other.setDefaultTimeout(20000);
+  other.on('pageerror',error=>failures.push(error.message));
+  await other.goto(origin);
+  await other.locator('#startup-continue').tap();
+  const badge=other.locator('#web-version[data-update]');
+  await badge.tap();
+  await other.waitForFunction(()=>document.querySelector('.touch-update-status')?.textContent.includes('Close other Oficina CAM'));
+  assert.equal(await badge.textContent(),'v'+release);
+  await other.locator('#web-version-dialog .desktop-update-actions button:visible').last().tap();
+  await page.close();
+  stage='offline';
+  await context.setOffline(true);
+  await badge.tap();
+  await other.waitForFunction(v=>document.querySelector('meta[name=application-version]')?.content===v,next);
+  await other.locator('#startup-continue').tap();
+  await other.waitForFunction(()=>document.querySelector('.touch-offline')?.textContent==='Available offline');
+  assert.equal(await other.locator('#web-version').textContent(),'v'+next);
+  assert.equal(await badge.count(),0);
   assert.deepEqual(failures,[]);
-  console.log('Touch, folded panels, offline simulation and NC export passed.');
+  console.log('Touch, offline CAM, failed download, project and window guards, and offline upgrade passed.');
  }finally{
   await browser.close();
   server.close();

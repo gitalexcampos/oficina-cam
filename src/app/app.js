@@ -3594,7 +3594,11 @@ const pluginProject={
   return openProjectInTab(data,rotated,{filename,authorizeOpen});
  }
 };
-camWorkspace=initWorkspace({leadUI,pluginContext,pluginProject,onExternalNC:()=>loadRotary().then(kit=>kit.openExternalNC(kit,{bindTouchGestures,anchoredView,lang:getLanguage(),machine:selectedMachine,tools:readToolLibrary(appStorage()),entries,editingId,selectedOperationId,rotaryStock,indexed:rotary?.config,draft:result?.p,projectViewDirection,drawSimulationTool,engine:{cutterProfile,stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps}})).catch(e=>status(e.message,'error')),onCylinderTrace:openTraceCylinder,onRotaryFinish:openRotaryFinish,isAssembly:()=>!!assembly,getModelActions:()=>assemblyUI?.modelActions()??[],fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>['contours2d','adaptive2d'].includes(operation)?operationNames.contours2d:editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,onWorkbenchChange:changeWorkbench,supportsOperation:supportsRibbonOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onEditRelief:editProjectRelief,onEditVectorization:editProjectVectorization,onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(assembly)draw();if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation'){leaveGeometrySelection();$('chamfer-callout').hidden=true;}setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{stockRenderer.machine?.table?.enter(tab);if(tab==='orientation'&&rotary)updateRotationUI();if(tab==='stock'&&rotary)rotaryUI.stockAccess();if(tab==='area'&&cylTrace?.preview()){cylTrace.resume();draw();}fixtureManager?.setActive(tab==='fixtures');if(tab!=='linking')leadUI?.stop();if(tab!=='area'){leaveGeometrySelection();cylTrace?.surface.regions.stop();}if(operation==='chamfer'&&tab==='area')updateAreaUI();if(operation==='chamfer'||assembly||document.body.classList.contains('has-cylinder-trace'))draw();}});
+camWorkspace=initWorkspace({leadUI,pluginContext,pluginProject,
+ webActivity:()=>({projectTabsBusy,projectRestoring,projectTabNavigationBusy,fixtureManager,startupUI,simPlaying,projectAutosave,
+  toolLibrary,presetLibraryUI,machineLibraryUI,settingsBackupUI,anyProjectTabUnsaved,projectTabHasWork,projectTabs,
+  pickingArea,pickingZero,pickingProfileTabs,leadUI}),
+ onExternalNC:()=>loadRotary().then(kit=>kit.openExternalNC(kit,{bindTouchGestures,anchoredView,lang:getLanguage(),machine:selectedMachine,tools:readToolLibrary(appStorage()),entries,editingId,selectedOperationId,rotaryStock,indexed:rotary?.config,draft:result?.p,projectViewDirection,drawSimulationTool,engine:{cutterProfile,stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps}})).catch(e=>status(e.message,'error')),onCylinderTrace:openTraceCylinder,onRotaryFinish:openRotaryFinish,isAssembly:()=>!!assembly,getModelActions:()=>assemblyUI?.modelActions()??[],fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>['contours2d','adaptive2d'].includes(operation)?operationNames.contours2d:editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,onWorkbenchChange:changeWorkbench,supportsOperation:supportsRibbonOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onEditRelief:editProjectRelief,onEditVectorization:editProjectVectorization,onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(assembly)draw();if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation'){leaveGeometrySelection();$('chamfer-callout').hidden=true;}setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{stockRenderer.machine?.table?.enter(tab);if(tab==='orientation'&&rotary)updateRotationUI();if(tab==='stock'&&rotary)rotaryUI.stockAccess();if(tab==='area'&&cylTrace?.preview()){cylTrace.resume();draw();}fixtureManager?.setActive(tab==='fixtures');if(tab!=='linking')leadUI?.stop();if(tab!=='area'){leaveGeometrySelection();cylTrace?.surface.regions.stop();}if(operation==='chamfer'&&tab==='area')updateAreaUI();if(operation==='chamfer'||assembly||document.body.classList.contains('has-cylinder-trace'))draw();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -3943,9 +3947,7 @@ if(getDesktop()){
   },reportError
  }).catch(reportError);
 }
-
 globalThis.oficinaBoot?.ready();
-
 // MCP works on the requested live tab through the same guarded actions as the UI.
 function mcpProjectState(id,requestedSetup){
  const tab=projectTabs.find(item=>item.id===id);if(!tab)return null;
@@ -4169,7 +4171,6 @@ function mcpApplicationPorts(){
   simulation:(show,play=false)=>{if(show){if(camWorkspace.open('simulation')===false)throw Error('Could not open simulation.');if(!sim)throw Error('Simulation could not be prepared.');if(play&&!simPlaying)$('sim-play').click();}else if(simulationPanelOpen)camWorkspace.close({force:true});}
  };
 }
-
 // Tabs retain live, trusted in-memory results. Portable project loading still
 // discards imported paths; switching tabs never serializes or reparses a project.
 function activeProjectTab(){return projectTabs.find(tab=>tab.id===activeProjectTabId)??null;}
@@ -4275,7 +4276,6 @@ function syncConfigurationTree(){
   if(modes.textContent!==label)modes.textContent=label;
  }
 }
-
 async function readSetupFile(file){
  const tab=activeProjectTab(),book=tab?.configurationBook;
  if(file.size>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');

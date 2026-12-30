@@ -51,7 +51,7 @@ export function installEbookLink(versionButton,doc=globalThis.document){
  return {link,destroy(){unsubscribe();link.remove();}};
 }
 
-// Informational only: the browser never checks releases or starts an installer.
+// The tablet web build adds its offline status and PWA update action separately.
 export function initWebVersionUI(after,doc=globalThis.document){
  const version=doc.querySelector('meta[name="application-version"]')?.content;
  if(!version)return null;

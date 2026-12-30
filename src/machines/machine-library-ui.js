@@ -181,7 +181,9 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  }
  axis.onchange=toggleAxis;
  language();
+ let editingMachine=false;
  function fill(value,record=null){
+  editingMachine=false;
   cancelObservation();
   fillTapping(value.tapping);
   retract.fill(value.retractReference);
@@ -214,11 +216,15 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  find('list').onchange=()=>{const record=records.find(value=>value.id===find('list').value);if(record){fill(record,record);message('Confira os dados e aplique ao projeto.');}else resetToProject();};
  find('new').onclick=()=>{fill({...defaultMachineProfile(),name:''});message('Preencha o nome e os limites da máquina.');};
  find('project').onclick=()=>action(()=>{refresh();resetToProject();});
- find('form').oninput=event=>{if(event?.target?.id==='mm-import')return;if(event?.target===find('name'))factoryName=null;find('delete-confirm').hidden=true;message('Dados em edição. Aplique ao projeto ou salve na biblioteca.');};
+ find('form').oninput=event=>{if(event?.target?.id==='mm-import')return;
+  editingMachine=true;
+  if(event?.target===find('name'))factoryName=null;find('delete-confirm').hidden=true;message('Dados em edição. Aplique ao projeto ou salve na biblioteca.');};
  find('form').onsubmit=event=>{event.preventDefault();void action(async()=>{if(isBusy())throw Error('Aguarde a operação de arquivo em andamento.');const value=readForm(),holderChanged=machineHolderKey(value)!==machineHolderKey(getCurrent());const changedA=JSON.stringify(value.rotaryA)!==JSON.stringify(getCurrent().rotaryA);
   const changedTapping=tappingMachineKey(value)!==tappingMachineKey(getCurrent());
   const changedReference=JSON.stringify(value.retractReference)!==JSON.stringify(getCurrent().retractReference);
-  await onApply(structuredClone(value));currentLabel();
+  await onApply(structuredClone(value));
+  editingMachine=false;
+  currentLabel();
   if(changedReference&&!changedA&&!holderChanged&&!changedTapping){
    message(text(['Máquina aplicada. Confira a retração antes de exportar.','Machine applied. Check the retract method before exporting.',
     'Máquina aplicada. Revise la retirada antes de exportar.','Maschine übernommen. Rückzug vor dem Export prüfen.',
@@ -245,5 +251,6 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  if(getDesktop())find('import').onclick=event=>{event.preventDefault();void action(async()=>{const handle=await getDesktop().pick('tools');if(handle)await importFile(await handle.getFile());});};
  globalThis.window?.addEventListener('storage',event=>{if(event.key===MACHINE_LIBRARY_KEY||event.key===null)void action(()=>{refresh();message('Biblioteca atualizada em outra aba. O formulário e o projeto foram preservados.');onChanged();});});
  try{seedDefaultMachines(store());refresh();resetToProject();}catch(error){fill(validateMachineProfile(getCurrent()));message(error.message,true);}
- return {element:root,refresh,resetToProject,language,modelId:()=>registered(getCurrent().id)};
+ return {element:root,refresh,resetToProject,language,modelId:()=>registered(getCurrent().id),
+  hasUnsavedChanges:()=>editingMachine};
 }
