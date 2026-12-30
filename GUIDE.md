@@ -413,6 +413,8 @@ The connection panel shows status, masks the key initially, can rotate it and re
 
 ## Verification and limits
 
+On long blanks the 3D preview distributes samples over the stock area. For small holes choose Finish and compare the diameter with the displayed spacing. In Fast mode a hole may look square or disappear. Collision checks and removed volume still use the reference grid.
+
 In three-axis mode, Oficina CAM plans machining from above. Undercuts may need another setup. The three-axis stock simulation uses a sampled height field. Features smaller than the sampling interval can disappear. Reach analysis checks component envelopes at sampled locations. It cannot establish that a complete program is collision-free.
 
 Review G54, safe heights, tool dimensions, fixture positions, approach moves, retracts, spindle commands and controller settings before machining. CAM tolerance and controller blending are independent. Verify the code on your actual setup before cutting material.

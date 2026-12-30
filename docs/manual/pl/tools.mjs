@@ -108,6 +108,7 @@ export const toolChapters = [
 <p>Wybierz wygląd drewna, MDF, sklejki lub metalu. Materiał wizualny nie zmienia ścieżki narzędzia ani parametrów skrawania. Do kontroli z bliska powiększ dany obszar. Wygląd powierzchni nie mierzy wyrywania włókien ani drgań.</p>
 <h2 id="simulacao-seguranca">Bezpieczeństwo</h2>
 <p>Sprawdź frez, chwyt, oprawkę, mocowanie, pierwszy i ostatni ruch w Z oraz przejazdy. W pracy obrotowej obejrzyj także okolice szczęk i konika. Jeśli pojawia się ostrzeżenie, usuń fizyczną przyczynę i oblicz ponownie.</p>
+<p>Dla wydłużonych półfabrykatów podgląd 3D rozkłada próbki na całej powierzchni. Dla małych otworów wybierz najwyższą jakość i porównaj średnicę z wyświetlanym odstępem. W szybkim podglądzie otwór może być kwadratowy lub zniknąć. Kolizje i objętość usuniętego materiału nadal korzystają z siatki odniesienia.</p>
 <h2 id="simulacao-o-que-confere">Co można sprawdzić?</h2>
 <p>Symulacja odtwarza obliczoną ścieżkę, a rzeczywisty sterownik wykonuje program NC. Rozdzielczość wpływa na drobne szczegóły. Makra, kompensacje, kierunek obrotów, luzy i rzeczywiste przyspieszenie trzeba sprawdzić osobno.</p>
 <h2 id="simulacao-furos">Otwory i gwinty</h2>

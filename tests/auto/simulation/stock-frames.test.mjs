@@ -166,3 +166,19 @@ test('repeating End on a completed checkpoint never replays an already consumed 
  f.advance(end);
  f.compare();
 });
+
+test('Drilling · worker and foreground keep the independent visual samples through rewind and restart',()=>{
+ const job={...result,modelSize:[1200,200,30],paths:[[[600.2,100.45,-2]],[[710,82,-2]]],
+  p:{...result.p,operation:'drill',tool:'drill',diameter:5,drillAngle:118,depth:2,drillCycle:'simple'}};
+ const f=fixture([],job,{machine,quality:'detail'}),end=f.play.plan.duration;
+ const {stock,displayStock}=f.play;
+ assert.ok(displayStock&&displayStock!==stock);
+ for(const t of [.32,.62,.2,1]){
+  f.advance(t*end);
+  assert.deepEqual(displayStock.heights,f.reference.displayStock.heights);
+  assert.equal(displayStock.removed,f.reference.displayStock.removed);
+  f.play.background.cancel();
+ }
+ assert.ok(displayStock.removed>0);
+ assert.equal(f.stats().retries,0);
+});

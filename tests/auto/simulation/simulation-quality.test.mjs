@@ -46,7 +46,10 @@ assert.equal(programStock.requestedSpacing,.1/8,'all program operations, includi
 assert.ok(programStock.nx>createStock(rough,{quality:'finish'}).nx);
 const cumulative=finish(new Simulation(program,{quality:'detail'})),expected=createStock(program,{quality:'detail'});
 for(const entry of program.operations)for(const segment of motionPlan(entry.result).segments)if(segment.kind!=='rapid')removeSweep(expected,segment.a,segment.b,entry.result.p);
-assert.deepEqual(cumulative.stock.heights,expected.heights,'program removal remains cumulative across tools');assert.equal(cumulative.operationIndex,1);assert.equal(programGcode(program),programBefore);
+assert.deepEqual(cumulative.displayStock.heights,expected.heights,'visual removal remains cumulative across tools');
+const safety=createStock(program,{quality:'detail'},true);
+for(const entry of program.operations)for(const segment of motionPlan(entry.result).segments)if(segment.kind!=='rapid')removeSweep(safety,segment.a,segment.b,entry.result.p);
+assert.deepEqual(cumulative.stock.heights,safety.heights,'program removal remains cumulative across tools');assert.equal(cumulative.operationIndex,1);assert.equal(programGcode(program),programBefore);
 
 const huge=createStock({...small,modelSize:[2000,2000,3],p:{...small.p,diameter:.01,step:.001}},{quality:'finish'});
 assert.equal(huge.nx,900);assert.equal(huge.ny,900);assert.ok(huge.sampleCount<=1000000);assert.ok(huge.heights.byteLength+huge.initialHeights.byteLength<=16000000);assert.ok(huge.samplingLimited);assert.ok(huge.effectiveSpacing>huge.requestedSpacing);
