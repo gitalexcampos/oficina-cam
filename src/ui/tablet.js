@@ -193,6 +193,12 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
    restore.hidden=inspector.hidden||dock==='edit';
    restore.textContent=heading.textContent;
   }
+  // The picker handles pointerup. A synthesized click can then hit a control that just slid over the canvas.
+  on(byId('view'),'touchend',event=>{
+   if(!event.cancelable||body.dataset.dock!=='edit')return;
+   const touch=event.changedTouches[0];
+   if(touch&&inspector.contains(doc.elementFromPoint(touch.clientX,touch.clientY)))event.preventDefault();
+  });
   function activePick(){
    return doc.querySelector(':is('+picks.join(',')+')[aria-pressed=true]');
   }

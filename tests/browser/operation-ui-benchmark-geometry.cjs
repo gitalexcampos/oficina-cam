@@ -175,12 +175,60 @@ async function verifyEditor(browser,scenario){
  }finally{await page.close();}
 }
 
+// In portrait the second corner on the sample lands underneath the returning Cavidade button.
+async function verifyTouchEnd(browser,width,height){
+ const page=await browser.newPage({viewport:{width,height},locale:'pt-BR',hasTouch:true,offline:true});
+ page.setDefaultTimeout(12000);
+ const tap=selector=>page.locator(selector).first().tap();
+ try{
+  await page.goto(pathToFileURL(path.resolve(html)).href);
+  await tap('#startup-continue');
+  await tap('button:visible:has-text("+ Operações")');
+  await tap('button:visible:has-text("Contorno 3D em Z")');
+  await tap('#tab-area');
+  const cavity=await page.locator('#pick-cavity').boundingBox();
+  await tap('#z-pick-region');
+  await page.waitForFunction(()=>document.body.dataset.dock==='');
+  // Wait for the top view to be painted before projecting model coordinates.
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
+  for(const coordinate of [18,54]){
+   const point=await page.evaluate(v=>{
+    const [x,y]=faceProjection([v,v,0]);
+    return {x:Math.round(x),y:Math.round(y)};
+   },coordinate);
+   if(coordinate===54&&width===768){
+    const view=await page.locator('#view').boundingBox();
+    assert.ok(view&&cavity);
+    assert.ok(view.x+point.x>=cavity.x&&view.x+point.x<cavity.x+cavity.width);
+    assert.ok(view.y+point.y>=cavity.y&&view.y+point.y<cavity.y+cavity.height);
+   }
+   await page.locator('#view').tap({position:point});
+  }
+  await page.waitForFunction(()=>!zRegionPicking);
+  assert.deepEqual(await page.evaluate(()=>[document.body.dataset.dock,pickingArea,!!readParameters().zRegion]),['edit',false,true]);
+  const region=await page.evaluate(()=>readParameters().zRegion);
+  for(const [index,corner] of region.entries()){
+   for(const value of corner)assert.ok(Math.abs(value-[18,54][index])<0.15,JSON.stringify(region));
+  }
+  await page.locator('#zSlopeMin').fill('20');
+  await page.locator('#zSlopeMin').blur();
+  await tap('#zPrecleared');
+  await tap('#generate');
+  await page.waitForFunction(()=>!!result);
+  console.log('Touch XY OK',width,await page.locator('#status').innerText());
+ }finally{await page.close();}
+}
+
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.OFICINA_BROWSER,headless:true});
  try{
   await measure(browser,1440,860,false);
   await measure(browser,1024,768,true);
   await measure(browser,768,1024,true);
-  if(!baseline)for(const scenario of ['rename','faces','review'])await verifyEditor(browser,scenario);
+  if(!baseline){
+   for(const scenario of ['rename','faces','review'])await verifyEditor(browser,scenario);
+   await verifyTouchEnd(browser,768,1024);
+   await verifyTouchEnd(browser,1024,768);
+  }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
