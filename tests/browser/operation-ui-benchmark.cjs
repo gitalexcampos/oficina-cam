@@ -59,10 +59,8 @@ async function gestures(){
  };
  const control=id=>document.getElementById(id);
  const confirm=async name=>{
-  await gesture('close',control('close-inspector'));
-  check(control('operation-confirm').open,'missing pending guard');
-  await gesture(name,control('operation-confirm-save'));
-  check(!control('operation-confirm').open,'save failed');
+  await gesture(name,control('save-operation'));
+  check(!document.querySelector('#operation-confirm[open]'),'unexpected dialog');
  };
  const before=ids();
  await gesture('new',document.querySelector('.ribbon [data-cam-help="face"]'));

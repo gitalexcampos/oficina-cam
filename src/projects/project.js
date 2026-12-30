@@ -37,6 +37,7 @@ import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from '../geometry/model-dimensions.js';
 
 import {MODEL_MAX_TRIANGLES,modelMaxBytes,sourceMaxTriangles} from '../importers/model-limits.js';
+import {readOperationDrafts,wrapOperationDrafts,unwrapOperationDrafts} from './operation-drafts.js';
 import {externalRow} from './plugin-recipe.js';
 
 export const PROJECT_FORMAT='oficina-cam-project';
@@ -221,7 +222,7 @@ function projectRotaryRegions(items,length){
 }
 function hasRotaryRegions(doc){
  const has=e=>Object.hasOwn((e?.parameters??e?.result?.p)?.rotaryFinish??{},'regions');
- return has(doc?.draft)||Array.isArray(doc?.operations)&&doc.operations.some(has);
+ return has(doc?.draft)||Array.isArray(doc?.drafts)&&doc.drafts.some(has)||Array.isArray(doc?.operations)&&doc.operations.some(has);
 }
 function rotaryFinishParameters(input){
  const f=input.rotaryFinish;
@@ -250,13 +251,15 @@ function rotaryFinishParameters(input){
 }
 function hasRotaryStock(doc){
  const has=e=>{const f=e?.parameters?.rotaryFinish;return f?.roughing===true||f?.useRest===true;};
- return has(doc?.draft)||Array.isArray(doc?.operations)&&doc.operations.some(has);
+ return has(doc?.draft)||Array.isArray(doc?.drafts)&&doc.drafts.some(has)||Array.isArray(doc?.operations)&&doc.operations.some(has);
 }
 export function hasRotaryFinish(doc){
- return !!(doc?.draft?.parameters?.rotaryFinish||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.rotaryFinish));
+ return !!(doc?.draft?.parameters?.rotaryFinish||Array.isArray(doc?.drafts)&&doc.drafts.some(e=>e?.parameters?.rotaryFinish)||
+  Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.rotaryFinish));
 }
 export function hasCylinderTrace(doc){
- return !!(doc?.draft?.parameters?.cylinderTrace||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.cylinderTrace));
+ return !!(doc?.draft?.parameters?.cylinderTrace||Array.isArray(doc?.drafts)&&doc.drafts.some(e=>e?.parameters?.cylinderTrace)||
+  Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.cylinderTrace));
 }
 // The workbench and blank may be chosen before the first operation. They
 // never turn an ordinary draft into a cut or replace an operation's setup.
@@ -915,10 +918,14 @@ function projectState(input,originalModel,layoutVersion=0,writing=false,encodeMe
    setup.originGeometry=reviewOrigin(setup,source,originalModel,model,assembly).originGeometry;
   }
  }
- const draftInput=projectObject(input.draft,'Operação atual'),draft={...projectCoolant(draftInput),parameters:projectParameters(draftInput.parameters,triangleCount,budget,{draft:true}),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
+ function readEditor(raw){
+ const draftInput=projectObject(raw,'Operação atual'),draft={...projectCoolant(draftInput),parameters:projectParameters(draftInput.parameters,triangleCount,budget,{draft:true}),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
  if(draftInput.collisionBlocked===true)draft.collisionBlocked=true;
  if(draftInput.rotationInputs!==undefined)draft.rotationInputs=projectVector(draftInput.rotationInputs,3,'Ângulos pendentes',360000,true);
  if(draftInput.rotationPending!==undefined)draft.rotationPending=projectBool(draftInput.rotationPending,'Orientação pendente');
+ return draft;
+ }
+ const draft=readEditor(input.draft);
  if(!Array.isArray(input.operations)||input.operations.length>projectMaxOperations)throw Error('O projeto deve conter até 20 operações.');
  // Older projects processed every operation. Preserve that default only when
  // selection is absent; malformed explicit values must not enable machining.
@@ -939,7 +946,8 @@ function projectState(input,originalModel,layoutVersion=0,writing=false,encodeMe
   if(!selected.size||p.areaFaces?.some(index=>!selected.has(scope.partAt(index))))
    throw Error('Seleção de peças da montagem inválida.');
  }
- const selectedCAD=[draft,...operations].map(item=>{
+ const drafts=readOperationDrafts(input.drafts,draft,operations,readEditor,projectMaxOperations);
+ const selectedCAD=[draft,...drafts,...operations].map(item=>{
   const p=item.parameters;
   if(p.leads&&isFinishingLeadOperation(p.operation)){
    // Keep incomplete drafts editable but never rebind a stale point to
@@ -995,18 +1003,18 @@ function projectState(input,originalModel,layoutVersion=0,writing=false,encodeMe
   if(selectedCAD.some(p=>p.cadFaces?.some(id=>!isCADFaceAvailable(originalModel,id))))throw Error('A seleção de faces CAD não corresponde ao modelo incorporado.');
   if(selectedCAD.some(p=>p.cadPocket)&&!source?.step)throw Error('O fundo CAD exige o STEP original incorporado ao projeto.');
  }
- return {...projectWorkbench(input,rotary,assembly,operations),...(custom?{postProfile:getProfile(id)}:{}),...(rotary?{rotary}:{}),...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
+ return {...projectWorkbench(input,rotary,assembly,operations),...(custom?{postProfile:getProfile(id)}:{}),...(rotary?{rotary}:{}),...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,...(drafts.length?{drafts}:{}),operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
 function projectFaceReferences(state){
  // Facing starts at the stock top. Old depth/allowance fields cannot restore
  // a lower plane; only the explicit new multiple-pass option enables removal.
- for(const item of [state.draft,...state.operations]){
+ for(const item of [state.draft,...(state.drafts??[]),...state.operations]){
   const p=item.parameters;if(p.operation!=='face')continue;
   if(!Object.hasOwn(p,'top')&&Object.hasOwn(state.setup,'top'))p.top=state.setup.top;
   // Restoring a draft applies the shared setup after its editable fields.
   // Retain explicit unfinished blanks rather than inventing a valid stock.
-  if(item===state.draft&&Number.isFinite(p.top)&&Number.isFinite(state.setup.top))p.top=state.setup.top;
+  if((item===state.draft||state.drafts?.includes(item))&&Number.isFinite(p.top)&&Number.isFinite(state.setup.top))p.top=state.setup.top;
   const normalized={...p,faceZ:0,allowance:0,faceZRef:'stock-top'};
   item.parameters=Object.fromEntries(Object.keys(normalized).sort().map(key=>[key,normalized[key]]));
  }
@@ -1417,6 +1425,10 @@ function projectDeferredConfiguration(data){
  // job is private and may be consumed only by the normal validated reader.
  const {pending,editingDirty,rotationPending}=data.draft;
  const state={...(data.rotary?{rotary:true}:{}),...(data.workbench?{workbench:data.workbench}:{}),canLinkCAD:configurationCADSources(data).length>0,draft:{pending,editingDirty,rotationPending},operations:data.operations.map(()=>({}))};
+ if(data.drafts!==undefined){
+  if(!Array.isArray(data.drafts)||data.drafts.length>projectMaxOperations)throw invalidConfigurationAsset();
+  state.drafts=data.drafts.map(({editingId})=>({editingId,editingDirty:editingId!=null}));
+ }
  projectDeferredStates.set(state,{data,load:()=>projectHydrateConfiguration(data,true)});
  return state;
 }
@@ -1426,7 +1438,7 @@ function checkTransferredPost(data){
  if(data?.postProfile!==undefined||data?.postProcessor?.startsWith('custom-'))
   throw Object.assign(Error('Export custom posts locally.'),{code:'NC_ACCESS_DENIED'});
 }
-function projectReadConfigurations(input,lazy,transferBytes,external=false){
+function projectReadConfigurations(input,lazy,transferBytes,external=false,withDrafts=false){
  const {activeConfigurationId,configurationAssets:assets}=input;
  const machining=input.version===projectMachiningVersion,linked=input.version===projectLinkedVersion,packed=machining||linked||input.version===projectPackedVersion,groups=projectCADGroups();
  const entries=projectConfigurationList(input),name=projectText(input.name??'Projeto CAM','Nome do projeto',120);
@@ -1479,6 +1491,7 @@ function projectReadConfigurations(input,lazy,transferBytes,external=false){
   charge(bytes,refs);
   return {id,name:label.trim(),workOffset:fields.workOffset,stockFrom:fields.stockFrom,...externalRow(fields,state),...links,data:{...state,name}};
  });
+ if(withDrafts!==jobs.some(job=>!!job.data.drafts?.length))throw invalidConfigurationAsset();
  const hasLinks=groups.check();
  if(used.size!==assets.length||!machining&&hasLinks!==linked||
     projectCheckMachining(jobs.map(({data,...row})=>({...row,state:data})))!==machining)throw invalidConfigurationAsset();
@@ -1496,7 +1509,7 @@ function projectHasConfigurations(input){
 // operation must be recalculated after opening, using the embedded geometry.
 function projectFileData(input,encodeMesh=projectEncodeModel){
  const drawing=input.originalModel.dxf&&validateDXFDrawing(input.originalModel.dxf);
- const targeted=input.assembly&&[input.draft,...(Array.isArray(input.operations)?input.operations:[])].some(
+ const targeted=input.assembly&&[input.draft,...(input.drafts??[]),...(Array.isArray(input.operations)?input.operations:[])].some(
   item=>Object.hasOwn(item?.parameters??item?.result?.p??{},'assemblyIds'));
  const layoutVersion=input.assembly==null?0:targeted?projectAssemblyMachiningVersion:projectAssemblyVersion;
  const state=projectFaceReferences(projectState(input,input.originalModel,layoutVersion,true,encodeMesh));
@@ -1560,7 +1573,7 @@ function projectEnvelope(input,encodeMesh=projectEncodeModel){
  // values and cannot override the destination when imported separately.
  if(input.assisted||input.configurations?.some(row=>row.state.assisted))envelope.format=assistedFormat;
  if(input.units!==undefined)envelope.units=projectUnitSettings(input.units);
- return envelope;
+ return wrapOperationDrafts(envelope,input);
 }
 
 // A single setup has an uncompressed mesh per source. Count its exact ASCII
@@ -1585,13 +1598,16 @@ export function parseProject(raw,{lazyConfigurations=false,externalTransfer=fals
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
  if(externalTransfer)checkTransferredPost(data);
+ const withDrafts=unwrapOperationDrafts(data,externalTransfer);
+ if(data.drafts!==undefined&&(!Array.isArray(data.drafts)||projectHasConfigurations(data)))throw invalidConfigurationAsset();
  const units=data.units===undefined?{}:{units:projectUnitSettings(data.units)};
  if(data.format===assistedFormat){data.format=PROJECT_FORMAT;units.assisted=true;}
  const external=data.version===projectExternalVersion;
  if(Object.hasOwn(data,'externalOperation')||external!==Object.hasOwn(data,'configurationVersion'))throw invalidConfigurationAsset();
  if(external)data.version=data.configurationVersion;
- if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return {...projectReadConfigurations(data,lazyConfigurations,externalTransfer?bytes:undefined,external),...units};
+ if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return {...projectReadConfigurations(data,lazyConfigurations,externalTransfer?bytes:undefined,external,withDrafts),...units};
  if(external)throw invalidConfigurationAsset();
+ if(withDrafts!==!!data.drafts?.length)throw invalidConfigurationAsset();
  if(projectHasConfigurations(data))throw Error('Formato ou versão de projeto não reconhecido.');
  return {...projectReadData(data),...units};
 }
@@ -1715,9 +1731,9 @@ function projectReadData(data,drawingModel){
   if(data.model!==null||data.source&&!editableVector||data.rotation?.some(value=>value!==0))throw Error('Projeto DXF inválido.');
   const model=drawingModel??dxfStockModel(validateDXFDrawing(data.drawing)),state=projectState(data,model);
   if((editableVector||data.version===projectVectorVersion)!==!!model.dxf.vectorPaths)throw Error('Formato vetorial do projeto inválido.');
-  const drawingPaths=dxfPaths(model.dxf),traceIds=[state.draft,...state.operations].some(item=>['trace','chamfer'].includes(item.parameters.operation))?dxfTracePaths(model.dxf).byId:null;
+  const drawingPaths=dxfPaths(model.dxf),traceIds=[state.draft,...(state.drafts??[]),...state.operations].some(item=>['trace','chamfer'].includes(item.parameters.operation))?dxfTracePaths(model.dxf).byId:null;
   const closed=new Map(drawingPaths.filter(path=>path.kind==='closed').map(path=>[path.id,path]));
-  for(const {parameters} of [state.draft,...state.operations]){
+  for(const {parameters} of [state.draft,...(state.drafts??[]),...state.operations]){
    if(parameters.dxfPocketIslands)validatePocketGroups(parameters,model);
    if(parameters.operation==='vcarve'){
     if(![projectVCarveVersion,projectVectorVersion,projectVectorEditorVersion].includes(data.version)||parameters.tool!=='vbit')throw Error('Selecione uma região fechada e uma fresa em V.');
@@ -1739,6 +1755,6 @@ function projectReadData(data,drawingModel){
  if(![projectPhotoFinishVersion,projectClosedProfileVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectZContourVersion,projectScallopVersion,projectTraceVersion,projectImageVersion,projectPhotoVersion,projectVCarveVersion,projectVectorVersion].includes(data.version)&&(data.version===projectSTEPVersion)!==(data.source?.format==='step'))throw Error('Versão do projeto incompatível com o STEP incorporado.');
  const state=projectFaceReferences(projectState(data,projectDecodeModel(data.model),layoutVersion));
  reviewSavedChamferProfiles(state);
- if(data.version===1&&[state.draft,...state.operations].some(item=>item.parameters.operation==='face'))state.faceTopMigration=true;
+ if(data.version===1&&[state.draft,...(state.drafts??[]),...state.operations].some(item=>item.parameters.operation==='face'))state.faceTopMigration=true;
  return state;
 }

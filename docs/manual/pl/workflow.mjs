@@ -138,7 +138,7 @@ export const workflowChapters = [
   summary:`Obliczenie daje wynik tymczasowy. Dodanie do drzewa lub aktualizacja wiąże ustawienia operacji z projektem.`,
   html:`
 <h2 id="operacoes-criar">Utwórz operację</h2><p>Bez zmian można przejść do innej operacji bez pytania. Zmiany parametrów, narzędzia, wyboru i nowe obliczenia są chronione.</p>
-<p>Otwórz polecenie. Wybierz zgodne narzędzie i, jeśli trzeba, preset. Określ obszar skrawania, granice Z i połączenia. Oblicz ścieżkę. Przejrzyj ostrzeżenia, dodaj operację i zapisz projekt.</p>
+<p>Otwórz polecenie. Wybierz zgodne narzędzie i, jeśli trzeba, preset. Określ obszar skrawania, granice Z i połączenia. Oblicz ścieżkę. Przejrzyj ostrzeżenia, dodaj operację i zapisz projekt.</p><p>Po zmianie operacji szkic pozostaje w drzewie ustawienia. Otwórz go ponownie lub usuń przez ••• na tablecie. Nowe szkice wliczają się do limitu 20, lecz nie trafiają do programu. Dodatkowe szkice wymagają obsługi .ofcam w wersji 54.</p><p>Zaznaczona operacja ze zmianami blokuje symulację i eksport sekwencji. Przelicz ją i zaktualizuj lub odrzuć zmiany, aby zachować zapisaną operację. Edycja nie zajmuje dodatkowego miejsca. Po wymianie lub obrocie części sprawdź obszar i w razie potrzeby ponownie potwierdź obróbkę zgrubną.</p>
 <h2 id="operacoes-editar">Edytuj</h2>
 <p>Użyj polecenia edycji w wierszu operacji po lewej stronie. Zmień parametry i oblicz ponownie. Zaktualizuj istniejącą operację. Jeśli potrzebujesz drugiego egzemplarza, powiel ją i edytuj niezależnie.</p>
 <h2 id="operacoes-controles">Lista i kolejność</h2><p>W sekcji Geometria wybierz obszar w rzędzie przycisków. W konturze Z i stałej wysokości grzbietu obszar XY może też ograniczać ściany lub kieszeń.</p>{{screenshot:region-picker}}

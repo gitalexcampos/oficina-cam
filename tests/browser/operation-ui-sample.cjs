@@ -31,9 +31,8 @@ module.exports=async function operationUISample({active,n=30}){
   const before=rows();
   await go('open','button[data-cam-help="face"]:not([data-op])');
   await go('modify','#operation-name',field=>{field.value='Draft';field.dispatchEvent(new Event('input',{bubbles:true}));});
-  await go('close','#close-inspector');
-  if(!q('#operation-confirm')?.open)fail('add prompt');
-  await go('add','#operation-confirm-save');
+  await go('add','#save-operation');
+  if(q('#operation-confirm[open]'))fail('unexpected dialog');
   if(rows().length!==active+1||rows().at(-1).dataset.state!=='pending')fail('add state');
   const id=ids().at(-1);
   const inserted=()=>list.querySelector('[data-operation-id="'+id+'"]');
@@ -41,9 +40,8 @@ module.exports=async function operationUISample({active,n=30}){
   await go('edit',()=>inserted().querySelector('.operation-node'));
   const name='PENDING '+i;
   await go('name','#operation-name',el=>{el.value=name;el.dispatchEvent(new Event('input',{bubbles:true}))});
-  await go('closeEdit','#close-inspector');
-  if(!q('#operation-confirm')?.open)fail('edit prompt');
-  await go('commit','#operation-confirm-save');
+  await go('commit','#save-operation');
+  if(q('#operation-confirm[open]'))fail('unexpected dialog');
   if(!inserted()?.textContent.includes(name))fail('rename');
   if(active){
    await go('move',()=>inserted().querySelector('.program-actions button:first-child'));

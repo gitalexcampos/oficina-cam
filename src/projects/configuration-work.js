@@ -155,7 +155,7 @@ function setupData(book,row,live){
  if(row.externalOperation)fail('stockUnsupported',row);
  const active=book.activeId===row.id;
  const document=active?live.document:row.state,entries=active?live.entries:row.session?.entries;
- if(!document||document.draft?.rotationPending||(!active&&document.draft?.editingDirty))fail('stockRecalculate',row);
+ if(!document||document.draft?.rotationPending||(!active&&(document.draft?.editingDirty||document.drafts?.some(d=>d.editingDirty))))fail('stockRecalculate',row);
  if(document.rotary||document.workbench==='continuous')fail('sameMachine',row);
  return {...row,document,entries};
 }
@@ -175,7 +175,7 @@ export function setupHistory(book,live,row=book.items.find(item=>item.id===book.
  const target=setupData(book,row,live);
  // Inactive setups opened from disk may still be lazy summaries without a
  // mesh. Ask for their toolpaths before trying to compare physical stock.
- for(const source of jobs)if(!source.entries?.length||source.document.draft?.editingDirty)fail('stockRecalculate',source);
+ for(const source of jobs)if(!source.entries?.length||source.document.draft?.editingDirty||source.document.drafts?.some(d=>d.editingDirty))fail('stockRecalculate',source);
  const previous=previousSetupOperations(jobs,target);
  const inherited=[],observed=new Map();
  for(const [index,source] of jobs.entries()){
@@ -263,7 +263,7 @@ export function setupOutputJobs(book,live,ids,postProcessor,machine){
   if(document.postProcessor!==postProcessor||machineIdentity(document.machine)!==identity)fail('sameMachine',row);
   if(!setupWorkOffsets(postProcessor).includes(row.workOffset??'G54'))fail('incompatibleOffset',row);
   const chosen=entries?.filter(entry=>entry.selected!==false);
-  if(!chosen?.length||document.draft?.editingDirty)fail('stockRecalculate',row);
+  if(!chosen?.length||document.draft?.editingDirty||document.drafts?.some(d=>d.editingDirty))fail('stockRecalculate',row);
   assertOriginOutput(document,chosen.map(e=>e.result));
   if(row.stockFrom&&!included.has(row.stockFrom))fail('stockMissing',row);
   const history=setupHistory(book,live,item);
@@ -292,6 +292,6 @@ export function resolveProjectSetup(tab,id,requestedSetup){
  if(book?!row:setupId!==id)throw Object.assign(Error('Unknown setup. Refresh the project.'),{code:'SETUP_NOT_FOUND'});
  const pending=draft=>!!(draft?.editingDirty||draft?.pending||draft?.rotationPending);
  const common={id,setupId,activeSetupId,assisted:!!book?.assisted,identity:book??tab,setups:book?.items,workOffset:row?.workOffset??'G54',
-  projectPending:book?.items.some(item=>pending(item.state?.draft))};
+  projectPending:book?.items.some(item=>item.state?.drafts?.length||pending(item.state?.draft))};
  return {book,row,activeSetupId,setupId,common,pending};
 }

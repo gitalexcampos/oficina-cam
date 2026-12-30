@@ -301,10 +301,10 @@ html:`
 <li>Utilice <strong>Calcular trayectoria</strong> en el propio panel. El cálculo muestra el progreso y permite cancelar; un resultado incompleto no queda disponible para exportar.</li>
 <li>Compruebe la trayectoria y pulse <strong>Añadir operación</strong>. Aparecerá marcada en el árbol.</li>
 </ol>
-<p>Puede salir de un borrador todavía sin calcular. La confirmación permite <strong>Añadir</strong> con trayectoria pendiente, <strong>No añadir</strong> o <strong>Seguir editando</strong>. Esto evita perder los parámetros ya rellenados, pero la operación pendiente todavía necesita calcularse.</p>
+<p>Al cambiar de operación el borrador queda en el árbol de la configuración. Ábralo para continuar o use ••• en la tableta para descartarlo. Los nuevos borradores cuentan para el límite de 20 y se excluyen del programa. Si hay borradores adicionales se requiere un lector .ofcam versión 54.</p>
 <h2 id="operacoes-editar">Editar una operación guardada</h2>
 <p>Abra la ficha para editarla. El tipo de operación permanece fijo. En Desbaste 2D o 3D puede cambiar la estrategia en Pasadas. Recalcule, compruebe y actualice. Para pasar al acabado, cree otra operación.</p>
-<p>Modificar parámetros invalida el resultado de la edición. Calcule y utilice <strong>Actualizar operación</strong> para sustituir la versión guardada. <strong>Descartar edición</strong> abandona los cambios del panel y mantiene la operación guardada. Al cambiar de panel o cerrarlo, la confirmación ofrece actualizar, descartar o continuar. La fresa del proyecto sigue rellenada aunque no exista en la biblioteca local.</p>
+<p>Una operación marcada con cambios bloquea la simulación y la exportación de la secuencia. Recalcule y actualice o descarte los cambios para conservar la operación guardada. La edición no ocupa otra plaza. Al sustituir o girar la pieza revise la región y confirme de nuevo el desbaste previo si se solicita.</p>
 <h2 id="operacoes-controles">Controles de la secuencia</h2><p>En Geometría, elija la región en la fila de botones. En Contorno Z y Cresta, la región XY también puede limitar caras o una cavidad.</p>{{screenshot:region-picker}}
 <table><thead><tr><th>Control</th><th>Efecto</th></tr></thead><tbody>
 <tr><td>Casilla de selección</td><td>Incluye la etapa en la visualización de trayectorias, la simulación y la exportación; no la elimina del proyecto.</td></tr>

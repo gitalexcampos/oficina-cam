@@ -1,3 +1,4 @@
+import {createDraftTree} from '../../../src/ui/draft-tree.js';
 import {createOperationDraft} from '../../../src/ui/operation-draft-state.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
@@ -51,6 +52,12 @@ function harness(){
  vm.runInContext(strategyBinding()+'\n'+controlBinding('discard-edit','onclick'),context);
  context.$.operationDraft=createOperationDraft({read:context.readParameters,get:context.$,dirty:()=>context.projectDirty,
   revision:()=>0,setDirty:value=>{context.projectDirty=value;}});
+ context.$.shelf=createDraftTree({changed:context.markProjectChanged});
+ context.rotationInputs=()=>[0,0,0];
+ // Native input.value always returns a string, including numeric tool assignments.
+ let tool='1';
+ Object.defineProperty(context.$('tool-number'),'value',{get:()=>tool,set:v=>{tool=String(v);}});
+ vm.runInContext(appFunction('captureProjectDraft'),context);
  let resumes=0;
  const leave=()=>context.beforePanelChange(null,{current:'operation',resume:()=>resumes++});
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
@@ -78,21 +85,21 @@ function harness(){
  c.$('resolution').value='';c.invalidate();
  c.startNewOperation('zContour',()=>{});
  assert.equal(c.$('meshTolerance').value,'0.1875','reopening the active draft must not reset numeric inputs');
- leave();c.$('operation-confirm-discard').click();
+ leave();c.$('discard-edit').click();
  c.startNewOperation('adaptive3d',()=>{});
  assert.equal(c.readParameters().meshTolerance,.1);
  assert.equal(c.readParameters().depth,1);
  assert.equal(c.readParameters().adaptiveFineStep,.5);
  assert.equal(c.readParameters().resolution,.5);
  assert.doesNotThrow(()=>validate(c.readParameters(),model));
- c.startNewOperation('scallop',()=>{});c.$('operation-confirm-discard').click();
+ c.startNewOperation('scallop',()=>{});c.$('discard-edit').click();
  assert.equal(c.$('scallopHeight').value,'0.05');
  assert.equal(c.$('scallopRefine').checked,false);
  assert.ok(!Object.hasOwn(c.readParameters(),'scallopRefine'));
  c.$('scallopRefine').checked=true;
  assert.equal(c.readParameters().scallopRefine,true);
  assert.equal(c.$('meshTolerance').value,'0.15');
- leave();c.$('operation-confirm-discard').click();
+ leave();c.$('discard-edit').click();
  c.startNewOperation('parallel',()=>{});
  assert.ok(!Object.hasOwn(c.readParameters(),'scallopRefine'));
  assert.equal(c.readParameters().meshTolerance,.1);
@@ -171,13 +178,9 @@ function harness(){
  assert.equal(c.draftPending,false);
  c.$('feed').value='975';c.invalidate();
  c.editOperation(1);
- assert.equal(c.$('operation-confirm').open,true);
- assert.deepEqual(opened,[]);
- c.$('operation-confirm-cancel').click();
- assert.equal(c.editingId,null);
- assert.deepEqual(opened,[]);
- c.editOperation(1);
- c.$('operation-confirm-discard').click();
+ assert.equal(c.$('operation-confirm').open,false);
+ assert.equal(c.$.shelf.count,1);
+ assert.equal(c.$.shelf.snapshot().drafts[0].parameters.feed,975);
  assert.deepEqual(opened,[['operation',1,'Acabamento']]);
  c.editOperation(1);
  assert.deepEqual(opened.at(-1),['operation',1,'Acabamento']);
@@ -213,12 +216,12 @@ for(const op of ['face','adaptive3d','contours2d','parallel']){
  assert.equal(c.operation,op);assert.equal(c.draftPending,false);assert.equal(c.entries.length,0);assert.equal(c.$('marginY').value,'3');
  c.$('feed').value='975';c.invalidate();c.$('top').value='1';c.setupChanged();
  const next=op==='face'?'parallel':'face';c.startNewOperation(next,()=>opened++);
- assert.equal(opened,1,'a genuine draft still blocks a strategy switch');assert.equal(c.$('operation-confirm').open,true);
- c.$('operation-confirm-cancel').click();assert.equal(c.operation,op);assert.equal(c.$('feed').value,'975');assert.equal(c.draftPending,true);
+ assert.equal(opened,2);assert.equal(c.operation,next);
+ assert.equal(c.$.shelf.snapshot().drafts[0].parameters.feed,975);
 }
 
 // The toolbar creates a separate operation even when editing a saved one.
-// Unsaved changes still require a decision, and reopening the current draft
+// Edits travel separately from the saved path. Reopening the current draft
 // must not wipe its fields or calculated result.
 {
  const h=harness(),c=h.context;let opened=0;const resume=()=>opened++;
@@ -227,10 +230,10 @@ for(const op of ['face','adaptive3d','contours2d','parallel']){
  assert.equal(c.saveOperation(),true);c.editOperation(1);const saved=plain(c.entries[0]);
  c.startNewOperation('face',resume);assert.equal(opened,2);assert.equal(c.editingId,null);assert.equal(c.operation,'face');assert.equal(c.result,null);assert.deepEqual(plain(c.entries[0]),saved);
  c.draftPending=false;c.editOperation(1);c.$('feed').value='1200';c.editingDirty=true;c.result=null;
- c.startNewOperation('adaptive3d',resume);assert.equal(opened,2);assert.equal(c.$('operation-confirm').open,true);
- c.$('operation-confirm-cancel').click();assert.equal(c.editingId,1);assert.equal(c.$('feed').value,'1200');assert.equal(c.operation,'parallel');
- c.startNewOperation('adaptive3d',resume);c.$('operation-confirm-save').click();assert.equal(opened,3);assert.equal(c.operation,'adaptive3d');assert.equal(c.editingId,null);
- assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].parameters.feed,1200);
+ c.startNewOperation('adaptive3d',resume);assert.equal(opened,3);assert.equal(c.operation,'adaptive3d');
+ assert.equal(c.$.shelf.edit(1).parameters.feed,1200);
+ assert.deepEqual(plain(c.entries[0]),saved);
+ assert.equal(c.programReady(),false);
  c.worker={};c.startNewOperation('face',resume);assert.equal(opened,3);assert.equal(c.operation,'adaptive3d');
 }
 
@@ -252,8 +255,7 @@ for(const next of ['parallel','face']){
  if(next==='parallel'){
   assert.equal(opened,1);assert.equal(c.$('operation-confirm').open,false);assert.equal(c.result,result);assert.deepEqual(plain(c.captureProjectParameters()),before);
  }else{
-  unchanged();assert.equal(c.$('operation-confirm').open,true,'the operation decision follows the preset decision');
-  c.$('operation-confirm-discard').click();assert.equal(opened,1);assert.equal(c.operation,'face');assert.equal(c.result,null);assert.equal(c.entries.length,0);
+  assert.equal(opened,1);assert.equal(c.operation,'face');assert.equal(c.$.shelf.count,1);
  }
  // Busy and unknown operation requests do not offer to discard a preset.
  dirty=true;c.worker={};c.startNewOperation('adaptive3d',()=>opened++);c.worker=null;c.startNewOperation('rough',()=>opened++);c.startNewOperation('unknown',()=>opened++);assert.equal(prompts,2);
@@ -293,23 +295,21 @@ for(const next of ['parallel','face']){
 }
 {
  const {context:c}=harness();let opened=0;c.startNewOperation('face',()=>opened++);
- assert.equal(c.$('operation-confirm').open,true);assert.equal(opened,0);
- c.$('operation-confirm-discard').click();assert.equal(opened,1);assert.equal(c.operation,'face');assert.equal(c.entries.length,0);
+ assert.equal(c.$.shelf.count,1);assert.equal(opened,1);assert.equal(c.operation,'face');assert.equal(c.entries.length,0);
 }
 
-// A calculated draft can be added by the close prompt, preserving its result.
+// Explicit Add retains the calculated path after closing the editor.
 {
- const h=harness(),c=h.context;assert.equal(h.leave(),false);assert.equal(c.$('operation-confirm').open,true);
- assert.equal(c.$('operation-confirm-save').textContent,'Adicionar operação');c.$('operation-confirm-save').click();
- assert.equal(h.resumes(),1);assert.equal(c.$('operation-confirm').open,false);assert.equal(c.entries.length,1);
+ const h=harness(),c=h.context;assert.equal(h.leave(),true);assert.equal(c.entries.length,0);
+ assert.equal(c.saveOperation(),true);assert.equal(c.entries.length,1);
  assert.equal(c.entries[0].name,'Acabamento');assert.equal(c.entries[0].selected,true);assert.deepEqual(plain(c.entries[0].result.paths),plain(calculated.paths));
  assert.equal(c.draftPending,false);assert.equal(c.editingDirty,false);assert.equal(c.nextOperationId,2);
 }
 
 // A valid uncalculated draft is retained in the tree as pending calculation.
 {
- const h=harness(),c=h.context;c.result=null;c.$('feed').value='1200';assert.equal(h.leave(),false);c.$('operation-confirm-save').click();
- assert.equal(h.resumes(),1);assert.equal(c.entries.length,1);assert.equal(c.entries[0].result,null);
+ const h=harness(),c=h.context;c.result=null;c.$('feed').value='1200';assert.equal(h.leave(),true);c.saveOperation({allowPending:true});
+ assert.equal(h.resumes(),0);assert.equal(c.entries.length,1);assert.equal(c.entries[0].result,null);
  assert.equal(c.entries[0].parameters.feed,1200);assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].selected,true);
  assert.equal(c.programReady(),false);assert.match(h.messages.at(-1).message,/Recalcular/);
 }
@@ -317,32 +317,31 @@ for(const next of ['parallel','face']){
 // Cancel keeps the exact draft and returns to editing; discard closes without
 // adding it. These are separate decisions and neither silently saves a draft.
 {
- const h=harness(),c=h.context,original=plain(c.result);assert.equal(h.leave(),false);c.$('operation-confirm-cancel').click();
+ const h=harness(),c=h.context,original=plain(c.result);assert.equal(h.leave(),true);
  assert.equal(h.resumes(),0);assert.equal(c.$('operation-confirm').open,false);assert.equal(c.draftPending,true);assert.equal(c.entries.length,0);assert.deepEqual(plain(c.result),original);
- assert.equal(h.leave(),false);c.$('operation-confirm-discard').click();assert.equal(h.resumes(),1);
+ assert.equal(h.leave(),true);c.$('discard-edit').click();assert.equal(h.resumes(),0);
  assert.equal(c.entries.length,0);assert.equal(c.result,null);assert.equal(c.draftPending,false);assert.equal(c.$('operation-confirm').open,false);
 }
 
-// A failed save must keep the prompt and pending work, and must not execute the
-// navigation callback. The user can correct the metadata and retry.
+// Invalid values keep the pending work. Retry after correcting the metadata.
 {
- const h=harness(),c=h.context;c.$('tool-number').value='0';assert.equal(h.leave(),false);c.$('operation-confirm-save').click();
- assert.equal(h.resumes(),0);assert.equal(c.$('operation-confirm').open,true);assert.equal(c.entries.length,0);assert.equal(c.nextOperationId,1);assert.equal(c.draftPending,true);
- assert.match(c.$('operation-confirm-message').textContent,/Número da ferramenta/);
- c.$('tool-number').value='1';c.$('operation-confirm-save').click();assert.equal(h.resumes(),1);assert.equal(c.entries.length,1);
+ const h=harness(),c=h.context;c.$('tool-number').value='0';assert.equal(h.leave(),true);c.saveOperation({allowPending:true});
+ assert.equal(h.resumes(),0);assert.equal(c.$('operation-confirm').open,false);assert.equal(c.entries.length,0);assert.equal(c.nextOperationId,1);assert.equal(c.draftPending,true);
+ assert.match(c.$('status').textContent,/Número da ferramenta/);
+ c.$('tool-number').value='1';c.saveOperation({allowPending:true});assert.equal(h.resumes(),0);assert.equal(c.entries.length,1);
 }
 {
- const h=harness(),c=h.context;c.result=null;c.$('step').value='20';assert.equal(h.leave(),false);c.$('operation-confirm-save').click();
- assert.equal(c.$('operation-confirm').open,true);assert.equal(h.resumes(),0);assert.equal(c.entries.length,0);assert.match(c.$('operation-confirm-message').textContent,/Passo lateral/);
+ const h=harness(),c=h.context;c.result=null;c.$('step').value='20';assert.equal(h.leave(),true);c.saveOperation({allowPending:true});
+ assert.equal(c.$('operation-confirm').open,false);assert.equal(h.resumes(),0);assert.equal(c.entries.length,0);assert.match(c.$('status').textContent,/Passo lateral/);
 }
 
 // Updating a saved operation preserves its identity, strategy, position and
 // unchecked state. Both calculated and pending changes are supported.
 {
  const h=harness(),c=h.context;assert.equal(c.saveOperation(),true);c.entries[0].selected=false;c.editOperation(1);c.editingDirty=true;
- c.result=generate(model,{...base,feed:1100});c.$('operation-name').value='Acabamento revisado';assert.equal(h.leave(),false);
- assert.equal(c.$('operation-confirm-save').textContent,'Atualizar operação');c.$('operation-confirm-save').click();
- assert.equal(h.resumes(),1);assert.equal(c.entries.length,1);assert.equal(c.entries[0].id,1);assert.equal(c.entries[0].selected,false);
+ c.result=generate(model,{...base,feed:1100});c.$('operation-name').value='Acabamento revisado';assert.equal(h.leave(),true);
+ assert.equal(c.saveOperation(),true);
+ assert.equal(h.resumes(),0);assert.equal(c.entries.length,1);assert.equal(c.entries[0].id,1);assert.equal(c.entries[0].selected,false);
  assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].parameters.feed,1100);assert.equal(c.entries[0].name,'Acabamento revisado');assert.equal(c.nextOperationId,2);
  c.editOperation(1);c.editingDirty=true;c.result=null;c.$('feed').value='1250';assert.equal(c.saveOperation({allowPending:true}),true);
  assert.equal(c.entries[0].id,1);assert.equal(c.entries[0].selected,false);assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].parameters.feed,1250);assert.equal(c.entries[0].result,null);
@@ -352,8 +351,8 @@ for(const next of ['parallel','face']){
 // Opening that operation again restores the original parameters and result.
 {
  const h=harness(),c=h.context;assert.equal(c.saveOperation(),true);c.entries[0].selected=false;c.editOperation(1);const saved=plain(c.entries[0]);
- c.$('feed').value='1200';c.editingDirty=true;c.result=null;assert.equal(h.leave(),false);c.$('operation-confirm-discard').click();
- assert.equal(h.resumes(),1);assert.equal(c.editingId,null);assert.equal(c.editingDirty,false);assert.equal(c.result,null);assert.deepEqual(plain(c.entries[0]),saved);
+ c.$('feed').value='1200';c.editingDirty=true;c.result=null;assert.equal(h.leave(),true);c.$('discard-edit').click();
+ assert.equal(h.resumes(),0);assert.equal(c.editingId,null);assert.equal(c.editingDirty,false);assert.equal(c.result,null);assert.deepEqual(plain(c.entries[0]),saved);
  c.editOperation(1);assert.equal(c.$('feed').value,'800');assert.deepEqual(plain(c.result.paths),plain(calculated.paths));
 }
 
@@ -369,7 +368,7 @@ for(const next of ['parallel','face']){
 
 // The library is part of the current operation's editing workflow. Visiting it
 // and returning must not save/clear the editing ID or turn an update into a new
-// operation; only leaving that workflow asks what to do with the pending work.
+// operation. Changing panels now keeps that editor in place.
 for(const editing of [false,true]){
  const h=harness(),c=h.context;
  if(editing){assert.equal(c.saveOperation(),true);c.editOperation(1);c.$('feed').value='1100';c.invalidate();}
@@ -380,11 +379,11 @@ for(const editing of [false,true]){
   assert.deepEqual(plain(c.captureProjectParameters()),before.parameters);assert.deepEqual(plain(c.entries),before.entries);assert.equal(c.result,before.result);
  }
  let resumed=0;
- assert.equal(c.beforePanelChange(null,{current:'library',resume:()=>resumed++}),false,'closing the library retains the unsaved-operation guard');
- assert.equal(c.$('operation-confirm').open,true);assert.equal(c.$('operation-confirm-save').textContent,editing?'Atualizar operação':'Adicionar operação');
- c.$('operation-confirm-cancel').click();assert.equal(resumed,0);assert.equal(c.editingId,before.id);assert.equal(c.editingDirty,before.dirty);assert.equal(c.draftPending,before.pending);
- assert.equal(c.beforePanelChange('project',{current:'library',resume:()=>resumed++}),false,'leaving the library for the project panel asks before losing operation work');
- c.$('operation-confirm-save').click();assert.equal(resumed,1);assert.equal(c.entries.length,1);assert.equal(c.entries[0].id,1);assert.equal(c.editingId,null);assert.equal(c.draftPending,false);
+ assert.equal(c.beforePanelChange(null,{current:'library',resume:()=>resumed++}),true);
+ assert.equal(c.$('operation-confirm').open,false);
+ assert.equal(resumed,0);assert.equal(c.editingId,before.id);assert.equal(c.editingDirty,before.dirty);assert.equal(c.draftPending,before.pending);
+ assert.equal(c.beforePanelChange('project',{current:'library',resume:()=>resumed++}),true);
+ c.saveOperation({allowPending:true});assert.equal(resumed,0);assert.equal(c.entries.length,1);assert.equal(c.entries[0].id,1);assert.equal(c.editingId,null);assert.equal(c.draftPending,false);
  assert.equal(c.entries[0].parameters.feed,editing?1100:800);
 }
 
@@ -393,7 +392,9 @@ for(const editing of [false,true]){
  const h=harness(),c=h.context;c.draftPending=false;assert.equal(h.leave(),true);assert.equal(c.$('operation-confirm').open,false);
  c.draftPending=true;c.projectRestoring=true;assert.equal(h.leave(),true);c.projectRestoring=false;
  assert.equal(c.beforePanelChange('project',{current:'simulation',resume(){throw Error('Unexpected navigation');}}),true);
- c.worker={};assert.equal(h.leave(),false);assert.equal(c.$('operation-confirm-save').disabled,true);c.$('operation-confirm-save').click();assert.equal(c.entries.length,0);assert.equal(h.resumes(),0);
+ c.worker={};assert.equal(h.leave(),true);assert.equal(c.saveOperation({allowPending:true}),false);
+ c.startNewOperation('face',()=>assert.fail('worker owns this editor'));
+ assert.equal(c.entries.length,0);assert.equal(h.resumes(),0);
 }
 console.log('Operation editing: add/discard/cancel, pending drafts, failed saves, stable updates and immutable saved strategies OK.');
 
@@ -439,9 +440,9 @@ for(const editing of [false,true]){
  const h=harness(),c=h.context;selectDraft(c);
  if(editing){assert.equal(c.saveOperation({allowPending:true}),true);c.editOperation(1);c.selectedFaces.delete(0);c.invalidate();}
  const saved=plain(c.entries),faces=[...c.selectedFaces],cavities=plain(c.cavitySelections);
- assert.equal(h.leave(),false);c.$('operation-confirm-cancel').click();
+ assert.equal(h.leave(),true);
  assert.deepEqual([...c.selectedFaces],faces);assert.deepEqual(plain(c.cavitySelections),cavities);assert.deepEqual(plain(c.entries),saved);
- assert.equal(h.leave(),false);c.$('operation-confirm-discard').click();freshGeometry(c);assert.deepEqual(plain(c.entries),saved);
+ assert.equal(h.leave(),true);c.$('discard-edit').click();freshGeometry(c);assert.deepEqual(plain(c.entries),saved);
  if(editing){c.editOperation(1);assert.deepEqual([...c.selectedFaces],[0,1]);}
 }
 {
@@ -450,7 +451,7 @@ for(const editing of [false,true]){
  let opened=0;c.startNewOperation('parallel',()=>opened++);assert.equal(opened,1);assert.deepEqual(plain(c.captureProjectParameters()),before,'reopening the same live draft retains its geometry');
 }
 console.log('PASS: per-operation face/cavity snapshots, fresh geometry after add/update/discard, pending operations, immutable saved selections, restored edits and canceled/failed-save preservation.');
-console.log('PASS: first ribbon operation opens directly after setup; genuine drafts retain the save/discard guard.');
+console.log('PASS: first ribbon operation opens directly after setup; genuine drafts stay separate from saved operations.');
 
 {
  const {context:c}=harness();
