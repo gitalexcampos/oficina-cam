@@ -1,5 +1,15 @@
 // Match each caption to the example visible in the localized capture.
 export const pictureCaptions={
+  "region-picker": {
+    "pt": "Desbaste 3D. Selecione Faces e clique no fundo do bolsão. A linha rosa mostra o limite projetado no topo do bloco.",
+    "en": "3D Roughing. Choose Faces and click the pocket floor. The pink line shows the boundary projected onto the top of the stock.",
+    "es": "Desbaste 3D. Elija Caras y haga clic en el fondo de la cavidad. La línea rosa indica el límite proyectado en la parte superior del bloque.",
+    "de": "3D-Schruppen. Wählen Sie Flächen und klicken Sie auf den Taschenboden. Die rosa Linie zeigt die auf die Rohteiloberseite projizierte Grenze.",
+    "fr": "Ébauche 3D. Choisissez Faces et cliquez sur le fond de la poche. La ligne rose montre la limite projetée sur le dessus du brut.",
+    "it": "Sgrossatura 3D. Scegli Facce e fai clic sul fondo della tasca. La linea rosa mostra il limite proiettato sulla parte superiore del grezzo.",
+    "tr": "3B kaba işleme. Yüzler’i seçip cebin tabanına tıklayın. Pembe çizgi, kütüğün üstüne yansıtılan sınırı gösterir.",
+    "pl": "Obróbka zgrubna 3D. Wybierz Ściany i kliknij dno kieszeni. Różowa linia pokazuje granicę rzutowaną na górną powierzchnię półfabrykatu."
+  },
   "bore": {
     tr: "Ø4 mm düz parmak frezeyle işlenen iki Ø12 mm delik. Yeşil yollar deliklere iner. Sarı çizgi kütük üzerindeki aktarmadır.",
     pl: "Dwa otwory Ø12 mm frezowane frezem walcowo-czołowym Ø4 mm. Prześledź zielone ścieżki w każdym otworze i żółty przejazd nad półfabrykatem.",

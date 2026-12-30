@@ -305,7 +305,7 @@ html:`
 <h2 id="operacoes-editar">Editar una operación guardada</h2>
 <p>Abra la ficha para editarla. El tipo de operación permanece fijo. En Desbaste 2D o 3D puede cambiar la estrategia en Pasadas. Recalcule, compruebe y actualice. Para pasar al acabado, cree otra operación.</p>
 <p>Modificar parámetros invalida el resultado de la edición. Calcule y utilice <strong>Actualizar operación</strong> para sustituir la versión guardada. <strong>Descartar edición</strong> abandona los cambios del panel y mantiene la operación guardada. Al cambiar de panel o cerrarlo, la confirmación ofrece actualizar, descartar o continuar. La fresa del proyecto sigue rellenada aunque no exista en la biblioteca local.</p>
-<h2 id="operacoes-controles">Controles de la secuencia</h2><p>En Geometría, elija la región en la fila de botones. En Contorno Z y Cresta, la región XY también puede limitar caras o una cavidad.</p>
+<h2 id="operacoes-controles">Controles de la secuencia</h2><p>En Geometría, elija la región en la fila de botones. En Contorno Z y Cresta, la región XY también puede limitar caras o una cavidad.</p>{{screenshot:region-picker}}
 <table><thead><tr><th>Control</th><th>Efecto</th></tr></thead><tbody>
 <tr><td>Casilla de selección</td><td>Incluye la etapa en la visualización de trayectorias, la simulación y la exportación; no la elimina del proyecto.</td></tr>
 <tr><td>Subir / Bajar</td><td>Cambia la posición en la secuencia. El programa y la simulación siguen ese orden.</td></tr>
