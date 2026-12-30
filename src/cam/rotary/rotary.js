@@ -5,7 +5,8 @@ const labels={
  sideLeft:["Esquerda","Left","Izquierda","Links","Sinistra","Gauche","Слева","Sol","Lewa","左"],
  sideRight:["Direita","Right","Derecha","Rechts","Destra","Droite","Справа","Sağ","Prawa","右"],
  sideInfo:["Meça de cada ponta do bloco para dentro. O limite vale para a borda da fresa.","Measure inward from each stock end. The limit applies to the cutter edge.","Mida desde cada extremo del material hacia dentro. El límite se aplica al filo de la fresa.","Von jedem Rohteilende nach innen messen. Die Grenze gilt für die Schneide.","Misurare verso l’interno da ciascuna estremità del grezzo. Il limite vale per il tagliente.","Mesurer depuis chaque extrémité du brut vers l’intérieur. La limite concerne le bord de la fraise.","Отступ от каждого торца заготовки внутрь. Ограничение относится к режущей кромке.","Kütüğün her iki ucundan içeriye doğru ölçün. Sınır kesici kenarı için geçerlidir.","Mierz od każdego końca półfabrykatu do wewnątrz. Limit dotyczy krawędzi frezu.","從素材兩端向內量測。此限制以刀具外緣為準。"],
- indexedFloor:["Corte limitado ao comprimento do modelo e até o eixo A (G54 Z0), inclusive na furação.","Cutting stays within the model length and stops at the A axis (G54 Z0), including drilling.","El corte respeta la longitud del modelo y se detiene en el eje A (G54 Z0), incluso al taladrar.","Schnitt auf die Modelllänge und bis zur A-Achse (G54 Z0) begrenzt, auch beim Bohren.","Taglio limitato alla lunghezza del modello e fino all’asse A (G54 Z0), anche in foratura.","Coupe limitée à la longueur du modèle et à l’axe A (G54 Z0), perçage inclus.","Обработка ограничена длиной модели и осью A (G54 Z0), включая сверление.","Delme dahil kesimler model uzunluğu içinde kalır ve A ekseninde (G54 Z0) durur.","Skrawanie ograniczone do długości modelu i do osi A (G54 Z0), także przy wierceniu.","切削（含鑽孔）會限制在模型長度內，並止於 A 軸（G54 Z0）。"],
+ depthTool:["Cadastre placa, castanhas, haste e porta-ferramenta reais e confira o comprimento de corte. A continuidade do material no volume simulado não comprova resistência mecânica.","Define the actual chuck, jaws, shank and holder and check the flute length. Connected stock in the simulation does not prove mechanical strength.","Defina el plato, las garras, el mango y el portaherramientas reales y compruebe la longitud de corte. La continuidad del material simulado no demuestra su resistencia.","Erfassen Sie Futter, Spannbacken, Schaft und Halter mit realen Maßen und prüfen Sie die Schneidenlänge. Durchgehendes Material in der Simulation belegt keine Festigkeit.","Definire autocentrante, griffe, gambo e portautensile reali e verificare la lunghezza di taglio. La continuità del materiale simulato non prova la resistenza meccanica.","Renseignez les dimensions réelles du mandrin, des mors, de la queue et du porte-outil et vérifiez la longueur de coupe. La continuité du brut simulé ne prouve pas sa résistance.","Задайте фактические размеры патрона, кулачков, хвостовика и держателя и проверьте длину резания. Непрерывность материала в симуляции не доказывает его прочность.","Ayna, çeneler, sap ve tutucunun gerçek ölçülerini girin ve kesici boyunu kontrol edin. Simülasyonda malzemenin kesintisiz olması dayanımı kanıtlamaz.","Wprowadź rzeczywiste wymiary uchwytu, szczęk, chwytu i oprawki oraz sprawdź długość ostrza. Ciągłość materiału w symulacji nie potwierdza wytrzymałości.","請輸入實際的夾頭、夾爪、刀柄及刀把尺寸並檢查刃長。模擬中材料連通不代表強度足夠。"],
+ indexedFloor:["Por padrão, o corte para em G54 Z0. Só novas operações 3+1 aceitam limite inferior personalizado negativo.","Cutting stops at G54 Z0 by default. Only new 3+1 operations accept a negative custom bottom limit.","Por defecto el corte se detiene en G54 Z0. Solo las operaciones 3+1 nuevas admiten un límite inferior personalizado negativo.","Standardmäßig endet der Schnitt bei G54 Z0. Nur neue 3+1-Operationen erlauben eine negative benutzerdefinierte Untergrenze.","Per impostazione predefinita il taglio si ferma a G54 Z0. Solo le nuove operazioni 3+1 accettano un limite inferiore personalizzato negativo.","Par défaut, la coupe s’arrête à G54 Z0. Seules les nouvelles opérations 3+1 acceptent une limite basse personnalisée négative.","По умолчанию резание ограничено G54 Z0. Отрицательная нижняя граница вручную доступна только для новых операций 3+1.","Varsayılan kesim sınırı G54 Z0’dır. Yalnızca yeni 3+1 işlemlerinde özel alt sınır negatif olabilir.","Domyślnie skrawanie kończy się na G54 Z0. Tylko nowe operacje 3+1 dopuszczają ujemny własny limit dolny.","預設加工至 G54 Z0。只有新建的 3+1 作業可自訂負的下限。"],
  stockMin:["Mínimo por lado","Minimum per side","Mínimo por lado","Minimum je Seite","Minimo per lato","Minimum par côté","Минимум с каждой стороны","Her tarafta minimum","Minimum na stronę","每側最小值"],
  badSides:["Confira as reservas. Mantenha o mínimo por lado e deixe uma faixa para o corte.","Check both end allowances. Keep the minimum per side and leave room for cutting.","Compruebe las reservas. Respete el mínimo por lado y deje espacio para cortar.","Schutzbereiche prüfen. Mindestmaß je Seite einhalten und Platz zum Fräsen lassen.","Controllare i margini. Rispettare il minimo per lato e lasciare spazio per il taglio.","Vérifiez les réserves. Respectez le minimum de chaque côté et laissez de la place pour la coupe.","Проверьте запас. Соблюдайте минимум с каждой стороны и оставьте место для обработки.","Her iki uç payını kontrol edin. Her iki tarafta minimum payı koruyun ve kesim için yer bırakın.","Sprawdź rezerwy. Zachowaj minimum na stronę i zostaw pas na skrawanie.","請檢查兩端留料。保持每側最小值，並留出切削空間。"],
  safeIndexed:["Z acima do topo do modelo nesta posição. A retração respeita também a folga de giro.","Z above the model top at this angle. Retracts also respect rotary clearance.","Z sobre el modelo en esta posición. Las retracciones respetan la holgura de giro.","Z über der Modelloberseite bei diesem Winkel. Der Rückzug berücksichtigt auch den Drehfreiraum.","Z sopra il modello in questa posizione. La retrazione rispetta anche il gioco di rotazione.","Z au-dessus du modèle dans cette position. Le retrait respecte aussi la garde de rotation.","Z над моделью в этом положении. Отвод учитывает зазор при вращении.","Bu açıda modelin üst yüzeyinden itibaren Z yüksekliği. Geri çekmelerde dönüş emniyet mesafesi de dikkate alınır.","Z powyżej góry modelu w tej pozycji. Wycofanie uwzględnia też prześwit obrotu.","此角度下模型頂面上方的 Z。提刀高度也會顧及旋轉間隙。"],
@@ -154,7 +155,8 @@ export function mountRotary(kit,host){
  const sideFields=[get('side-left'),get('side-right')];
  const minimumSide=()=>session?Math.max(0,Math.ceil((session.config.length-session.view.model.size[0])*500-1e-8)/1000):0;
  let previousMinimum;
- function setSides(saved){
+ function setSides(saved,restored){
+  if(restored)indexedDepth=restored.indexedDepth===1;
   const min=minimumSide();
   for(const [i,key] of ['left','right'].entries()){
    const field=sideFields[i],v=saved?.[key];
@@ -163,7 +165,14 @@ export function mountRotary(kit,host){
   }
   previousMinimum=min;
  }
- function readSides(){
+ let indexedDepth=false;
+ function beginIndexedDepth(){
+  indexedDepth=true;
+  $('limitBottomRef').value='custom';
+  $('limitBottomOffset').value='0';
+ }
+ function readSides(p){
+  if(p?.rotaryAngle!==undefined&&indexedDepth)p.indexedDepth=1;
   if(previousMinimum!==minimumSide())setSides();
   return {left:sideFields[0].valueAsNumber,right:sideFields[1].valueAsNumber};
  }
@@ -211,6 +220,9 @@ export function mountRotary(kit,host){
   return hardwareCache??=kit.createRotaryHardware(session.config,session.guard.axis,hit?.jaw?hit:hit?.part,kit.rotaryFixtureSolids);
  }
  function checkResult(result){
+  if(result.limits?.bottom<result.origin.position[2]&&!session.guard.depthTool(result.p,result.limits.bottom)){
+   refError('depthTool');
+  }
   if(!session.guard.hardware)return;
   session.guard.verify({groups:[{angle:result.p.rotaryAngle,program:result}],
    safeZ:result.p.safe-result.origin.position[2]},host.engine);
@@ -661,7 +673,7 @@ export function mountRotary(kit,host){
   }
  }
  language();
- return {axes,envelope:kit.indexedEnvelope,viewPoint:kit.rotaryViewPoint,readSides,setSides,validateSides,refreshSides,configure,create,bind,fit,canOrient,reorient,exampleTool,stockAxis:kit.rotaryStockAxis,multi,calculateBatch,resetBatch,stopBatch,batchRows,applyStock,stockAccess:()=>{if(session&&!stockEdited)updateAccess();},demo:kit.rotaryDemoModel,refresh,language,program,simulated,render,detail,describe,progress,frame,
+ return {axes,envelope:kit.indexedEnvelope,viewPoint:kit.rotaryViewPoint,readSides,setSides,validateSides,refreshSides,beginIndexedDepth,configure,create,bind,fit,canOrient,reorient,exampleTool,stockAxis:kit.rotaryStockAxis,multi,calculateBatch,resetBatch,stopBatch,batchRows,applyStock,stockAccess:()=>{if(session&&!stockEdited)updateAccess();},demo:kit.rotaryDemoModel,refresh,language,program,simulated,render,detail,describe,progress,frame,
   hardware,changeMachine,resetCheck,verifyResult,protect,exclusionText,highlight,clearFrame:()=>renderer?.clear(),draw,tr,
   outputWarning,confirmOutput:(preview,seq)=>kit.confirmRotaryOutput(host.state().machine,preview,tr,document,seq?.ddcsIndex),
   pendingSetup:()=>!!session&&(stockEdited||get('angle').valueAsNumber!==session.view.angle),

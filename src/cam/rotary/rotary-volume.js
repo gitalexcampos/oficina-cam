@@ -136,3 +136,80 @@ export function createRotaryVolume(config,quality='detail'){
  reset();
  return volume;
 }
+
+// Only face neighbours transfer load. A shared corner or edge is not a bridge.
+// This consumes a private proof volume, never the display or collision stock.
+export function hasAxialBridge({cells,nx,ny,nz}){
+ const queue=new Uint32Array(cells.length);
+ const plane=nx*ny;
+ let end=0;
+ function visit(k){
+  if(cells[k]!==1)return;
+  cells[k]=2;
+  queue[end++]=k;
+ }
+ for(let i=0;i<cells.length;i+=nx)visit(i);
+ for(let head=0;head<end;head++){
+  const k=queue[head],x=k%nx,y=Math.floor(k/nx)%ny;
+  if(x===nx-1)return true;
+  if(x)visit(k-1);
+  visit(k+1);
+  if(y)visit(k-nx);
+  if(y<ny-1)visit(k+nx);
+  if(k>=plane)visit(k-plane);
+  if(k+plane<cells.length)visit(k+plane);
+ }
+ return false;
+}
+
+// For a support proof err on the side of removing too much. Keep only whole
+// stock cells. Cover the rounded tool sweep with overlapping boxes, including
+// the full tip radius, chord and output rounding, and half a projected cell.
+export function indexedBridge(sequence,config,engine){
+ const v=createRotaryVolume(config,'standard');
+ const {nx,ny,nz,x0,y0,z0,dx,dy,dz}=v;
+ const pitch=Math.hypot(dy,dz)/2;
+ const half=Math.hypot(config.width,config.height)/2;
+ const rows=Math.ceil(2*half/v.effectiveSpacing);
+ const field={nx,ny:rows,dx,dy:2*half/rows,x0,y0:-half,bottom:-half,
+  initialHeights:new Float64Array(nx*rows),heights:new Float64Array(nx*rows),revision:0};
+ if(config.shape==='cylinder'){
+  for(let k=0;k<nz;k++)for(let j=0;j<ny;j++){
+   const cy=Math.abs(y0+(j+.5)*dy)+dy/2,cz=Math.abs(z0+(k+.5)*dz)+dz/2;
+   const row=(k*ny+j)*nx;
+   if(Math.hypot(cy,cz)>config.width/2)v.cells.fill(0,row,row+nx);
+  }
+ }
+ let remaining=40000000;
+ for(const {program,angle} of sequence.groups){
+  const [ox,oy,oz]=program.origin.position;
+  v.begin(angle,[0,0,0],field);
+  const radii=program.operations.map(e=>engine.cutterProfile(e.result.p).radius);
+  let cuts=0;
+  for(const m of engine.simulationMotionSegments(program)){
+   if(m.kind==='dwell'||m.kind==='rapid')continue;
+   const r=radii[m.operationIndex??0]+.003;
+   if(!Number.isFinite(r)||r<=.003||![...m.a,...m.b].every(Number.isFinite))return false;
+   cuts++;
+   const [ax,ay,az]=m.a,[bx,by,bz]=m.b;
+   const steps=Math.max(1,Math.ceil(Math.min(Math.abs(bx-ax),Math.abs(by-ay))/r));
+   if(steps>remaining)return false;
+   for(let s=0;s<steps;s++){
+    const x=ax+(bx-ax)*(s+.5)/steps-ox,y=ay+(by-ay)*(s+.5)/steps-oy;
+    const rx=r+Math.abs(bx-ax)/(2*steps),ry=r+Math.abs(by-ay)/(2*steps)+pitch;
+    const i0=Math.max(0,Math.floor((x-rx-x0)/dx)),i1=Math.min(nx-1,Math.floor((x+rx-x0)/dx));
+    const j0=Math.max(0,Math.floor((y-ry+half)/field.dy)),j1=Math.min(rows-1,Math.floor((y+ry+half)/field.dy));
+    const floor=Math.min(az,bz)-oz-pitch-.003;
+    remaining-=1+Math.max(0,i1-i0+1)*Math.max(0,j1-j0+1);
+    if(remaining<0)return false;
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+     const index=j*nx+i;
+     if(floor<field.heights[index])field.heights[index]=floor;
+    }
+   }
+  }
+  if(!cuts)return false;
+  v.apply(field);
+ }
+ return hasAxialBridge(v);
+}

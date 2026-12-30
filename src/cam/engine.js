@@ -255,7 +255,9 @@ export function resolveMachiningLimits(size,p){
  const requestedTop=value('limitTop','stock-top'),bottomInput=spoilboard?bottomOfStock-p.limitBottomOffset:value('limitBottom','model-bottom');
  // G54 Z0 is the spindle plane even for an eccentric or asymmetric mesh.
  // A shallower user limit is still binding. Round only after intersection.
- const requestedBottom=indexed?Math.max(oz,bottomInput):bottomInput;
+ // Saved operations without a depth policy were previously clamped at the spindle.
+ const explicit=p.indexedDepth===1&&p.limitBottomRef==='custom'&&p.limitBottomOffset<0;
+ const requestedBottom=indexed&&!explicit?Math.max(oz,bottomInput):bottomInput;
  if(isFlatDrill(p)&&requestedBottom<bottomOfStock-1e-9)throw Error('O limite inferior não pode ficar abaixo da base do bloco.');
  if(!Number.isFinite(requestedTop)||!Number.isFinite(requestedBottom)||!spoilboard&&p.operation!=='drill'&&requestedBottom<(dxf||p.operation==='profile2d'?bottomOfStock:base)-1e-9)throw Error(!dxf&&(p.bottomMargin??0)>0?'O limite inferior não pode ficar abaixo da base do modelo STL. A margem inferior do bloco não altera o limite de usinagem.':'O limite inferior não pode ficar abaixo da base do bloco.');
  // Facing always starts at the stock top. Do not reinterpret a lower upper limit
@@ -1582,7 +1584,7 @@ export function generate(model,p,progress,jobContext={},surfaceSort){
  if(indexed){
   // Never split a peck, adaptive entry or ramp at the end planes. Other
   // operations have already rebuilt their links against the restricted area.
-  const floor=result.origin.position[2];
+  const floor=resolveMachiningLimits(model.size,result.p).bottom;
   for(const move of simulationMotionSegments(result)){
    if(move.kind==='dwell')continue;
    if(Math.min(move.a[2],move.b[2])<floor-1e-7)throw Error('O corte ultrapassa o centro do eixo A (G54 Z0).');

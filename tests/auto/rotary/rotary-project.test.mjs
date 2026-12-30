@@ -14,6 +14,20 @@ const job={
 };
 const raw=serializeProject(job),saved=JSON.parse(raw),opened=parseProject(raw);
 assert.equal(saved.version,26);
+{
+ const legacy=parseProject(raw);
+ const target=legacy.operations[0].parameters;
+ assert.equal(target.indexedDepth,undefined);
+ for(const item of [target,legacy.draft.parameters]){
+  Object.assign(item,{indexedDepth:1,limitBottomRef:'custom',limitBottomOffset:-3.5});
+ }
+ const text=serializeProject(legacy),again=parseProject(text);
+ assert.equal(again.operations[0].parameters.indexedDepth,1);
+ assert.equal(again.draft.parameters.indexedDepth,1);
+ assert.equal(again.operations[1].parameters.indexedDepth,undefined);
+ assert.equal(again.operations[0].parameters.limitBottomOffset,-3.5);
+ assert.throws(()=>parseProject(text.replace(/"indexedDepth"\s*:\s*1/,'"indexedDepth":2')));
+}
 const axis={side:'x+',maxFeed:720,acceleration:90,minAngle:-90,maxAngle:270,chuck:{diameter:77,length:30}};
 const protectedRaw=serializeProject({...job,machine:{name:'A',rotaryA:axis}});
 const v27=JSON.parse(protectedRaw);

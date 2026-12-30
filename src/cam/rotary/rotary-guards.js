@@ -265,6 +265,14 @@ export function guardRotarySetup(config,machine,kit,t){
   hardware&&a.safetyMargin>0&&t('safetyMargin')+' '+a.safetyMargin+' mm',
   gap,t(example?'exampleNotice':hardware?'hardware':'manual')].filter(Boolean).join(' · ');
  return {hardware,effective,note,outputWarning,warningFor,sweepRadius,degreesPerMinute,acceleration:a?.acceleration,axis:a,
+  depthTool(p,floor){
+   const dims=[machine?.holderDiameter,machine?.holderLength,p.shankDiameter,p.flute,p.reach];
+   return !!(a?.chuck&&a.jaws&&!example&&dims.every(n=>Number.isFinite(n)&&n>0&&n<=10000)&&
+    p.flute>=p.top-floor-1e-8&&p.reach>=p.flute);
+  },
+  verifyDepth(sequence,engine){
+   return kit.indexedBridge?.(sequence,config,engine)===true;
+  },
   angle(value){checkAxisTravel(a,value,t);},
   verify(sequence,engine){
    if(!hardware)return;

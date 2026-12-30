@@ -484,7 +484,11 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   const a=input.rotaryAngle;
   if(!Number.isFinite(a)||Math.abs(a)>360||Math.round(a*1000)/1000!==a)invalidRotaryProject();
   out.rotaryAngle=a;
- }else if(Object.hasOwn(input,'rotaryAngle'))invalidRotaryProject();
+  if(Object.hasOwn(input,'indexedDepth')){
+   if(input.indexedDepth!==1)invalidRotaryProject();
+   out.indexedDepth=1;
+  }
+ }else if(Object.hasOwn(input,'rotaryAngle')||Object.hasOwn(input,'indexedDepth'))invalidRotaryProject();
  for(const key of projectNumericParameters)if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectNumber(input[key],'Parâmetro '+key,100000000,true);
  for(const [key,choices] of Object.entries(projectParameterEnums))if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectEnum(input[key],choices,'Parâmetro '+key);
  if(setup){

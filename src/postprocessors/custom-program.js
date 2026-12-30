@@ -300,6 +300,7 @@ export function* customProgramLines(jobs,profile,options={}){
  yield* emit(entries,p);
 }
 export function customRotaryLines(seq,profile,options={}){
+ seq.preflight?.();
  const operations=customRotaryEntries(seq,profile);
  return customProgramLines([{program:{operations},workOffset:'G54'}],profile,options);
 }
