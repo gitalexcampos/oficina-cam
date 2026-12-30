@@ -231,7 +231,7 @@ export function defaultPresetForTool(tool,material){
  const defaults=getToolMaterialDefaults(material,tool);
  // These are the user's explicit T3 rates, shared by its initial materials.
  // Keep geometric/tool compatibility checks separate from rate generation.
- if(tool.toolNumber===3)Object.assign(defaults,presetLibraryT3Rates,{blocked:undefined,needsReview:false,reviewReason:''});
+ if(tool.toolNumber===3&&!toolId.startsWith('fusion-'))Object.assign(defaults,presetLibraryT3Rates,{blocked:undefined,needsReview:false,reviewReason:''});
  const needsReview=!!defaults.blocked||!!defaults.needsReview||['feed','rpm','plunge'].some(key=>defaults[key]===null);
  return validatePreset({id:'reference-'+toolId+'-'+material,toolId,name:presetLibraryMaterials[material]+' · '+(tool.name??presetLibraryTools[tool.tool]).slice(0,70),material,depthPercent:defaults.depthPercent,stepPercent:defaults.stepPercent,feed:defaults.feed,rpm:defaults.rpm,plunge:defaults.plunge,referenceCutter,notes:(Array.isArray(defaults.notes)?defaults.notes:[defaults.notes??'']).filter(Boolean).join('\n'),needsReview,reviewReason:defaults.blocked??defaults.reviewReason??''});
 }
@@ -243,7 +243,8 @@ export function syncToolPresets(storage,tools){
  const migratedIds=new Set(migrated);let migrationChanged=false;
  for(const tool of tools){
   if((tool.tool==='drill'&&tool.drillKind==='boring')||isUndercutTool(tool)||((tool.tool==='vbit'||isSpecialMill(tool))&&!isChamferTool(tool)))continue;
-  const migrateT3=!rateOnlyPresetTool(tool.tool)&&tool.tool!=='drill'&&tool.toolNumber===3;
+  // Reassigned T numbers do not identify the historical T3 cutter.
+  const migrateT3=!rateOnlyPresetTool(tool.tool)&&tool.tool!=='drill'&&tool.toolNumber===3&&!tool.id?.startsWith('fusion-');
   const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),reference=presetReferenceCutter(tool);if(ids.has(toolId))throw Error('Identificador de ferramenta repetido.');ids.add(toolId);
   for(const material of Object.keys(['drill','tap'].includes(tool.tool)?drillingPresetMaterials:presetLibraryMaterials)){
    const existing=getPresetForTool(records,toolId,material);

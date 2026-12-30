@@ -73,6 +73,7 @@ export const toolChapters = [
 <h2 id="ferramentas-iniciais">Başlangıç kütüphanesi</h2>
 <p><a href="#furacao-rosca">Diş frezeleri</a> T19 ve T20 ile <a href="#furacao-macho">kılavuzlar</a> T21 ve T22 örnek kayıtlardır. Mevcut numaralarla çakışma varsa gerçek atamayı listede kontrol edin. Örnek ölçüleri fiziksel takımla karşılaştırın.</p>
 <h2 id="ferramentas-backup">Yedek</h2>
+<p><strong>Fusion 360</strong> · Takım kütüphanesinin içe aktarma düğmesiyle Fusion JSON dosyasını seçin (en fazla 10 MB). .tools ZIP arşivi desteklenmez. Her takımın inç ölçüleri ve ilerlemeleri mm ve mm/dak değerlerine dönüştürülür. Yeniden atanan T numaralarını kontrol edin. Kimlik çakışırsa yerel kayıt korunur. Rapordaki 4.2, dördüncü takımın ikinci ön ayarıdır. Eksik geometri, sol kesim, belirsiz profil ve eksik kesme verileri raporlanır. Geçerli ön ayarlar özel malzeme olarak eklenir. 2500 sınırına fabrika ön ayarları dahildir. Tutucuyu ve parçalı sapı ayrıca kontrol edin.</p>
 <p>Ayar yedeğiyle kütüphaneyi başka bilgisayara taşıyın. Proje kendi işlem verilerini korur. Kayıt silmek daha önce oluşturulmuş NC dosyalarını güncellemez.</p>
 `
  },
