@@ -63,5 +63,6 @@ export function initRegionPicker(get){
   const selected=faceModes.includes(area.value)?area.value:mode;
   for(const choice of choices)if(faceModes.includes(choice.value))choice.hidden=choice.value!==selected;
  }
- return {sync,options};
+ // In the compact row, switching modes replaces the mode list. Only Clear discards inactive selections.
+ return {sync,options,compact:()=>group.classList.contains('region-picker')};
 }
