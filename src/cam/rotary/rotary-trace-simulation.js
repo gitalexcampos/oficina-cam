@@ -79,7 +79,7 @@ function makeSweeper(stock,config,operations,engine,record){
 // frame. There X, lateral offset u and height v relative to the cutter
 // are linear in time, except for the holder-frame rotation. Subdivide only A
 // (never at playback frame boundaries), using chord error <= 1/8 of a cell.
-function makeSurfaceSweeper(stock,config,operations,engine,record){
+function makeSurfaceSweeper(stock,config,operations,engine,record,budget=null){
  const {nx,ny,nz,dx,dy,dz,x0,y0,z0,cells}=stock;
  const cx=x0+dx/2,cy=y0+dy/2,cz=z0+dz/2,R=config.width/2;
  const signed=(config.reverse?-1:1)*rad;
@@ -108,13 +108,17 @@ function makeSurfaceSweeper(stock,config,operations,engine,record){
   // strip in the midpoint frame, allowing for the chord and both endpoints.
   const half=Math.abs(a1-a0)*.5,pad=R*half*half/2;
   const bound=cone?cone.radiusAtHeight(Math.min(flute,R-low)):r;
-  const base=(low-pad)*Math.cos(half)-(bound+pad)*Math.sin(half);
+  const base=Math.min(low-pad,(low-pad)*Math.cos(half))-(bound+pad)*Math.sin(half);
   const mid=(base+R)*.5,depth=(R-base)*.5,width=bound+pad+R*Math.sin(half);
   const C=Math.cos((a0+a1)/2),S=Math.sin((a0+a1)/2);
   const hy=Math.abs(C)*width+Math.abs(S)*depth,hz=Math.abs(S)*width+Math.abs(C)*depth;
   const ylo=Math.max(0,Math.ceil((S*mid-hy-cy-eps)/dy)),yhi=Math.min(ny-1,Math.floor((S*mid+hy-cy+eps)/dy));
   const zlo=Math.max(0,Math.ceil((C*mid-hz-cz-eps)/dz)),zhi=Math.min(nz-1,Math.floor((C*mid+hz-cz+eps)/dz));
   const lower=Math.max(0,Math.ceil((Math.min(x,x2)-bound-cx-eps)/dx)),upper=Math.min(nx,Math.floor((Math.max(x,x2)+bound-cx+eps)/dx)+1);
+  if(budget){
+   budget.remaining-=Math.max(0,zhi-zlo+1)*Math.max(0,yhi-ylo+1);
+   if(budget.remaining<0)return null;
+  }
   let first=nx,last=-1,left,right,count=0;
   // Project the swept disk onto the row. Its half-width at t is
   // sqrt(r²-(u+t du)²-(v+t dv)²). Extremise x+t vx +/- that width.
@@ -219,6 +223,32 @@ function makeSurfaceSweeper(stock,config,operations,engine,record){
   return f;
  }
  return {sweep,reset,bins};
+}
+
+
+// The preview is not evidence of a bridge. For a signed program, repeat the
+// fixed-angle sweeps in a separate volume with the entire cell diagonal and
+// the full tool envelope protected. Do not rely on the single-radius rest map.
+export function surfaceBridge(plan,kit,engine){
+ const {config,operations,moves}=plan;
+ const volume=kit.createRotaryVolume(config,'standard');
+ const {dx,dy,dz,nx,ny,nz,y0,z0,cells}=volume;
+ const R=config.width/2,pad=Math.hypot(dx,dy,dz)/2+.003;
+ for(let k=0;k<nz;k++)for(let j=0;j<ny;j++){
+  if(Math.hypot(y0+(j+.5)*dy,z0+(k+.5)*dz)+pad>R)cells.fill(0,(k*ny+j)*nx,(k*ny+j+1)*nx);
+ }
+ const tools=operations.map(({result:{p}})=>{
+  const radius=Math.max(p.diameter/2,engine.cutterProfile(p).radius);
+  return {result:{p:{tool:'flat',diameter:(radius+pad)*2,flute:config.width*2}}};
+ });
+ const cutter=makeSurfaceSweeper(volume,config,tools,engine,()=>{},{remaining:350000000});
+ const lower=([x,y,z,a])=>[x,y,z-pad,a];
+ for(const m of moves){
+  if(m.kind!=='cut'&&m.kind!=='plunge')continue;
+  if(m.a[3]!==m.b[3])return false;
+  if(cutter.sweep({...m,a:lower(m.a),b:lower(m.b)},0,1,0,1)==null)return false;
+ }
+ return kit.hasAxialBridge(volume);
 }
 
 export function cylinderModel(config){
@@ -353,7 +383,12 @@ export function createCylindricalPreview(source,config,kit,engine){
   }
  }
  const plan={groups,operationCount:groups.length,duration,safeZ};
- const view={model:rotaryFinish&&!source.externalSurface?finishModel(config,source,engine):cylinderModel(config),angle:0,setup:{originX:0,originY:0,originZValue:0}};
+ const model=source.rotaryNC.bandModel;
+ const f=operations[0].result.p.rotaryFinish;
+ const view=model?{model,angle:(f.reverse?-1:1)*f.angle,
+  setup:{originX:model.size[0]/2-f.offsetX,originY:model.size[1]/2+f.offsetY,originZValue:-model.size[2]/2+f.offsetZ}}:
+  {model:rotaryFinish&&!source.externalSurface?finishModel(config,source,engine):cylinderModel(config),
+   angle:0,setup:{originX:0,originY:0,originZValue:0}};
  return {indexed:true,cylindrical:true,rotaryFinish,view,frame:kit.indexedFrame,plan,source,config,
   angle:groups[0].angle??0,operationIndex:0,groupIndex:0,kind:'ready',
   result:{origin,operations,p:operations[0].result.p},
@@ -479,7 +514,11 @@ function drawTrace(sim,ctx,project){
   const y=h*Math.sin(theta),z=h*Math.cos(theta);
   const u=O[0]+x*X[0]+y*Y[0]+z*Z[0],v=O[1]+x*X[1]+y*Y[1]+z*Z[1],d=y*Y[2]+z*Z[2];
   if(first)pen=false;
-  else if(depth>=0||d>=0){
+  else if(sim.source.rotaryNC.bandModel){
+   if(!pen)ctx.moveTo(px,py);
+   ctx.lineTo(u,v);
+   pen=true;
+  }else if(depth>=0||d>=0){
    if(depth<0){
     const f=depth/(depth-d);
     ctx.moveTo(lerp(px,u,f),lerp(py,v,f));
@@ -507,6 +546,6 @@ function drawTrace(sim,ctx,project){
 export function cylindricalFrame(sim,renderer,host){
  return sim.frame(sim,sim.view,renderer,{...host,
   paths:(_,project)=>{
-   if(host.showPaths&&!host.cylinderPaths?.(sim,project))drawTrace(sim,host.ctx,project);
+   if(host.showPaths&&(sim.source.rotaryNC.bandModel||!host.cylinderPaths?.(sim,project)))drawTrace(sim,host.ctx,project);
   }});
 }

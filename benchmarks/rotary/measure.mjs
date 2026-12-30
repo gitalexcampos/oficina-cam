@@ -69,9 +69,16 @@ function section(x,spec){
  const u=(x+24)/3,i=Math.floor(u),f=u-i;
  return spec.offset*(1-(1-f)*Math.cos(i*Math.PI/8)-f*Math.cos((i+1)*Math.PI/8))/2;
 }
+function sideways(x,spec){
+ if(!spec.asymmetric)return 0;
+ const u=(x+24)/3,i=Math.floor(u),f=u-i;
+ return 1.2*((1-f)*Math.sin(i*Math.PI/8)+f*Math.sin((i+1)*Math.PI/8));
+}
 const rounded=v=>Math.round(v*1000)/1000;
 export function inspectNC(moves,spec){
- const stock=spec.indexed?14:30;
+ const stock=spec.indexed?14:spec.stockRadius??30;
+ const floorLimit=spec.signedMinimum??0;
+ const jawHeight=spec.signedMinimum==null?37.085:Math.hypot(stock+7,2.5);
  const safe=moves[0].from[2];
  assert.ok(safe>=Math.max(36,Math.hypot(stock+7,2.5))+5,'Chuck clearance');
  const passes=[];
@@ -82,7 +89,7 @@ export function inspectNC(moves,spec){
   if(!spec.indexed)assert.equal(b[1],0,'Unexpected lateral motion');
   const low=Math.min(a[2],b[2]),x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]);
   minZ=Math.min(minZ,low);
-  if(low<0||low+36<stock||low+42<37.085||x0-3<=-35||x1+3>=40)collisions++;
+  if(low<floorLimit||low+(spec.flute??36)<stock||low+(spec.reach??42)<jawHeight||x0-3<=-35||x1+3>=40)collisions++;
   if(a[3]!==b[3]){
    assert.ok(low>=safe,'Unexpected rotation below safe Z');
    continue;
@@ -101,7 +108,8 @@ export function inspectNC(moves,spec){
    const t=j/count,u=a[0]+t*(b[0]-a[0]),v=a[1]+t*(b[1]-a[1]),w=a[2]+t*(b[2]-a[2])+3;
    for(let x=Math.max(-24,Math.ceil((u-4)*4)/4);x<=Math.min(24,u+4);x+=.25){
     const off=section(x,spec);
-    const h=Math.hypot(v+off*sin,Math.max(0,w-off*cos));
+    const side=sideways(x,spec);
+    const h=Math.hypot(v+off*sin-side*cos,Math.max(0,w-off*cos-side*sin));
     gap=Math.min(gap,Math.hypot(u-x,Math.max(0,h-10))-3);
    }
   }
@@ -115,11 +123,11 @@ export function inspectNC(moves,spec){
   const rows=angles.map(({s,c,segments})=>({s,c,list:segments.filter(m=>x>=m.x0-3&&x<=m.x1+3)}));
   for(let y=.5-stock;y<stock;y++)for(let z=.5-stock;z<stock;z++){
    if(y*y+z*z>stock*stock)continue;
-   const inside=y*y+(z-off)**2<=100;
+   const inside=(y-sideways(x,spec))**2+(z-off)**2<=100;
    let removed=false;
    outer:for(const {s,c,list} of rows){
     const v=y*c-z*s,w=y*s+z*c;
-    if(w<0||!spec.indexed&&Math.abs(v)>3)continue;
+    if(w<floorLimit||!spec.indexed&&Math.abs(v)>3)continue;
     for(const m of list){
      if(v<m.y0-3||v>m.y1+3)continue;
      if(w>=m.floor(x,v)){

@@ -243,7 +243,7 @@ export function mountCylinderTrace(kit,host){
    link={machine,safeZ:Math.ceil(lift*1000-1e-8)/1000};
   }
   return {link,rotaryId:'radial-'+(++calculation),rotarySources:rows.map(e=>e.result.rotaryId),
-   previous:rows.map(({result:{p,paths}})=>({p,paths}))};
+   previous:rows.map(({result:{p,paths,surfaceStats}})=>({p,paths,bands:!!surfaceStats?.bands}))};
  }
  function withStock(row){
   const id=row.id||host.state().editingId;
@@ -391,6 +391,6 @@ export function mountCylinderTrace(kit,host){
  }
  function resume(){togglePreview(false);}
  language();
- return {open,activate,program,verify,inspect,context,withStock,refresh,surface,heightPreview,worker:kit.surfaceWorker,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
+ return {capture:kit.acceptSurfaceBands,open,activate,program,verify,inspect,context,withStock,refresh,surface,heightPreview,worker:kit.surfaceWorker,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
   preview:()=>activeView?preview:surface.regions.preview()??savedPreview()};
 }

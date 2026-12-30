@@ -327,7 +327,8 @@ export function customRotaryEntries(seq,profile){
  }
  return seq.operations.map((entry,i)=>{
   if(!rows[i].length||!(entry.result.p.cylinderTrace||entry.result.p.rotaryFinish))rotaryError();
-  return attachRotary(entry,{alongY,moves:rows[i],safeZ,...(!i?{rate,warning}:{})});
+  const signed=typeof seq.verifiedBand==='function'&&seq.verifiedBand(seq.moves,safeZ)===true;
+  return attachRotary(entry,{alongY,moves:rows[i],safeZ,signed,...(!i?{rate,warning}:{})});
  });
 }
 
@@ -343,7 +344,7 @@ function* cylindricalEvents(data,finish){
  let last=rate?[0,0,safeZ,0]:moves[0].a;
  for(const m of moves){
   const [x,y,z,a]=m.b;
-  if(![x,y,z,a].every(Number.isFinite)||y!==0||z<=0||z>safeZ||
+  if(![x,y,z,a].every(Number.isFinite)||y!==0||!data.signed&&z<=0||z>safeZ||
     !m.a.every((n,i)=>n===last[i])||m.kind!=='dwell'&&!positive(m.feed))rotaryError();
   const [px,,pz,pa]=last;last=m.b;
   if(m.kind==='dwell'){
