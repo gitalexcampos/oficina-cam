@@ -186,7 +186,7 @@ if(html.split(bootTag).length!==2||html.split(appTag).length!==2)throw Error('Po
 if(!html.includes('<meta name="application-version" content="'))throw Error('Metadado da versão ausente.');
 const boot=runtimeSource('boot.js');
 html=html.replace(bootTag,()=>'<script data-oficina-boot>'+boot.replace(/<\/script/gi,'<\\/script')+'</script>');
-for(const name of ['style.css','workspace.css','assembly.css','relief-editor.css','vector-studio.css','photo-studio.css','form-editor.css','fixtures.css','project-tabs.css','help.css','startup.css','desktop-updater.css','custom-editor.css']){
+for(const name of ['style.css','workspace.css','tablet.css','assembly.css','relief-editor.css','vector-studio.css','photo-studio.css','form-editor.css','fixtures.css','project-tabs.css','help.css','startup.css','desktop-updater.css','custom-editor.css']){
  const sheet=name==='style.css'?css:runtimeSource(name);
  html=html.replace('<link rel="stylesheet" href="'+name+'">',()=>'<style>'+compact(sheet,'css')+'</style>');
 }

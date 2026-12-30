@@ -1,7 +1,11 @@
 // @ts-check
-// Web only. Keep the actual tree, tab controls and inspector alive while folded.
-export function tabletLayout(coarse,web,width,height){
- return {active:coarse&&web,narrow:width<940,short:height<530,editor:Math.min(316,Math.round(width*.52))};
+// The layout is a per-device preference, independent of pointer event handling.
+const layoutKey='oficina-cam.workspace-layout.v1';
+export function tabletLayout(coarse,width,height,preference='auto'){
+ const compact=coarse||width<950||height<560;
+ const active=preference==='tablet'||(preference!=='classic'&&compact);
+ const editor=width<600?Math.min(width,316):Math.min(316,Math.round(width*.52));
+ return {active,narrow:width<940,short:height<530,editor};
 }
 
 const picks=[
@@ -10,18 +14,47 @@ const picks=[
 ].map(id=>'#'+id).concat('.lead-buttons button[id$="-pick"]');
 
 export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,ops,actions,libraryCommands,translate,subscribe}){
- if(!doc.querySelector('meta[name="oficina-web"]'))return;
+ const web=!!doc.querySelector('meta[name="oficina-web"]');
  const win=doc.defaultView;
  const coarse=win.matchMedia('(pointer: coarse)');
+ const label=doc.createElement('label');
+ const caption=doc.createElement('span');
+ const choice=doc.createElement('select');
+ choice.id='workspace-layout';
+ label.setAttribute('data-i18n-skip','');
+ label.append(caption,choice);
+ doc.getElementById('settings-language').parentElement.after(label);
+ const modes=['auto','classic','tablet'];
+ for(const value of modes){
+  const option=doc.createElement('option');
+  option.value=value;
+  choice.append(option);
+ }
+ function renderPreference(){
+  caption.textContent=translate('Modo de interface');
+  ['Automático','Modo clássico','Modo tablet'].forEach((name,i)=>{choice.options[i].textContent=translate(name);});
+ }
+ renderPreference();
+ subscribe(renderPreference);
+ try{
+  const saved=win.localStorage.getItem(layoutKey);
+  if(modes.includes(saved))choice.value=saved;
+ }catch{/* Private browsing can disable storage. */}
  let dispose;
  function update(){
-  if(coarse.matches&&!dispose)dispose=activate();
-  else if(!coarse.matches&&dispose){
+  const {active}=tabletLayout(coarse.matches,win.innerWidth,win.innerHeight,choice.value);
+  if(active&&!dispose)dispose=activate();
+  else if(!active&&dispose){
    dispose();
    dispose=null;
   }
  }
+ choice.onchange=()=>{
+  try{win.localStorage.setItem(layoutKey,choice.value);}catch{/* Keep this window usable. */}
+  update();
+ };
  coarse.addEventListener('change',update);
+ win.addEventListener('resize',update);
  update();
 
  function activate(){
@@ -61,13 +94,33 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   }
   body.classList.add('tablet');
   const tabs=byId('project-tabs');
-  const fileGroup=fileCommands.parentElement;
-  const project=button(ribbon,'touch-project','Projeto',()=>panel(body.dataset.dock==='tree'?'':'tree'));
-  ribbon.prepend(project);
+  const version=byId('web-version');
+  const updater=byId('desktop-update');
+  if(tabs&&version){
+   move(version,tabs);
+   tabs.prepend(version);
+  }else if(tabs&&updater){
+   // The desktop adds the e-book and chat beside its updater after the workspace mounts.
+   // Keep that anchor in its header so changing layouts never strands those controls.
+   const badge=button(tabs,'touch-version','',()=>updater.click());
+   labels.delete(badge);
+   tabs.prepend(badge);
+   const syncVersion=()=>{
+    badge.textContent='v'+doc.querySelector('meta[name="application-version"]').content;
+    badge.title=updater.title||updater.textContent;
+    badge.disabled=updater.disabled;
+   };
+   observe(updater,syncVersion,{attributes:true,childList:true,characterData:true,subtree:true});
+   syncVersion();
+  }
+  const project=button(viewport,'touch-project','Projeto',()=>panel('tree'));
   const files=add(tree,'div','touch-files');
   tree.prepend(files);
-  if(tabs)move(tabs,files);
-  move(fileGroup,files);
+  const title=add(files,'div','touch-tree-title');
+  const treeName=add(title,'strong','');
+  treeName.setAttribute('data-i18n-skip','');
+  const collapse=button(title,'touch-collapse','Recolher painel',()=>panel(''));
+  move(fileCommands.parentElement,files);
   const fold=button(inspector.querySelector('.inspector-heading'),'touch-fold','Recolher painel',()=>panel(''));
   heading.after(fold);
   const restore=button(viewport,'touch-restore','',()=>panel('edit'));
@@ -86,7 +139,8 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   const offline=add(more,'div','touch-offline');
   offline.setAttribute('role','status');
   offline.setAttribute('data-i18n-skip','');
-  const worker=win.navigator.serviceWorker;
+  const worker=web?win.navigator.serviceWorker:null;
+  offline.hidden=!web;
   let offlineText='Preparando uso offline…',missing='';
   function status(message,asset=''){
    offlineText=message;
@@ -128,7 +182,7 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
    });
    on(win,'online',prepare);
   }
-  prepare();
+  if(web)prepare();
   const opsGroup=ops.parentElement,actionGroup=actions.parentElement,moreGroup=more.parentElement;
   const menus=[opsGroup,actionGroup,moreGroup];
   function toggle(node,name){
@@ -147,12 +201,53 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
    cleanup.push(()=>group.classList.remove(id,'touch-expanded'));
    return trigger;
   }
+  // Delegate to the existing commands, including their capability and busy checks.
+  const quick=add(ribbon,'div','touch-quick');
+  opsGroup.before(quick);
+  for(const id of ['contours2d','parallel']){
+   const source=ops.querySelector('[data-cam-help="'+id+'"]');
+   const shortcut=button(quick,'touch-shortcut','',()=>{
+    menu();
+    source.click();
+   });
+   labels.delete(shortcut);
+   shortcut.dataset.shortcut=id;
+   shortcut.append(source.querySelector('svg').cloneNode(true));
+   const text=add(shortcut,'span','');
+   function sync(){
+    const label=source.querySelector('span').textContent;
+    text.textContent=label;
+    shortcut.title=label;
+    shortcut.setAttribute('aria-label',label);
+    shortcut.hidden=source.hidden;
+    shortcut.disabled=source.disabled;
+   }
+   observe(source,sync,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','hidden']});
+   sync();
+  }
+  const switcher=byId('ribbon-four-axis');
+  const choices=byId('workbench-options');
+  let lastIcon=null;
+  function modeIcon(){
+   const selected=choices.querySelector('[aria-pressed=true] svg');
+   if(selected===lastIcon)return;
+   lastIcon=selected;
+   switcher.querySelector('.touch-mode-icon')?.remove();
+   if(!selected)return;
+   const icon=selected.cloneNode(true);
+   icon.classList.add('touch-mode-icon');
+   switcher.prepend(icon);
+  }
+  observe(choices,modeIcon,{attributes:true,subtree:true,attributeFilter:['aria-pressed'],childList:true});
+  cleanup.push(()=>switcher.querySelector('.touch-mode-icon')?.remove());
+  modeIcon();
   const operation=dropdown(opsGroup,'touch-ops','Operação');
   const simulate=dropdown(actionGroup,'touch-sim','Simular');
   const tools=dropdown(moreGroup,'touch-more','Mais opções');
   function panel(dock){
    menu();
    body.dataset.dock=dock;
+   project.hidden=dock==='tree';
    project.setAttribute('aria-expanded',String(dock==='tree'));
    restore.hidden=inspector.hidden||dock==='edit';
    restore.textContent=heading.textContent;
@@ -182,10 +277,15 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   }
   function localize(){
    status(offlineText,missing);
+   treeName.textContent=translate('Projeto');
    for(const el of tree.querySelectorAll('.touch-context'))el.setAttribute('aria-label',translate('Mais opções'));
    for(const [node,label] of labels){
     const name=translate(label);
-    node.textContent=node===fold?'›':node===tools?'•••':node===operation?'+ '+name:node===simulate?'▷ '+name:name;
+    if(node===operation||node===simulate){
+     const text=doc.createElement('span');
+     text.textContent=node===operation?'+ '+name:'▷ '+name;
+     node.replaceChildren(text);
+    }else node.textContent=node===fold?'›':node===collapse?'‹':node===tools?'•••':name;
     if(label)node.setAttribute('aria-label',name);
    }
    restore.textContent=heading.textContent;
@@ -250,7 +350,7 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
   function resize(){
    const visual=win.visualViewport;
    const height=visual?.scale===1?Math.round(visual.height):win.innerHeight;
-   const {short,narrow,editor}=tabletLayout(true,true,win.innerWidth,height);
+   const {short,narrow,editor}=tabletLayout(coarse.matches,win.innerWidth,height,choice.value);
    body.classList.toggle('touch-short',short);
    body.classList.toggle('touch-narrow',narrow);
    body.style.setProperty('--touch-height',height+'px');

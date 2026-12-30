@@ -1,4 +1,4 @@
-/* Web edition only. The input device enables .tablet. Width changes presentation only. */
+/* The compact workspace is independent of gesture support and web installation. */
 body.cad-app.tablet {
  --bar:56px;
  --line:#526173;
@@ -29,12 +29,12 @@ body.cad-app.tablet {
 .tablet.cad-app .ribbon .workspace-label,.tablet .ribbon>.ribbon-group {
  flex:0 1 auto;align-self:center;padding:0;min-width:0;border:0;max-width:17%;position:static;
 }
-.tablet .ribbon-group .ribbon-caption,.tablet #ribbon-four-axis>span,
+.tablet .ribbon-group .ribbon-caption,
 /* Machines is already in the touch menu in all three workbenches. */
 .tablet .ribbon .rotary-machine-shortcut,.tablet .ribbon-split-toggle,.tablet .tree-heading,.tablet .workspace-top {display:none!important}
 .tablet .ribbon .ribbon-row,.tablet .ribbon .ribbon-group,.tablet .ribbon .workspace-label {height:auto;min-height:0}
 .tablet.cad-app .ribbon #ribbon-four-axis,.tablet.cad-app .ribbon button.ribbon-command:not([hidden]),
-.tablet .ribbon .touch-project,.tablet .ribbon .touch-trigger,.tablet .touch-files .ribbon-command:not([hidden]){
+.tablet .ribbon .touch-shortcut,.tablet .ribbon .touch-trigger,.tablet .touch-files .ribbon-command:not([hidden]){
  display:flex;align-items:center;justify-content:center;gap:6px;flex-direction:row;
  width:auto;height:auto;max-width:100%;min-width:44px;margin:0;padding:5px 9px;font-size:13px;
  font-weight:550;line-height:1.2;white-space:normal;overflow-wrap:anywhere;
@@ -47,6 +47,39 @@ body.cad-app.tablet {
  width:22px;height:22px;flex:0 0 22px;stroke:#a1d7ff;
 }
 .tablet .ribbon>.touch-ops {margin-right:auto}
+.tablet.cad-app .ribbon .workspace-label{display:flex;flex:0 1 152px;max-width:18%}
+.tablet.cad-app .ribbon #ribbon-four-axis{
+ display:grid;grid-template-columns:30px minmax(0,1fr) 14px;gap:1px 6px;align-content:center;
+ width:100%;padding:4px 8px;background:#304357;border-color:#617b94;text-align:left;
+}
+.tablet.cad-app .ribbon #ribbon-four-axis>span{
+ display:block!important;font-size:9px;grid-column:2;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.tablet.cad-app .ribbon #ribbon-four-axis strong{
+ grid-column:2;max-height:2.25em;line-height:1.1;font-size:12px;overflow:hidden;
+}
+.tablet .workbench-switch .touch-mode-icon{
+ width:28px;stroke:#acd8fa;fill:none;stroke-width:1.7;stroke-linejoin:round;grid-row:1/3;grid-column:1;
+}
+.tablet .workbench-switch>svg:not(.touch-mode-icon){grid-column:3}
+.tablet .workbench-switch[aria-expanded=true] :is(span,svg){stroke:currentColor;color:inherit}
+.tablet .workbench-switch[aria-expanded=true] span{stroke:none}
+.tablet .touch-quick{display:flex;gap:3px;min-width:0}
+.tablet .touch-quick:has(>button:not([hidden])){padding-left:6px;border-left:1px solid var(--line)}
+.tablet .ribbon .touch-shortcut{font-size:12px;padding:4px 7px;min-width:44px}
+.tablet .ribbon .touch-shortcut>svg{width:24px;height:26px;flex:none;stroke:#a1d7ff;fill:none;stroke-width:1.6;stroke-linejoin:round}
+.tablet .ribbon button.touch-shortcut:enabled:hover{background:#40566b;border-color:#6384a1}
+.tablet .ribbon .touch-shortcut[hidden],.tablet .touch-project[hidden]{display:none!important}
+.tablet .ribbon .touch-shortcut:disabled{opacity:.43}
+.cad-app.tablet main:has(>#agent-chat:not([hidden])){width:100%;overflow:hidden}
+.tablet #agent-chat,.tablet #agent-chat-toggle,.tablet .touch-more-panel #desktop-update{display:none!important}
+.tablet.cad-app #project-tabs{height:44px;padding:0 8px;gap:5px;align-items:stretch}
+.tablet #project-tabs :is(button,.project-tab-close){min-width:44px;min-height:42px}
+.tablet #project-tabs .project-tabs-list{scrollbar-width:none}
+.tablet #project-tabs :is(#web-version,.touch-version){
+ align-self:center;flex:none;padding:0 10px;margin:0 5px 0 0;background:none;color:#a7d6fa;
+ font-size:12px;font-weight:600;width:auto;height:42px;border:0;border-right:1px solid #485669;border-radius:0;
+}
 .tablet .ribbon>.touch-more {order:10}
 .tablet .ribbon .touch-ops .touch-trigger,.tablet .touch-files .ribbon-command:not([hidden]){
  background:#344d64;border-color:#5f93bc;
@@ -75,15 +108,36 @@ body.cad-app.tablet {
  justify-content:flex-start;min-height:50px;text-align:left;gap:12px;width:100%;background:#344151;
 }
 .tablet.cad-app .ribbon .touch-expanded button.ribbon-command>span{text-align:left}
-.tablet.cad-app .touch-more-panel header,.tablet .touch-more-panel #header-credit {
- display:grid;grid-template-columns:1fr 1fr;gap:6px;background:none;padding:0;height:auto;
- min-width:0;max-width:100%;border:0;
+.tablet.cad-app .ribbon .touch-more-panel{
+ width:min(348px,calc(100vw - 12px));box-sizing:border-box;padding:12px;gap:6px;
+ grid-template-columns:repeat(3,minmax(0,1fr));overflow-x:hidden;
+}
+.tablet.cad-app .ribbon .touch-more-panel button.ribbon-command:not([hidden]){
+ flex-direction:column!important;justify-content:center;gap:6px!important;height:76px;padding:4px;
+ border:1px solid #495c71;border-radius:7px;
+}
+.tablet.cad-app .ribbon .touch-more-panel button.ribbon-command>span{text-align:center;font-size:12px!important}
+.tablet.cad-app .touch-more-panel header,.tablet .touch-more-panel #header-credit{
+ grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;
+ background:none;padding:0;height:auto;min-width:0;max-width:100%;border:0;
 }
 .tablet .touch-more-panel header :is(.brand,.document-title,.header-meta){display:none}
-.tablet .touch-more-panel :is(#header-credit,.header-language,#web-desktop-download,.app-help){grid-column:1/-1}
-.tablet .touch-more-panel header :is(a,button,label,select,.app-help){width:100%;max-width:none;min-height:44px;justify-content:center}
+.tablet.cad-app .touch-more-panel header #header-credit{display:contents}
+.tablet .touch-more-panel :is(.header-language,#web-desktop-download,.app-help,#app-settings-button,.touch-offline){grid-column:1/-1}
+.tablet .touch-more-panel header :is(a,button,label,select,.app-help){
+ width:100%;max-width:none;min-height:44px;justify-content:center;box-sizing:border-box;margin:0;font-size:13px;
+}
+.tablet .touch-more-panel header :is(a,button){background:#344151;border:1px solid transparent;border-radius:6px;text-decoration:none}
+.tablet.cad-app .touch-more-panel header #app-settings-button{order:-4;justify-content:flex-start;padding:0 12px}
+.tablet.cad-app .touch-more-panel .header-language{order:-3;display:flex;gap:10px;padding:0 8px}
+.tablet .touch-more-panel .header-language .language-label{display:inline;font-size:12px;color:#b7ccdd}
+.tablet .touch-more-panel .header-language select{min-width:0;flex:1}
+.tablet .touch-more-panel .app-help{order:-2;height:auto}
+.tablet.cad-app .touch-more-panel #app-help-button,.tablet.cad-app .touch-more-panel #web-desktop-download{font-size:13px}
+.tablet.cad-app .touch-more-panel header #web-desktop-download{order:-1}
+.tablet.cad-app .touch-more-panel header #github-project{display:flex;align-items:center;flex-direction:row}
+.tablet .touch-more-panel #github-project::after{content:'GitHub';margin-left:8px}
 .tablet .touch-more-panel #header-credit .app-help>div:not([hidden]){position:static;max-width:100%}
-.tablet .touch-more-panel #header-credit .app-help{height:auto}
 .tablet.touch-narrow .ribbon .ribbon-command:not([hidden]){flex-direction:column!important;gap:1px!important}
 .tablet.touch-narrow .ribbon .touch-expanded button.ribbon-command:not([hidden]){flex-direction:row!important;gap:8px!important}
 .tablet.touch-narrow .ribbon>.ribbon-group:not(.touch-expanded) button:not([hidden]),
@@ -94,7 +148,25 @@ body.cad-app.tablet {
 .tablet.cad-app main,.tablet.cad-app main.inspector-open{
  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;
 }
-.tablet.cad-app[data-dock=tree] main{grid-template-columns:240px minmax(0,1fr)}
+.tablet.cad-app[data-dock=tree] main{grid-template-columns:min(328px,46vw) minmax(0,1fr)}
+.tablet.cad-app .touch-tree-title{display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 14px}
+.tablet .touch-tree-title strong{font-size:14px;color:#deebfa}
+.tablet .touch-collapse,.tablet .touch-fold{font-size:23px;line-height:1;padding:0;background:transparent;border:0;color:#b9def8}
+.tablet .touch-project{
+ position:absolute;left:0;top:45%;writing-mode:vertical-rl;transform:rotate(180deg);padding:8px;z-index:10;
+ background:#35475b;border-color:#718aaa;border-radius:8px 0 0 8px;
+}
+.tablet .project-tree .tree-scroll{padding:6px 10px}
+.tablet .project-tree .touch-files{background:#273341;border-bottom:1px solid #495865;padding-bottom:4px}
+.tablet .project-tree .touch-files .ribbon-row{padding-inline:10px;gap:6px}
+.tablet .project-tree .touch-files .ribbon-command span{white-space:normal;text-align:center}
+.tablet .project-tree details>summary#tree-models-heading{margin:0;min-height:44px;line-height:44px}
+.tablet .project-tree .tree-scroll #tree-model:not([hidden]){width:calc(100% - 50px);overflow:hidden;text-overflow:ellipsis}
+.tablet .project-tree .tree-scroll .touch-context{vertical-align:middle;margin:0}
+.tablet .project-tree .tree-scroll .operation-node{width:calc(100% - 48px)}
+.tablet .project-tree details:has(>#tree-models-heading){position:relative}
+.tablet .project-tree #tree-models-heading+.touch-context{position:absolute;right:0;top:0}
+.tablet .project-tree .tree-scroll #tree-models-heading{vertical-align:middle;width:calc(100% - 50px);padding:0 4px}
 .tablet.cad-app[data-dock=edit] main.inspector-open{grid-template-columns:minmax(0,1fr) var(--touch-edit)}
 .tablet.cad-app main .app-inspector:not([hidden]),.tablet.cad-app main .project-tree{
  position:relative;inset:auto;min-width:0;width:100%!important;max-width:none;box-shadow:none;grid-row:1;
@@ -119,7 +191,6 @@ body.cad-app.tablet {
 .tablet .touch-files button.ribbon-command:not([hidden]){
  flex-direction:column;gap:3px;padding:4px;font-size:11px;line-height:1.1;height:64px;width:100%;
 }
-.tablet #project-tabs{padding:0 4px;min-height:46px}
 .tablet .project-tree .tree-link,.tablet .project-tree .operation-node{white-space:nowrap;min-height:45px}
 .tablet .project-tree [data-operation-id] .operation-node{white-space:normal}
 .tablet .project-tree :is(.operation-node,#tree-model,#tree-models-heading,.asm-tree [data-instance]){
@@ -128,6 +199,14 @@ body.cad-app.tablet {
 .tablet .tree-link[hidden]{display:none!important}
 .tablet .touch-context{width:44px;padding:0;border:0;vertical-align:middle;background:#384554}
 .tablet .project-tree .program-actions{flex-wrap:wrap}
+.tablet.touch-short[data-dock=edit] .app-inspector .operation-footer:not([hidden]){
+ display:flex;flex-direction:column;overflow-y:auto;max-height:42%;min-height:56px;
+}
+.tablet.touch-short .app-inspector .operation-footer .program-controls{
+ order:-1;position:static;flex:none;padding-bottom:5px;
+}
+.tablet.touch-short .app-inspector .operation-footer .draft-fields{flex:none}
+.tablet.touch-short .app-status{height:24px;min-height:24px}
 .tablet .touch-restore{
  position:absolute;right:0;top:45%;writing-mode:vertical-rl;padding:8px;z-index:10;
  max-height:42%;background:#35475b;border-color:#718aaa;border-radius:8px 0 0 8px;
@@ -147,6 +226,9 @@ body.cad-app.tablet {
 .tablet:not([data-dock=edit]) .operation-footer>:is(.draft-fields,.program-controls,.resultbar,#calculation-status:not([data-kind=error])){display:none!important}
 .tablet:not([data-dock=edit]) .operation-footer>:not([hidden]){background:#273440;padding:6px}
 .tablet:not([data-dock=edit]):has(.touch-picking:not([hidden])) .operation-footer:not([hidden]){bottom:145px!important}
+.tablet.touch-short .viewport .view-cube{width:74px;height:74px}
+.tablet.touch-short .viewport .view-cube .cube-home{right:70px;top:14px}
+.tablet.touch-short .viewport .canvas-hint{display:none}
 .tablet .viewport .view-cube{width:112px;height:112px;right:3px;bottom:10px}
 .tablet .viewport .view-cube .cube-home{opacity:1}
 .tablet.cad-app .viewport .view-tools{top:10px;right:10px;display:flex;flex-wrap:wrap;max-width:calc(100% - 90px);gap:2px}
@@ -163,15 +245,61 @@ body.cad-app.tablet {
 .tablet .app-status #status{overflow-wrap:anywhere}
 .tablet dialog[open]{max-width:calc(100vw - 24px);max-height:calc(var(--touch-height) - 24px);overflow:auto}
 .tablet .app-inspector :is(input,select,textarea){min-width:0;max-width:100%}
-.tablet.touch-short .app-inspector .operation-footer{max-height:48%;padding-block:3px}
+.tablet.touch-short .app-inspector .operation-footer{padding-block:3px}
 .tablet.touch-short .app-inspector:has(.inspector-content :is(input,textarea):focus) .draft-fields{display:none}
 .tablet.touch-short .app-inspector:has(:is(input,textarea):focus) :is(.inspector-heading,.inspector-tabs){display:none}
 .tablet.touch-short .app-status{max-height:32px}
 .tablet.touch-short:has(.app-inspector :is(input,textarea):focus) .viewport .view-tools{display:none}
+@media(max-width:1080px){
+ .tablet.cad-app .ribbon .touch-quick .touch-shortcut{flex-direction:column;gap:1px;font-size:11px;padding:2px 4px}
+ .tablet.cad-app .ribbon .touch-shortcut>svg{width:20px;height:20px}
+ .tablet.cad-app .ribbon .workspace-label{flex-basis:154px}
+}
+@media(max-width:860px){
+ .tablet.cad-app .ribbon .workspace-label{flex-basis:124px}
+ .tablet.cad-app .ribbon .touch-quick .touch-shortcut span{max-width:90px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .tablet.cad-app .ribbon .touch-shortcut>svg{width:24px;height:25px}
+ .tablet.cad-app .ribbon .touch-quick{padding-left:0;gap:0;border:0}
+ .tablet.cad-app .ribbon #ribbon-four-axis{grid-template-columns:minmax(0,1fr) 14px}
+ .tablet.cad-app .ribbon #ribbon-four-axis :is(span,strong){grid-column:1}
+ .tablet .workbench-switch>svg:not(.touch-mode-icon){grid-column:2}
+ .tablet .workbench-switch .touch-mode-icon{display:none}
+}
 @media(max-width:700px){
  .tablet .ribbon .touch-ops.touch-expanded>.ribbon-row{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tablet.cad-app .ribbon {padding-inline:3px;gap:3px}
- .tablet .ribbon>.ribbon-group:not(.touch-expanded) button.ribbon-command>svg{display:none}
+ .tablet.cad-app .ribbon .touch-quick .touch-shortcut span{display:none}
+ .tablet.cad-app .ribbon .workspace-label{flex:0 0 78px;max-width:22%}
+ .tablet.cad-app .ribbon #ribbon-four-axis>span{display:none!important}
+ .tablet.cad-app .ribbon>.ribbon-group:not(.touch-expanded) .ribbon-row>button.ribbon-command>span{display:none}
+ .tablet.cad-app .ribbon>.ribbon-group:not(.touch-expanded) .ribbon-row>button.ribbon-command>svg{width:23px;height:24px;flex-basis:24px}
+ .tablet .ribbon :is(.touch-ops,.touch-sim)>.touch-trigger span{display:none}
+ .tablet .ribbon :is(.touch-ops,.touch-sim)>.touch-trigger{width:44px;gap:0}
+ .tablet .ribbon .touch-ops>.touch-trigger::before{content:'+';font-size:25px}
+ .tablet .ribbon .touch-sim>.touch-trigger::before{content:'▷';font-size:22px}
+ .tablet .ribbon>.ribbon-group{max-width:none;min-width:44px;flex:0 0 auto}
+ .tablet .ribbon .touch-ops{margin-right:auto}
+ .tablet.cad-app .ribbon{overflow:visible}
+ .tablet.cad-app .ribbon .touch-more-panel{right:4px}
+}
+@media(max-width:599px){
+ .tablet.cad-app[data-dock] main.inspector-open,.tablet.cad-app[data-dock=tree] main{grid-template-columns:minmax(0,1fr)}
+ .tablet.cad-app[data-dock=tree] main article,.tablet.cad-app main .app-inspector{grid-column:1}
+ .tablet.cad-app[data-dock=tree] main .project-tree,.tablet.cad-app[data-dock=edit] main .app-inspector:not([hidden]){
+  z-index:14;max-width:min(328px,100%);box-shadow:0 0 20px #0009;
+ }
+ .tablet.cad-app[data-dock=edit] main .app-inspector:not([hidden]){justify-self:end}
+ .tablet .ribbon .touch-quick{flex:none}
+ .tablet.cad-app .ribbon{gap:0;padding:5px 2px;justify-content:space-between}
+}
+@media(max-width:391px){
+ .tablet.cad-app .ribbon .workspace-label{flex-basis:44px}
+ .tablet.cad-app .ribbon #ribbon-four-axis{display:flex}
+ .tablet.cad-app .ribbon #ribbon-four-axis .touch-mode-icon{display:block}
+ .tablet.cad-app .ribbon #ribbon-four-axis :is(strong,svg:not(.touch-mode-icon)){display:none}
+}
+@media(max-width:355px){
+ .tablet.cad-app .ribbon .touch-quick{display:none}
 }
 .tablet .touch-offline{padding:9px;color:#a9dcbe;overflow-wrap:anywhere;font-size:12px;border-top:1px solid #4a5766}
 .tablet .touch-missing{color:#ffd181}
@@ -182,14 +310,12 @@ body.cad-app.tablet {
 .tablet .touch-more-panel #header-credit .app-help #app-help-menu:not([hidden]){
  position:static;max-width:100%;width:100%;margin:4px 0;box-shadow:none;
 }
-.tablet .touch-more-panel #app-settings-button::after{content:attr(aria-label);font-size:11px;margin-left:5px}
+.tablet .touch-more-panel #app-settings-button::after{content:attr(aria-label);font-size:13px;margin-left:8px;white-space:normal;text-align:left}
 .tablet .touch-more-panel #app-settings-button svg{flex-shrink:0}
 .tablet .viewport .view-cube .cube-home{right:98px;top:40px}
 .tablet .project-tree :is(#tree-model[hidden],.asm-tree[hidden])+.touch-context{display:none}
 .tablet .project-tree #tree-models-heading{width:calc(100% - 48px);display:inline-block!important}
 .tablet .project-tree #tree-models-heading,.tablet .project-tree #tree-model{box-sizing:border-box}
-.tablet .project-tree .touch-context{float:right}
-.tablet .project-tree #tree-models-heading+.touch-context{float:none}
 .tablet .project-tree :is(#tree-models-heading,#tree-model,.asm-tree .tree-link){margin:0;line-height:1.35}
 .tablet .viewport:has(#sim-timeline:not([hidden])) .touch-hint{display:none!important}
 .tablet .project-tree .asm-tree .tree-link{width:calc(100% - 44px)}
@@ -202,6 +328,8 @@ body.cad-app.tablet {
 @container (max-width:400px){
  .tablet.cad-app .viewport .view-tools{top:60px;left:8px;right:8px;max-width:none;justify-content:flex-end}
  .tablet .touch-legend{bottom:120px;max-width:65%}
+ .tablet.touch-short .touch-legend{bottom:4px;left:6px}
+ .tablet.touch-short .viewport .view-tools{top:8px;left:65px;right:6px}
  .tablet .viewport .canvas-hint{max-width:calc(100% - 140px);bottom:3px}
  .tablet .viewport.show-size .workspace-dimensions{top:10px;left:90px;font-size:10px}
  .tablet .viewport.show-legend .legend{bottom:170px}

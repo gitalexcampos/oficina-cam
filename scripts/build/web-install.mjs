@@ -25,8 +25,7 @@ export function webMarkup(html){
   '<meta name="oficina-web" content="tablet">',
   '<meta name="theme-color" content="#2e3745" media="(pointer: coarse)">',
   '<link rel="manifest" href="./manifest.webmanifest">',
-  '<link rel="apple-touch-icon" href="./icon-apple.png">',
-  '<style media="(pointer: coarse)">'+fs.readFileSync(path.join(root,'src/ui/tablet.css'),'utf8')+'</style>'
+  '<link rel="apple-touch-icon" href="./icon-apple.png">'
  ];
  return applyWebPolicy(html.replace('width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover')
   .replace('</head>',tags.join('')+'</head>'));

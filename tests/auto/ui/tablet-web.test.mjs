@@ -6,14 +6,17 @@ import {createHash,webcrypto} from 'node:crypto';
 import {webManifest,webMarkup} from '../../../scripts/build/web-install.mjs';
 import {tabletLayout} from '../../../src/ui/tablet.js';
 
-test('tablet layout depends on the web edition and primary pointer, independently of width',()=>{
+test('automatic layout follows input or small windows and respects explicit device preferences',()=>{
  for(const width of [600,768,800,1024,1180,1280,1366,1376,2560]){
-  assert.equal(tabletLayout(true,false,width,800).active,false);
-  assert.equal(tabletLayout(false,true,width,800).active,false);
-  const normal=tabletLayout(true,true,width,800);
+  assert.equal(tabletLayout(false,width,800).active,width<950);
+  assert.equal(tabletLayout(false,width,559).active,true);
+  assert.equal(tabletLayout(true,width,350,'classic').active,false);
+  assert.equal(tabletLayout(false,width,800,'tablet').active,true);
+  assert.equal(tabletLayout(false,width,800,'unknown').active,width<950);
+  const normal=tabletLayout(true,width,800);
   assert.ok(normal.active&&!normal.short);
   assert.ok(width-normal.editor>=width-320);
-  assert.ok(tabletLayout(true,true,width,350).short);
+  assert.ok(tabletLayout(true,width,350).short);
  }
 });
 
@@ -29,7 +32,8 @@ test('installation assets are web-only, rotate freely and retain the page policy
  assert.match(site,/viewport-fit=cover/);
  assert.match(site,/manifest-src 'self'/);
  assert.match(site,/apple-touch-icon/);
- assert.ok(site.includes('<style media="(pointer: coarse)">'));
+ assert.ok(original.includes('href="tablet.css"'),'all editions can switch layout');
+ assert.ok(!site.includes('<style media="(pointer: coarse)">'),'mouse-only devices can opt in');
  assert.ok(!site.includes('href="./tablet.css"'));
  for(const [file,size] of [['192',192],['512',512],['maskable',512],['apple',180]]){
   const bytes=fs.readFileSync('assets/tablet/icon-'+file+'.png');
