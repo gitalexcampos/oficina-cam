@@ -1,5 +1,13 @@
 // Polish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_PL = {
+ "Falta:":"Brakuje:",
+ "Escolher região":"Wybierz obszar",
+ "Confirmar desbaste":"Potwierdź obróbkę zgrubną",
+ "Rever inclinação":"Sprawdź nachylenie",
+ "Rever alturas":"Sprawdź wysokości",
+ "Sem superfície na faixa":"Brak powierzchni w zakresie",
+ "Atualize ou descarte a edição para mudar de operação.":"Zaktualizuj lub odrzuć zmiany, aby przełączyć operację.",
+ "Rever seleção":"Sprawdź wybór",
  "O sentido do spindle mudou. Recalcule o Contorno 2D.":"Zmienił się kierunek obrotów wrzeciona. Przelicz kontur 2D.",
  "Confira a direção de corte do Contorno 2D.":"Sprawdź kierunek frezowania konturu 2D.",
  "Original (G1)":"Pierwotny (G1)",
