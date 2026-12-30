@@ -297,7 +297,7 @@ export const workflowChapters = [
  summary:'Drafts, editing, selection, recalculation and the order used by simulation and G-code.',
  html:`
 <p>An operation stores a strategy, a copy of the tool data, cutting parameters, limits and its own selections. The tree groups these steps in execution order. A setup can hold up to 20 operations. A <a href="#gcode-montagens">combined program</a> can include at most 20 selected operations in total across all included setups.</p>
-<h2 id="operacoes-criar">From programming to the tree card</h2>
+<h2 id="operacoes-criar">From programming to the tree card</h2><p>Open another operation without a prompt if nothing changed. Parameter, tool or region edits and new calculations are protected.</p>
 <ol>
 <li>Click the desired strategy in the top toolbar to open a draft.</li>
 <li>Check the proposed tool. Milling usually starts with T1 and 3D Parallel with T2. Drilling defaults to a drill. Trace and V-Carve look for a V-bit. Verify dimensions and feeds in the operation.</li>

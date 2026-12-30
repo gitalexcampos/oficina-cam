@@ -293,7 +293,7 @@ html:`
 id:'operacoes',title:'Crear y organizar operaciones',group:'Programación',summary:'Borradores, edición, selección, recálculo y el orden utilizado en la simulación y en el G-code.',
 html:`
 <p>Una operación guarda una estrategia, una copia de los datos de la fresa, parámetros de corte, límites y selecciones propias. El árbol reúne esas etapas en el orden de ejecución. Cada configuración admite hasta 20 operaciones. Un <a href="#gcode-montagens">programa conjunto</a> admite un máximo de 20 operaciones marcadas entre todas las configuraciones incluidas.</p>
-<h2 id="operacoes-criar">De la programación a la tarjeta del árbol</h2>
+<h2 id="operacoes-criar">De la programación a la tarjeta del árbol</h2><p>Puede pasar a otra operación sin aviso si nada cambió. Los cambios de parámetros, herramienta o selección y los nuevos cálculos se protegen.</p>
 <ol>
 <li>Pulse la estrategia deseada en la barra superior para abrir un borrador.</li>
 <li>Compruebe la herramienta sugerida. El fresado suele empezar con T1 y Paralelo 3D con T2. El taladrado propone una broca por defecto. Grabado en línea y Tallado en V proponen una fresa en V. Revise dimensiones y avances.</li>

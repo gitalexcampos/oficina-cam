@@ -137,7 +137,7 @@ export const workflowChapters = [
   id:'operacoes', title:`İşlem oluşturma ve sıralama`,
   summary:`Hesaplama geçici bir sonuç üretir. Ağaca ekleme veya güncelleme işlem ayarlarını projeye bağlar.`,
   html:`
-<h2 id="operacoes-criar">İşlem oluşturun</h2>
+<h2 id="operacoes-criar">İşlem oluşturun</h2><p>Değişiklik yoksa doğrudan başka bir işleme geçebilirsiniz. Parametre, takım ve seçim değişiklikleri ile yeni hesaplamalar korunur.</p>
 <p>Komutu açın. Uyumlu takım ve gerekiyorsa hazır ayar seçin. Kesim alanını, Z sınırlarını ve bağlantıları belirleyin. Yolu hesaplayın. Uyarıları inceleyip işlemi ekleyin ve projeyi kaydedin.</p>
 <h2 id="operacoes-editar">Düzenleyin</h2>
 <p>Soldaki işlem satırında düzenleme komutunu kullanın. Parametreleri değiştirip yeniden hesaplayın. Var olan işlemi güncelleyin. İkinci bir örnek istiyorsanız çoğaltın ve bağımsız düzenleyin.</p>

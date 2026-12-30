@@ -137,7 +137,7 @@ export const workflowChapters = [
   id:'operacoes', title:`Tworzenie i porządkowanie operacji`,
   summary:`Obliczenie daje wynik tymczasowy. Dodanie do drzewa lub aktualizacja wiąże ustawienia operacji z projektem.`,
   html:`
-<h2 id="operacoes-criar">Utwórz operację</h2>
+<h2 id="operacoes-criar">Utwórz operację</h2><p>Bez zmian można przejść do innej operacji bez pytania. Zmiany parametrów, narzędzia, wyboru i nowe obliczenia są chronione.</p>
 <p>Otwórz polecenie. Wybierz zgodne narzędzie i, jeśli trzeba, preset. Określ obszar skrawania, granice Z i połączenia. Oblicz ścieżkę. Przejrzyj ostrzeżenia, dodaj operację i zapisz projekt.</p>
 <h2 id="operacoes-editar">Edytuj</h2>
 <p>Użyj polecenia edycji w wierszu operacji po lewej stronie. Zmień parametry i oblicz ponownie. Zaktualizuj istniejącą operację. Jeśli potrzebujesz drugiego egzemplarza, powiel ją i edytuj niezależnie.</p>
