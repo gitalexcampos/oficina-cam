@@ -35,7 +35,20 @@ export function toolShape(p){
  });
  if(components[0].lateral)parts.sort((a,b)=>a.rings[0].z-b.rings[0].z);
  const bounds=componentBounds(components);
- return lastShape={key:Object.fromEntries(shapeKeys.map(k=>[k,p[k]])),points,parts,bounds,incomplete:missing.length>0};
+ const guide=missing.includes('shank')?shankGuide(parts):null;
+ return lastShape={key:Object.fromEntries(shapeKeys.map(k=>[k,p[k]])),points,parts,bounds,guide,incomplete:missing.length>0};
+}
+
+// Visual continuity only. Keep the diameter unknown in the tool, safety query and bounds.
+// Only bridge two known ends, and never extend the flute itself.
+function shankGuide(parts){
+ const holder=parts.at(-1);
+ if(holder?.name!=='holder')return null;
+ const lower=parts.at(-2)?.rings.at(-1);
+ const upper=holder.rings[0];
+ if(!lower||lower.z>=upper.z)return null;
+ const r=Math.min(lower.r,upper.r);
+ return r>0?[{z:lower.z,r},{z:upper.z,r}]:null;
 }
 
 export function simulationToolBounds(p){return toolShape(p).bounds;}
@@ -104,12 +117,32 @@ const finishes={
  near:['#8d400b','#ffab36','#ffe3a6'],collision:['#8e1723','#ff4856','#ffc0be']
 };
 
-function paintPart(ctx,part,s,up,tilt,above,palette,transparent){
- const [shade,base,light]=palette,r=part.radius*s;
+function metalGradient(ctx,r,[shade,base,light]){
  const metal=ctx.createLinearGradient(-r,0,r,0);
  metal.addColorStop(0,shade);metal.addColorStop(.16,base);metal.addColorStop(.32,light);
  metal.addColorStop(.51,base);metal.addColorStop(.91,shade);metal.addColorStop(1,base);
- ctx.fillStyle=metal;
+ return metal;
+}
+
+// A subdued centre stroke behind the measured parts, with no solid end faces.
+function paintGuide(ctx,guide,s,up){
+ const [a,b]=guide;
+ const radius=a.r*s;
+ ctx.save();
+ ctx.beginPath();
+ ctx.lineTo(0,-a.z*up);
+ ctx.lineTo(0,-b.z*up);
+ ctx.lineCap='butt';
+ ctx.lineWidth=2*radius;
+ ctx.strokeStyle=metalGradient(ctx,radius,finishes.unknown);
+ ctx.globalAlpha=.66;
+ ctx.stroke();
+ ctx.restore();
+}
+
+function paintPart(ctx,part,s,up,tilt,above,palette,transparent){
+ const [shade,base,light]=palette;
+ ctx.fillStyle=metalGradient(ctx,part.radius*s,palette);
  if(part.lateral&&tilt>=1e-9){
   // Each meridian interval is a convex frustum. Draw its projection
   // separately so a later shoulder cannot hide an earlier wider rim.
@@ -140,7 +173,7 @@ function paintPart(ctx,part,s,up,tilt,above,palette,transparent){
 }
 
 export function drawSimulationTool(ctx,project,position,p,{transparent=false,level='normal',component=null}={}){
- const {parts,incomplete}=toolShape(p);
+ const {parts,guide,incomplete}=toolShape(p);
  const [x,y,z]=position,tip=project(position),top=project([x,y,z+1]);
  const dx=top[0]-tip[0],dy=top[1]-tip[1],depth=top[2]-tip[2];
  // The three projected basis vectors have a combined squared length of 2*s².
@@ -152,6 +185,7 @@ export function drawSimulationTool(ctx,project,position,p,{transparent=false,lev
  try{
   ctx.translate(tip[0],tip[1]);
   if(up>s*1e-9)ctx.rotate(Math.atan2(dx,-dy));
+  if(guide&&up>s*1e-9)paintGuide(ctx,guide,s,up);
   for(let i=0;i<parts.length;i++){
    const part=parts[depth>=0?i:parts.length-1-i];
    const key=warning&&(!component||component===part.name)?level:neutral?'unknown':part.name;

@@ -124,7 +124,7 @@ export function openExternalNC(kit,host){
   }
  });
  let text,sim,plan,raf,playing=false,goal=0,last=0,request=0;
- let yaw=-.46,pitch=.54,zoom=1;
+ let yaw=-.46,pitch=.54,zoom=1,panX=0,panY=0;
  function updateAxes(){
   const axis=controls.mount.value[0]==='B'?'Y':'X';
   q('.axial').textContent=axis+'0';
@@ -155,7 +155,7 @@ export function openExternalNC(kit,host){
   if(!sim)return;
   ctx.fillStyle='#182530';
   ctx.fillRect(0,0,canvas.width,canvas.height);
-  kit.cylindricalFrame(sim,renderer,{ctx,W:canvas.width,H:canvas.height,yaw,pitch,zoom,roll:0,panX:0,panY:0,
+  kit.cylindricalFrame(sim,renderer,{ctx,W:canvas.width,H:canvas.height,yaw,pitch,zoom,roll:0,panX,panY,
    projectViewDirection:host.projectViewDirection,stock:true,showPaths:controls.paths.checked,showTool:sim.time<plan.travel,
    drawTool:project=>host.drawSimulationTool(ctx,project,sim.position,plan.tool,{transparent:true})});
   const m=sim.currentSegment??plan.moves[0];
@@ -229,6 +229,16 @@ export function openExternalNC(kit,host){
    draw();
   }catch(error){fail(error);}
  };
+ // Reuse the host camera helpers. The isolated rotary bundle cannot import the app shell.
+ const releaseNavigation=host.bindTouchGestures(canvas,{
+  cancel(){ /* Single-pointer orbit uses only native capture. */ },
+  move(g){
+   const rect=canvas.getBoundingClientRect();
+   if(!sim||!rect.width||!rect.height)return;
+   ({zoom,panX,panY}=host.anchoredView({zoom,panX,panY},g,rect,.25,12,canvas.width/rect.width,canvas.height/rect.height));
+   draw();
+  }
+ });
  canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
  canvas.onpointermove=e=>{
   if(!sim||!canvas.hasPointerCapture(e.pointerId))return;
@@ -244,6 +254,7 @@ export function openExternalNC(kit,host){
  q('.close').onclick=()=>modal.close();
  modal.onkeydown=e=>e.stopPropagation();
  modal.onclose=()=>{
+  releaseNavigation();
   request++;
   text=null;
   clear();

@@ -28,8 +28,8 @@ function mesh() {
    quad(corners[a],corners[b],corners[c],corners[e],color);
   }
  }
- function lathe(color,rings) {
-  const path=[{z:rings[0].z,r:0},...rings,{z:rings.at(-1).z,r:0}];
+ function lathe(color,rings,capped=true) {
+  const path=capped?[{z:rings[0].z,r:0},...rings,{z:rings.at(-1).z,r:0}]:rings;
   const vertex=({z,r},a)=>[r*Math.cos(a),r*Math.sin(a),z];
   for(let i=0;i<40;i++) {
    const a=i*Math.PI/20;
@@ -52,8 +52,12 @@ const blue=[.21,.49,.81],navy=[.115,.28,.49],sky=[.38,.67,.95];
 const dark=[.14,.2,.26],frame=[.30,.39,.47],metal=[.79,.84,.9],rail=[.54,.67,.77];
 const colors={cutter:[.25,.9,.72],shank:[.7,.8,.89],holder:[.29,.4,.52],bearing:[.81,.65,.35]};
 
-export function stackMesh(parts) {
+export function stackMesh(parts,guide=null) {
  const {lathe,group,finish}=mesh();
+ if(guide){
+  group('tool','shankGuide');
+  lathe(rail,guide,false);
+ }
  for(const p of parts) {
   group('tool',p.name);
   lathe(colors[p.name]??rail,p.rings);

@@ -536,14 +536,17 @@ for(const strategy of [{operation:'profile2d',profilePassMode:'vertical',tool:'f
 console.log('MCP application: catalog, permissions, revisions, validation, atomic edits, tool/preset defaults, setup, OFCAM-only UTF-8 artifacts, NC denial, local Mach3/GRBL/LinuxCNC parity with immutable inactive-project overrides and async jobs passed.');
 
 // The machine owns the holder. Tool reach decides whether its position is known.
-{
+// Check both the factory assembly and a tool whose shank has not been measured.
+for(const hasShank of [true,false]){
  const h=harness();
+ if(!hasShank)for(const tool of h.tools)delete tool.shankDiameter;
  Object.assign(h.current().machine,{holderDiameter:28,holderLength:35});
  await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});
  const tool=h.current().entries[0];
  tool.result=generate(h.current().model,{...tool.parameters,holderDiameter:28,holderLength:35});
  const result=success(await h.call('check_machining',h.target(),readContext));
- assert.deepEqual(result.incomplete,[{operationId:1,missing:['shank']}]);
+ assert.equal(tool.parameters.shankDiameter??null,hasShank?4:null);
+ assert.deepEqual(result.incomplete,hasShank?[]:[{operationId:1,missing:['shank']}]);
  assert.equal(result.mounting[0].holderPositionKnown,true);
  assert.equal(result.mounting[0].holderDiameter,28);
  assert.equal(result.stockSimulationVerified,false);

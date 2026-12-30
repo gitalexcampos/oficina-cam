@@ -72,7 +72,8 @@ export function createFixtureManager({getStock,getOrigin,getTarget,getTargetIden
   const hit=pickFixture(fixtures,project,x,y),chosen=hit??placing;if(!chosen)return false;
   const fixture=fixtures.find(f=>f.id===chosen);if(!fixture)return false;
   const start=pointOnFixturePlane(project,x,y,fixture.z);if(!start){onStatus?.(text('side'),'error');return true;}
-  ui.setSelected(chosen,{notify:false});gesture={id,chosen,start,original:{...fixture},hit:!!hit,moved:false};onDraw?.();return true;
+  const previous=ui.getSelected(),placement=placing;
+  ui.setSelected(chosen,{notify:false});gesture={id,previous,placement,chosen,start,original:{...fixture},hit:!!hit,moved:false};onDraw?.();return true;
  }
  function pointerMove(x,y,id){
   if(!gesture||gesture.id!==id||!project)return false;
@@ -86,7 +87,13 @@ export function createFixtureManager({getStock,getOrigin,getTarget,getTargetIden
  function pointerUp(x,y,id,{cancel=false}={}){
   if(!gesture||gesture.id!==id)return false;
   const old=gesture;gesture=null;
-  if(cancel){fixtures=fixtures.map(f=>f.id===old.chosen?old.original:f);if(old.moved)invalidate();}
+  if(cancel){
+   ui.setSelected(old.previous,{notify:false});
+   placing=old.placement;
+   ui.setPlacement(!!placing,{notify:false});
+   fixtures=fixtures.map(f=>f.id===old.chosen?old.original:f);
+   if(old.moved)invalidate();
+  }
   else if(!old.moved&&!old.hit&&placing){const p=pointOnFixturePlane(project,x,y,old.original.z);if(p){try{fixtures=validateFixtures(fixtures.map(f=>f.id===old.chosen?{...f,x:Math.round(p[0]*100)/100,y:Math.round(p[1]*100)/100}:f));invalidate();old.moved=true;}catch{/* Keep original on out-of-range clicks. */}}}
   if(old.moved&&!cancel)onChange?.();ui.refresh({force:true});onDraw?.();return true;
  }

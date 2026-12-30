@@ -65,7 +65,7 @@ export function initContextHelp(){
  }
  function show(item){
   if(anchor?.node!==item.node||dismissed===item.node||!visible(item.node))return;
-  const title=doc.createElement('strong'),body=doc.createElement('p'),hint=doc.createElement('small');title.textContent=item.info.title;body.textContent=item.info.text;hint.textContent='Esc para fechar';popup.replaceChildren(title,body);
+  const title=doc.createElement('strong'),body=doc.createElement('p'),hint=doc.createElement('small');title.textContent=item.info.title;body.textContent=item.info.text;hint.textContent=hold?'×':'Esc para fechar';popup.replaceChildren(title,body);
   if(camHelpDrawings[item.info.diagram]){const drawing=doc.createElement('div');drawing.className='cam-help-diagram';drawing.setAttribute('aria-hidden','true');drawing.dataset.diagram=item.info.diagram;drawing.innerHTML='<svg viewBox="0 0 260 '+(item.info.diagram==='adaptive3d'?218:120)+'" xmlns="http://www.w3.org/2000/svg">'+camHelpDrawings[item.info.diagram]+'</svg>';popup.append(drawing);}
   popup.append(hint);popup.hidden=false;shown=item.node;
   const ids=new Set((shown.getAttribute('aria-describedby')??'').split(/\s+/).filter(Boolean));ids.add(popup.id);shown.setAttribute('aria-describedby',[...ids].join(' '));position(shown);
@@ -91,6 +91,40 @@ export function initContextHelp(){
  listen(doc,'focusin',event=>{if(keyboard)enter(resolve(event.target),null);});
  listen(doc,'focusout',event=>{if(keyboard&&resolve(event.relatedTarget)?.node!==anchor?.node){hide();anchor=null;}});
  listen(doc,'pointerdown',()=>{keyboard=false;dismissed=anchor?.node;hide();},true);
+ // A deliberate hold opens the same help as hover. Suppress only the resulting tap.
+ let hold=null,shownByTouch=false;
+ listen(doc,'pointerdown',event=>{
+  shownByTouch=false;
+  hold=null;
+  if(event.pointerType!=='touch'||!event.isPrimary||!doc.body?.classList?.contains('tablet'))return;
+  const target=resolve(event.target);
+  if(!target)return;
+  hold={id:event.pointerId,x:event.clientX,y:event.clientY};
+  anchor=target;
+  dismissed=null;
+  timer=win.setTimeout(()=>{
+   if(!hold)return;
+   show(target);
+   shownByTouch=shown===target.node;
+  },650);
+ },true);
+ listen(doc,'pointermove',event=>{
+  if(hold&&hold.id===event.pointerId&&Math.hypot(event.clientX-hold.x,event.clientY-hold.y)>9){
+   hold=null;
+   hide();
+  }
+ },true);
+ for(const name of ['pointerup','pointercancel'])listen(doc,name,event=>{
+  if(!hold||hold.id!==event.pointerId)return;
+  win.clearTimeout(timer);
+  hold=null;
+ },true);
+ listen(doc,'click',event=>{
+  if(!shownByTouch)return;
+  shownByTouch=false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+ },true);
  listen(doc,'keydown',event=>{
   if(event.key==='Escape'){const wasOpen=!popup.hidden;dismissed=anchor?.node;hide();if(wasOpen){event.preventDefault();event.stopImmediatePropagation();}return;}
   if(event.key==='Tab'){keyboard=true;hide();anchor=null;}else if(event.key!=='Shift'){dismissed=anchor?.node;hide();}

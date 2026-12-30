@@ -1,3 +1,4 @@
+import {installTabletWorkspace} from './tablet.js';
 import {recalculationNavigation} from './recalculation-navigation.js';
 import {translateText,getLanguage,subscribeLanguage} from '../i18n/i18n.js';
 
@@ -5,7 +6,7 @@ import {translateText,getLanguage,subscribeLanguage} from '../i18n/i18n.js';
 export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="0 0 32 34" width="32" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16 16 9 30 16 16 23z M2 16v6l14 7 14-7v-6 M16 23v6" fill="currentColor" fill-opacity=".08"/><path d="M6 16 16 11 26 16 16 21z M10 16 16 13 22 16 16 19z M14 16h4" fill="none"/><path d="M23 2v11h5V2 M23 8h5 M24 11l3-3" fill="none"/><path d="M22 14h7" stroke-width="2"/></svg>';}
 
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({leadUI,pluginContext,pluginProject,getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onExternalNC,onCylinderTrace,onRotaryFinish,onNewOperation,onWorkbenchChange,supportsOperation=()=>true,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
+export function initWorkspace({leadUI,pluginContext,pluginProject,webActivity,getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onExternalNC,onCylinderTrace,onRotaryFinish,onNewOperation,onWorkbenchChange,supportsOperation=()=>true,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.fourAxis='M8 9h16c6 0 6 15 0 15H8c-6 0-6-15 0-15 M8 9c6 0 6 15 0 15 M1 16.5h4m3 0h4m3 0h4m3 0h4m3 0h2 M17 4c8 2 9 24 0 26m0-5v5l5 1';
@@ -270,7 +271,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  const sets={reach:{title:'Alcance da ferramenta',pages:['reach']},project:{title:'Configurações do aplicativo',pages:['project',...(pages.ai?['ai']:[]),...(pages.plugins?['plugins']:[])]},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])]},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC',pages:['output']},library:{title:'Biblioteca de ferramentas e presets',pages:presetLibrary?['library','presetlibrary']:['library']}};
  let active=null,returnFocus=null,libraryReturnContext=false;
  function syncStrategyPresentation(){const name=getEditingOperation(),saved=typeof name==='string'&&name.length>0;strategyPicker.hidden=saved;strategyName.hidden=!saved;strategyName.textContent=saved?name:'';}
- function returnToOperation(){if(active!=='library'||!libraryReturnContext)return false;const tab=libraryReturnContext.activeTab;return open('operation',tab,{reason:'return-operation',afterOpen:()=>$('tab-'+tab).focus({preventScroll:true})});}
+ function returnToOperation(){if(!libraryReturnContext||!['library','setup'].includes(active))return false;const tab=libraryReturnContext.activeTab;return open('operation',tab,{reason:'return-operation',afterOpen:()=>$('tab-'+tab).focus({preventScroll:true})});}
  function selectTab(id,{force=false}={}){
   if(id==='plugins')void showPlugins();
   if(typeof isAssembly==='function'&&isAssembly()&&id==='orientation')id='stock';
@@ -289,7 +290,15 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  // The application may defer navigation while asking about an unsaved operation.
  // Only the accepted resume callback bypasses the guard. Operation parameter
  // tabs remain ordinary editing; the separate preset editor guards its draft.
- function canLeave(next,options,resume){if(options.force||active===null||active===next)return true;if(active==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});const allowed=beforePanelChange(next,{current:active,reason:options.reason??(next===null?'close':'switch'),resume})!==false;if(!allowed&&active==='library')showPresetReview();return allowed;}
+ function canLeave(next,options,resume){
+  if(options.force||active===null||active===next)return true;
+  // A live machine form may move to classic Setup while an operation is being edited.
+  const current=active==='setup'&&libraryReturnContext?'library':active;
+  if(current==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});
+  const allowed=beforePanelChange(next,{current,reason:options.reason??(next===null?'close':'switch'),resume})!==false;
+  if(!allowed&&current==='library')showPresetReview();
+  return allowed;
+ }
  function close(options={}){if(!canLeave(null,options,()=>close({...options,force:true})))return false;pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;libraryReturnContext=false;libraryReturn.hidden=true;for(const b of ribbon.querySelectorAll('[data-panel][aria-expanded]'))b.setAttribute('aria-expanded','false');$('app-settings-button')?.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});onPanelChange(null);return true;}
  function operationPages(){
   return ['strategy','tool','area','heights',...(leadUI?.available()?['linking']:[])];
@@ -299,7 +308,51 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
   const current=sets.operation.pages.find(id=>!pages[id].node.hidden);
   open('operation',current==='linking'?'strategy':current,{force:true});
  }
+ function drawPanelTabs(set,selected){
+  tabs.replaceChildren();
+  for(const id of set.pages){
+   const b=make('button','',pages[id].label);
+   b.dataset.page=id;
+   b.id='tab-'+id;
+   b.setAttribute('role','tab');
+   b.setAttribute('aria-controls',pages[id].node.id);
+   b.setAttribute('aria-selected',String(id===selected));
+   b.tabIndex=id===selected?0:-1;
+   pages[id].node.setAttribute('aria-labelledby',b.id);
+   b.onclick=()=>selectTab(id);
+   b.onkeydown=e=>{
+    if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const count=set.pages.length;
+    const next=(set.pages.indexOf(id)+(e.key==='ArrowRight'?1:-1)+count)%count;
+    const index=e.key==='Home'?0:e.key==='End'?count-1:next;
+    if(selectTab(set.pages[index])!==false)tabs.children[index].focus();
+   };
+   tabs.append(b);
+  }
+ }
+ // Change only the navigation. Never reload a form or discard an edit on resize.
+ function setTabletLibrary(tablet){
+  if(!pages.machine)return;
+  const owner=tablet?'library':'setup';
+  const previous=tablet?'setup':'library';
+  if(sets[owner].pages.includes('machine'))return;
+  const shown=active==='library'||active==='setup';
+  const selected=shown&&sets[active].pages.find(id=>!pages[id].node.hidden);
+  sets[previous].pages=sets[previous].pages.filter(id=>id!=='machine');
+  sets[owner].pages.push('machine');
+  sets.library.title=tablet?'Biblioteca':'Biblioteca de ferramentas e presets';
+  if(!shown)return;
+  if(selected==='machine'&&active!==owner){
+   active=owner;
+   for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===active));
+   onPanelChange(active);
+  }
+  $('inspector-title').textContent=sets[active].title;
+  drawPanelTabs(sets[active],selected);
+ }
  function open(which,tab,options={}){
+  if(tab==='machine'&&pages.machine)which=sets.library.pages.includes('machine')?'library':'setup';
   if(which==='operation'&&pages.linking){
    sets.operation.pages=operationPages();
    if(tab==='linking'&&!sets.operation.pages.includes(tab))tab='strategy';
@@ -308,7 +361,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
   if(typeof isAssembly==='function'&&isAssembly()){
    if(which==='model'||which==='setup'&&(!tab||tab==='orientation')){which='setup';tab='stock';}
   }
-  if(!canLeave(which,options,()=>open(which,tab,{...options,force:true})))return false;if(which!==active)pauseSimulation();if(typeof reachReturn!=='undefined'&&reachReturn){if(which==='reach'&&active!=='reach')reachReturnContext=active==='operation'?(sets.operation.pages.find(id=>!pages[id].node.hidden)||'strategy'):false;reachReturn.hidden=which!=='reach'||!reachReturnContext;if(which==='reach')reachAnalysis.refresh();}if(which==='library'){if(active!=='library')libraryReturnContext=active==='operation'?{activeTab:tab==='presetlibrary'||pages.strategy.node.hidden===false?'strategy':'tool'}:false;}else libraryReturnContext=false;libraryReturn.hidden=which!=='library'||!libraryReturnContext;const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';syncStrategyPresentation();content.scrollTop=0;tabs.replaceChildren();for(const id of set.pages){const b=make('button','',pages[id].label);b.dataset.page=id;b.id='tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',pages[id].node.id);pages[id].node.setAttribute('aria-labelledby',b.id);b.onclick=()=>selectTab(id);b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let index=set.pages.indexOf(id);index=e.key==='Home'?0:e.key==='End'?set.pages.length-1:(index+(e.key==='ArrowRight'?1:-1)+set.pages.length)%set.pages.length;if(selectTab(set.pages[index])!==false)tabs.children[index].focus();}};tabs.append(b);}selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));$('app-settings-button')?.setAttribute('aria-expanded',String(which==='project'));onPanelChange(which);options.afterOpen?.();return true;}
+  if(!canLeave(which,options,()=>open(which,tab,{...options,force:true})))return false;if(which!==active)pauseSimulation();if(typeof reachReturn!=='undefined'&&reachReturn){if(which==='reach'&&active!=='reach')reachReturnContext=active==='operation'?(sets.operation.pages.find(id=>!pages[id].node.hidden)||'strategy'):false;reachReturn.hidden=which!=='reach'||!reachReturnContext;if(which==='reach')reachAnalysis.refresh();}if(which==='library'){if(active!=='library'&&!libraryReturnContext)libraryReturnContext=active==='operation'?{activeTab:tab==='presetlibrary'||pages.strategy.node.hidden===false?'strategy':'tool'}:false;}else if(active!=='setup'||which!=='setup')libraryReturnContext=false;libraryReturn.hidden=!libraryReturnContext;const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';syncStrategyPresentation();content.scrollTop=0;drawPanelTabs(set,tab);selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));$('app-settings-button')?.setAttribute('aria-expanded',String(which==='project'));onPanelChange(which);options.afterOpen?.();return true;}
  function panelCommand(parent,label,image,panel,beforeAction){const b=command(parent,label,image,()=>{beforeAction?.();return active===panel?close():open(panel);});b.dataset.panel=panel;b.dataset.camHelp=({setup:'setup',library:'library',simulation:'simulation',output:'output',project:'project',reach:'analyze-reach'})[panel];b.setAttribute('aria-expanded','false');return b;}
  let activeGrouping=null;
  function ribbonGrouping(parent,key,label,addPrimary,addChoices){
@@ -359,6 +412,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  const preparation=group('PREPARAÇÃO');
  panelCommand(preparation,'Configuração','setup','setup');
  const machineButton=machineLibrary&&command(preparation,'Máquinas','machineA',()=>open('setup','machine'));
+ if(machineButton)machineButton.classList.add('rotary-machine-shortcut');
  const libraryCommands=group('BIBLIOTECA');
  if(presetLibrary||machineLibrary)ribbonGrouping(libraryCommands,'tools','Agrupamento de ferramentas',
   (parent,closeGrouping)=>panelCommand(parent,'Ferramentas','tool','library',closeGrouping),
@@ -513,8 +567,10 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  $('close-inspector').onclick=()=>close();
  $('tree-model').onclick=()=>open('model',undefined,{afterOpen:syncModelSource});$('tree-setup').onclick=()=>open('setup',getModelSource().format==='dxf'?'stock':undefined);$('tree-origin').onclick=()=>open('setup','origin');
  $('save-operation').addEventListener('click',()=>{if($('calculation-status').dataset.kind==='success'&&($('status').dataset.sourceText??$('status').textContent).startsWith('Operação salva'))close({force:true,reason:'saved'});});
- for(const id of ['pick-zero-from-panel','view-limits'])$(id).addEventListener('click',()=>close({force:true,reason:'pick'}));
- $('pick-zero').addEventListener('click',()=>{if(window.innerWidth<1000)close({force:true,reason:'pick'});});
+ for(const id of ['pick-zero-from-panel','view-limits'])$(id).addEventListener('click',()=>{
+  if(id!=='pick-zero-from-panel'||!document.body?.classList?.contains('tablet'))close({force:true,reason:'pick'});
+ });
+ $('pick-zero').addEventListener('click',()=>{if(window.innerWidth<1000&&!document.body?.classList?.contains('tablet'))close({force:true,reason:'pick'});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!$('modal').open&&!$('operation-confirm').open&&!$('asm-pack-dialog')?.open&&!inspector.hidden)close();});
  function sync(){syncWorkbench();syncStrategyPresentation();syncModelSource();const name=$('filename').textContent,projectName=$('project-name').value.trim()||translateText('Projeto CAM');title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
@@ -530,7 +586,18 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
   };
   if(window.requestIdleCallback)window.requestIdleCallback(connect,{timeout:2000});else setTimeout(connect,100);
  }
+ queueMicrotask(()=>installTabletWorkspace({doc:document,ribbon,tree,inspector,fileCommands,ops,actions,libraryCommands,
+  translate:translateText,subscribe:subscribeLanguage,setTabletLibrary,webActivity}));
  const getViewState=()=>({workbench:currentWorkbench(),pluginWorkbench:pluginHost?.current(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
- const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);pluginHost?.restore(state?.pluginWorkbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
+ const restoreViewState=state=>{
+  closeContextMenu();
+  sets.operation.pages=operationPages();
+  setWorkbench(state?.workbench);
+  pluginHost?.restore(state?.pluginWorkbench);
+  if(!state?.panel||!sets[state.panel])return close({force:true,reason:'project-tab'});
+  const machine=state.tab==='machine'&&pages.machine;
+  const tab=machine||sets[state.panel].pages.includes(state.tab)?state.tab:undefined;
+  return open(state.panel,tab,{force:true,reason:'project-tab'});
+ };
  return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions,reviewExternal:op=>pluginHost?.review(op),resetPluginView:()=>pluginHost?.restore()};
 }

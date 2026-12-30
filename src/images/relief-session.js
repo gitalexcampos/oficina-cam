@@ -98,6 +98,11 @@ export function createReliefSession(source,resume,preferTones=false){
   source,get heights(){return heights;},get preset(){return preset;},get base(){return base();},
   get drawing(){return !!stroke;},get canUndo(){return undo.length>0;},get canRedo(){return redo.length>0;},
   get hasWork(){return !!resume||undo.length>0||redo.length>0||!!stroke;},
+  cancel(){
+   if(!stroke)return;
+   heights=stroke.data.original;
+   stroke=null;
+  },
   start,drag,finish,changePreset,undo:()=>moveHistory(undo,redo),redo:()=>moveHistory(redo,undo),
   reset:()=>changePreset(initial),model,stl:d=>stl(d,false),png:()=>grayPNG16(heights,width,height)
  };

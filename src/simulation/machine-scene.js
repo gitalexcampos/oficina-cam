@@ -164,7 +164,10 @@ export function createRouterScene({sim,toWork,fixtures,fail,custom=/** @type {Mo
   scene.world=position(sample()).world;
   scene.bounds=boundsAt(scene.world);
   const mounted=sim.safety.tool(sim.currentParameters).mounted;
-  if(show&&!shapes.has(mounted)) shapes.set(mounted,stackMesh(toolShape(mounted).parts));
+  if(show&&!shapes.has(mounted)){
+   const {parts,guide}=toolShape(mounted);
+   shapes.set(mounted,stackMesh(parts,guide));
+  }
   scene.tool=show?shapes.get(mounted):null;
   scene.style=style;
   return scene;
