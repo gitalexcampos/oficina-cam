@@ -97,11 +97,90 @@ async function measure(browser,width,height,tablet){
  await context.close();
 }
 
+// Exercise the editor independently from the click counts above.
+async function verifyEditor(browser,scenario){
+ const page=await browser.newPage({viewport:{width:1440,height:860},locale:'pt-BR',offline:true});
+ page.setDefaultTimeout(9000);
+ const faults=[];
+ page.on('pageerror',e=>faults.push(e.message));
+ const click=selector=>page.locator(selector).first().click();
+ try{
+  await page.goto(pathToFileURL(path.resolve(html)).href);
+  await click('#startup-continue');
+  if(scenario==='rename'){
+   const {interactionProject}=await import('../helpers/operation-ui.mjs');
+   await page.evaluate(async raw=>{
+    const opened=await openProjectFile(new File([raw],'Grid.ofcam'));
+    if(!opened.ok)throw Error(opened.message);
+   },interactionProject(10));
+   await click('.operation-node');
+   const input=page.locator('#operation-name');
+   const original=await input.inputValue();
+   const tree=()=>page.evaluate(()=>[document.querySelector('.program-row').dataset.state,$('clear-program').disabled]);
+   assert.deepEqual(await tree(),['pending',false]);
+   await input.fill('Alteração temporária');
+   assert.deepEqual(await tree(),['dirty',true]);
+   await input.fill(original);
+   assert.deepEqual(await tree(),['pending',false]);
+  }else{
+   await page.locator('#file').setInputFiles(path.resolve('tests/fixtures/p01.step'));
+   await page.waitForFunction(()=>projectSource?.step&&model.cadFaceRanges?.length);
+   await click(scenario==='faces'?'[data-cam-help="adaptive3d"]':'[data-cam-help="zContour"]');
+   await click('#tab-area');
+   await click('#pick-curved-boundary');
+   const point=await page.evaluate(floor=>{
+    for(const {first,last} of model.cadFaceRanges){
+     for(let i=first;i<=last;i++){
+      const t=model.triangles[i];
+      const [x,y,z]=[0,1,2].map(k=>(t[k]+t[k+3]+t[k+6])/3);
+      if(!(x>0&&x<80&&y>0&&y<50&&z<0&&z>-10))continue;
+      if((t[2]===t[5]&&t[5]===t[8])!==floor)continue;
+      const [u,v]=faceProjection([x,y,z]);
+      const hit=visibleMeshHitAt(u,v);
+      if(hit&&hit.index>=first&&hit.index<=last)return {x:u,y:v};
+     }
+    }
+   },scenario==='faces');
+   assert.ok(point,'Expected a visible face in the STEP pocket');
+   await page.locator('#view').click({position:point});
+   await click('#pick-curved-boundary');
+   assert.equal(await page.evaluate(()=>cadSelectedIds.length),1);
+   if(scenario==='faces'){
+    const ids=await page.evaluate(()=>readParameters().cadFaces);
+    assert.equal(ids.length,1);
+    await click('#pick-silhouette');
+    assert.deepEqual(await page.evaluate(()=>{
+     const p=readParameters();
+     return [p.areaMode,p.cadFaces??[],p.areaFaces];
+    }),['silhouette',[],[]]);
+    await click('#pick-curved-boundary');
+    assert.deepEqual(await page.evaluate(()=>readParameters().cadFaces),ids);
+   }else{
+    await click('#zPrecleared');
+    const flags=await page.evaluate(()=>{
+     if(!saveOperation({allowPending:true}))throw Error($('status').textContent);
+     const a=entries[0];
+     entries.push({...a,id:2,name:'second',needsAreaReview:false});
+     a.needsAreaReview=true;
+     return [a.id,2].map(id=>{
+      editOperation(id,true);
+      return [editingId,draftNeedsAreaReview,$.needs.some(([label])=>label==='Rever seleção')];
+     });
+    });
+    assert.deepEqual(flags,[[1,true,true],[2,false,false]]);
+   }
+  }
+  assert.deepEqual(faults,[]);
+  console.log('Editor OK',scenario);
+ }finally{await page.close();}
+}
+
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.OFICINA_BROWSER,headless:true});
  try{
   await measure(browser,1440,860,false);
   await measure(browser,1024,768,true);
   await measure(browser,768,1024,true);
+  if(!baseline)for(const scenario of ['rename','faces','review'])await verifyEditor(browser,scenario);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
