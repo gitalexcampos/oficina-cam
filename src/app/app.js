@@ -114,7 +114,8 @@ import {remapConfigurationRegions} from '../projects/configuration-cad-update.js
 import {stageConfigurationModels,stageConfigurationImport} from '../projects/project-configurations.js';
 import {configurationBindings,shareRecoveredCADFaces} from '../projects/configuration-cad.js';
 import {readConfigurationImport} from '../projects/configuration-import.js';
-import {Z_CONTOUR_PRECLEAR_MESSAGE,zContourHighlight,zContourHighlightView} from '../cam/3d/z-contour.js';
+import {createWallPreview,wallCandidate} from '../ui/wall-preview.js';
+import {Z_CONTOUR_PRECLEAR_MESSAGE,zContourHighlight} from '../cam/3d/z-contour.js';
 import {cadFaceIdAt,cadFaceSelection,cadFaceOutline} from '../geometry/selection-geometry.js';
 import {updateSetupParameters,rotateOperationRegions} from '../projects/setup-update.js';
 import {demoFaces,faceOutline} from '../cam/2d/area.js';
@@ -567,6 +568,7 @@ function updateMeshUI(){
  load.min=adaptive&&diameter>0?String(diameter*.011):'0.01';
  $('pathControl').value='continuous';$('meshMode').value='adaptive';$('mesh-tolerance-field').hidden=operation==='trace';$('resolution-field').hidden=['face','thread','bore','screwSeat','tap'].includes(operation);$('resolution-label').textContent=operation==='trace'?'Resolução da simulação · mm':'Malha de apoio · mm';
 }
+$.walls=createWallPreview(()=>draw());
 $.guidance=operationGuidance($,tab=>camWorkspace?.open('operation',tab,{force:true}));
 $.operationDraft=createOperationDraft({get:$,read:readParameters,dirty:()=>projectDirty,revision:()=>projectRevision,
  setDirty:value=>{projectDirty=value;syncProjectTabs();}});
@@ -1927,8 +1929,9 @@ function updateAreaUI(){
  }
  if(['zContour','scallop'].includes(operation)){
   $('pick-curved-boundary').hidden=operation==='zContour'&&(!(model.assemblyParts?hasAssemblySTEP():projectSource?.step)||!model.cadFaceRanges?.length);
+  $.walls?.schedule(model,readParameters(),currentLimits());
   if($.guidance)$.needs=$.guidance.finish(model,readParameters(),currentLimits(),zContourHighlight,draftNeedsAreaReview,zRegionPicking,zRegionFirst);
- }else if($.guidance)$.needs=operation==='parallel'?operationNeeds(readParameters(),null,null):[];
+ }else if($.guidance){$.walls?.reset();$.needs=operation==='parallel'?operationNeeds(readParameters(),null,null):[];}
  $.guidance?.update($.needs,editingDirty);
  if(typeof chamferEditor!=='undefined'){
   if(operation==='chamfer'){
@@ -2433,9 +2436,11 @@ function pickMappedCADFace(hit){
  const id=hit&&cadFaceIdAt(model,hit.index);
  if(!id){status(hit?'Não foi possível identificar a face CAD selecionada.':'Clique sobre a superfície da peça.','error');return;}
  const remove=cadSelectedIds.includes(id);
+ const candidate=!remove&&typeof operation!=='undefined'&&['zContour','scallop'].includes(operation)?wallCandidate(model,readParameters(),currentLimits(),id):null;
+ if(candidate&&!candidate.accepted)return status(candidate.message,'info');
  cadSelectedIds=remove?cadSelectedIds.filter(value=>value!==id):[...cadSelectedIds,id];
  parallelCADSelection=null;selectedFaces.clear();draftNeedsAreaReview=false;invalidate();
- if(typeof operation!=='undefined'&&['zContour','scallop'].includes(operation)){status(remove?'Face CAD retirada.':'Face CAD adicionada.','success');return;}
+ if(typeof operation!=='undefined'&&['zContour','scallop'].includes(operation)){status(remove?'Face CAD retirada.':candidate.message,'success');return;}
  const selection=cadFaceSelection(model,cadSelectedIds);
  status(remove?'Face CAD retirada.':selection.zeroAreaIds.includes(id)?'Face CAD destacada, sem área no plano XY. Inclua uma face vizinha com área vista de cima.':'Face CAD adicionada. Confira o limite rosa no topo do bloco.','success');
 }
@@ -2726,14 +2731,8 @@ let displayFaces=read('faces',()=>displayMode==='faces'&&displayCADIds?.length?
  new Set(cadFaceSelection(model,displayCADIds).indices):displayArea?new Set(displayArea.areaFaces??[]):selectedFaces);
 let zPreview=false,zDisplay;
 if(!reachDisplay&&!simActive&&['zContour','scallop'].includes(operation)){
- zPreview=true;displayFaces=new Set();
- try{
-  const limits=read('limits',currentLimits);
-  if(limits){
-   zDisplay=read('highlight',()=>zContourHighlightView(model,readParameters(),limits));
-   displayFaces=zDisplay.indices;
-  }
- }catch{}
+ zPreview=true;zDisplay=read('highlight',()=>$.walls.view(model,readParameters(),read('limits',currentLimits)));
+ displayFaces=zDisplay.indices;
 }
 const displayModel=reachDisplay??zDisplay?.model??model;
 const targetPanel=model.assemblyParts&&!reachDisplay&&!simActive&&!simulationPanelOpen&&operation!=='face'&&camWorkspace?.getViewState();
@@ -2742,7 +2741,7 @@ const targetView=targetPanel?.panel==='operation'&&targetPanel.tab==='area'&&(as
 if(targetView)displayFaces=targetView.selected;
 const paintHardware=hardware&&(front=>hardware.paint(ctx,p=>project(machinePoint(p)),(rotary.config.reverse?-1:1)*rotary.view.angle*Math.PI/180,front));
 if(hardware)paintHardware(false);
-if(!(simActive&&sim&&$('sim-view').value==='stock')&&!modelRenderer.draw(ctx,displayModel,project,W,H,{areaMode:targetView||zPreview?'faces':displayMode,selectedFaces:displayFaces,scene})){
+if(!(simActive&&sim&&$('sim-view').value==='stock')&&!modelRenderer.draw(ctx,displayModel,project,W,H,{areaMode:targetView||zPreview?'faces':displayMode,selectedFaces:displayFaces,eligible:zDisplay?.eligible,scene})){
  if(scene)stockRenderer.machine.fail('graphics');
  paintFallback(displayModel,project,displayMode,displayFaces,reachDisplay,targetView,zPreview);
 }
@@ -2750,7 +2749,7 @@ if(hardware)paintHardware(true);
 function paintFallback(displayModel,project,displayMode,displayFaces,reachDisplay,targetView,zPreview){
  // Full-mesh fallback when WebGL is unavailable: never skip STL triangles.
  const faces=displayModel.triangles.map((t,index)=>{const pts=[project(t.slice(0,3)),project(t.slice(3,6)),project(t.slice(6,9))];return {pts,depth:pts.reduce((s,p)=>s+p[2],0)/3,t,index};});faces.sort((a,b)=>a.depth-b.depth);
- for(const {pts,t,index} of faces){const ux=t[3]-t[0],uy=t[4]-t[1],uz=t[5]-t[2],vx=t[6]-t[0],vy=t[7]-t[1],vz=t[8]-t[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,len=Math.hypot(nx,ny,nz)||1,light=Math.abs((nx*.3+ny*-.5+nz*.8)/len),shade=Math.round(115+light*110);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=reachDisplay?reachStatusColor(reachDisplay.reachStatuses[index]):`rgb(${shade},${shade},${Math.min(255,shade+5)})`;ctx.fill();if(!reachDisplay&&(targetView?displayFaces.has(index):displayMode==='silhouette'||((zPreview||displayMode==='faces')&&displayFaces.has(index)))){ctx.fillStyle='#dc9bdf65';ctx.fill();}}
+ for(const {pts,t,index} of faces){const ux=t[3]-t[0],uy=t[4]-t[1],uz=t[5]-t[2],vx=t[6]-t[0],vy=t[7]-t[1],vz=t[8]-t[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,len=Math.hypot(nx,ny,nz)||1,light=Math.abs((nx*.3+ny*-.5+nz*.8)/len),shade=Math.round(115+light*110);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=reachDisplay?reachStatusColor(reachDisplay.reachStatuses[index]):`rgb(${shade},${shade},${Math.min(255,shade+5)})`;ctx.fill();if(!reachDisplay&&(targetView?displayFaces.has(index):displayMode==='silhouette'||((zPreview||displayMode==='faces')&&displayFaces.has(index)))){ctx.fillStyle='#e875d890';ctx.fill();}else if(zDisplay?.eligible?.has(index)){ctx.fillStyle='#249dff95';ctx.fill();}}
 }
 if(targetView?.selected.size)for(const [a,b] of assemblyOutline(targetView))line([a[0],a[1],0],[b[0],b[1],0],'#ff96f1',2);
 if(simActive&&sim&&$('sim-view').value==='stock')drawStock(project,scene);if(!scene)fixtureManager?.draw(ctx,project,inspect);if(!zPreview&&!['faces','cavity'].includes(displayMode))$('boundary-legend').hidden=true;

@@ -6,6 +6,7 @@ import initializeOCCT from 'occt-import-js';
 import {generate,gcode,parseSTL,resolveMachiningLimits} from '../../../src/cam/engine.js';
 import {exportBinarySTL} from '../../../src/importers/stl-export.js';
 import {detectCavity} from '../../../src/cam/3d/cavity.js';
+import {wallCandidate} from '../../../src/ui/wall-preview.js';
 import {zContourHighlight,zContourHighlightView} from '../../../src/cam/3d/z-contour.js';
 import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../src/importers/model-import.js';
 import {cadFaceIdAt,cadFaceSelection} from '../../../src/geometry/selection-geometry.js';
@@ -218,7 +219,8 @@ assert.deepEqual(generate(openedCone.originalModel,openedCone.operations[0].para
 
 const app=fs.readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const first=app.indexOf('function pickMappedCADFace('),last=app.indexOf('function pickParallelCADFace(',first);
-const context=vm.createContext({model:cad,cadSelectedIds:[face.id],cadFaceIdAt,cadFaceSelection,parallelCADSelection:null,
+const context=vm.createContext({model:cad,wallCandidate,readParameters:()=>cadParameters,
+ currentLimits:()=>resolveMachiningLimits(cad.size,cadParameters),cadSelectedIds:[face.id],cadFaceIdAt,cadFaceSelection,parallelCADSelection:null,
  selectedFaces:new Set(),draftNeedsAreaReview:false,operation:'zContour',invalidate(){},status(){}});
 vm.runInContext(app.slice(first,last),context);
 context.pickMappedCADFace({index:face.first});

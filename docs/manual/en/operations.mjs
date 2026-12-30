@@ -381,7 +381,7 @@ corner.</p>
  id:"contorno-3d-z",title:"Z-Level 3D Contour (experimental)",group:"Operations",
  summary:"Finish steep walls at successive Z levels with a ball end mill. Check the entry clearance and any gaps in the contours.",
  html:`
-<h2 id="contorno-3d-z-selecao">Geometry</h2><p>Confirm prior roughing only for the area you checked. Check again after changing or expanding the region, slope range, depth or tool. Optimized links also require confirmation after shrinking the region.</p>
+<h2 id="contorno-3d-z-selecao">Geometry</h2><p>Blue shows surfaces in range. Pink shows the selected part. Preview colors do not verify tool access or clearance.</p><p>Confirm prior roughing only for the area you checked. Check again after changing or expanding the region, slope range, depth or tool. Optimized links also require confirmation after shrinking the region.</p>
 <ol><li>Use a 3D model and a ball end mill, barrel mill or compatible custom form cutter. Select a cavity or compatible STEP faces. For an opening that reaches the edge, choose <strong>Bound XY region</strong> and click two opposite corners. Check the highlighted surfaces against the slope and height limits.</li><li>Simulate roughing first. Select <strong>Region already roughed for finishing</strong> only after checking entry clearance. This confirmation assumes material has already been removed. It does not run a roughing pass.</li></ol>
 {{screenshot:z-contour}}
 <p>For finishing with a barrel mill or a convex custom cutter, check geometry and reach under <a href="#ferramentas-especiais">Specialty cutters and custom profiles</a>.</p>
@@ -394,7 +394,7 @@ corner.</p>
  id:"crista-constante",title:"Scallop (experimental)",group:"Operations",
  summary:"Vary line spacing on shallow slopes to approach a target cusp height. Check local peaks as well as overall coverage.",
  html:`
-<h2 id="crista-constante-selecao">Geometry</h2><p>Confirm prior roughing only for the area you checked. Check again after changing or expanding the region, slope range, depth or tool. Optimized links also require confirmation after shrinking the region.</p>
+<h2 id="crista-constante-selecao">Geometry</h2><p>Blue shows surfaces in range. Pink shows the selected part. Preview colors do not verify tool access or clearance.</p><p>Confirm prior roughing only for the area you checked. Check again after changing or expanding the region, slope range, depth or tool. Optimized links also require confirmation after shrinking the region.</p>
 <ol><li>Use a 3D model and a ball end mill. Select a cavity or compatible STEP faces. For an opening that reaches the edge, choose <strong>Bound XY region</strong> and click two opposite corners. Check the highlighted surfaces against the slope and height limits.</li><li>Simulate roughing first. Select <strong>Region already roughed for finishing</strong> only after checking entry clearance. This confirmation assumes material has already been removed. It does not run a roughing pass.</li></ol>
 {{screenshot:scallop}}
 <h2 id="crista-constante-passadas">Passes</h2>

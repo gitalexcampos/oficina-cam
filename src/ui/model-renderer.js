@@ -57,8 +57,9 @@ export function modelRendererMesh(model,creaseDegrees=45){
 // Reach analysis uses a separate subdivided display mesh. Never recolor or
 // replace the machining model, and never interpolate a status across a patch.
 export function reachStatusColor(status){return status==='reachable'?'#5ec99b':status==='unreachable'?'#ef5c5c':'#e6b94c';}
-export function modelReachFlags(model,vertexCount,selection=new Set()){
+export function modelReachFlags(model,vertexCount,selection=new Set(),eligible){
  const flags=new Float32Array(vertexCount);
+ if(eligible)for(const index of eligible)flags.fill(5,index*3,index*3+3);
  if(Array.isArray(model.reachStatuses)){
   for(let i=0;i<vertexCount/3;i++){const status=model.reachStatuses[i];flags.fill(status==='reachable'?2:status==='unreachable'?3:4,i*3,i*3+3);}
  }else for(const index of selection)if(Number.isInteger(index)&&index>=0&&index<vertexCount/3)flags.fill(1,index*3,index*3+3);
@@ -83,22 +84,22 @@ export function createModelRenderer(configuration={}){
   const header=webgl2?'#version 300 es\n':'',attribute=webgl2?'in':'attribute',varyingOut=webgl2?'out':'varying',varyingIn=webgl2?'in':'varying';let vertex=null,fragment=null;
   try{
    vertex=shader(gl.VERTEX_SHADER,header+`precision highp float;${attribute} vec3 aPosition;${attribute} vec3 aNormal;${attribute} float aSelected;uniform vec4 uX;uniform vec4 uY;uniform vec4 uZ;${varyingOut} vec3 vNormal;${varyingOut} float vSelected;${tint?varyingOut+' vec3 vSource;':''}void main(){${tint?'vSource=aPosition;':''}vec4 p=vec4(aPosition,1.0);gl_Position=vec4(dot(uX,p),dot(uY,p),dot(uZ,p),1.0);vNormal=aNormal;vSelected=aSelected;}`);
-   fragment=shader(gl.FRAGMENT_SHADER,header+`precision highp float;${varyingIn} vec3 vNormal;${varyingIn} float vSelected;${tint?varyingIn+' vec3 vSource;'+tint.uniforms:''}uniform vec3 uLight;uniform vec3 uView;uniform float uHighlightAll;${webgl2?'out vec4 outColor;':''}void main(){vec3 n=normalize(vNormal);if(dot(n,uView)<0.0)n=-n;float diffuse=max(dot(n,uLight),0.0);vec3 h=normalize(uLight+uView);float specular=pow(max(dot(n,h),0.0),54.0);float rim=pow(1.0-max(dot(n,uView),0.0),3.0);vec3 color=vec3(0.57,0.60,0.64)*(0.28+0.68*diffuse)+vec3(0.25)*specular+vec3(0.045)*rim;color=pow(max(color,vec3(0.0)),vec3(0.454545));if(vSelected>1.5){vec3 reachColor=vSelected<2.5?vec3(0.369,0.788,0.608):vSelected<3.5?vec3(0.937,0.361,0.361):vec3(0.902,0.725,0.298);color=reachColor*(0.60+0.40*diffuse);}else{color=mix(color,vec3(0.90,0.59,0.87),0.45*max(vSelected,uHighlightAll));}${tint?.paint??''}${webgl2?'outColor':'gl_FragColor'}=vec4(color,1.0);}`);
+   fragment=shader(gl.FRAGMENT_SHADER,header+`precision highp float;${varyingIn} vec3 vNormal;${varyingIn} float vSelected;${tint?varyingIn+' vec3 vSource;'+tint.uniforms:''}uniform vec3 uLight;uniform vec3 uView;uniform float uHighlightAll;${webgl2?'out vec4 outColor;':''}void main(){vec3 n=normalize(vNormal);if(dot(n,uView)<0.0)n=-n;float diffuse=max(dot(n,uLight),0.0);vec3 h=normalize(uLight+uView);float specular=pow(max(dot(n,h),0.0),54.0);float rim=pow(1.0-max(dot(n,uView),0.0),3.0);vec3 color=vec3(0.57,0.60,0.64)*(0.28+0.68*diffuse)+vec3(0.25)*specular+vec3(0.045)*rim;color=pow(max(color,vec3(0.0)),vec3(0.454545));if(vSelected>4.5){color=mix(color,vec3(0.10,0.57,0.99),0.72);}else if(vSelected>1.5){vec3 reachColor=vSelected<2.5?vec3(0.369,0.788,0.608):vSelected<3.5?vec3(0.937,0.361,0.361):vec3(0.902,0.725,0.298);color=reachColor*(0.60+0.40*diffuse);}else{color=mix(color,vec3(0.90,0.59,0.87),0.45*max(vSelected,uHighlightAll));}${tint?.paint??''}${webgl2?'outColor':'gl_FragColor'}=vec4(color,1.0);}`);
    program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Renderização do modelo indisponível.');
   }catch(error){if(program)gl.deleteProgram(program);program=null;throw error;}finally{if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}
   locations={position:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),selected:gl.getAttribLocation(program,'aSelected')};for(const name of ['X','Y','Z','Light','View','HighlightAll'])locations[name]=gl.getUniformLocation(program,'u'+name);return true;
  };
- const synchronize=(model,selection)=>{
+ const synchronize=(model,selection,eligible)=>{
   if(!cache||cache.model!==model||cache.triangles!==model.triangles){release();const started=performance.now(),mesh=modelRendererMesh(model),vertexBuffer=gl.createBuffer(),selectionBuffer=gl.createBuffer();
    try{gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,selectionBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertexCount*4,gl.DYNAMIC_DRAW);if(gl.getError()!==gl.NO_ERROR)throw Error('Não foi possível carregar o STL na GPU.');}catch(error){gl.deleteBuffer(vertexBuffer);gl.deleteBuffer(selectionBuffer);throw error;}
    cache={model,triangles:model.triangles,vertexBuffer,selectionBuffer,bounds:mesh.bounds,count:mesh.vertexCount,selected:null};stats.builds++;stats.triangles=mesh.triangles;stats.vertices=mesh.vertexCount;stats.gpuBytes=mesh.vertices.byteLength+mesh.vertexCount*4;stats.buildMs=performance.now()-started;
   }
-  const selected=selection??new Set();let changed=!cache.selected||cache.selected.size!==selected.size;if(!changed)for(const index of selected)if(!cache.selected.has(index)){changed=true;break;}
-  if(changed){const flags=modelReachFlags(model,cache.count,selected);gl.bindBuffer(gl.ARRAY_BUFFER,cache.selectionBuffer);gl.bufferData(gl.ARRAY_BUFFER,flags,gl.DYNAMIC_DRAW);cache.selected=new Set(selected);stats.selectionUploads++;}
+  const selected=selection??new Set();let changed=cache.eligible!==eligible||!cache.selected||cache.selected.size!==selected.size;if(!changed)for(const index of selected)if(!cache.selected.has(index)){changed=true;break;}
+  if(changed){const flags=modelReachFlags(model,cache.count,selected,eligible);cache.eligible=eligible;gl.bindBuffer(gl.ARRAY_BUFFER,cache.selectionBuffer);gl.bufferData(gl.ARRAY_BUFFER,flags,gl.DYNAMIC_DRAW);cache.selected=new Set(selected);stats.selectionUploads++;}
  };
  const draw=(ctx,model,project,W,H,options={})=>{
   try{
-   if(failed===model||!ctx||!model||!Number.isFinite(W)||!Number.isFinite(H)||W<=0||H<=0||!initialize())return false;synchronize(model,options.areaMode==='faces'?options.selectedFaces:null);
+   if(failed===model||!ctx||!model||!Number.isFinite(W)||!Number.isFinite(H)||W<=0||H<=0||!initialize())return false;synchronize(model,options.areaMode==='faces'?options.selectedFaces:null,options.eligible);
    const ratio=Math.max(.5,Math.min(2,options.pixelRatio??Math.max((ctx.canvas?.width??W)/W,(ctx.canvas?.height??H)/H))),pixelScale=Math.min(ratio,Math.sqrt(6000000/(W*H))),width=Math.max(1,Math.round(W*pixelScale)),height=Math.max(1,Math.round(H*pixelScale));
    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.useProgram(program);
    if(tint)tint.bind(gl,program);
