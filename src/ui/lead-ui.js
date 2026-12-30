@@ -1,3 +1,4 @@
+import {retainsPreclear} from './preclear-region.js';
 import {leadPositions,leadPositionLimit} from '../cam/leads/options.js';
 import {originPointLabel} from './unit-display.js';
 import {initDovetailAccess} from './dovetail-access.js';
@@ -290,10 +291,11 @@ export function initLeadUI({context,origin,toWork,fromWork,paths,geometryKey,pre
   const precleared=get('precleared');
   if(!available||!state.allowPreclear||!get('enabled').checked)precleared.checked=false;
   const optimizing=available&&get('enabled').checked&&(get('optimize-transfers').checked||get('reduce-fragments').checked);
-  const confirmation=state.allowPreclear?precleared:(optimizing||state.refiningScallop)?state.regionPreclear:null;
+  const confirmation=state.allowPreclear?precleared:state.regionPreclear;
   if(confirmation?.checked){
    const current=preclearContext();
-   if(confirmedStock&&(current.model!==confirmedStock.model||current.key!==confirmedStock.key))confirmation.checked=false;
+   const strict=state.allowPreclear||optimizing||state.refiningScallop;
+   if(!retainsPreclear(confirmedStock,current,strict))confirmation.checked=false;
    confirmedStock=confirmation.checked?current:null;
   }else confirmedStock=null;
   get('finish-links').hidden=!finishing;

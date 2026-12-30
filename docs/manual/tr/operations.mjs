@@ -249,7 +249,7 @@ ulaşamaz.</p>
   id:'contorno-3d-z', title:`Sabit Z Kontur (deneysel)`,
   summary:`Dik duvarları küresel frezeyle art arda sabit Z seviyelerinde bitirin.`,
   html:`
-<h2 id="contorno-3d-z-selecao">Alan ve eğim</h2>
+<h2 id="contorno-3d-z-selecao">Alan ve eğim</h2><p>Yalnızca kontrol ettiğiniz bölgenin kaba işlemesini onaylayın. Bölge, eğim, derinlik veya takım değişince tekrar kontrol edin. Optimize edilmiş bağlantılarda bölge daralınca da onay gerekir.</p>
 <p>Cep veya uygun STEP yüzleri seçin. Açık kenarlı alanda XY bölgesini karşılıklı iki köşeyle sınırlandırın. Ön kaba işlemeyi doğrulamadan finişe başlamayın. Eğim yataya göre ölçülür. 1°–90° aralığı içinde örneğin 45°–90° seçip vurgulanan duvarları doğrulayın.</p>
 {{screenshot:z-contour}}
 <h2 id="contorno-3d-z-passadas">Seviyeler</h2>
@@ -260,7 +260,7 @@ ulaşamaz.</p>
   id:'crista-constante', title:`Sabit Tepe Yüksekliği (deneysel)`,
   summary:`Yumuşak eğimlerde komşu pasolar arasında kalan sırtın yüksekliğini denetleyin.`,
   html:`
-<h2 id="crista-constante-selecao">Seçim</h2>
+<h2 id="crista-constante-selecao">Seçim</h2><p>Yalnızca kontrol ettiğiniz bölgenin kaba işlemesini onaylayın. Bölge, eğim, derinlik veya takım değişince tekrar kontrol edin. Optimize edilmiş bağlantılarda bölge daralınca da onay gerekir.</p>
 <p>Küresel freze ve cep, XY bölgesi veya uyumlu STEP yüzleri seçin. 0°–85° arasında, başlangıçta 0°–45° eğimi deneyin. Yükseklik ve vurgu alanını denetleyin. Kaba işleme tamamlanmış olmalıdır.</p>
 {{screenshot:scallop}}
 <h2 id="crista-constante-passadas">Hedef tepe yüksekliği</h2>
