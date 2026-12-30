@@ -96,6 +96,7 @@ import {formLateralShift} from '../cam/2d/form-lateral.js';
 import {openFormEditor} from '../ui/form-editor.js';
 import {isLateralForm,isSpecialMill,isMillCompatible,cutterProfile,cutterLabel,validateTaper,validateDovetail,validateSlotTool,isSlotTool,isUndercutTool} from '../tools/cutter.js';
 import {createViewCube,projectViewDirection} from '../ui/view-cube.js';
+import {finishingContext} from '../ui/preclear-region.js';
 import {initLeadUI,pocketLeadLoops} from '../ui/lead-ui.js';
 import {leadGeometryKey,leadPositionRefs} from '../cam/leads/options.js';
 import {bindCameraNavigation,moveViewDrag,bindTouchGestures,anchoredView} from '../ui/touch-gestures.js';
@@ -3359,11 +3360,7 @@ function leadPaths(){
 }
 leadUI=initLeadUI({context:leadContext,origin:()=>currentOrigin(true),toWork,fromWork,paths:leadPaths,formatTime:formatMachiningHours,
  geometryKey:()=>leadGeometryKey(operation==='adaptive3d'?{areaMode:$('areaMode').value,areaCavities:cavitySelections}:readParameters()),
- preclearContext:()=>{
-  const p=readParameters();
-  return {model,key:JSON.stringify([leadGeometryKey(p),p.libraryToolId,p.tool,p.diameter,p.taperAngle,p.cornerRadius,p.flute,
-   p.reach,p.shankDiameter,p.marginX,p.marginY,p.top,p.bottomMargin,p.allowance,p.limitTopRef,p.limitTopOffset,p.limitBottomRef,p.limitBottomOffset])};
- },
+ preclearContext:()=>finishingContext(model,readParameters(),currentLimits(),$('tool-number').value),
  status,change:()=>invalidate(),draw:()=>draw(),
  preparePick:()=>{
   leaveGeometrySelection();setZeroPicking(false);clearSimulation();

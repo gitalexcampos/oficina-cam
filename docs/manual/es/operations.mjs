@@ -379,7 +379,7 @@ vértice de una esquina viva.</p>
  id:"contorno-3d-z",title:"Contorno 3D por niveles Z (experimental)",group:"Operaciones",
  summary:"Acaba paredes inclinadas por niveles Z con una fresa esférica. Comprueba la holgura de entrada y los tramos interrumpidos.",
  html:`
-<h2 id="contorno-3d-z-selecao">Geometría</h2>
+<h2 id="contorno-3d-z-selecao">Geometría</h2><p>Confirme el desbaste previo solo en la zona comprobada. Vuelva a comprobarlo al cambiar o ampliar la región, la inclinación, la profundidad o la herramienta. Con enlaces optimizados confirme también al reducir el área.</p>
 <ol><li>Use un modelo 3D y una fresa esférica, de barril o de perfil personalizado compatible. Seleccione una cavidad o caras STEP compatibles. Si la abertura llega al borde, elija <strong>Delimitar región XY</strong> y pulse en dos esquinas opuestas. Compruebe las superficies resaltadas y los límites de inclinación y altura.</li><li>Simule primero el desbaste. Marque <strong>Región previamente desbastada para acabado</strong> solo tras comprobar el espacio de entrada. Esta confirmación presupone que el material ya se retiró. No ejecuta el desbaste.</li></ol>
 {{screenshot:z-contour}}
 <p>Para el acabado con una fresa de barril o de perfil convexo personalizado, comprueba la geometría y el alcance en <a href="#ferramentas-especiais">Fresas especiales y perfiles personalizados</a>.</p>
@@ -392,7 +392,7 @@ vértice de una esquina viva.</p>
  id:"crista-constante",title:"Cresta constante (experimental)",group:"Operaciones",
  summary:"Varía la separación en pendientes suaves para aproximar la altura de cresta al objetivo. Revise los picos locales y la cobertura.",
  html:`
-<h2 id="crista-constante-selecao">Geometría</h2>
+<h2 id="crista-constante-selecao">Geometría</h2><p>Confirme el desbaste previo solo en la zona comprobada. Vuelva a comprobarlo al cambiar o ampliar la región, la inclinación, la profundidad o la herramienta. Con enlaces optimizados confirme también al reducir el área.</p>
 <ol><li>Use un modelo 3D y una fresa esférica. Seleccione una cavidad o caras STEP compatibles. Si la abertura llega al borde, elija <strong>Delimitar región XY</strong> y pulse en dos esquinas opuestas. Compruebe las superficies resaltadas y los límites de inclinación y altura.</li><li>Simule primero el desbaste. Marque <strong>Región previamente desbastada para acabado</strong> solo tras comprobar el espacio de entrada. Esta confirmación presupone que el material ya se retiró. No ejecuta el desbaste.</li></ol>
 {{screenshot:scallop}}
 <h2 id="crista-constante-passadas">Pasadas</h2>

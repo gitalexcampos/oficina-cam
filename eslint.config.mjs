@@ -45,7 +45,7 @@ export default [
       'maximumCircularRadius', 'minimumCircularSweep', 'maximumCircularSweep'].map(name => [name, 'readonly']))},
   },
   // app.js only shrinks. Lower this number after each extraction.
-  {files: ['src/app/app.js'], rules: {'max-lines': ['error', 5574]}},
+  {files: ['src/app/app.js'], rules: {'max-lines': ['error', 5571]}},
   {files: ['src/workers/cad-worker.js'], languageOptions: {globals: {occtimportjs: 'readonly'}}},
   {
     // Its functions run inside the Emscripten runtime that it patches.
