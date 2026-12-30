@@ -10,6 +10,35 @@ assert.deepEqual(presets.map(t=>[t.tool,t.diameter,t.flute]),[['flat',4,15],['ba
 assert.deepEqual(presets.map(t=>t.toolNumber),[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]);
 assert.deepEqual(presets.map(t=>t.flutes),[2,2,2,2,2,2,2,1,1,1,2,2,2,3,3,4,2,4,4,3,3,3,2,2,2,2,2,2,2]);
 assert.deepEqual(presets.slice(0,3).map(t=>[t.feed,t.plunge,t.reach,t.rpm]),[[1800,300,40,15000],[1800,300,40,15000],[1800,300,40,18000]]);
+assert.deepEqual(presets.slice(0,3).map(tool=>tool.shankDiameter),[4,4,4]);
+assert.ok(presets.every(tool=>tool.shankDiameter>0),'all factory cutters include a shank diameter');
+{
+ const store=memory();
+ const old=defaultLibraryTools().map(tool=>({...tool,shankDiameter:undefined}));
+ old[0].toolNumber=76;
+ const project=structuredClone(old);
+ store.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(old));
+ store.setItem(TOOL_DEFAULTS_KEY,'1');
+ const upgraded=seedDefaultTools(store);
+ assert.deepEqual(upgraded.slice(0,3).map(t=>[t.toolNumber,t.shankDiameter]),[[76,4],[2,4],[3,4]]);
+ assert.deepEqual(old,project);
+ const cleared=saveLibraryTool(store,{...upgraded[0],shankDiameter:null},upgraded[0]);
+ assert.equal(seedDefaultTools(store).find(t=>t.id===cleared.id).shankDiameter,undefined);
+}
+{
+ const store=memory();
+ const [flat,ball,cone]=defaultLibraryTools();
+ const custom=[
+  {...flat,shankDiameter:6},
+  {...ball,shankDiameter:undefined,feed:1234},
+  {...cone,shankDiameter:undefined,taperAngle:3},
+  {...flat,id:'my-flat',toolNumber:79,shankDiameter:undefined}
+ ];
+ store.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(custom));
+ store.setItem(TOOL_DEFAULTS_KEY,'1');
+ const prior=readToolLibrary(store);
+ assert.deepEqual(seedDefaultTools(store).slice(0,4),prior);
+}
 const cone=presets[2];assert.equal(cone.taperAngle,4.18);validateTaper(cone);
 assert.match(cone.notes,/4,18/);
 const firstRaw=fresh.getItem(TOOL_LIBRARY_KEY);seedDefaultTools(fresh);assert.equal(fresh.getItem(TOOL_LIBRARY_KEY),firstRaw);

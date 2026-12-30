@@ -42,6 +42,15 @@ assert.deepEqual(JSON.parse(dest.getItem(PRESET_T3_DEFAULTS_KEY)),[tools[2].id])
 seedDefaultTools(dest);migrateToolCuttingDefaults(dest);seedDefaultMachines(dest);syncToolPresets(dest,readToolLibrary(dest));
 assert.deepEqual(captureAppSettings(dest),captured,'later default migrations preserve imported custom IDs, rates, recipes and deleted defaults');
 const empty={format:'oficina-cam-settings',version:1,tools:[],machines:[],presets:[],preferences:{language:'pt',showStartup:true}};
+// A deliberate blank in a restored backup remains unknown, even on a factory tool.
+{
+ const restored=memory();
+ const oldMill={...defaultLibraryTools()[0],shankDiameter:undefined};
+ const oldBackup=captureAppSettings(memory([[TOOL_LIBRARY_KEY,serializeToolLibrary([oldMill])]]));
+ importAppSettings(restored,serializeAppSettings(oldBackup));
+ seedDefaultTools(restored);
+ assert.deepEqual(readToolLibrary(restored),oldBackup.tools);
+}
 const emptyDest=memory();importAppSettings(emptyDest,serializeAppSettings(empty));seedDefaultTools(emptyDest);migrateToolCuttingDefaults(emptyDest);seedDefaultMachines(emptyDest);syncToolPresets(emptyDest,[]);
 assert.deepEqual(captureAppSettings(emptyDest),empty,'intentional empty libraries must not silently reseed on next startup');
 
@@ -69,7 +78,7 @@ assert.ok(interrupted.getItem(APP_SETTINGS_TRANSACTION_KEY));assert.throws(()=>r
 offline=false;assert.equal(recoverAppSettingsImport(unavailable),true);assert.equal(recoverAppSettingsImport(unavailable),false);
 assert.deepEqual(Object.fromEntries(interrupted.data),Object.fromEntries(base.data),'startup recovery completes an interrupted rollback');
 // Pending transactions from before the V-bit seed flag must still roll back.
-for(const [version,count] of [[1,11],[2,12],[3,18],[4,19],[5,21],[6,23]]){
+for(const [version,count] of [[1,11],[2,12],[3,18],[4,19],[5,21],[6,23],[7,23]]){
  const before=JSON.parse(appSettingsSnapshot(base)).slice(0,count);
  const legacy=memory([[APP_SETTINGS_TRANSACTION_KEY,JSON.stringify({version,before})]]);
  assert.equal(recoverAppSettingsImport(legacy),true);

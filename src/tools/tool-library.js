@@ -15,6 +15,7 @@ import {PRESET_LIBRARY_KEY,syncToolPresets,parsePresetLibrary,serializePresetLib
 import {presetReferenceCutter,validatePreset,readPresetLibrary} from './preset-library.js';
 export const TOOL_LIBRARY_KEY='oficina-cam.tools.v1';
 export const TOOL_DEFAULTS_KEY='oficina-cam.default-tools.v1';
+export const TOOL_SHANK_DEFAULTS_KEY='oficina-cam.default-mill-shanks.v1';
 export const TOOL_CUTTING_DEFAULTS_KEY='oficina-cam.tool-cutting-defaults.v2';
 export const TOOL_DRILL_DEFAULT_KEY='oficina-cam.default-wood-drill.v1';
 export const TOOL_DRILL_SET_DEFAULT_KEY='oficina-cam.default-hss-drills.v1';
@@ -243,7 +244,8 @@ export function defaultImperialTools(){
 }
 const imperialToolIds=new Set(defaultImperialTools().map(tool=>tool.id));
 export function defaultLibraryTools(){
- const shared={flutes:2,feed:1800,plunge:300,rpm:15000,reach:40,notes:''};
+ // Metric reference cutters, including the R0.5 × 4.18° taper. The tip is not the shank.
+ const shared={flutes:2,feed:1800,plunge:300,rpm:15000,reach:40,shankDiameter:4,notes:''};
  return [
   {id:'default-flat-4-15',name:'Topo reto Ø4 · corte 15 mm',toolNumber:1,tool:'flat',diameter:4,flute:15,...shared},
   {id:'default-ball-4-12',name:'Esférica Ø4 · corte 12 mm',toolNumber:2,tool:'ball',diameter:4,flute:12,...shared},
@@ -272,6 +274,7 @@ function libraryNotesText(notes){
 }
 export function seedDefaultTools(storage){
  const tools=readToolLibrary(storage),seedMilling=storage.getItem(TOOL_DEFAULTS_KEY)!=='1',seedDrill=storage.getItem(TOOL_DRILL_DEFAULT_KEY)!=='1';
+ const seedShanks=storage.getItem(TOOL_SHANK_DEFAULTS_KEY)!=='1';
  const seedDrillSet=storage.getItem(TOOL_DRILL_SET_DEFAULT_KEY)!=='1';
  const seedVBits=storage.getItem(TOOL_VBIT_DEFAULTS_KEY)!=='1';
  const seedUndercuts=storage.getItem(TOOL_UNDERCUT_DEFAULTS_KEY)!=='1';
@@ -281,7 +284,8 @@ export function seedDefaultTools(storage){
  const seedTaps=storage.getItem(TOOL_TAP_DEFAULTS_KEY)!=='1';
  const seedThread=storage.getItem(TOOL_THREAD_DEFAULTS_KEY)!=='1';
  const seedRoundover=storage.getItem(TOOL_ROUNDOVER_DEFAULTS_KEY)!=='1';
- if(!seedMilling&&!seedDrill&&!seedDrillSet&&!seedVBits&&!seedUndercuts&&!seedSpecial&&!seedRoundover&&!seedBarrel&&!seedThread&&!seedTaps&&!seedImperial)return tools;
+ if(!seedMilling&&!seedDrill&&!seedDrillSet&&!seedVBits&&!seedUndercuts&&!seedSpecial&&!seedRoundover&&
+    !seedBarrel&&!seedThread&&!seedTaps&&!seedImperial&&!seedShanks)return tools;
  function matches(tool,preset){
   if(tool.tool!==preset.tool||tool.diameter!==preset.diameter||tool.flute!==preset.flute)return false;
   if(imperialToolIds.has(preset.id))return (tool.shankDiameter??tool.diameter)===preset.shankDiameter&&tool.flutes===preset.flutes;
@@ -297,6 +301,18 @@ export function seedDefaultTools(storage){
   return tool.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle;
  }
  let changed=false;
+ // Upgrade untouched factory records only, once. T numbers can differ after initial allocation.
+ // A project owns its tool snapshots independently of this library.
+ if(seedShanks&&!seedMilling){
+  for(const preset of defaultLibraryTools()){
+   const current=tools.find(tool=>tool.id===preset.id);
+   if(!current||current.shankDiameter!=null)continue;
+   const legacy={...preset,toolNumber:current.toolNumber,shankDiameter:undefined};
+   if(!sameLibraryTool(current,legacy))continue;
+   current.shankDiameter=preset.shankDiameter;
+   changed=true;
+  }
+ }
  const defaults=seedMilling?defaultLibraryTools():[];
  const [woodDrill,...drillSet]=defaultDrillingTools();
  if(seedDrill)defaults.push(woodDrill);
@@ -330,6 +346,7 @@ export function seedDefaultTools(storage){
  // marker write harmless; the marker keeps later edits/deletions intact.
  if(changed)writeToolLibrary(storage,tools);
  if(seedMilling)storage.setItem(TOOL_DEFAULTS_KEY,'1');
+ if(seedShanks)storage.setItem(TOOL_SHANK_DEFAULTS_KEY,'1');
  if(seedDrill)storage.setItem(TOOL_DRILL_DEFAULT_KEY,'1');
  if(seedDrillSet)storage.setItem(TOOL_DRILL_SET_DEFAULT_KEY,'1');
  if(seedVBits)storage.setItem(TOOL_VBIT_DEFAULTS_KEY,'1');
