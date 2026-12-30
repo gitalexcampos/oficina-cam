@@ -1,0 +1,208 @@
+/* Web edition only. The input device enables .tablet. Width changes presentation only. */
+body.cad-app.tablet {
+ --bar:56px;
+ --line:#526173;
+ --panel:#293340;
+ position:fixed;inset:var(--touch-top) 0 auto;
+ height:var(--touch-height);min-height:0;min-width:0;width:100%;overflow:hidden;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ box-sizing:border-box;
+ -webkit-touch-callout:none;
+}
+.tablet :is(button,summary,input,select,.language-picker) {touch-action:manipulation}
+.tablet .ribbon :is(button,a),.tablet main :is(button,summary,select),.tablet .tree-context-menu button,
+.tablet dialog :is(button,select),.tablet .app-inspector .operation-footer .program-controls button {
+ min-width:44px;min-height:44px;
+}
+.tablet main input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=color]),
+.tablet dialog input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=color]){
+ min-height:40px;font-size:16px;
+}
+.tablet main input:is([type=checkbox],[type=radio]) {min-width:20px;min-height:20px}
+.tablet main label:has(>input:is([type=checkbox],[type=radio])) {min-height:38px;align-content:center}
+.tablet main button,.tablet dialog button {overflow-wrap:anywhere;white-space:normal}
+.tablet.cad-app .ribbon {
+ height:var(--bar);min-height:var(--bar);padding:5px 8px;box-sizing:border-box;
+ flex-wrap:nowrap;gap:5px;align-items:center;position:relative;z-index:20;overflow:visible;
+ background:#2e3745;border-bottom:1px solid var(--line);
+}
+.tablet.cad-app .ribbon .workspace-label,.tablet .ribbon>.ribbon-group {
+ flex:0 1 auto;align-self:center;padding:0;min-width:0;border:0;max-width:17%;position:static;
+}
+.tablet .ribbon-group .ribbon-caption,.tablet #ribbon-four-axis>span,
+/* Machines is already in the touch menu in all three workbenches. */
+.tablet .ribbon .rotary-machine-shortcut,.tablet .ribbon-split-toggle,.tablet .tree-heading,.tablet .workspace-top {display:none!important}
+.tablet .ribbon .ribbon-row,.tablet .ribbon .ribbon-group,.tablet .ribbon .workspace-label {height:auto;min-height:0}
+.tablet.cad-app .ribbon #ribbon-four-axis,.tablet.cad-app .ribbon button.ribbon-command:not([hidden]),
+.tablet .ribbon .touch-project,.tablet .ribbon .touch-trigger,.tablet .touch-files .ribbon-command:not([hidden]){
+ display:flex;align-items:center;justify-content:center;gap:6px;flex-direction:row;
+ width:auto;height:auto;max-width:100%;min-width:44px;margin:0;padding:5px 9px;font-size:13px;
+ font-weight:550;line-height:1.2;white-space:normal;overflow-wrap:anywhere;
+ color:#e4eff8;border:1px solid transparent;border-radius:5px;background:transparent;
+}
+.tablet.cad-app .ribbon button.ribbon-command>span,.tablet .ribbon #ribbon-four-axis strong{
+ white-space:normal;overflow-wrap:anywhere;text-overflow:clip;max-width:none;font-size:inherit;line-height:inherit;
+}
+.tablet .ribbon .ribbon-command>svg,.tablet .touch-files .ribbon-command svg {
+ width:22px;height:22px;flex:0 0 22px;stroke:#a1d7ff;
+}
+.tablet .ribbon>.touch-ops {margin-right:auto}
+.tablet .ribbon>.touch-more {order:10}
+.tablet .ribbon .touch-ops .touch-trigger,.tablet .touch-files .ribbon-command:not([hidden]){
+ background:#344d64;border-color:#5f93bc;
+}
+.tablet .ribbon button:is([aria-expanded=true],:active):enabled,.tablet .ribbon .touch-expanded>.touch-trigger{
+ background:#85cefb!important;color:#112738!important;
+}
+.tablet .ribbon button[aria-expanded=true]>svg{stroke:currentColor}
+.tablet .ribbon>.ribbon-group:not(.touch-expanded):is(.touch-ops,.touch-sim)>.ribbon-row,
+.tablet .touch-more:not(.touch-expanded) .touch-more-panel {display:none!important}
+.tablet .ribbon .touch-expanded>.ribbon-row,.tablet .ribbon .touch-more-panel,.tablet .ribbon #workbench-options:not([hidden]){
+ position:absolute;top:calc(100% + 3px);right:8px;left:auto;z-index:6;
+ max-height:calc(var(--touch-height) - var(--bar) - 32px);overflow:auto;overscroll-behavior:contain;
+ border:1px solid #61748b;border-radius:8px;background:var(--panel);padding:9px;box-shadow:0 14px 28px #0007;
+ width:min(310px,95vw);display:grid;gap:4px;
+}
+.tablet .ribbon #workbench-options:not([hidden]){left:8px;right:auto;width:min(400px,96vw)}
+.tablet .ribbon .touch-ops.touch-expanded>.ribbon-row{
+ width:min(685px,96vw);grid-template-columns:repeat(3,minmax(0,1fr));right:50%;transform:translateX(50%);
+}
+.tablet .touch-expanded .ribbon-split:not([hidden]),.tablet .touch-expanded .ribbon-split-menu,
+.tablet .touch-more-panel .ribbon-row,.tablet .touch-files .ribbon-group {display:contents!important}
+.tablet .ribbon :is(.ribbon-command,.ribbon-split)[hidden],
+.tablet.cad-app .ribbon .touch-ops button.ribbon-command:disabled{display:none!important}
+.tablet.cad-app .ribbon .touch-expanded button.ribbon-command:not([hidden]){
+ justify-content:flex-start;min-height:50px;text-align:left;gap:12px;width:100%;background:#344151;
+}
+.tablet.cad-app .ribbon .touch-expanded button.ribbon-command>span{text-align:left}
+.tablet.cad-app .touch-more-panel header,.tablet .touch-more-panel #header-credit {
+ display:grid;grid-template-columns:1fr 1fr;gap:6px;background:none;padding:0;height:auto;
+ min-width:0;max-width:100%;border:0;
+}
+.tablet .touch-more-panel header :is(.brand,.document-title,.header-meta){display:none}
+.tablet .touch-more-panel :is(#header-credit,.header-language,#web-desktop-download,.app-help){grid-column:1/-1}
+.tablet .touch-more-panel header :is(a,button,label,select,.app-help){width:100%;max-width:none;min-height:44px;justify-content:center}
+.tablet .touch-more-panel #header-credit .app-help>div:not([hidden]){position:static;max-width:100%}
+.tablet .touch-more-panel #header-credit .app-help{height:auto}
+.tablet.touch-narrow .ribbon .ribbon-command:not([hidden]){flex-direction:column!important;gap:1px!important}
+.tablet.touch-narrow .ribbon .touch-expanded button.ribbon-command:not([hidden]){flex-direction:row!important;gap:8px!important}
+.tablet.touch-narrow .ribbon>.ribbon-group:not(.touch-expanded) button:not([hidden]),
+.tablet.touch-narrow .ribbon :is(.touch-project,.touch-trigger,#ribbon-four-axis){font-size:11px!important;padding:3px!important}
+.tablet.touch-narrow .ribbon .ribbon-command>svg{width:18px;height:18px;flex-basis:18px}
+.tablet.touch-narrow .ribbon .ribbon-command>span{font-size:11px!important}
+.tablet.touch-narrow .ribbon .ribbon-command:has([data-mode]){max-width:100%}
+.tablet.cad-app main,.tablet.cad-app main.inspector-open{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;
+}
+.tablet.cad-app[data-dock=tree] main{grid-template-columns:240px minmax(0,1fr)}
+.tablet.cad-app[data-dock=edit] main.inspector-open{grid-template-columns:minmax(0,1fr) var(--touch-edit)}
+.tablet.cad-app main .app-inspector:not([hidden]),.tablet.cad-app main .project-tree{
+ position:relative;inset:auto;min-width:0;width:100%!important;max-width:none;box-shadow:none;grid-row:1;
+}
+.tablet.cad-app main .project-tree{grid-column:1}
+.tablet.cad-app main article{grid-row:1;grid-column:1;min-width:0}
+.tablet.cad-app[data-dock=tree] main article,.tablet.cad-app main .app-inspector{grid-column:2}
+.tablet.cad-app:not([data-dock=tree]) main .project-tree,
+.tablet.cad-app:not([data-dock=edit]) main .app-inspector:not([hidden]){
+ visibility:hidden;position:absolute;inset:0 0 0 auto;grid-column:auto;width:var(--touch-edit)!important;
+ pointer-events:none;overflow:visible;
+}
+.tablet .app-inspector .inspector-tabs{padding:0;overflow-x:auto;flex:none}
+.tablet .app-inspector .inspector-tabs button{padding:4px 2px;font-size:11px}
+.tablet .app-inspector .inspector-heading{min-height:44px;padding:0 0 0 12px}
+.tablet .inspector-heading strong{flex:1;overflow-wrap:anywhere}
+.tablet .inspector-content{padding:12px;min-height:0;overscroll-behavior:contain;scroll-padding-block:8px}
+.tablet .operation-footer{max-height:45%;padding:6px 8px}
+.tablet .app-inspector .program-controls{position:sticky;bottom:0;background:#2c3440;z-index:1}
+.tablet .tree-scroll{min-height:0;overflow-y:auto}
+.tablet .touch-files .ribbon-row {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px}
+.tablet .touch-files button.ribbon-command:not([hidden]){
+ flex-direction:column;gap:3px;padding:4px;font-size:11px;line-height:1.1;height:64px;width:100%;
+}
+.tablet #project-tabs{padding:0 4px;min-height:46px}
+.tablet .project-tree .tree-link,.tablet .project-tree .operation-node{white-space:nowrap;min-height:45px}
+.tablet .project-tree [data-operation-id] .operation-node{white-space:normal}
+.tablet .project-tree :is(.operation-node,#tree-model,#tree-models-heading,.asm-tree [data-instance]){
+ display:inline-block;vertical-align:middle;width:calc(100% - 44px);padding-inline:3px;
+}
+.tablet .tree-link[hidden]{display:none!important}
+.tablet .touch-context{width:44px;padding:0;border:0;vertical-align:middle;background:#384554}
+.tablet .project-tree .program-actions{flex-wrap:wrap}
+.tablet .touch-restore{
+ position:absolute;right:0;top:45%;writing-mode:vertical-rl;padding:8px;z-index:10;
+ max-height:42%;background:#35475b;border-color:#718aaa;border-radius:8px 0 0 8px;
+}
+.tablet .touch-picking:not([hidden]){
+ position:absolute;bottom:12px;left:10px;right:10px;display:flex;align-items:center;gap:12px;
+ z-index:12;border:1px solid #6293b3;background:#203245f5;padding:6px 10px;border-radius:8px;
+}
+.tablet .touch-summary{flex:1;max-height:6em;overflow:auto;font-size:12px}
+.tablet .viewport:has(.touch-picking:not([hidden])) :is(.area-message,#zero-pick-message,.touch-legend,.touch-hint){display:none!important}
+/* Keep the original warning elements and their actions in the viewport even while folded. */
+.tablet:not([data-dock=edit]) .app-inspector:not([hidden]) .operation-footer:not([hidden]){
+ position:fixed;bottom:calc(60px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ visibility:visible;pointer-events:auto;width:min(520px,70vw);max-height:22%;overflow:auto;
+ padding:0;border:none;background:transparent;
+}
+.tablet:not([data-dock=edit]) .operation-footer>:is(.draft-fields,.program-controls,.resultbar,#calculation-status:not([data-kind=error])){display:none!important}
+.tablet:not([data-dock=edit]) .operation-footer>:not([hidden]){background:#273440;padding:6px}
+.tablet:not([data-dock=edit]):has(.touch-picking:not([hidden])) .operation-footer:not([hidden]){bottom:145px!important}
+.tablet .viewport .view-cube{width:112px;height:112px;right:3px;bottom:10px}
+.tablet .viewport .view-cube .cube-home{opacity:1}
+.tablet.cad-app .viewport .view-tools{top:10px;right:10px;display:flex;flex-wrap:wrap;max-width:calc(100% - 90px);gap:2px}
+.tablet .viewport .view-tools button{font-size:11px;padding:6px}
+.tablet .touch-size,.tablet .touch-legend{position:absolute;left:9px;z-index:6;background:#2a3543e8;padding:6px;font-size:12px}
+.tablet .touch-size{top:10px}
+.tablet .touch-legend{bottom:38px}
+.tablet .viewport:not(.show-legend) .legend,.tablet .viewport:not(.show-size) .workspace-dimensions{display:none!important}
+.tablet.cad-app .viewport.show-legend .legend{display:flex;bottom:88px;left:9px;max-height:55%;overflow:auto}
+.tablet .viewport.show-size .workspace-dimensions{display:flex;top:60px;left:9px;z-index:6}
+.tablet .viewport:has(#sim-timeline:not([hidden])) .touch-legend{display:none}
+.tablet .viewport .canvas-hint{left:12px;bottom:9px;max-width:calc(100% - 125px);font-size:11px}
+.tablet .app-status{min-height:30px;font-size:11px;padding:4px 10px}
+.tablet .app-status #status{overflow-wrap:anywhere}
+.tablet dialog[open]{max-width:calc(100vw - 24px);max-height:calc(var(--touch-height) - 24px);overflow:auto}
+.tablet .app-inspector :is(input,select,textarea){min-width:0;max-width:100%}
+.tablet.touch-short .app-inspector .operation-footer{max-height:48%;padding-block:3px}
+.tablet.touch-short .app-inspector:has(.inspector-content :is(input,textarea):focus) .draft-fields{display:none}
+.tablet.touch-short .app-inspector:has(:is(input,textarea):focus) :is(.inspector-heading,.inspector-tabs){display:none}
+.tablet.touch-short .app-status{max-height:32px}
+.tablet.touch-short:has(.app-inspector :is(input,textarea):focus) .viewport .view-tools{display:none}
+@media(max-width:700px){
+ .tablet .ribbon .touch-ops.touch-expanded>.ribbon-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tablet.cad-app .ribbon {padding-inline:3px;gap:3px}
+ .tablet .ribbon>.ribbon-group:not(.touch-expanded) button.ribbon-command>svg{display:none}
+}
+.tablet .touch-offline{padding:9px;color:#a9dcbe;overflow-wrap:anywhere;font-size:12px;border-top:1px solid #4a5766}
+.tablet .touch-missing{color:#ffd181}
+.tablet .touch-more:has(.touch-missing)>.touch-trigger{color:#ffd181;border-color:currentColor}
+.tablet .touch-more-panel #ebook-link {display:flex;align-items:center;justify-content:center;gap:8px}
+.tablet .touch-more-panel header #ebook-link svg{width:22px;height:22px;flex:0 0 22px}
+.tablet .touch-more-panel :is(#header-credit,#header-credit .app-help) :is(a,button){min-height:44px;height:auto}
+.tablet .touch-more-panel #header-credit .app-help #app-help-menu:not([hidden]){
+ position:static;max-width:100%;width:100%;margin:4px 0;box-shadow:none;
+}
+.tablet .touch-more-panel #app-settings-button::after{content:attr(aria-label);font-size:11px;margin-left:5px}
+.tablet .touch-more-panel #app-settings-button svg{flex-shrink:0}
+.tablet .viewport .view-cube .cube-home{right:98px;top:40px}
+.tablet .project-tree :is(#tree-model[hidden],.asm-tree[hidden])+.touch-context{display:none}
+.tablet .project-tree #tree-models-heading{width:calc(100% - 48px);display:inline-block!important}
+.tablet .project-tree #tree-models-heading,.tablet .project-tree #tree-model{box-sizing:border-box}
+.tablet .project-tree .touch-context{float:right}
+.tablet .project-tree #tree-models-heading+.touch-context{float:none}
+.tablet .project-tree :is(#tree-models-heading,#tree-model,.asm-tree .tree-link){margin:0;line-height:1.35}
+.tablet .viewport:has(#sim-timeline:not([hidden])) .touch-hint{display:none!important}
+.tablet .project-tree .asm-tree .tree-link{width:calc(100% - 44px)}
+.tablet .project-tree .asm-tree:not([hidden]){display:block}
+.tablet.cad-app main .project-tree .operation-select{min-width:22px;min-height:22px}
+.tablet .touch-picking button{min-width:74px}
+.tablet .touch-summary{white-space:normal}
+.tablet main .viewport button.zero-handle{touch-action:none;min-width:0;min-height:0}
+.tablet.cad-app .viewport .view-tools{left:auto;transform:none;translate:none}
+@container (max-width:400px){
+ .tablet.cad-app .viewport .view-tools{top:60px;left:8px;right:8px;max-width:none;justify-content:flex-end}
+ .tablet .touch-legend{bottom:120px;max-width:65%}
+ .tablet .viewport .canvas-hint{max-width:calc(100% - 140px);bottom:3px}
+ .tablet .viewport.show-size .workspace-dimensions{top:10px;left:90px;font-size:10px}
+ .tablet .viewport.show-legend .legend{bottom:170px}
+}

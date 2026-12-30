@@ -1183,6 +1183,16 @@ export const I18N_UI = {
   "en": "Show limits",
   "es": "Mostrar límites"
  },
+ "Um dedo: girar · Dois dedos: mover · Pinça: zoom":{"en":"One finger: rotate · Two fingers: pan · Pinch: zoom","es":"Un dedo: girar · Dos dedos: desplazar · Pellizcar: zoom"},
+ "Legenda":{"en":"Legend","es":"Leyenda"},
+ "Recolher painel":{"en":"Collapse panel","es":"Contraer panel"},
+ "Mais opções":{"en":"More options","es":"Más opciones"},
+ "Salve o projeto e reabra o aplicativo para usar offline.":{"en":"Save your project and reopen the app for offline use.","es":"Guarde el proyecto y vuelva a abrir la aplicación para usarla sin conexión."},
+ "Disponível offline":{"en":"Available offline","es":"Disponible sin conexión"},
+ "Preparando uso offline…":{"en":"Preparing offline access…","es":"Preparando acceso sin conexión…"},
+ "Falta para uso offline":{"en":"Missing for offline use","es":"Falta para usar sin conexión"},
+ "Salve os projetos e feche todas as abas para atualizar.":{"en":"Save projects and close all tabs to update.","es":"Guarde los proyectos y cierre todas las pestañas para actualizar."},
+ "Conecte-se para preparar o uso offline.":{"en":"Connect to prepare offline access.","es":"Conéctese para preparar el uso sin conexión."},
  "Esquerdo: girar": {
   "en": "Left: rotate",
   "es": "Izquierdo: girar"

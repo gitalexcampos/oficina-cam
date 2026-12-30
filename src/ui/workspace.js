@@ -1,3 +1,4 @@
+import {installTabletWorkspace} from './tablet.js';
 import {recalculationNavigation} from './recalculation-navigation.js';
 import {translateText,getLanguage,subscribeLanguage} from '../i18n/i18n.js';
 
@@ -359,6 +360,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  const preparation=group('PREPARAÇÃO');
  panelCommand(preparation,'Configuração','setup','setup');
  const machineButton=machineLibrary&&command(preparation,'Máquinas','machineA',()=>open('setup','machine'));
+ if(machineButton)machineButton.classList.add('rotary-machine-shortcut');
  const libraryCommands=group('BIBLIOTECA');
  if(presetLibrary||machineLibrary)ribbonGrouping(libraryCommands,'tools','Agrupamento de ferramentas',
   (parent,closeGrouping)=>panelCommand(parent,'Ferramentas','tool','library',closeGrouping),
@@ -513,8 +515,10 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  $('close-inspector').onclick=()=>close();
  $('tree-model').onclick=()=>open('model',undefined,{afterOpen:syncModelSource});$('tree-setup').onclick=()=>open('setup',getModelSource().format==='dxf'?'stock':undefined);$('tree-origin').onclick=()=>open('setup','origin');
  $('save-operation').addEventListener('click',()=>{if($('calculation-status').dataset.kind==='success'&&($('status').dataset.sourceText??$('status').textContent).startsWith('Operação salva'))close({force:true,reason:'saved'});});
- for(const id of ['pick-zero-from-panel','view-limits'])$(id).addEventListener('click',()=>close({force:true,reason:'pick'}));
- $('pick-zero').addEventListener('click',()=>{if(window.innerWidth<1000)close({force:true,reason:'pick'});});
+ for(const id of ['pick-zero-from-panel','view-limits'])$(id).addEventListener('click',()=>{
+  if(id!=='pick-zero-from-panel'||!document.body?.classList?.contains('tablet'))close({force:true,reason:'pick'});
+ });
+ $('pick-zero').addEventListener('click',()=>{if(window.innerWidth<1000&&!document.body?.classList?.contains('tablet'))close({force:true,reason:'pick'});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!$('modal').open&&!$('operation-confirm').open&&!$('asm-pack-dialog')?.open&&!inspector.hidden)close();});
  function sync(){syncWorkbench();syncStrategyPresentation();syncModelSource();const name=$('filename').textContent,projectName=$('project-name').value.trim()||translateText('Projeto CAM');title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
@@ -530,6 +534,8 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
   };
   if(window.requestIdleCallback)window.requestIdleCallback(connect,{timeout:2000});else setTimeout(connect,100);
  }
+ queueMicrotask(()=>installTabletWorkspace({doc:document,ribbon,tree,inspector,fileCommands,ops,actions,libraryCommands,
+  translate:translateText,subscribe:subscribeLanguage}));
  const getViewState=()=>({workbench:currentWorkbench(),pluginWorkbench:pluginHost?.current(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
  const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);pluginHost?.restore(state?.pluginWorkbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
  return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions,reviewExternal:op=>pluginHost?.review(op),resetPluginView:()=>pluginHost?.restore()};

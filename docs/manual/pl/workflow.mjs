@@ -46,6 +46,7 @@ export const workflowChapters = [
 </tbody></table>
 <h2 id="interface-vista">Widok 3D</h2>
 <p>Obracaj lewym przyciskiem myszy, przesuwaj prawym, powiększaj kółkiem. Porównaj widok z góry i widok z boku. Aby wrócić do widoku izometrycznego, kliknij przycisk <strong>3D</strong>. Polecenie Dopasuj ponownie pokazuje cały model. Na podstawie legendy kolorów odróżnij skrawanie od ruchów jałowych. Jeśli podgląd jest uproszczony, ostateczną kontrolę wykonaj w symulacji.</p>
+<p>W widoku 3D obracaj jednym palcem, przesuwaj dwoma i zmieniaj powiększenie, rozsuwając lub zsuwając palce. Drugi palec anuluje przeciąganie lub ruch pędzla. Przed zaznaczeniem unieś oba palce.</p><p><strong>Wersja internetowa na tablecie</strong> · Projekt otwiera drzewo i pliki. Wybierz + Operacja, dotknij obszaru i zakończ zaznaczanie w widoku. Zwiń panel strzałką i otwórz boczną kartą bez utraty zmian i zatrzymywania symulacji. Dotknij •••, aby wyświetlić czynności. Przytrzymaj element, aby zobaczyć pomoc.</p><p>W Chrome na Androidzie lub Safari na iPadzie otwórz witrynę HTTPS i dodaj ją do ekranu początkowego z menu lub opcji Udostępnij. Otwórz aplikację online. Po wyświetleniu prośby zapisz projekt i ponownie otwórz aplikację. Sprawdź stan „Dostępne offline” w •••. Jeśli brakuje pliku, połącz się i otwórz ponownie. Przed aktualizacją zapisz projekty i zamknij karty. Na iPadzie Safari i aplikacja mogą przechowywać dane osobno. Zapisz pliki .ofcam i wyeksportuj kopię ustawień z bibliotekami. W aplikacji otwórz pliki i zaimportuj kopię.</p>
 `
  },
  {

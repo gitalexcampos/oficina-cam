@@ -1,3 +1,4 @@
+import {bindTouchGestures,anchoredView} from '../ui/touch-gestures.js';
 import {createReliefSession,reliefDimensions,reliefSource} from './relief-session.js';
 import {getProjectUnit} from '../ui/units.js';
 import {decodeReliefPNG16} from './relief-png.js';
@@ -15,7 +16,7 @@ const hints={
  invert:'Inverte o relevo em relação à borda do pincel.',
  detail:'Inverte a textura preservando o volume local.'
 };
-const initialView=()=>({yaw:0,tilt:.18,zoom:1.08});
+const initialView=()=>({yaw:0,tilt:.18,zoom:1.08,panX:0,panY:0});
 
 export const reliefEditorPanel=`
  <div id="editor-panel" role="tabpanel" aria-labelledby="relief-tab" hidden>
@@ -75,7 +76,7 @@ export const reliefEditorPanel=`
     </div>
     <div class="relief-stage"><canvas id="editor-orbit" aria-label="Prévia 3D do relevo"></canvas><canvas id="editor-fallback" hidden></canvas>
      <span hidden id="editor-comparison">Antes dos retoques</span></div>
-    <div class="relief-foot"><span id="editor-gesture">Arraste para girar · role para aproximar</span><button type="button" id="editor-home">Vista inicial</button></div>
+    <div class="relief-foot"><span id="editor-gesture"><span class="mouse-hint">Arraste para girar · role para aproximar</span><span class="touch-hint">Um dedo: girar · Dois dedos: mover · Pinça: zoom</span></span><button type="button" id="editor-home">Vista inicial</button></div>
    </div>
    <div id="editor-gallery" hidden>
     <figure><figcaption>Referência</figcaption><div><canvas id="editor-original"></canvas></div></figure>
@@ -103,7 +104,7 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
  let active=false,disposed=false,busy=false,valid=false,waiting=false,request=0,frame=0,timer;
  let session,dimensions,decoded,preview,meshDirty=false,mapDirty=false;
  let brush='raise',mode='shade',compare=false,before=false,camera=initialView();
- let zoom=1,offsetX=0,offsetY=0,pan,orbitDrag,pointer;
+ let zoom=1,offsetX=0,offsetY=0,pan,orbitDrag,pointer,touchPan=false;
  const fileName=context.name||'relevo.png';
  const resume=context.resume,previous=resume?.record;
  const pixelAspect=previous?.pixelAspect??1;
@@ -156,7 +157,8 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
   if(!dimensions||!stage.clientWidth)return;
   const ratio=dimensions.widthMM/dimensions.heightMM;
   const w=Math.min(stage.clientWidth,stage.clientHeight*ratio)*zoom,h=w/ratio;
-  const dx=Math.max(0,(w-stage.clientWidth)/2),dy=Math.max(0,(h-stage.clientHeight)/2);
+  const dx=Math.max(touchPan?w*.4:0,(w-stage.clientWidth)/2);
+  const dy=Math.max(touchPan?h*.4:0,(h-stage.clientHeight)/2);
   offsetX=Math.min(dx,Math.max(-dx,offsetX));offsetY=Math.min(dy,Math.max(-dy,offsetY));
   map.style.width=w+'px';map.style.height=h+'px';
   map.style.transform='translate('+offsetX+'px,'+offsetY+'px)';
@@ -216,7 +218,7 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
    const source=reliefSource(bitmap,crop,invert.checked,exact,doc);
    const restoring=resume&&!session;
    session=createReliefSession(source,restoring?resume:undefined,context.cylindrical);
-   before=false;zoom=1;offsetX=offsetY=0;
+   before=false;zoom=1;offsetX=offsetY=0;touchPan=false;
    feedback.textContent=restoring?(resume.recovered?'Relevo recuperado da malha. A foto original não está disponível.':'Retoques do projeto carregados.'):exact?'Mapa de 16 bits carregado.':context.cylindrical?'Tons de cinza':'Relevo equilibrado gerado a partir da foto.';
    ready();
   }catch(error){if(active&&id===request)fail(error);}
@@ -287,7 +289,7 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
  for(const b of buttons('[data-view]'))b.onclick=()=>{mode=b.dataset.view;controls();draw();};
  for(const b of buttons('[data-preset]'))b.onclick=()=>edit(()=>session.changePreset(b.dataset.preset));
  for(const b of buttons('[data-zoom]'))b.onclick=()=>{
-  zoom=Number(b.dataset.zoom);offsetX=offsetY=0;
+  zoom=Number(b.dataset.zoom);offsetX=offsetY=0;touchPan=false;
   camera.zoom=Math.min(3.2,1.08*zoom);controls();draw(false,false);
  };
  el('editor-before').onclick=()=>{before=!before;controls();draw(true,false);};
@@ -327,6 +329,30 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
   cursor.style.height=(diameter*box.height/dimensions.heightMM)+'px';
   return [x*(session.source.width-1)/box.width,y*(session.source.height-1)/box.height];
  }
+ const releaseMap=bindTouchGestures(stage,{
+  cancel(id){
+   if(pointer!==id)return;
+   pointer=undefined;
+   pan=null;
+   cursor.hidden=true;
+   if(session?.drawing){session.cancel();controls();draw(true);}
+  },
+  move(g){
+   if(!valid||busy)return;
+   touchPan=true;
+   const next=anchoredView({zoom,panX:offsetX,panY:offsetY},g,stage.getBoundingClientRect(),1,4);
+   ({zoom,panX:offsetX,panY:offsetY}=next);
+   fitCanvas();
+   controls();
+  }
+ });
+ const releaseOrbit=bindTouchGestures(orbit,{
+  cancel(id){if(orbitDrag?.id===id)orbitDrag=null;},
+  move(g){
+   Object.assign(camera,anchoredView(camera,g,orbit.getBoundingClientRect(),.47,3.2));
+   draw(false,false);
+  }
+ });
  map.onpointerdown=event=>{
   if(!valid||pointer!==undefined||busy||!event.isPrimary)return;
   if(event.button===1||event.button===2||event.shiftKey)pan={x:event.clientX-offsetX,y:event.clientY-offsetY};
@@ -355,7 +381,7 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
  }
  map.onpointerup=map.onpointercancel=map.onlostpointercapture=stop;
  orbit.onpointerdown=e=>{
-  if(e.button!==0)return;
+  if(e.button!==0||orbitDrag)return;
   orbit.setPointerCapture(e.pointerId);orbitDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
  };
  orbit.onpointermove=e=>{
@@ -364,8 +390,8 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
   camera.tilt=Math.max(0,Math.min(1.32,camera.tilt+(e.clientY-orbitDrag.y)*.007));
   orbitDrag.x=e.clientX;orbitDrag.y=e.clientY;draw(false,false);
  };
- orbit.onpointerup=orbit.onpointercancel=orbit.onlostpointercapture=()=>{
-  if(orbitDrag){orbitDrag=null;draw(false,false);}
+ orbit.onpointerup=orbit.onpointercancel=orbit.onlostpointercapture=e=>{
+  if(orbitDrag?.id===e.pointerId){orbitDrag=null;draw(false,false);}
  };
  orbit.onwheel=e=>{
   e.preventDefault();
@@ -411,6 +437,7 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
   get material(){return pickedMaterial||material.value!=='default'?material.value:null;},
   close(){
   disposed=true;active=false;request++;
+  releaseMap();releaseOrbit();
   clearTimeout(timer);view.cancelAnimationFrame(frame);resize.disconnect();preview?.dispose();
   decoded=session=null;
  }};

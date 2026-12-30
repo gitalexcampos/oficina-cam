@@ -1,3 +1,4 @@
+import {bindImageNavigation} from '../ui/touch-gestures.js';
 import {cutterProfile} from '../tools/cutter.js';
 import {photoWoodView} from './photo-wood.js';
 
@@ -180,14 +181,15 @@ export function photoViewport(el,doc,appearance){
    if(frame)for(const canvas of canvases)draw(canvas);
   });
  }
- function magnify(factor,event){
+ function magnify(factor,event,{dx=0,dy=0}={}){
   const next=clamp(zoom*factor,1,48);
   if(event&&frame){
    const b=bounds(event.currentTarget);
    const u=clamp((event.clientX-b.box.left-b.l)/b.w),v=clamp((event.clientY-b.box.top-b.t)/b.h);
-   x=clamp(u+(x-u)*zoom/next);y=clamp(v+(y-v)*zoom/next);
+   x=clamp(u+(x-u-dx/b.w)*zoom/next);
+   y=clamp(v+(y-v-dy/b.h)*zoom/next);
   }
-  zoom=next;if(zoom===1)x=y=.5;
+  zoom=next;if(zoom===1&&!event?.gesture)x=y=.5;
   node('zoom').textContent=Math.round(100*zoom)+'%';
   node('minus').disabled=zoom===1;node('plus').disabled=zoom===48;
   for(const canvas of canvases)canvas.style.cursor=zoom>1?'grab':'zoom-in';
@@ -208,6 +210,11 @@ export function photoViewport(el,doc,appearance){
  options('render',render,value=>{render=value;materialState();});
  node('minus').onclick=()=>magnify(1/1.4);node('plus').onclick=()=>magnify(1.4);node('fit').onclick=()=>magnify(0);
  const observer=new win.ResizeObserver(paint);
+ const releaseTouches=bindImageNavigation(canvases,id=>{
+  if(drag?.id!==id)return;
+  drag=null;
+  for(const canvas of canvases)canvas.style.cursor=zoom>1?'grab':'zoom-in';
+ },(...args)=>{if(frame)magnify(...args);});
  for(const canvas of canvases){
   observer.observe(canvas);
   canvas.onwheel=e=>{if(!frame||!e.deltaY)return;e.preventDefault();magnify(e.deltaY<0?1.2:1/1.2,e);};
@@ -252,6 +259,6 @@ export function photoViewport(el,doc,appearance){
    frame=next;paint();
   },
   clear,paint,
-  close(){observer.disconnect();clear();wood?.dispose();wood=null;mask.width=mask.height=1;}
+  close(){releaseTouches();observer.disconnect();clear();wood?.dispose();wood=null;mask.width=mask.height=1;}
  };
 }

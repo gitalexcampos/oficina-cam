@@ -109,7 +109,7 @@ function updateDisplay(stock, data, width, height, dimensions, dragging) {
   return stock;
 }
 
-function displayProjection(stock, view, width, height) {
+export function displayProjection(stock, view, width, height, ratio = 1) {
   const {yaw, tilt, zoom} = view;
   const right = Math.cos(yaw), up = Math.sin(yaw);
   const horizontal = Math.cos(tilt), vertical = Math.sin(tilt);
@@ -121,8 +121,8 @@ function displayProjection(stock, view, width, height) {
     const along = up * x + right * y;
     const elevation = z - stock.top / 2;
     return [
-      width / 2 + scale * across,
-      height / 2 - scale * (horizontal * along + vertical * elevation),
+      width / 2 + (view.panX ?? 0) * ratio + scale * across,
+      height / 2 + (view.panY ?? 0) * ratio - scale * (horizontal * along + vertical * elevation),
       horizontal * elevation - vertical * along
     ];
   };
@@ -166,7 +166,7 @@ export function createReliefPreview(canvas, onContextLost) {
       if (w !== canvas.width) canvas.width = w;
       if (h !== canvas.height) canvas.height = h;
       context.clearRect(0, 0, w, h);
-      const project = displayProjection(stock, view, w, h);
+      const project = displayProjection(stock, view, w, h, ratio);
       const visual = appearance.material && appearance.material !== 'default'
         ? {...appearance, lightAngle: angle}
         : {material: 'default', lighting: 'raking', contrast: .92, lightAngle: angle};

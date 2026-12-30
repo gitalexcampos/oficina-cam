@@ -46,6 +46,7 @@ export const workflowChapters = [
 </tbody></table>
 <h2 id="interface-vista">3B görünüş</h2>
 <p>Sol tuşla döndürün, sağ tuşla kaydırın, tekerlekle yakınlaştırın. Üst ve yan görünüşleri karşılaştırın. İzometrik görünüme dönmek için <strong>3B</strong> düğmesine tıklayın. Sığdır komutuyla modeli geri getirin. Renk açıklamalarından kesimle boşta hareketi ayırt edin. Önizleme sadeleştirilirse kesin kontrolü simülasyonda yapın.</p>
+<p>3B görünümü tek parmakla döndürün, iki parmakla kaydırın ve parmaklarınızı açıp kapatarak yakınlaştırın. İkinci parmak sürüklemeyi veya fırça darbesini iptal eder. Seçmeden önce iki parmağı da kaldırın.</p><p><strong>Tablette web sürümü</strong> · Proje, ağacı ve dosyaları açar. + İşlem ile bölgeye dokunup seçimi görünümde bitirin. Ok ile paneli daraltın, yan sekmeyle geri dönün. Düzenleme korunur ve simülasyon durmaz. Eylemler için ••• simgesine dokunun, yardım için denetimi basılı tutun.</p><p>Android’de Chrome veya iPad’de Safari ile HTTPS sitesini açın ve menüden ya da Paylaş ile ana ekrana ekleyin. Uygulamayı çevrimiçiyken açın. İstenirse projeyi kaydedin ve uygulamayı yeniden açın. ••• altında “Çevrimdışı kullanılabilir” yazısını bekleyin. Dosya eksikse internete bağlanıp yeniden açın. Güncellemeden önce projeleri kaydedip tüm sekmeleri kapatın. iPad’de Safari ile uygulamanın verileri ayrı olabilir. .ofcam dosyalarını kaydedin ve ayarları kitaplıklarla birlikte dışa aktarın. Yeni ortamda dosyaları açın ve yedeği içe aktarın.</p>
 `
  },
  {

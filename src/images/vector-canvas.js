@@ -1,3 +1,4 @@
+import {bindImageNavigation} from '../ui/touch-gestures.js';
 import {dxfPaths} from '../importers/dxf.js';
 import {narrowInkPixels} from './raster-simplify.js';
 
@@ -32,13 +33,15 @@ export function vectorViewport(el,doc,onFocus,onCompare){
  function pointer(e,b){
   return [(e.clientX-b.box.x-b.l)/b.w,(e.clientY-b.box.y-b.t)/b.h];
  }
- function magnify(factor,event){
+ function magnify(factor,event,{dx=0,dy=0}={}){
   const next=clamp(zoom*factor,1,48);
   if(event&&frame){
-   const [u,v]=pointer(event,bounds(event.currentTarget));
-   x=clamp(u+(x-u)*zoom/next);y=clamp(v+(y-v)*zoom/next);
+   const b=bounds(event.currentTarget);
+   const [u,v]=pointer(event,b);
+   x=clamp(u+(x-u-dx/b.w)*zoom/next);
+   y=clamp(v+(y-v-dy/b.h)*zoom/next);
   }
-  zoom=next;if(zoom===1)x=y=.5;paint();
+  zoom=next;if(zoom===1&&!event?.gesture)x=y=.5;paint();
  }
  function tile(pixel){
   const c=doc.createElement('canvas');
@@ -131,6 +134,11 @@ export function vectorViewport(el,doc,onFocus,onCompare){
   focusMode=on;button('focus',on);left.classList.toggle('select-focus',on);
   if(on){source('image');layout('both');}
  }
+ const releaseTouches=bindImageNavigation(canvases,id=>{
+  if(drag?.id!==id)return;
+  drag=null;
+  paint();
+ },(...args)=>{if(frame)magnify(...args);});
  for(const c of canvases){
   c.onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.2:1/1.2,e);};
   c.onkeydown=e=>{
@@ -144,24 +152,25 @@ export function vectorViewport(el,doc,onFocus,onCompare){
    e.preventDefault();
   };
   c.onpointerdown=e=>{
-   if(!frame||e.button!==0)return;
+   if(!frame||e.button!==0||drag)return;
    const b=bounds(c),[u,v]=pointer(e,b);
-   drag={c,b,u,v,x,y,focus:c===left&&focusMode?[clamp(u),clamp(v),0,0]:null};
+   drag={id:e.pointerId,c,b,u,v,x,y,focus:c===left&&focusMode?[clamp(u),clamp(v),0,0]:null};
    c.setPointerCapture(e.pointerId);
   };
   c.onpointermove=e=>{
-   if(drag?.c!==c)return;
+   if(drag?.c!==c||drag.id!==e.pointerId)return;
    const [u,v]=pointer(e,drag.b);
    if(drag.focus)drag.focus=[Math.min(clamp(u),clamp(drag.u)),Math.min(clamp(v),clamp(drag.v)),Math.abs(clamp(u)-clamp(drag.u)),Math.abs(clamp(v)-clamp(drag.v))];
    else if(zoom>1){x=clamp(drag.x+drag.u-u);y=clamp(drag.y+drag.v-v);}
    paint();
   };
   c.onpointerup=e=>{
+   if(drag?.id!==e.pointerId)return;
    const area=drag?.focus;drag=null;
    if(area&&area[2]>.003&&area[3]>.003){focus(false);onFocus(area);}
    paint();
   };
-  c.onlostpointercapture=()=>{drag=null;paint();};
+  c.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;paint();}};
  }
  node('minus').onclick=()=>magnify(1/1.4);node('plus').onclick=()=>magnify(1.4);node('fit').onclick=()=>magnify(0);
  node('layout').onclick=e=>{if(e.target.dataset.layout)layout(e.target.dataset.layout);};
@@ -194,6 +203,6 @@ export function vectorViewport(el,doc,onFocus,onCompare){
    paint();
   },
   reset(){focus(false);source('image');},
-  close(){observer.disconnect();cancelAnimationFrame(paintId);frame=drag=markers=samples=null;}
+  close(){releaseTouches();observer.disconnect();cancelAnimationFrame(paintId);frame=drag=markers=samples=null;}
  };
 }

@@ -46,6 +46,23 @@ function harness(){
  return {document,main,control,emit,tick,popup,Element,escapes:()=>applicationEscapes};
 }
 
+{
+ const h=harness(),field=h.control('diameter');
+ h.document.body.classList={contains:name=>name==='tablet'};
+ const finger={pointerId:1,pointerType:'touch',isPrimary:true};
+ h.emit('pointerdown',field,finger);
+ h.tick(650);
+ assert.equal(h.popup.hidden,false,'a stationary finger opens the existing tooltip');
+ h.emit('pointerup',field,finger);
+ assert.equal(h.emit('click',field,finger).defaultPrevented,true,'a hold cannot also trigger the control');
+ h.emit('pointerdown',field,finger);
+ h.emit('pointermove',field,{...finger,clientX:925});
+ h.tick(800);
+ assert.equal(h.popup.hidden,true,'scrolling cancels help');
+ h.emit('pointerup',field,finger);
+ assert.equal(h.emit('click',field,finger).defaultPrevented,false);
+}
+
 for(const [id,pattern] of [['roughing2dStrategy',/Desbaste comum.*Adaptativo.*Trocoidal.*automático/s],['adaptive2dMotion',/G64.*G61/s],['adaptive2dHelixDiameter',/centro.*80%/],['adaptive2dRampAngle',/10°/]]){
  const h=harness(),field=h.control(id,id==='roughing2dStrategy'||id==='adaptive2dMotion'?'select':'input');
  h.emit('pointerover',field);h.tick(1500);

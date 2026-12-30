@@ -10,6 +10,7 @@ const directives=scripts=>[
  "img-src 'self' data: blob:",
  "font-src 'self' data:",
  "worker-src 'self' blob:",
+ "manifest-src 'self'",
  // The SpaceMouse driver listens on a loopback address.
  "connect-src 'self' https: wss://127.51.68.120:*",
  "frame-src 'self' blob: https://tally.so",
