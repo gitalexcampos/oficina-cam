@@ -1,5 +1,10 @@
 // Turkish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_TR = {
+ "Azul indica superfícies compatíveis. Rosa indica a seleção.":"Mavi uygun yüzeyleri, pembe seçiminizi gösterir.",
+ "Face plana (0°). Escolha uma parede na faixa de inclinação.":"Düz yüzey (0°). Eğim aralığında bir duvar seçin.",
+ "Esta face está fora das alturas de usinagem.":"Yüzey işleme yüksekliklerinin dışında.",
+ "Esta face não tem superfície na região e inclinação escolhidas.":"Yüzey seçilen bölge ve eğime uygun değil.",
+ "Só a parte destacada desta face será usada.":"Yalnızca vurgulanan bölüm kullanılacak.",
  "Falta:":"Eksik:",
  "Escolher região":"Bölge seçin",
  "Confirmar desbaste":"Kaba işlemeyi onaylayın",

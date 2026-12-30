@@ -1,5 +1,10 @@
 // Polish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_PL = {
+ "Azul indica superfícies compatíveis. Rosa indica a seleção.":"Niebieski oznacza pasujące powierzchnie, różowy zaznaczenie.",
+ "Face plana (0°). Escolha uma parede na faixa de inclinação.":"Płaska ściana (0°). Wybierz ścianę w zakresie nachylenia.",
+ "Esta face está fora das alturas de usinagem.":"Ściana poza wysokościami obróbki.",
+ "Esta face não tem superfície na região e inclinação escolhidas.":"Żaden fragment nie pasuje do obszaru i nachylenia.",
+ "Só a parte destacada desta face será usada.":"Użyta zostanie tylko wyróżniona część.",
  "Falta:":"Brakuje:",
  "Escolher região":"Wybierz obszar",
  "Confirmar desbaste":"Potwierdź obróbkę zgrubną",
