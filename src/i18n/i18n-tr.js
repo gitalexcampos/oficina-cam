@@ -1,5 +1,12 @@
 // Turkish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_TR = {
+ "Falta calcular":"Hesaplanmadı",
+ "Alterada":"Değiştirildi",
+ "Desatualizada":"Güncel değil",
+ "Erro de cálculo":"Hesaplama hatası",
+ "Colisão detectada":"Çarpışma algılandı",
+ "Revisar região":"Bölgeyi inceleyin",
+ "Calculada":"Hesaplandı",
  "Esta parede não forma área vista de cima. Escolha o fundo ou a cavidade.":"Bu duvarın üstten görünüşte alanı yok. Tabanı veya cebi seçin.",
  "Toque no primeiro canto.":"İlk köşeye dokunun.",
  "Toque no canto oposto.":"Karşı köşeye dokunun.",

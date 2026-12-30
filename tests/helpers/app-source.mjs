@@ -3,6 +3,7 @@ import * as originPicker from '../../src/ui/origin-picker.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as operationUI from '../../src/ui/operation-state.js';
 import * as operationReport from '../../src/application/operation-report.js';
 import * as modelIdentity from '../../src/projects/model-identity.js';
 import {createProjectWriter,savedProjectMessage} from '../../src/projects/project-writer.js';
@@ -63,7 +64,7 @@ export function provideAppModules(context){
   saveRecovery:record=>context.saveProjectRecovery(record),
   onRecovery:record=>context.showProjectRecovery?.(record)
  });
- const provided={rotary:null,camWorkspace:null,...originGeometry,...originPicker,...operationReport,...modelIdentity,
+ const provided={rotary:null,camWorkspace:null,...originGeometry,...originPicker,...operationReport,...operationUI,...modelIdentity,
   projectToolKey,savedProjectMessage,persistProjectSnapshot};
  for(const [name,value] of Object.entries(provided))if(!Object.hasOwn(context,name))context[name]=value;
  return context;

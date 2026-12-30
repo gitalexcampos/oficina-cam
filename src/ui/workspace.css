@@ -713,3 +713,12 @@ dialog.mm-editor[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto a
 
 .cad-app:not(.tablet) .viewport:has(#area-message:not([hidden])) .legend{bottom:auto;top:100px;pointer-events:none}
 .cad-app:not(.tablet) .viewport #area-message{bottom:12px;pointer-events:none}
+
+.project-tree .program-row .operation-node .operation-state{display:block;font-size:11px;line-height:1.3;color:#ffce89;font-weight:600}
+.project-tree .operation-node .operation-state::before{content:attr(data-icon) " ";font-size:13px}
+.project-tree .program-row[data-state=ready] .operation-node .operation-state{color:#92dcbf}
+.project-tree .program-row[data-state=calculating] .operation-node .operation-state{color:#94d9ff}
+.project-tree .program-row:is([data-state=collision],[data-state=error]) .operation-node .operation-state{color:#ffacac}
+.project-tree .program-row:is([data-state=stale],[data-state=review],[data-state=calculating]):not(.editing):not(.selected){
+ border:none;box-shadow:none;background:transparent
+}
