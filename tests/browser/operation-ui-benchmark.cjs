@@ -1,151 +1,99 @@
-// Run from the repo root with CAM_BROWSER and playwright-core as in CONTRIBUTING.
-// node tests/browser/operation-ui-benchmark.cjs 30 --idle > ui.jsonl
-// --idle also waits for real debounced recovery on the 80k / 10 and 50 cases.
-// Run the same script against both source trees. No product flags or external files.
-// In-page click dispatch isolates synchronous UI work from Playwright transport.
-// nextFrameMs includes observer work up to the next RAF, not GPU presentation.
-// Timings are inclusive (nested phases overlap). No hardware-specific CI threshold.
-const assert=require('node:assert/strict');
-const {once}=require('node:events');
+// Compare a built, offline copy with --baseline or run on the current bundle.
+// OFICINA_BROWSER=... node tests/browser/operation-ui-benchmark.cjs [path-to-html] [--baseline]
 const {chromium}=require('playwright-core');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const baseline=process.argv.includes('--baseline');
+const expectDirty=baseline||!process.argv.includes('--clean-open');
+const html=process.argv.slice(2).find(x=>!x.startsWith('--'))||'portable-output/Oficina-CAM.html';
 
- function probe(name,fn){
-  return function(...args){
-   if(!window.phases)return fn.apply(this,args);
-   const start=performance.now();
-   try{return fn.apply(this,args);}
-   finally{
-    const phase=window.phases[name]??={calls:0,ms:0};
-    phase.calls++;phase.ms+=performance.now()-start;
+async function measure(browser,width,height,tablet){
+ const context=await browser.newContext({viewport:{width,height},locale:'pt-BR',hasTouch:tablet,offline:true});
+ const page=await context.newPage();
+ page.setDefaultTimeout(8000);
+ const faults=[];
+ page.on('pageerror',e=>faults.push(e.message));
+ await page.goto(pathToFileURL(path.resolve(html)).href);
+ const metrics={width,height,clicks:0,dialogs:0,errors:0};
+ const click=async selector=>{
+  const target=page.locator(selector).first();
+  if(tablet)await target.tap();
+  else await target.click();
+  metrics.clicks++;
+ };
+ await click('#startup-continue');
+ await page.waitForTimeout(280);
+ const open=async (op,label)=>{
+  if(tablet)await click('button:visible:has-text("+ Operações")');
+  await click(tablet?'button:visible:has-text("'+label+'")':'[data-cam-help="'+op+'"]');
+  if(await page.locator('#operation-confirm').isVisible()){
+   metrics.dialogs++;
+   await click('#operation-confirm-discard');
+  }
+ };
+ const started=Date.now();
+ const z=()=>open('zContour','Contorno 3D em Z');
+ const rough=()=>open('adaptive3d','Desbaste 3D');
+ await z();
+ metrics.openDirty=await page.evaluate(()=>draftPending);
+ await rough();
+ metrics.navigation=metrics.dialogs;
+ assert.equal(metrics.navigation,expectDirty?1:0);
+ await page.locator('#file').setInputFiles(path.resolve('tests/fixtures/p01.step'));
+ await page.waitForFunction(()=>projectSource?.step&&model.cadFaceRanges?.length);
+ await z();
+ await click('#tab-area');
+ const region=async(a,b)=>{
+  await click('#z-pick-region');
+  await page.waitForTimeout(250);
+  for(const xy of [a,b]){
+   const pos=await page.evaluate(([x,y])=>faceProjection([x,y,0]).slice(0,2),xy);
+   const point={x:Math.round(pos[0]),y:Math.round(pos[1])};
+   if(tablet)await page.locator('#view').tap({position:point});
+   else await page.locator('#view').click({position:point});
+   metrics.clicks++;
+   if(xy===a){
+    assert.ok(await page.evaluate(()=>!!zRegionFirst));
+    if(tablet)metrics.firstCorner=await page.locator('.touch-picking').innerText();
    }
-  };
- }
-
-function instrument(source){
- const names=['renderProgram','draw','markProjectChanged','checkOperationMetadata','syncProjectTabs',
-  'syncConfigurationTree','captureProjectState','projectSnapshot','prepareSimulation','calculateProjectOperation'];
- // Only the copy served to this isolated test page receives timing probes.
- for(const name of ['invalidateMachiningDependencies','invalidateStockSessions']){
-  const alias='original_'+name;
-  source=source.replace(name+'} from',name+' as '+alias+'} from');
-  assert.ok(source.includes(' as '+alias),'missing import '+name);
-  source='const '+name+'=probe("'+name+'",'+alias+');\n'+source;
- }
- return source+'\n'+`
-${probe.toString()}
- window.loadFixture=async raw=>{
-  const opened=await openProjectFile(new File([raw],'Grid.ofcam'));
-  if(!opened.ok)throw Error(opened.message);
+  }
+  await page.waitForFunction(()=>!zRegionPicking);
  };
- window.uiState=()=>({autosave:projectAutosaveEnabled,dirty:projectDirty,computing:!!(worker||recalculationRun),
-  entries:entries.map(e=>({id:e.id,name:e.name,ready:!!e.result}))});
- `+names.map(n=>n+'=probe("'+n+'",'+n+');').join('\n');
-}
-
-async function gestures(){
- const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
- const measurements=[];
- const rows=()=>[...document.querySelectorAll('#program-list .program-row')];
- const ids=()=>rows().map(row=>Number(row.dataset.operationId));
- const check=(test,reason)=>{if(!test)throw Error(reason+': '+document.getElementById('status').textContent);};
- const gesture=async(name,element,action=el=>el.click())=>{
-  check(element&&!element.disabled,name+' unavailable');
-  await frame();await frame();window.phases={};
-  const t=performance.now();action(element);
-  const syncMs=performance.now()-t;await frame();
-  const nextFrameMs=performance.now()-t;await frame();
-  measurements.push({name,syncMs,nextFrameMs,phases:window.phases});
-  window.phases=null;
- };
- const control=id=>document.getElementById(id);
- const confirm=async name=>{
-  await gesture('close',control('close-inspector'));
-  check(control('operation-confirm').open,'missing pending guard');
-  await gesture(name,control('operation-confirm-save'));
-  check(!control('operation-confirm').open,'save failed');
- };
- const before=ids();
- await gesture('new',document.querySelector('.ribbon [data-cam-help="face"]'));
- await confirm('add');
- const added=ids().at(-1),row=()=>rows().find(e=>Number(e.dataset.operationId)===added);
- check(!before.includes(added)&&ids().length===before.length+1,'add');
- check(row().dataset.state==='stale'&&control('export-program').disabled,'pending export guard');
- if(before.length){
-  await gesture('move',row().querySelector('.program-actions button:first-child'));
-  check(ids().at(-2)===added,'move');
+ await region([13,21],[34,40]);
+ await click('#zPrecleared');
+ await region([50,21],[74,35]);
+ metrics.confirmedElsewhere=await page.isChecked('#zPrecleared');
+ assert.equal(metrics.confirmedElsewhere,baseline);
+ if(!tablet){
+  await click('#pick-curved-boundary');
+  const hit=await page.evaluate(()=>{
+   const rect=$('view').getBoundingClientRect();
+   for(let y=70;y<rect.height-80;y+=8)for(let x=100;x<rect.width-100;x+=8){
+    if(document.elementFromPoint(rect.left+x,rect.top+y)!==$('view'))continue;
+    const hit=visibleMeshHitAt(x,y);
+    if(hit?.vertices.every(v=>Math.abs(v[2])<1e-6))return {x,y};
+   }
+  });
+  assert.ok(hit);
+  await page.locator('#view').click({position:hit});
+  metrics.clicks++;
+  metrics.flatAccepted=await page.evaluate(()=>cadSelectedIds.length>0);
+  metrics.errors+=Number(metrics.flatAccepted);
+  if(!process.argv.includes('--filter-faces'))assert.ok(metrics.flatAccepted);
+  else assert.equal(metrics.flatAccepted,false);
  }
- await gesture('edit',row().querySelector('.operation-node'));
- await gesture('rename',control('operation-name'),field=>{
-  field.value='Renamed '+added;field.dispatchEvent(new Event('input',{bubbles:true}));
- });
- await confirm('update');
- check(row().querySelector('strong').textContent.includes('Renamed '+added),'rename');
- await gesture('remove',row().querySelector('.program-actions button:last-child'));
- const state=window.uiState();
- check(String(before)===String(ids())&&String(before)===String(state.entries.map(e=>e.id)),'restore ordering');
- check(!state.computing&&state.autosave&&state.dirty&&!state.entries.some(e=>e.ready),'unexpected calculation or dirty state');
- return measurements;
+ metrics.elapsedMs=Date.now()-started;
+ console.log(JSON.stringify(metrics));
+ assert.deepEqual(faults,[]);
+ await context.close();
 }
 
 (async()=>{
- const repetitions=Number(process.argv[2]??5);
- assert.ok(Number.isSafeInteger(repetitions)&&repetitions>0);
- const {interactionMesh,interactionProject}=await import('../helpers/operation-ui.mjs');
- const {createDevServer}=await import('../../scripts/development/serve.mjs');
- const {runtimeSource}=await import('../../scripts/build/sources.mjs');
- const app=instrument(runtimeSource('app.js'));
- const project=runtimeSource('project.js')+'\n'+probe.toString()+'\n'+
-  ['serializeProject','projectEncodeModel','projectModelGeometry'].map(name=>
-   'if(typeof window!=="undefined")'+name+'=probe("'+name+'",'+name+');').join('\n');
- const server=createDevServer().listen(0,'127.0.0.1');await once(server,'listening');
- const origin='http://127.0.0.1:'+server.address().port+'/';
- let browser;
+ const browser=await chromium.launch({executablePath:process.env.OFICINA_BROWSER,headless:true});
  try{
-  browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
-  for(const [mesh,model] of [['demo',undefined],['80k',interactionMesh()]])for(const total of [1,10,20,30,50]){
-   const page=await browser.newPage({viewport:{width:1366,height:768},locale:'pt-BR',serviceWorkers:'block'});
-   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('**/*',route=>{
-    const url=route.request().url();
-    if(!url.startsWith(origin))return route.abort();
-    if(url===origin+'project.js')return route.fulfill({contentType:'text/javascript',body:project});
-    if(url===origin+'app.js')return route.fulfill({contentType:'text/javascript',body:app});
-    return route.continue();
-   });
-   try{
-    await page.goto(origin);await page.locator('#startup-continue').click({timeout:20000});
-    await page.evaluate(raw=>window.loadFixture(raw),interactionProject(total,model));
-    const active=total>20?10:total;
-    assert.equal(await page.locator('#program-list .program-row').count(),active-1);
-    const samples=[];
-    for(let i=0;i<=repetitions;i++){
-     const values=await page.evaluate(gestures);
-     if(i)samples.push(...values); // one untimed warm-up per fixture
-    }
-    assert.deepEqual(errors,[]);
-    const p95=values=>values.sort((a,b)=>a-b)[Math.ceil(.95*values.length)-1];
-    const summary={};
-    for(const name of new Set(samples.map(s=>s.name))){
-     const events=samples.filter(s=>s.name===name);
-     summary[name]={syncMs:p95(events.map(s=>s.syncMs)),nextFrameMs:p95(events.map(s=>s.nextFrameMs))};
-    }
-    let autosave;
-    if(process.argv.includes('--idle')&&mesh==='80k'&&[10,50].includes(total)){
-     autosave=await page.evaluate(async()=>{
-      const start=performance.now();let previous=start,maxFrameMs=0;
-      window.phases={};
-      do{
-       await new Promise(requestAnimationFrame);
-       const now=performance.now();maxFrameMs=Math.max(maxFrameMs,now-previous);previous=now;
-       if(now-start>15000)throw Error('No recovery write within 15 s');
-      }while(window.uiState().dirty);
-      const phases=window.phases;window.phases=null;
-      return {elapsedMs:previous-start,maxFrameMs,phases};
-     });
-     assert.ok(autosave.phases.projectSnapshot,'missing project snapshot');
-    }
-    console.log(JSON.stringify({mesh,total,active,repetitions,p95:summary,autosave,samples}));
-   }finally{await page.close();}
-  }
- }finally{if(browser)await browser.close();server.close();server.closeAllConnections();}
-})().catch(error=>{console.error(error);process.exitCode=1;});
+  await measure(browser,1440,860,false);
+  await measure(browser,1024,768,true);
+  await measure(browser,768,1024,true);
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
