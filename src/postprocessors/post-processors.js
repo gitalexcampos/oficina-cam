@@ -605,6 +605,8 @@ function* massoRotaryBlocks(lines,post,language,proof,operations,format,frame){
  const invalid=()=>{throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');};
  if(!proof||!Number.isFinite(proof.safeZ)||proof.safeZ<=0||!operations?.length)invalid();
  const {angles,rate,safeZ}=proof,indexed=!!angles;
+ const cuttingZ=z=>z<Number(format.z(safeZ))&&(Number.isFinite(proof.bandMinimum)&&!indexed?
+  z>=Number(format.z(proof.bandMinimum)):z>0);
  const letter=frame?.letter??'A',axial=frame?.orientation==='B'?'Y':'X';
  const tr=ncTranslator(language,ncControllerMessages),lift='G0 Z'+format.z(safeZ);
  const barrier='G4 P1';
@@ -684,16 +686,17 @@ function* massoRotaryBlocks(lines,post,language,proof,operations,format,frame){
    inverse=false;continue;
   }
   if(inverse){
-   const motion=format.inch?/^G1 [XY]-?\d+\.\d{8}(?: Z\d+\.\d{8})? [AB]-?\d+\.\d{5} F\d+\.\d{6}$/:/^G1 [XY]-?\d+\.\d{3}(?: Z\d+\.\d{3})? [AB]-?\d+\.\d{5} F\d+\.\d{6}$/;
-   if(!motion.test(line)||line[3]!==axial||!line.includes(' '+letter)||
+   const motion=format.inch?/^G1 [XY]-?\d+\.\d{8}(?: Z-?\d+\.\d{8})? [AB]-?\d+\.\d{5} F\d+\.\d{6}$/:/^G1 [XY]-?\d+\.\d{3}(?: Z-?\d+\.\d{3})? [AB]-?\d+\.\d{5} F\d+\.\d{6}$/;
+   const word=line.match(/ Z(-?[\d.]+)/);
+   if(!motion.test(line)||word&&!cuttingZ(Number(word[1]))||line[3]!==axial||!line.includes(' '+letter)||
       !(Number(line.split(' F')[1])>0))invalid();
    segments++;yield postOutputLine(line,post,letter);continue;
   }
   if(/^S[1-9]\d* M3$/.test(line)&&atClearance){stopped=false;yield line;continue;}
   if(line==='G4 P3'&&!stopped){yield 'G4 P3000';continue;}
-  if((format.inch?/^G1 Z\d+\.\d{8} F\d+\.\d{8}$/:/^G1 Z\d+\.\d{3} F\d+\.\d{3}$/).test(line)&&atClearance&&!stopped){
+  if((format.inch?/^G1 Z-?\d+\.\d{8} F\d+\.\d{8}$/:/^G1 Z-?\d+\.\d{3} F\d+\.\d{3}$/).test(line)&&atClearance&&!stopped){
    const [z,f]=line.slice(4).split(' F').map(Number);
-   if(!(z>0&&z<Number(format.z(safeZ))&&f>0))invalid();
+   if(!(cuttingZ(z)&&f>0))invalid();
    atClearance=false;yield postOutputLine(line,post,true);yield barrier;continue;
   }
   invalid();

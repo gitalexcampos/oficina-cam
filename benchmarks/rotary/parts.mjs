@@ -31,7 +31,8 @@ export function reference(spec){
  const slices=Array.from({length:count+1},(_,i)=>({
   x:48*i/count,z:curved?offset*(1-Math.cos(2*Math.PI*i/count))/2:offset
  }));
- const centre=i=>[slices[i].x,10,slices[i].z-10-offset];
+ const centre=i=>[slices[i].x,spec.asymmetric?11.2+1.2*Math.sin(i*Math.PI/8):10,slices[i].z-10-offset];
+ if(spec.asymmetric)size[1]=22.4;
  const ring=(i,j)=>{
   const [x,y,z]=centre(i);
   const a=2*Math.PI*(j%48)/48;

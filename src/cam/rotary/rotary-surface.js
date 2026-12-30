@@ -322,7 +322,7 @@ function segmentVerifier(faces,root,stock,r,margin,capOnly=false){
   if(travel<=margin-1e-8)return true;
   // The real interpolant is not a straight line in the stock frame.
   // Max chord error <= max |centre''(t)| / 8 on a unit time interval.
-  const sag=((Math.max(a[2],b[2])+r)*arc*arc+2*Math.abs(a[2]-b[2])*arc)/8;
+  const sag=(Math.max(Math.abs(a[2]+r),Math.abs(b[2]+r))*arc*arc+2*Math.abs(a[2]-b[2])*arc)/8;
   if(sag>margin*.8)return false;
   const a0=a[1]*DEG,a1=b[1]*DEG,m=(a0+a1)/2;
   ax=a[0];ay=(a[2]+r)*Math.sin(a0);az=(a[2]+r)*Math.cos(a0);
@@ -532,10 +532,66 @@ function surfaceWindows(c,length,offset,r,fail){
  return out;
 }
 
-export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=null){
+// For a fixed A, intersect every candidate triangle with the real cutter
+// strip. A convex clipped face projects to a closed X interval. The union
+// identifies where we have a witness even between two sampled contacts.
+function axialSupport(root,faces,angle,radius,start,end,budget){
+ const s=Math.sin(angle*DEG),c=Math.cos(angle*DEG),spans=[];
+ function visit(n){
+  if(n.x+n.dx<start||n.x-n.dx>end)return;
+  if(Math.abs(n.y*c-n.z*s)>radius+Math.abs(c)*n.dy+Math.abs(s)*n.dz)return;
+  if(n.left){
+   visit(n.left);
+   visit(n.right);
+   return;
+  }
+  for(let i=n.lo;i<n.hi;i++){
+   if(--budget.left<0)budget.fail('limit');
+   const t=faces[i];
+   let lo=Infinity,hi=-Infinity;
+   for(let j=0;j<9;j+=3){
+    const k=(j+3)%9,y=t[j+1]*c-t[j+2]*s,v=t[k+1]*c-t[k+2]*s;
+    if(Math.abs(y)<=radius){
+     lo=Math.min(lo,t[j]);
+     hi=Math.max(hi,t[j]);
+    }
+    for(const edge of [-radius,radius]){
+     if((y-edge)*(v-edge)>=0)continue;
+     const x=t[j]+(edge-y)*(t[k]-t[j])/(v-y);
+     lo=Math.min(lo,x);
+     hi=Math.max(hi,x);
+    }
+   }
+   if(hi>=start&&lo<=end)spans.push([Math.max(start,lo),Math.min(end,hi)]);
+  }
+ }
+ visit(root);
+ const ranges=[];
+ for(const span of spans.sort((a,b)=>a[0]-b[0])){
+  const tail=ranges.at(-1);
+  if(!tail||span[0]>tail[1]+1e-10)ranges.push(span);
+  else tail[1]=Math.max(tail[1],span[1]);
+ }
+ return ranges.map(([a,b])=>[Math.ceil(a*1000-1e-8)/1000,Math.floor(b*1000+1e-8)/1000]).filter(([a,b])=>b>a);
+}
+
+export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=null,allowBands=false){
+ const config=p?.rotaryFinish;
+ try{
+  return surfacePlan(model,p,progress,lang,exclusion,false);
+ }catch(error){
+  // Retry only a missing radial turn. Never hide a precision, travel,
+  // tool-length or workholding failure by changing the cutting strategy.
+  if(!allowBands||error?.rotaryGap!==true||config?.mode!=='model'||config.useRest||
+     config.regions?.some(w=>w.span!==360))throw error;
+  return surfacePlan(model,p,progress,lang,exclusion,true);
+ }
+}
+
+function surfacePlan(model,p,progress,lang,exclusion,bands){
  const n=['pt','en','es','de','it','fr','ru','tr','pl','zh-TW'].indexOf(lang);
- const fail=k=>{throw Error(messages[k][n<0?1:n]);};
- const c=p?.rotaryFinish;
+ const fail=k=>{throw Object.assign(Error(messages[k][n<0?1:n]),{rotaryGap:k==='gap'});};
+ const c=bands?{...p.rotaryFinish,strategy:'longitudinal'}:p?.rotaryFinish;
  if(!c||p.operation!=='parallel'||!['relief','model'].includes(c.mode)||
     !['circular','longitudinal','spiral'].includes(c.strategy)||
     ![c.diameter,c.length,c.step,c.tolerance,c.scallop,c.clearance].every(x=>positive(x)&&x<=10000)||
@@ -599,7 +655,7 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
  // than on a plane. This is the exact circular-section limit at the blank.
  const arcSpacing=4*stock*Math.asin(chord/(2*Math.sqrt((stock+r)*(stock+scallop))));
  const pitch=Math.min(c.step,rough?2*r:longitudinal?arcSpacing:2*chord);
- const tolerance=c.tolerance,margin=Math.min(.045,Math.max(.002,tolerance*.3));
+ const tolerance=c.tolerance,margin=Math.min(.045,Math.max(.002,tolerance*(bands ? .22 : .3)));
  const axialResolution=Math.max(.15,Math.min(2,Math.sqrt(6*r*tolerance)));
  const angularResolution=Math.min(.12,Math.sqrt(5*margin/(stock+r+margin)),axialResolution/stock);
  function layout(w,inset){
@@ -631,13 +687,16 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
  // Offsetting only Z would shave vertical walls. Dilate the cutter laterally
  // as well. Extra 0.0012 mm covers rounding a layer intersection to X 0.001
  // and A 0.00001 degrees even at the largest supported cylinder radius.
- const padding=rough?c.allowance+.0012:0;
+ // Signed longitudinal bands can graze a flank almost edge-on. Keep a
+ // separate radial reserve in the swept-volume test for that contact.
+ const reserve=bands&&!tapered?Math.min(.023,c.tolerance*.46):0;
+ const padding=(rough?c.allowance+.0012:0)+reserve;
  const root=buildIndex(faces),touch=contactSolver(faces,root,r+padding+margin,disk,cone);
  const check=disk?diskVerifier(faces,root,stock,r+padding,margin):segmentVerifier(faces,root,stock,r+padding,margin,tapered);
  const flank=cone&&diskVerifier(faces,root,stock,r,margin,cone);
  // For the ball this changes the trial tip but keeps the sphere centre
  // fixed. For the flat disk it protects both the lateral wall and end plane.
- const safe=rough?(a,b)=>check([a[0],a[1],a[2]-padding],[b[0],b[1],b[2]-padding]):
+ const safe=rough||reserve?(a,b)=>check([a[0],a[1],a[2]-padding],[b[0],b[1],b[2]-padding]):
   flank?(a,b)=>check(a,b)&&flank(a,b):check;
  progress(.15);
  let points=0,minZ=Infinity,maxZ=-Infinity,checks=0,splits=0,merged=0;
@@ -655,11 +714,11 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
  function sample(x,a){
   const xx=Math.max(-xBound,Math.min(xBound,+x.toFixed(3))),aa=+a.toFixed(5);
   const z=Math.ceil((touch(xx,(aa%360)*DEG)+(disk?padding+margin:-r))*1000-1e-8)/1000;
-  if(z<=0&&c.mode==='model'&&!c.regions){
+  if(!bands&&z<=0&&c.mode==='model'&&!c.regions){
    missingEnd.x=xx;
    throw missingEnd;
   }
-  if(!positive(z)||z>stock+padding+.05+1e-7)fail('gap');
+  if(!Number.isFinite(z)||(!bands&&z<=0)||z<=-stock||z>stock+padding+.05+1e-7)fail('gap');
   if(!c.regions&&stock-z>p.flute+1e-8)fail(rough?'roughTool':'tool');
   return [xx,aa,z];
  }
@@ -685,7 +744,7 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
   const m=sample((a[0]+b[0])/2,(a[1]+b[1])/2);
   const coincident=(a[0]===m[0]&&a[1]===m[1])||(b[0]===m[0]&&b[1]===m[1]);
   checks++;
-  if((coincident||Math.abs((a[2]+b[2])/2-m[2])<=Math.max(.001,tolerance*.55))&&safe(a,b)){
+  if((coincident||Math.abs((a[2]+b[2])/2-m[2])<=Math.max(.001,tolerance*(bands ? .24 : .55)))&&safe(a,b)){
    put(b);return;
   }
   if(coincident)fail('precision');
@@ -694,7 +753,36 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
  }
  let lastProgress=0,done=0,step=0,passes=0,turns=0;
  const regions=[];
+ const budget={left:30000000,fail};
+ let interruptions=0;
+ function bandCut(w,plan){
+  const {start,end}=w;
+  windowMin=Infinity;
+  windowMax=-Infinity;
+  const first=paths.length;
+  for(let i=0;i<plan.chunks;i++){
+   const a=+(plan.a+(plan.b-plan.a)*i/plan.intervals).toFixed(5);
+   const support=axialSupport(root,faces,a,Math.max(0,r-margin),start,end,budget);
+   if(support.length!==1||support[0][0]>start+.001||support[0][1]<end-.001)interruptions++;
+   if(i%2)support.reverse();
+   for(const [lo,hi] of support){
+    const x=i%2?hi:lo,endX=i%2?lo:hi;
+    const n=Math.max(2,Math.ceil((hi-lo)/axialResolution));
+    path=[];
+    paths.push(path);
+    put(sample(x,a));
+    for(let j=1;j<=n;j++){
+     if(--budget.left<0)fail('limit');
+     refine(path.at(-1),sample(x+(endX-x)*j/n,a),0);
+    }
+    if(path.length<2)fail('precision');
+   }
+   if(i%16===0)progress(.15+(rough ? .64 : .84)*i/plan.chunks);
+  }
+  if(paths.length===first)fail('gap');
+ }
  function cut(w,plan,cost){
+  if(bands)return bandCut(w,plan);
   const {start,end,width}=w,{a,b,intervals,samples,chunks}=plan;
   windowMin=Infinity;windowMax=-Infinity;
   for(let i=0;i<chunks;i++){
@@ -774,6 +862,11 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
  }
  const stats={mode:c.mode,strategy:c.strategy,step,scallop:c.scallop,tolerance,passes,turns,points,
   minZ,maxZ,maxDepth:Math.max(0,stock-minZ),seamAdjusted,margin,checks,splits,merged,triangles:faces.length};
+ if(bands){
+  stats.bands=true;
+  stats.interruptions=interruptions;
+  stats.passes=paths.length;
+ }
  if(regions.length)stats.regions=regions;
  if(trimmedEnds.length)stats.trimmedEnds=trimmedEnds;
  if(rough)return roughLayers(paths,c,stock,stats,progress,fail);
@@ -802,8 +895,9 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
    }
    const report=fraction=>self.postMessage({progress:{message,fraction}});
    const stock=p.rotaryFinish?.useRest===true;
-   let computed=rotarySurfacePaths(model,p,stock?t=>report(.60*t):report,lang,data.rotaryRetry);
+   let computed=rotarySurfacePaths(model,p,stock?t=>report(.60*t):report,lang,data.rotaryRetry,context.allowBands===true);
    if(stock){
+    if(context.previous?.some(item=>item.bands))throw Error(messages.gap[Math.max(0,['pt','en','es','de','it','fr','ru','tr','pl','zh-TW'].indexOf(lang))]);
     const apply=self.rotaryRest??(await import('./rotary-rest.js'+self.location.search)).applyRotaryRest;
     let split;
     if((p.rotaryFinish.roughing||p.rotaryFinish.prepasses)&&context.link){

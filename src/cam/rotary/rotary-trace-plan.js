@@ -1,6 +1,8 @@
 // Mach3 cylindrical Trace and rotary finishing. Only rounded G54 moves feed
 // collision check, the timeline and the post. Never send this to the XYZ post.
 const messages={
+ assembly:["Cadastre placa, castanhas, haste e porta-ferramenta reais e confira o comprimento de corte. A continuidade do material no volume simulado não comprova resistência mecânica.","Define the actual chuck, jaws, shank and holder and check the flute length. Connected stock in the simulation does not prove mechanical strength.","Defina el plato, las garras, el mango y el portaherramientas reales y compruebe la longitud de corte. La continuidad del material simulado no demuestra su resistencia.","Erfassen Sie Futter, Spannbacken, Schaft und Halter mit realen Maßen und prüfen Sie die Schneidenlänge. Durchgehendes Material in der Simulation belegt keine Festigkeit.","Definire autocentrante, griffe, gambo e portautensile reali e verificare la lunghezza di taglio. La continuità del materiale simulato non prova la resistenza meccanica.","Renseignez les dimensions réelles du mandrin, des mors, de la queue et du porte-outil et vérifiez la longueur de coupe. La continuité du brut simulé ne prouve pas sa résistance.","Задайте фактические размеры патрона, кулачков, хвостовика и держателя и проверьте длину резания. Непрерывность материала в симуляции не доказывает его прочность.","Ayna, çeneler, sap ve tutucunun gerçek ölçülerini girin ve kesici boyunu kontrol edin. Simülasyonda malzemenin kesintisiz olması dayanımı kanıtlamaz.","Wprowadź rzeczywiste wymiary uchwytu, szczęk, chwytu i oprawki oraz sprawdź długość ostrza. Ciągłość materiału w symulacji nie potwierdza wytrzymałości.","請輸入實際的夾頭、夾爪、刀柄及刀把尺寸並檢查刃長。模擬中材料連通不代表強度足夠。"],
+ support:["Não foi possível confirmar a ligação do material entre os apoios. Reduza a profundidade ou reveja as posições.","Cannot verify a material bridge between supports. Reduce depth or review the indexed positions.","No se pudo verificar la continuidad del material entre apoyos. Reduzca la profundidad o revise las posiciones.","Keine durchgehende Materialverbindung zwischen den Auflagen bestätigt. Tiefe verringern oder Positionen prüfen.","Continuità del materiale tra i supporti non verificata. Ridurre la profondità o controllare le posizioni.","Continuité de matière entre les appuis non vérifiée. Réduisez la profondeur ou vérifiez les positions.","Связность материала между опорами не подтверждена. Уменьшите глубину или проверьте положения.","Destekler arasında malzeme sürekliliği doğrulanamadı. Derinliği azaltın veya konumları inceleyin.","Nie potwierdzono ciągłości materiału między podporami. Zmniejsz głębokość lub sprawdź pozycje.","無法確認支撐點間的材料連通性。請減少深度或檢查分度位置。"],
  sides:["Confira os limites esquerdo e direito em Alturas. A fresa deve caber no trecho de corte. Recalcule o percurso.","Check the left and right limits in Heights. The cutter must fit the cutting span. Recalculate the path.","Revise los límites izquierdo y derecho en Alturas. La fresa debe caber en el tramo de corte. Recalcule la trayectoria.","Linke und rechte Grenze unter Höhen prüfen. Der Fräser muss in den Bearbeitungsbereich passen. Bahn neu berechnen.","Controlla i limiti sinistro e destro in Altezze. La fresa deve rientrare nella zona di taglio. Ricalcola il percorso.","Vérifiez les limites gauche et droite dans Hauteurs. La fraise doit tenir dans la zone de coupe. Recalculez le parcours.","Проверьте левую и правую границы на вкладке «Высоты». Фреза должна помещаться в зоне резания. Пересчитайте траекторию.","Yükseklikler sekmesinde sol ve sağ sınırları kontrol edin. Kesici kesim aralığına sığmalıdır. Takım yolunu yeniden hesaplayın.","Sprawdź lewą i prawą granicę w sekcji Wysokości. Frez musi mieścić się w odcinku skrawania. Przelicz ścieżkę narzędzia ponownie.","請在「高度」中檢查左右界限。切削範圍必須容得下銑刀。請重新計算刀具路徑。"],
  regions:['Confira os limites em X e A das regiões rotativas. Recalcule a operação.','Check the X and A limits of the rotary regions. Recalculate the operation.','Revise los límites X y A de las regiones rotativas. Vuelva a calcular la operación.','X- und A-Grenzen der Rotationsbereiche prüfen und Vorgang neu berechnen.','Verificare i limiti X e A delle regioni rotative e ricalcolare l’operazione.','Vérifiez les limites X et A des zones rotatives et recalculez l’opération.',"Проверьте границы областей по X и A на поворотной оси. Пересчитайте операцию.","Döner işleme bölgelerinin X ve A sınırlarını kontrol edin. Operasyonu yeniden hesaplayın.","Sprawdź granice w X i A obszarów obrotowych. Przelicz operację ponownie.",'請檢查旋轉區域的 X 與 A 界限。請重新計算作業。'],
  overlap:['Há regiões rotativas sobrepostas na mesma operação. Separe as regiões.','Rotary regions overlap in this operation. Separate the regions.','Hay regiones rotativas superpuestas en esta operación. Separe las regiones.','Rotationsbereiche in diesem Vorgang überlappen sich. Bereiche trennen.','Le regioni rotative si sovrappongono nella stessa operazione. Separare le regioni.','Des zones rotatives se chevauchent dans cette opération. Séparez-les.',"Области обработки на поворотной оси перекрываются. Разделите их.","Bu operasyondaki döner işleme bölgeleri çakışıyor. Bölgeleri ayırın.","W tej samej operacji obszary obrotowe nakładają się. Rozdziel obszary.",'此作業中的旋轉區域互相重疊。請將區域分開。'],
@@ -35,6 +37,7 @@ const text=v=>String(v??'').normalize('NFD').replace(/[^A-Za-z0-9 ._+-]/g,' ').r
 // Kept in the standalone rotary asset, including the portable build.
 // PT / EN / ES / DE / IT / FR. Legacy NC uses the English column here.
 const ncMessages={
+ bands:["FAIXAS LONGITUDINAIS / PODE SOBRAR MATERIAL / DIRECOES INTERROMPIDAS {0}","LONGITUDINAL BANDS / STOCK MAY REMAIN / INTERRUPTED DIRECTIONS {0}","FRANJAS LONGITUDINALES / POSIBLE MATERIAL RESTANTE / INTERRUPCIONES {0}","LAENGSBAHNEN / RESTMATERIAL MOEGLICH / UNTERBRECHUNGEN {0}","FASCE LONGITUDINALI / MATERIALE RESIDUO POSSIBILE / INTERRUZIONI {0}","BANDES LONGITUDINALES / RESTES POSSIBLES / INTERRUPTIONS {0}","PRODOLNYE POLOSY / VOZMOZHEN OSTATOK / PRERYVANIYA {0}","BOYUNA SERITLER / MALZEME KALABILIR / KESINTILER {0}","PASMA WZDLUZNE / MOZLIWY NADMIAR / PRZERWY {0}","縱向分帶 / 可能留料 / 中斷方向數 {0}"],
  roughTitle:['OFICINA CAM - DESBASTE ROTATIVO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTAL ROTARY ROUGHING - MACH3','OFICINA CAM - DESBASTE ROTATIVO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTELLES ROTATIONSSCHRUPPEN - MACH3','OFICINA CAM - SGROSSATURA ROTATIVA SPERIMENTALE - MACH3','OFICINA CAM - EBAUCHE ROTATIVE EXPERIMENTALE - MACH3'],
  finishTitle:['OFICINA CAM - ACABAMENTO ROTATIVO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTAL ROTARY FINISHING - MACH3','OFICINA CAM - ACABADO ROTATIVO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTELLES ROTATIONSSCHLICHTEN - MACH3','OFICINA CAM - FINITURA ROTATIVA SPERIMENTALE - MACH3','OFICINA CAM - FINITION ROTATIVE EXPERIMENTALE - MACH3'],
  traceTitle:['OFICINA CAM - GRAVACAO CILINDRICA EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3','OFICINA CAM - GRABADO CILINDRICO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTELLE ZYLINDERGRAVUR - MACH3','OFICINA CAM - INCISIONE CILINDRICA SPERIMENTALE - MACH3','OFICINA CAM - GRAVURE CYLINDRIQUE EXPERIMENTALE - MACH3'],
@@ -97,16 +100,16 @@ function validateRegions(entry,radius,fail){
 // The whole path must belong to one window in one unwrapped revolution.
 // For each linear block, its smaller endpoint Z bounds the angular extent
 // of the cutter throughout that block, including the plunge and retract.
-function regionalTurn(path,regions,r,reverse,axis,position,fail){
+function regionalTurn(path,regions,r,reverse,axis,position,fail,bands=false){
  let xmin=Infinity,xmax=-Infinity,amin=Infinity,amax=-Infinity,lo=Infinity,hi=-Infinity;
  let lastA,lastZ;
  for(const point of path){
-  if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)||point[2]<=0)fail('invalid');
+  if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)||!bands&&point[2]<=0)fail('invalid');
   if(Math.abs(point[1])>1e7)fail('finishTravel');
   const x=Number(mm(point[0])),a=Number(deg(point[1])),z=up(point[2]);
   xmin=Math.min(xmin,x-r);xmax=Math.max(xmax,x+r);
   amin=Math.min(amin,a);amax=Math.max(amax,a);
-  if(lastA!==undefined){
+  if(lastA!==undefined&&!bands){
    const reach=Math.atan2(r,Math.min(lastZ,z))*180/Math.PI;
    lo=Math.min(lo,Math.min(a,lastA)-reach);
    hi=Math.max(hi,Math.max(a,lastA)+reach);
@@ -116,6 +119,7 @@ function regionalTurn(path,regions,r,reverse,axis,position,fail){
  if(!regions.some(({x0,x1,a0,span})=>{
   if(xmin<x0-1e-8||xmax>x1+1e-8)return false;
   if(span===360)return true;
+  if(bands)return false;
   // Choose the copy beginning at or just before the swept interval.
   const base=a0+360*Math.floor((lo-a0+1e-8)/360);
   return lo>=base-1e-8&&hi<=base+span+1e-8;
@@ -244,6 +248,42 @@ export function rotaryAirLink(p,machine,safeZ){
  };
 }
 
+// The worker is the only producer of signed surface paths. A cloned project,
+// plugin or edited list of points cannot confer this session-local certificate.
+const bandSeals=new WeakMap();
+function bandParameters(p){
+ return JSON.stringify([p.rotaryFinish,p.rotarySides,p.diameter,p.tool,p.taperAngle,p.flute,p.shankDiameter,p.reach,
+  p.operation,p.safe,p.top,p.feed,p.plunge,p.rpm]);
+}
+export function acceptSurfaceBands(result,model){
+ if(!result?.surfaceStats?.bands)return;
+ const paths=result.paths;
+ if(!paths?.length||!model?.triangles?.length)throw Error('Invalid rotary geometry');
+ for(const row of paths){
+  for(const q of row)Object.freeze(q);
+  Object.freeze(row);
+ }
+ bandSeals.set(paths[0],{paths:paths.slice(),parameters:bandParameters(result.p),model});
+}
+function qualifiedBands(e,guard,fail){
+ const {p,paths,surfaceStats}=e.result;
+ const stamp=bandSeals.get(paths[0]);
+ if(!stamp&&!surfaceStats?.bands)return null;
+ const c=p.rotaryFinish;
+ if(!stamp||!surfaceStats?.bands||!e.parameters||c?.mode!=='model'||c.useRest||
+    stamp.parameters!==bandParameters(p)||stamp.parameters!==bandParameters(e.parameters)||
+    paths.length!==stamp.paths.length||paths.some((row,i)=>row!==stamp.paths[i]))fail('finishPath');
+ stamp.toolNumber??=e.toolNumber;
+ if(stamp.toolNumber!==e.toolNumber)fail('tool');
+ let low=Infinity;
+ for(const path of paths)for(const [x,a,z] of path){
+  if(path[0][1]!==a||!Number.isFinite(x)||!Number.isFinite(z)||z<=-c.diameter/2)fail('finishPath');
+  low=Math.min(low,z);
+ }
+ if(!guard.depthTool?.({...p,top:c.diameter/2},low))fail('assembly');
+ return stamp;
+}
+
 export function createCylindricalProgram(entries,machine,kit,engine,lang='en',postProcessor='mach3',inspect=null){
  const post=postProcessor==='mach3'?null:engine.getPostProcessor(postProcessor);
  const language=['pt','en','es','de','it','fr','ru','tr','pl','zh-TW'].indexOf(lang);
@@ -292,6 +332,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
  let lift=guard.sweepRadius+guard.effective.clearance;
  const fromStock=finish&&setup.roughing===true;
  const sources=[],radii=[];
+ let bandModel=null;
  let finished=false;
  for(const e of entries){
   const r=e?.result,p=r?.p,c=p?.[key];
@@ -342,6 +383,11 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
    if(e.parameters&&(p.tool==='tapered-ball'||e.parameters.tool==='tapered-ball')&&
       !same(p,e.parameters,['tool','diameter','flute','taperAngle','reach','shankDiameter']))fail('finishTool');
    if(!positive(p.feed)||!positive(p.plunge)||!Number.isFinite(p.rpm)||p.rpm<1||p.rpm>1e6)fail('tool');
+   const band=qualifiedBands(e,guard,fail);
+   if(band){
+    if(entries.length!==1)fail('stock');
+    bandModel=band.model;
+   }
    const rCut=finishRadius(p,engine,fail);
    validateRegions(e,rCut,fail);
    radii.push(rCut);
@@ -388,6 +434,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   const notes=[],report=e.result.surfaceStats;
   if(finish&&p.tool==='tapered-ball')notes.push(['taper',mm(p.diameter),mm(p.taperAngle),mm(p.flute),mm(2*halfGroove)]);
   if(range)notes.push(['reserves',mm(p.rotarySides.left),mm(p.rotarySides.right)]);
+  if(report?.bands)notes.push(['bands',report.interruptions]);
   if(report?.prepasses)notes.push(['prep',report.prepasses,mm(report.prepassStep)]);
   for(const [lo,hi] of report?.trimmedEnds??[])notes.push(['trimmed',mm(lo),mm(hi)]);
   const parameters={operation,cylinderTrace:!finish,rotaryFinish:finish?{mode:c.mode,roughing:c.roughing,useRest:c.useRest}:undefined};
@@ -400,7 +447,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   add('dwell',pos[0],safeZ,pos[3],3);
   for(const path of paths){
    if(!Array.isArray(path)||path.length<2)fail('invalid');
-   let first=null,cut=false,offsetA=regions?regionalTurn(path,regions,halfGroove,reverse,axis,pos[3],fail):0;
+   let first=null,cut=false,offsetA=regions?regionalTurn(path,regions,halfGroove,reverse,axis,pos[3],fail,!!bandModel):0;
    for(const point of path){
     if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite))fail('invalid');
     let rawA,x,z;
@@ -416,7 +463,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
       rawA+=offsetA;
      }
      if(Math.abs(point[0])>length/2+1e-8||Math.abs(x)>length/2+.00050001||
-        point[2]<=0||point[2]>radius+.05000001||z<=0||z>=safeZ)fail('finishPath');
+        (!bandModel&&(point[2]<=0||z<=0))||point[2]>radius+.05000001||z>=safeZ)fail('finishPath');
      if(radius-point[2]>p.flute+1e-8)fail(c.roughing?'roughTool':'finishTool');
     }else{
      if(Math.abs(point[2]-(p.top-p.depth))>.00100001)fail('invalid');
@@ -458,6 +505,12 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   const failure=Object.assign(Error(kit.rotaryHitText(t,hit,orientation)),{rotaryHit:hit});
   if(inspect&&hit.kind==='collision')failure.inspection=inspect(hit,plan);
   throw failure;
+ }
+ if(bandModel){
+  if(!kit.surfaceBridge?.(plan,kit,engine))fail('support');
+  plan.bandModel=bandModel;
+  plan.verifiedBand=(list,lift)=>list===moves&&lift===safeZ;
+  plan.bandMinimum=moves.reduce((low,m)=>Math.min(low,m.b[2]),safeZ);
  }
  const rate=mm(floorFeed(axis.maxFeed));
  // Do not expose a partial program before checking even the final move.
@@ -531,7 +584,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
   if(!post&&!operations.some(e=>e.coolant)&&(options.outputUnit===undefined||options.outputUnit==='mm')&&options.manualPause!==true&&!options.language&&options.machineReturn==null&&(options.retractMethod===undefined||options.retractMethod==='clearanceHeight'))return emit();
   return engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),operations,engine,
-   {...options,rotaryFrame,...(post?.id==='masso'?{massoMotion:{safeZ}}:{})});
+   {...options,rotaryFrame,...(post?.id==='masso'?{massoMotion:{safeZ,bandMinimum:plan.bandMinimum}}:{})});
  }
  return {...plan,postProcessor,rate:Number(rate),rotaryWarning:guard.outputWarning,rotaryFrame,lines};
 }
