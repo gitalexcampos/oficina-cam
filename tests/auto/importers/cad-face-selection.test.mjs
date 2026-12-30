@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {outsideRoughingArea} from '../../../src/ui/geometry-feedback.js';
 import initializeOCCT from 'occt-import-js';
 import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../src/importers/model-import.js';
 import {cadFaceIdAt,cadFaceSelection,cadFaceOutline,createCADFaceGeometry,isCADFaceAvailable} from '../../../src/geometry/selection-geometry.js';
@@ -27,32 +28,43 @@ function checkViewPicking(model,source,operation){
  let statusText='';
  // An orthographic camera pitched off the top. Equal screen positions pick
  // the frontmost triangle through the real application hit test.
- const faceProjection=([x,y,z])=>[x+.35*y,.7*y-z,.35*x-y-.7*z];
+ let side=1;
+ const faceProjection=([x,y,z])=>[x+.35*y,side*.7*y-z,.35*x-y-side*.7*z];
  const ctx=vm.createContext({model,projectSource:source,operation,faceProjection,cadSelectedIds:[],selectedFaces:new Set(),parallelCADSelection:null,
-  cadFaceIdAt,cadFaceSelection,invalidate(){},status(message){statusText=message;},draftNeedsAreaReview:false,
+  outsideRoughingArea,cadFaceIdAt,cadFaceSelection,invalidate(){},status(message){statusText=message;},draftNeedsAreaReview:false,
   curvedFace(){assert.fail('CAD selection must use B-rep membership');}});
  vm.runInContext(pickingFunctions,ctx);
  const seen=new Map();
- for(const {first,last} of model.cadFaceRanges){
-  const t=model.triangles[(first+last)>>1],v=[0,1,2].map(i=>(t[i]+t[i+3]+t[i+6])/3),[x,y]=faceProjection(v);
-  const hit=ctx.visibleMeshHitAt(x,y),id=hit&&cadFaceIdAt(model,hit.index);
-  if(id&&!seen.has(id))seen.set(id,[x,y]);
+ // The through-hole plate has only one eligible planar face per side. Turn it over for the second pick.
+ for(const orientation of [1,-1]){
+  side=orientation;
+  for(const {first,last} of model.cadFaceRanges){
+   const t=model.triangles[(first+last)>>1],v=[0,1,2].map(i=>(t[i]+t[i+3]+t[i+6])/3),[x,y]=faceProjection(v);
+   const hit=ctx.visibleMeshHitAt(x,y),id=hit&&cadFaceIdAt(model,hit.index);
+   if(id&&!seen.has(id)&&!outsideRoughingArea(model,id,operation))seen.set(id,{x,y,side});
+   if(seen.size===2)break;
+  }
   if(seen.size===2)break;
  }
  assert.equal(seen.size,2);
  for(const [id,point] of seen){
-  ctx.pickFaceAt(...point);
+  side=point.side;ctx.pickFaceAt(point.x,point.y);
   assert.equal(ctx.cadSelectedIds.at(-1),id);
  }
  assert.equal(ctx.cadSelectedIds.length,2);
- ctx.pickFaceAt(...seen.values().next().value);
+ const first=seen.values().next().value;side=first.side;ctx.pickFaceAt(first.x,first.y);
  assert.equal(ctx.cadSelectedIds.length,1);
  assert.match(statusText,/retirada/);
  const vertical=model.cadFaceRanges.find(({id})=>cadFaceSelection(model,[id]).zeroAreaIds.length);
  if(vertical){
   ctx.pickMappedCADFace({index:vertical.first});
-  assert.ok(ctx.cadSelectedIds.includes(vertical.id));
-  assert.match(statusText,/sem área/);
+  if(operation==='adaptive3d'){
+   assert.ok(!ctx.cadSelectedIds.includes(vertical.id));
+   assert.match(statusText,/não forma área/);
+  }else{
+   assert.ok(ctx.cadSelectedIds.includes(vertical.id));
+   assert.match(statusText,/sem área/);
+  }
  }
 }
 
