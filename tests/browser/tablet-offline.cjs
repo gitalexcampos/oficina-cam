@@ -88,10 +88,51 @@ async function run(){
   assert.deepEqual(await shortcuts(),['contours2d','parallel','face']);
   await dragIcon('.touch-quick [data-shortcut=parallel]','.touch-ops .touch-trigger');
   assert.deepEqual(await shortcuts(),['contours2d','face']);
+  // After a drag a tablet can deliver touchend without a synthetic mouse click.
+  // Keep the real tap below too, to catch click-through on controls behind the editor.
+  const done=page.locator('.touch-edit-done');
+  const gesture=kind=>done.evaluate((button,kind)=>{
+   const rect=button.getBoundingClientRect();
+   const finger=(identifier,offset=0)=>new Touch({identifier,target:button,
+    clientX:rect.x+rect.width/2+offset,clientY:rect.y+rect.height/2});
+   const send=(type,touches,changedTouches)=>button.dispatchEvent(new TouchEvent(type,{
+    bubbles:true,cancelable:true,touches,changedTouches
+   }));
+   const first=finger(1);
+   send('touchstart',[first],[first]);
+   if(kind==='cancel')return send('touchcancel',[],[first]);
+   if(kind==='move')send('touchmove',[finger(1,22)],[finger(1,22)]);
+   if(kind==='pinch'){
+    const second=finger(2,8);
+    send('touchstart',[first,second],[second]);
+    send('touchend',[first],[second]);
+   }
+   return send('touchend',[],[kind==='outside'?finger(1,75):first]);
+  },kind);
+  for(const kind of ['cancel','move','pinch','outside']){
+   await gesture(kind);
+   assert.ok(await editor.isVisible(),kind+' is not a tap');
+  }
+  const nativeClickAllowed=await gesture('tap');
+  assert.equal(await editor.isVisible(),false,'one tap must finish even if Chromium omits click');
+  assert.equal(nativeClickAllowed,false,'suppress a duplicate click on the panel below');
+  await touch('.touch-edit svg');
+  assert.ok(await editor.isVisible());
+  await touch('.touch-edit svg');
+  assert.equal(await editor.isVisible(),false,'each tap toggles the pencil only once');
+  await touch('.touch-edit');
+  assert.ok(await editor.isVisible());
+  await done.press('Enter');
+  assert.equal(await editor.isVisible(),false);
+  await page.locator('.touch-edit').click();
+  await done.click();
+  assert.equal(await editor.isVisible(),false);
+  await touch('.touch-edit');
+  assert.ok(await editor.isVisible());
   await page.dragAndDrop('.touch-catalog [data-shortcut=parallel]','.touch-quick [data-shortcut=face]');
   assert.deepEqual(await shortcuts(),['contours2d','parallel','face']);
   await touch('.touch-edit-done');
-  // Chromium can dispatch the synthesized click on the frame after touchend.
+  // Closing the editor must leave the settings underneath untouched.
   await editor.waitFor({state:'hidden'});
   assert.equal(await editor.isVisible(),false);
   assert.ok(await layout.isVisible(),'editing shortcuts must not start an operation');

@@ -123,6 +123,7 @@ export function installTabletShortcuts({doc,ops,operation,settings,translate,men
  }
  function setEditing(value){
   if(editing===value&&pencil.hasAttribute('aria-expanded'))return;
+  cancelTap();
   editing=value;
   group.classList.toggle('touch-editing',value);
   editor.hidden=!value;
@@ -225,6 +226,33 @@ export function installTabletShortcuts({doc,ops,operation,settings,translate,men
  }
  on(pencil,'click',()=>editing?closeEditor():openEditor());
  on(setting,'click',openEditor);
+ // Chromium can omit the compatibility click on the first tap after an icon drag.
+ // Finish the tap on its own button and suppress any duplicate click on the panel below.
+ /** @type {Touch|null} */
+ let tap=null;
+ const cancelTap=()=>{tap=null;};
+ on(doc,'touchstart',event=>{
+  const control=done.contains(event.target)||pencil.contains(event.target);
+  tap=control&&event.touches.length===1?event.touches[0]:null;
+ },true);
+ function sameTap(point){
+  return tap&&point?.identifier===tap.identifier&&Math.hypot(point.clientX-tap.clientX,point.clientY-tap.clientY)<7;
+ }
+ for(const button of [done,pencil]){
+  on(button,'touchmove',event=>{
+   if(!sameTap(event.touches[0]))cancelTap();
+  });
+  on(button,'touchcancel',cancelTap);
+  on(button,'touchend',event=>{
+   const point=event.changedTouches[0];
+   const activate=!event.touches.length&&sameTap(point)&&button.contains(doc.elementFromPoint(point.clientX,point.clientY));
+   cancelTap();
+   if(!event.cancelable||event.defaultPrevented)return;
+   event.preventDefault();
+   if(activate)button.click();
+  });
+ }
+ on(win,'blur',cancelTap);
  on(done,'click',closeEditor);
  on(win,'blur',cancelDrag);
  const observer=new win.MutationObserver(()=>render());
