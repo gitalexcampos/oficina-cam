@@ -5,7 +5,7 @@ const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const baseline=process.argv.includes('--baseline');
-const expectDirty=baseline||!process.argv.includes('--clean-open');
+const expectDirty=baseline;
 const html=process.argv.slice(2).find(x=>!x.startsWith('--'))||'portable-output/Oficina-CAM.html';
 
 async function measure(browser,width,height,tablet){
@@ -44,6 +44,11 @@ async function measure(browser,width,height,tablet){
  await page.waitForFunction(()=>projectSource?.step&&model.cadFaceRanges?.length);
  await z();
  await click('#tab-area');
+ if(tablet&&!baseline){
+  const sizes=await page.locator('.app-inspector input:visible,.app-inspector select:visible,.app-inspector button:visible').evaluateAll(elements=>
+   elements.filter(el=>el.offsetHeight<44||el.offsetWidth<44).map(el=>el.id));
+  assert.deepEqual(sizes,[]);
+ }
  const region=async(a,b)=>{
   await click('#z-pick-region');
   await page.waitForTimeout(250);
@@ -55,7 +60,10 @@ async function measure(browser,width,height,tablet){
    metrics.clicks++;
    if(xy===a){
     assert.ok(await page.evaluate(()=>!!zRegionFirst));
-    if(tablet)metrics.firstCorner=await page.locator('.touch-picking').innerText();
+    if(tablet){
+     metrics.firstCorner=await page.locator('.touch-picking').innerText();
+     if(!baseline)assert.match(metrics.firstCorner,/canto oposto[\s\S]*Cancelar/);
+    }
    }
   }
   await page.waitForFunction(()=>!zRegionPicking);
@@ -80,7 +88,7 @@ async function measure(browser,width,height,tablet){
   metrics.clicks++;
   metrics.flatAccepted=await page.evaluate(()=>cadSelectedIds.length>0);
   metrics.errors+=Number(metrics.flatAccepted);
-  if(!process.argv.includes('--filter-faces'))assert.ok(metrics.flatAccepted);
+  if(baseline)assert.ok(metrics.flatAccepted);
   else assert.equal(metrics.flatAccepted,false);
  }
  metrics.elapsedMs=Date.now()-started;

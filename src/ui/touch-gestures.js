@@ -150,10 +150,16 @@ export function bindCameraNavigation(canvas,get,set,cancel){
  });
 }
 
+// Once a gesture has crossed the threshold it stays a drag, even if it returns to its origin.
+export function withinTap(start,event){
+ const threshold=event.pointerType==='touch'?9:5;
+ return Math.hypot(event.clientX-start[0],event.clientY-start[1])<threshold;
+}
+
 export function moveViewDrag(drag,start,event,view,pickingZero){
  const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
- if(Math.hypot(event.clientX-start[0],event.clientY-start[1])>=5)drag.moved=true;
- if(pickingZero&&!drag.moved)return view;
+ if(!withinTap(start,event))drag.moved=true;
+ if((pickingZero||event.pointerType==='touch')&&!drag.moved)return view;
  drag.x=event.clientX;
  drag.y=event.clientY;
  if(drag.mode==='pan')return {...view,panX:view.panX+dx,panY:view.panY+dy};
