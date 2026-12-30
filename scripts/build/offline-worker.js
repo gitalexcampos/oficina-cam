@@ -105,6 +105,7 @@ async function activateUpdate(source,port){
 }
 
 self.addEventListener('message',event=>{
+ if(event.origin!==self.location.origin)return;
  const port=event.ports?.[0];
  if(!port||!appWindow(event.source))return;
  if(event.data?.type==='oficina-version'){

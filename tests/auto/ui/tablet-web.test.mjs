@@ -72,7 +72,7 @@ function fakeOrigin(){
  const source=fs.readFileSync('scripts/build/offline-worker.js','utf8');
  vm.runInNewContext(source,{
   revision:'new',buildVersion:'test',files,URL,Response,crypto:webcrypto,setTimeout,clearTimeout,
-  self:{registration:{scope,waiting:{}},addEventListener:(event,fn)=>{handlers[event]=fn;},
+  self:{location:new URL('oficina-sw.js',scope),registration:{scope,waiting:{}},addEventListener:(event,fn)=>{handlers[event]=fn;},
    skipWaiting:()=>{activations++;},clients:{matchAll:()=>windows}},
   caches:{
    keys:()=>[...stored.keys()],
@@ -91,13 +91,13 @@ function fakeOrigin(){
   handlers[type]({request:{url,method},waitUntil:take,respondWith:take});
   return result;
  }
- async function message(data,source=windows[0],confirmUntil=Date.now()+5000){
+ async function message(data,source=windows[0],confirmUntil=Date.now()+5000,origin=new URL(scope).origin){
   let result,job;
   const port={postMessage(value){
    if(value.state==='verified')port.onmessage({data:{confirmUntil}});
    else result=value;
   }};
-  handlers.message({data,source,ports:[port],waitUntil:value=>{job=value;}});
+  handlers.message({data,origin,source,ports:[port],waitUntil:value=>{job=value;}});
   await job;
   return result;
  }
@@ -119,6 +119,17 @@ test('tablet updates wait for idle activity and all open, unsaved or pending pro
   {anyProjectTabUnsaved:()=>true},{projectTabHasWork:()=>true},{projectTabs:[{},{}]}]){
   assert.ok(tabletUpdateBlock({...idle,...activity}),Object.keys(activity)[0]);
  }
+});
+
+test('offline commands require the worker origin as well as a matching app window',async()=>{
+ const {event,windows,message,activationCount}=fakeOrigin();
+ await event('install');
+ for(const origin of ['https://other.test','https://example.test:8443','http://example.test','null','']){
+  assert.equal(await message({type:'oficina-version'},windows[0],undefined,origin),undefined);
+  assert.equal(await message({type:'oficina-apply',revision:'new'},windows[0],undefined,origin),undefined);
+ }
+ assert.equal(activationCount(),0);
+ assert.equal((await message({type:'oficina-version'})).version,'test');
 });
 
 test('only one Oficina window can apply a verified revision and an evicted file must match before repair',async()=>{
