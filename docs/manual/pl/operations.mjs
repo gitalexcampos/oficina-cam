@@ -243,7 +243,7 @@ naroża.</p>
   id:'contorno-3d-z', title:`Kontur 3D na stałym Z (eksperymentalna)`,
   summary:`Wykończ strome ścianki frezem kulowym na kolejnych stałych poziomach Z.`,
   html:`
-<h2 id="contorno-3d-z-selecao">Obszar i nachylenie</h2><p>Potwierdź obróbkę zgrubną tylko dla sprawdzonego obszaru. Sprawdź ponownie po zmianie obszaru, nachylenia, głębokości lub narzędzia. Przy optymalizacji przejść potwierdź też po zmniejszeniu obszaru.</p>
+<h2 id="contorno-3d-z-selecao">Obszar i nachylenie</h2><p>Niebieski oznacza pasujące powierzchnie, różowy wybór. Podgląd nie sprawdza dostępu ani prześwitu.</p><p>Potwierdź obróbkę zgrubną tylko dla sprawdzonego obszaru. Sprawdź ponownie po zmianie obszaru, nachylenia, głębokości lub narzędzia. Przy optymalizacji przejść potwierdź też po zmniejszeniu obszaru.</p>
 <p>Wybierz kieszeń lub odpowiednie ściany STEP. W obszarze z otwartą krawędzią ogranicz obszar XY dwoma przeciwległymi narożnikami. Nie zaczynaj obróbki wykańczającej bez sprawdzenia wstępnej obróbki zgrubnej. Nachylenie mierzy się względem poziomu. W zakresie 1°–90° wybierz na przykład 45°–90° i sprawdź podświetlone ścianki.</p>
 {{screenshot:z-contour}}
 <h2 id="contorno-3d-z-passadas">Poziomy</h2>
@@ -254,7 +254,7 @@ naroża.</p>
   id:'crista-constante', title:`Stała wysokość nierówności (eksperymentalna)`,
   summary:`Na łagodnych zboczach kontroluj wysokość grzbietu pozostającego między sąsiednimi przejściami.`,
   html:`
-<h2 id="crista-constante-selecao">Wybór</h2><p>Potwierdź obróbkę zgrubną tylko dla sprawdzonego obszaru. Sprawdź ponownie po zmianie obszaru, nachylenia, głębokości lub narzędzia. Przy optymalizacji przejść potwierdź też po zmniejszeniu obszaru.</p>
+<h2 id="crista-constante-selecao">Wybór</h2><p>Niebieski oznacza pasujące powierzchnie, różowy wybór. Podgląd nie sprawdza dostępu ani prześwitu.</p><p>Potwierdź obróbkę zgrubną tylko dla sprawdzonego obszaru. Sprawdź ponownie po zmianie obszaru, nachylenia, głębokości lub narzędzia. Przy optymalizacji przejść potwierdź też po zmniejszeniu obszaru.</p>
 <p>Wybierz frez kulowy oraz kieszeń, obszar XY lub zgodne ściany STEP. Nachylenie może wynosić 0°–85°. Na początek wypróbuj 0°–45°. Sprawdź wysokości i podświetlony obszar. Obróbka zgrubna musi być zakończona.</p>
 {{screenshot:scallop}}
 <h2 id="crista-constante-passadas">Docelowa wysokość nierówności</h2>

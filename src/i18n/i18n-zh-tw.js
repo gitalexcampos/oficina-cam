@@ -1,5 +1,10 @@
 // Traditional Chinese (Taiwan) interface phrases. Preserve user input and NC words verbatim.
 export const I18N_ZH_TW = {
+ "Azul indica superfícies compatíveis. Rosa indica a seleção.":"藍色為適用曲面，粉紅色為選取範圍。",
+ "Face plana (0°). Escolha uma parede na faixa de inclinação.":"平面 (0°)。請選擇斜率範圍內的側壁。",
+ "Esta face está fora das alturas de usinagem.":"此面超出加工高度。",
+ "Esta face não tem superfície na região e inclinação escolhidas.":"此面沒有符合區域及斜率的部分。",
+ "Só a parte destacada desta face será usada.":"僅使用此面反白的部分。",
  "Falta:":"尚缺：",
  "Escolher região":"選擇區域",
  "Confirmar desbaste":"確認粗加工",

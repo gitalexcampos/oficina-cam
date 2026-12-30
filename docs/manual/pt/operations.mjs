@@ -379,7 +379,7 @@ vivo.</p>
  id:"contorno-3d-z",title:"Contorno 3D em Z (experimental)",group:"Operações",
  summary:"Acabe paredes íngremes em níveis sucessivos de Z com uma fresa esférica. Confira a folga de entrada e os trechos interrompidos.",
  html:`
-<h2 id="contorno-3d-z-selecao">Geometria</h2><p>Confirme o desbaste prévio apenas na região verificada. Ao trocar ou ampliar a região, a faixa de inclinação ou a profundidade, ou mudar a ferramenta, confira de novo. A otimização de ligações também exige nova confirmação ao reduzir a região.</p>
+<h2 id="contorno-3d-z-selecao">Geometria</h2><p>Azul mostra as superfícies compatíveis com a faixa. Rosa mostra a parte escolhida. A prévia não confirma acesso nem folga.</p><p>Confirme o desbaste prévio apenas na região verificada. Ao trocar ou ampliar a região, a faixa de inclinação ou a profundidade, ou mudar a ferramenta, confira de novo. A otimização de ligações também exige nova confirmação ao reduzir a região.</p>
 <ol><li>Use um modelo 3D e uma fresa esférica, barril ou de perfil personalizado compatível. Selecione uma cavidade ou faces STEP compatíveis. Para uma abertura que alcance a borda, escolha <strong>Delimitar região XY</strong> e clique em dois cantos opostos. Confira as superfícies destacadas com os limites de inclinação e altura.</li><li>Simule primeiro o desbaste. Marque <strong>Região já desbastada para acabamento</strong> apenas após conferir a folga da entrada. Essa confirmação pressupõe que o material já foi retirado. Ela não executa o desbaste.</li></ol>
 {{screenshot:z-contour}}
 <p>Para acabamento com fresa barril ou perfil personalizado convexo, confira a geometria e o alcance em <a href="#ferramentas-especiais">Fresas especiais e perfis personalizados</a>.</p>
@@ -392,7 +392,7 @@ vivo.</p>
  id:"crista-constante",title:"Crista Constante (experimental)",group:"Operações",
  summary:"Varie o espaçamento em superfícies suaves para aproximar a altura de crista da meta. Confira os picos locais e a cobertura.",
  html:`
-<h2 id="crista-constante-selecao">Geometria</h2><p>Confirme o desbaste prévio apenas na região verificada. Ao trocar ou ampliar a região, a faixa de inclinação ou a profundidade, ou mudar a ferramenta, confira de novo. A otimização de ligações também exige nova confirmação ao reduzir a região.</p>
+<h2 id="crista-constante-selecao">Geometria</h2><p>Azul mostra as superfícies compatíveis com a faixa. Rosa mostra a parte escolhida. A prévia não confirma acesso nem folga.</p><p>Confirme o desbaste prévio apenas na região verificada. Ao trocar ou ampliar a região, a faixa de inclinação ou a profundidade, ou mudar a ferramenta, confira de novo. A otimização de ligações também exige nova confirmação ao reduzir a região.</p>
 <ol><li>Use um modelo 3D e uma fresa esférica. Selecione uma cavidade ou faces STEP compatíveis. Para uma abertura que alcance a borda, escolha <strong>Delimitar região XY</strong> e clique em dois cantos opostos. Confira as superfícies destacadas com os limites de inclinação e altura.</li><li>Simule primeiro o desbaste. Marque <strong>Região já desbastada para acabamento</strong> apenas após conferir a folga da entrada. Essa confirmação pressupõe que o material já foi retirado. Ela não executa o desbaste.</li></ol>
 {{screenshot:scallop}}
 <h2 id="crista-constante-passadas">Passadas</h2>
