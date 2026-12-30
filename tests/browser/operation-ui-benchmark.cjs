@@ -66,10 +66,11 @@ async function gestures(){
  };
  const before=ids();
  await gesture('new',document.querySelector('.ribbon [data-cam-help="face"]'));
+ await gesture('modify',control('operation-name'),field=>{field.value='Draft';field.dispatchEvent(new Event('input',{bubbles:true}));});
  await confirm('add');
  const added=ids().at(-1),row=()=>rows().find(e=>Number(e.dataset.operationId)===added);
  check(!before.includes(added)&&ids().length===before.length+1,'add');
- check(row().dataset.state==='stale'&&control('export-program').disabled,'pending export guard');
+ check(row().dataset.state==='pending'&&control('export-program').disabled,'pending export guard');
  if(before.length){
   await gesture('move',row().querySelector('.program-actions button:first-child'));
   check(ids().at(-2)===added,'move');
