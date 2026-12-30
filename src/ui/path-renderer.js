@@ -174,6 +174,10 @@ function packCylinder(sim,budget){
  return {vertices,maxCoordinate,ranges:[{offset:32,count}]};
 }
 
+// A 3840 × 2160 view keeps every device pixel. Scale larger layers down to
+// that budget: a dense Canvas fallback costs far more than softer lines.
+const pixelLimit=3840*2160;
+
 export function createPathRenderer({canvas,onChange,diagnostics,retain=!!diagnostics&&diagnostics.get('viewportLayers')!=='0',
  motionScale=diagnostics&&diagnostics.get('motionDetail')!=='0' ? .75 : 1}={}){
  let gl=null,info=null,lost=false,disposed=false,unavailable=false,frame=null;
@@ -193,7 +197,7 @@ export function createPathRenderer({canvas,onChange,diagnostics,retain=!!diagnos
   }
   stats.gpuBytes-=record.bytes;buffers.delete(key);
  }
- let moving=false,restoreTimer=null;
+ let moving=false,restoreTimer=null,movedAt=-Infinity;
  function cancelRestore(){
   if(restoreTimer!==null)clearTimeout(restoreTimer);
   restoreTimer=null;
@@ -302,7 +306,7 @@ export function createPathRenderer({canvas,onChange,diagnostics,retain=!!diagnos
    const {a:ratio,b,c,d,e,f}=ctx.getTransform();
    let {width,height}=ctx.canvas;
    if(!(ctx.globalAlpha===1&&ctx.lineCap==='butt'&&ctx.globalCompositeOperation==='source-over'&&
-     ratio>0&&d===ratio&&b===0&&c===0&&e===0&&f===0&&width>0&&height>0&&width*height<=6000000&&
+     ratio>0&&d===ratio&&b===0&&c===0&&e===0&&f===0&&width>0&&height>0&&
      Math.round(W*ratio)===width&&Math.round(H*ratio)===height))throw Error('viewport');
    initialize();
    const cache=synchronize(display,geometry,sim,project,ratio);
@@ -313,14 +317,22 @@ export function createPathRenderer({canvas,onChange,diagnostics,retain=!!diagnos
    // Reduce pixel fill only. Leave every path fragment, projection and
    // color intact, including tiny entries and disconnected rapid moves.
    const reduced=moving&&onChange&&motionScale>0&&motionScale<1&&cache.bytes>=32+24*16000;
+   const layerScale=Math.min(1,Math.sqrt(pixelLimit/(width*height)))*(reduced?motionScale:1);
+   if(layerScale<1){
+    width=Math.max(1,Math.floor(width*layerScale));
+    height=Math.max(1,Math.floor(height*layerScale));
+   }
    if(reduced){
-    width=Math.max(1,Math.round(width*motionScale));
-    height=Math.max(1,Math.round(height*motionScale));
     cancelRestore();
+    // Slow frames must not restore full detail in the middle of a motion.
+    const now=performance.now();
+    const gap=now-movedAt;
+    const pause=gap<400?Math.max(64,Math.min(400,2*gap)):64;
+    movedAt=now;
     restoreTimer=setTimeout(()=>{
      restoreTimer=null;
      if(!lost&&!disposed&&buffers.get(display)===cache)onChange();
-    },64);
+    },pause);
    }
    stats.reduced=!!reduced;
    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;cache.verified=false;}

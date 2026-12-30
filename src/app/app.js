@@ -2680,7 +2680,7 @@ if((!projected||projected.regional)&&!simActive&&!simulationPanelOpen&&typeof cy
  try{projected=cylTrace.heightPreview(readParameters());}catch{/* Incomplete draft: retain the source view. */}
 }
 if(simActive&&sim?.indexed||projected){
- if(!frameOnly&&!capture)pathRenderer?.beginFrame?.();
+ if(!frameOnly&&!capture)pathRenderer?.beginFrame?.(cameraOnly&&!(simActive&&(simPlaying||Math.abs(simTarget-sim.time)>1e-7)));
  const playback=projected||sim;
  cameraFrame=(playback.cylindrical?cylTrace:rotaryUI).frame(playback,{ctx,W,H,machineScene:playback===sim?stockRenderer.machine?.frame(sim):null,frameOnly,yaw,pitch,roll,panX,panY,zoom,projectViewDirection,
   stock:$('sim-view').value==='stock',showTool:$('sim-show-tool').checked,drawTool,

@@ -29,7 +29,8 @@ function fixture(retain=false,motionScale=1){
   beginPath(){},stroke(){calls.push(['stroke',this.strokeStyle,this.lineWidth,this.globalAlpha]);},
   moveTo:(...args)=>calls.push(['move',...args]),lineTo:(...args)=>calls.push(['line',...args])};
  const renderer=createPathRenderer({canvas,retain,motionScale,onChange:()=>calls.push(['refresh'])});
- const paint=(display=sample,project=orthographic,geometry=null)=>paintPathSegments(ctx,display,project,400,200,renderer,geometry);
+ const paint=(display=sample,project=orthographic,geometry=null,height=200)=>
+  paintPathSegments(ctx,display,project,400,height,renderer,geometry);
  const get=key=>calls.filter(row=>row[0]===key).map(row=>row.slice(1));
  return {gl,ctx,canvas,errors,events,renderer,paint,get};
 }
@@ -244,5 +245,44 @@ test('camera motion lowers pixel fill, retains every segment and schedules exact
  frame(true);
  renderer.clear();
  t.mock.timers.tick(500);
+ assert.equal(get('refresh').length,1);
+});
+
+test('a view larger than 4K stays on WebGL within a pixel budget, without losing any segment',()=>{
+ for(const [width,height,layer] of [[3200,1900],[3840,2160],[7680,4320,[3840,2160]],[5120,2880,[3840,2160]]]){
+  const {ctx,canvas,get,paint}=fixture();
+  Object.assign(ctx.canvas,{width,height});
+  ctx.getTransform=()=>({a:width/400,b:0,c:0,d:width/400,e:0,f:0});
+  const cssHeight=height*400/width;
+  assert.equal(paint(sample,orthographic,null,cssHeight),'webgl');
+  const [w,h]=layer??[width,height];
+  assert.ok(Math.abs(canvas.width-w)<=1&&Math.abs(canvas.height-h)<=1,canvas.width+' x '+canvas.height);
+  assert.ok(canvas.width*canvas.height<=3840*2160);
+  assert.deepEqual(get('drawArraysInstanced').map(args=>args[3]),[1,2,1]);
+  assert.deepEqual(get('drawImage'),[[canvas,0,0,400,cssHeight]]);
+ }
+});
+
+test('slow frames keep the reduced detail until the camera rests',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let now=1000;
+ t.mock.method(performance,'now',()=>now);
+ const {get,paint,renderer}=fixture(true,.75);
+ const dense={segments:Array(16000).fill(sample.segments[0])};
+ function wait(ms){
+  now+=ms;
+  t.mock.timers.tick(ms);
+ }
+ for(let i=0;i<6;i++){
+  renderer.beginFrame(true);
+  assert.equal(paint(dense),'webgl');
+  renderer.endFrame();
+  if(i===0)wait(50);
+  else if(i<5)wait(90);
+ }
+ assert.equal(get('refresh').length,0);
+ wait(179);
+ assert.equal(get('refresh').length,0);
+ wait(1);
  assert.equal(get('refresh').length,1);
 });
