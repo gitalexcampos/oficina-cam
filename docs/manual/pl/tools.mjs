@@ -75,6 +75,7 @@ export const toolChapters = [
 <h2 id="ferramentas-iniciais">Biblioteka początkowa</h2>
 <p><a href="#furacao-rosca">Frezy do gwintów</a> T19 i T20 oraz <a href="#furacao-macho">gwintowniki</a> T21 i T22 to rekordy przykładowe. Jeśli kolidują z istniejącymi numerami, sprawdź rzeczywiste przypisanie na liście. Przykładowe wymiary porównaj z fizycznym narzędziem.</p>
 <h2 id="ferramentas-backup">Kopia zapasowa</h2>
+<p><strong>Fusion 360</strong> · Przyciskiem importu biblioteki wybierz plik JSON z Fusion (do 10 MB). Archiwum ZIP .tools nie jest obsługiwane. Wymiary i posuwy w calach są przeliczane osobno dla każdego narzędzia na mm i mm/min. Sprawdź zmienione numery T. Przy konflikcie identyfikatorów zachowany zostaje lokalny wpis. Pozycja 4.2 oznacza drugie ustawienie czwartego narzędzia. Raport wskazuje niepełną geometrię, lewe narzędzia, niejednoznaczny profil oraz brak danych skrawania. Prawidłowe ustawienia trafiają do materiałów własnych. Limit 2500 obejmuje ustawienia fabryczne. Sprawdź osobno oprawkę i trzpień segmentowy.</p>
 <p>Przenieś bibliotekę na inny komputer za pomocą kopii zapasowej ustawień. Projekt zachowuje własne dane operacji. Usunięcie rekordu nie aktualizuje wcześniej utworzonych plików NC.</p>
 `
  },

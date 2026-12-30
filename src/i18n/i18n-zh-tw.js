@@ -3290,7 +3290,7 @@ export const I18N_ZH_TW = {
  "Backup e transferência":"備份與移轉",
  "Exportar biblioteca .json":"匯出刀具庫 .json",
  "Importar biblioteca .json":"匯入刀具庫 .json",
- "A importação acrescenta ferramentas. Cadastros idênticos são ignorados; números T com dados diferentes interrompem a importação, sem sobrescrever.":"匯入會加入刀具。相同的刀具資料會略過；T 號相同但資料不同時，匯入會中止，不會覆寫。",
+ "Oficina CAM aceita backups JSON e cancela se o mesmo T tiver dados diferentes. No Fusion, exporte em JSON, não .tools. Números T ocupados serão reatribuídos. Confira os suportes e as hastes segmentadas à parte.": "還原 Oficina CAM JSON 備份時，若 T 號衝突就會停止。請從 Fusion 匯出 JSON 而非 .tools。已使用的 T 號會重新分配。請另外檢查刀把及分段刀桿。",
  "Nome ou número T":"名稱或 T 號",
  "Ex.: Topo reto Ø4 · alumínio":"例如：平刀 Ø4 · 鋁",
  "Material, fabricante, referência…":"材料、製造商、型號…",

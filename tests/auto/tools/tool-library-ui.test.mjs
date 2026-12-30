@@ -12,6 +12,25 @@ import {syncToolPresets,readPresetLibrary,presetProposal,serializePresetLibrary,
 // Drive the real library event handlers with in-memory storage and a small DOM.
 // Application errors must stay beside the initiating control; no panel changes
 // or edits are synthesized by this harness when the application rejects a tool.
+// Real file handler and rendering path. Untrusted labels must remain text in the option.
+{
+ const h=harness();
+ const input=h.nodes.get('library-import');
+ const name='<img src=x onerror="alert(1)">';
+ const row={
+  description:name,type:'flat end mill',unit:'millimeters',
+  geometry:{DC:4,LCF:10,LB:18,SFDM:4,NOF:2,HAND:true},
+  'start-values':{'*':{n:12000,v_f:1000,v_f_plunge:200}},'post-process':{number:1}
+ };
+ const file=new Blob([JSON.stringify({data:[row]})]);
+ await input.onchange({target:{files:[file]}});
+ const item=h.nodes.get('library-list').children.find(option=>option.textContent.includes(name));
+ assert.ok(item);
+ assert.equal(item.innerHTML??'','');
+ assert.equal(h.nodes.get('library-message').dataset.kind,'success');
+ assert.equal(readToolLibrary(h.storage).filter(t=>t.name===name).length,1);
+}
+
 function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed,getOperation,getDrillKind,allowFlatDrilling,allowDovetail,allowSpecialMill}={}){
  const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],events=[],notifications=[],refreshNotifications=[];let opens=0,edits=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
  function element(tag='div'){

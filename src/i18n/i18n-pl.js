@@ -3290,7 +3290,7 @@ export const I18N_PL = {
  "Backup e transferência":"Kopia zapasowa i przenoszenie",
  "Exportar biblioteca .json":"Eksportuj bibliotekę .json",
  "Importar biblioteca .json":"Importuj bibliotekę .json",
- "A importação acrescenta ferramentas. Cadastros idênticos são ignorados; números T com dados diferentes interrompem a importação, sem sobrescrever.":"Import dodaje narzędzia. Identyczne wpisy są pomijane; numery T z innymi danymi przerywają import, bez nadpisywania.",
+ "Oficina CAM aceita backups JSON e cancela se o mesmo T tiver dados diferentes. No Fusion, exporte em JSON, não .tools. Números T ocupados serão reatribuídos. Confira os suportes e as hastes segmentadas à parte.": "Konflikt numeru T zatrzymuje import kopii JSON Oficina CAM. Z Fusion wyeksportuj JSON zamiast .tools. Zajęte numery T zostaną zmienione. Sprawdź osobno oprawki i trzpienie segmentowe.",
  "Nome ou número T":"Nazwa lub numer T",
  "Ex.: Topo reto Ø4 · alumínio":"Np. Walcowo-czołowy Ø4 · aluminium",
  "Material, fabricante, referência…":"Materiał, producent, oznaczenie…",

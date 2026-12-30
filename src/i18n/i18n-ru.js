@@ -645,7 +645,7 @@ export const I18N_RU = {
  "Backup e transferência": "Резервное копирование и перенос",
  "Exportar biblioteca .json": "Экспорт библиотеки .json",
  "Importar biblioteca .json": "Импорт библиотеки .json",
- "A importação acrescenta ferramentas. Cadastros idênticos são ignorados; números T com dados diferentes interrompem a importação, sem sobrescrever.": "При импорте инструменты добавляются к имеющимся. Одинаковые записи пропускаются. Если одному номеру T соответствуют разные данные, импорт прерывается без перезаписи.",
+ "Oficina CAM aceita backups JSON e cancela se o mesmo T tiver dados diferentes. No Fusion, exporte em JSON, não .tools. Números T ocupados serão reatribuídos. Confira os suportes e as hastes segmentadas à parte.": "При конфликте номеров T импорт копии Oficina CAM JSON отменяется. Из Fusion экспортируйте JSON вместо .tools. Занятые номера T переназначаются. Отдельно проверьте патроны и сегментированные хвостовики.",
  "Nome ou número T": "Название или номер T",
  "Ex.: Topo reto Ø4 · alumínio": "Напр., плоский торец Ø4 · алюминий",
  "Material, fabricante, referência…": "Материал, изготовитель, артикул…",

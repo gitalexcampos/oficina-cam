@@ -2047,10 +2047,10 @@ export const I18N_UI = {
   "en": "Import .json library",
   "es": "Importar biblioteca .json"
  },
- "A importação acrescenta ferramentas. Cadastros idênticos são ignorados; números T com dados diferentes interrompem a importação, sem sobrescrever.": {
-  "en": "Import adds tools. Identical records are skipped; T numbers with different data stop the import without overwriting.",
-  "es": "La importación añade herramientas. Se omiten registros idénticos; los números T con datos diferentes detienen la importación sin sobrescribir."
- },
+ "Oficina CAM aceita backups JSON e cancela se o mesmo T tiver dados diferentes. No Fusion, exporte em JSON, não .tools. Números T ocupados serão reatribuídos. Confira os suportes e as hastes segmentadas à parte.": {
+ "en": "Oficina CAM JSON backups stop on conflicting T numbers. Export JSON from Fusion instead of .tools. Used T numbers are reassigned. Check holders and segmented shafts separately.",
+ "es": "Las copias JSON de Oficina CAM se cancelan si hay conflictos de número T. En Fusion exporte JSON en vez de .tools. Se reasignan los números T ocupados. Revise por separado los portaherramientas y mangos segmentados."
+},
  "Nome ou número T": {
   "en": "Name or T number",
   "es": "Nombre o número T"

@@ -3290,7 +3290,7 @@ export const I18N_TR = {
  "Backup e transferência":"Yedekleme ve aktarım",
  "Exportar biblioteca .json":"Kütüphaneyi .json olarak dışa aktar",
  "Importar biblioteca .json":".json kütüphanesi içe aktar",
- "A importação acrescenta ferramentas. Cadastros idênticos são ignorados; números T com dados diferentes interrompem a importação, sem sobrescrever.":"İçe aktarma takımları ekler. Aynı kayıtlar atlanır. Aynı T numarasına sahip farklı veriler bulunursa kayıtların üzerine yazılmadan aktarım durdurulur.",
+ "Oficina CAM aceita backups JSON e cancela se o mesmo T tiver dados diferentes. No Fusion, exporte em JSON, não .tools. Números T ocupados serão reatribuídos. Confira os suportes e as hastes segmentadas à parte.": "Oficina CAM JSON yedeğinde T numarası çakışırsa işlem durur. Fusion’dan .tools yerine JSON dışa aktarın. Kullanılan T numaraları yeniden atanır. Tutucuları ve parçalı sapları ayrıca kontrol edin.",
  "Nome ou número T":"Ad veya T numarası",
  "Ex.: Topo reto Ø4 · alumínio":"Ör. Düz uçlu parmak freze Ø4 · alüminyum",
  "Material, fabricante, referência…":"Malzeme, üretici, referans…",
