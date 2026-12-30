@@ -1183,8 +1183,7 @@ function startNewOperation(op,resume,surface=false){
  const start=()=>{
   resetDraft({refresh:false});
   if(typeof rotary!=='undefined'&&rotary){
-   $('limitBottomRef').value='custom';
-   $('limitBottomOffset').value='0';
+   rotaryUI.beginIndexedDepth();
   }
   // These pass fields are shared across strategies. A discarded Z contour
   // must not leave a 0.4 mm depth paired with a 0.5 mm roughing fine step.
@@ -1334,7 +1333,7 @@ function confirmOperationLeave(resume){
 function beforePanelChange(next,{current,resume}){if(projectRestoring)return true;if(current==='library'&&typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){return presetLibraryUI.beforeLeave(()=>{if(beforePanelChange(next,{current,resume}))resume();});}if(next==='reach'||(current==='reach'&&next==='operation'))return true;if((current==='operation'&&next==='library')||(current==='library'&&next==='operation'))return true;if(!['operation','library'].includes(current)||!(editingId!==null?editingDirty:draftPending))return true;confirmOperationLeave(resume);return false;}
 
 function applyParameterInputs(p,{refresh=true}={}){
- if(typeof rotaryUI!=='undefined')rotaryUI?.setSides?.(p.rotarySides);
+ if(typeof rotaryUI!=='undefined')rotaryUI?.setSides?.(p.rotarySides,p);
  if(typeof cylTrace!=='undefined')cylTrace?.fill(p.cylinderTrace,p.rotaryFinish);
 
  if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];
@@ -3785,7 +3784,7 @@ async function indexedModule(){
    paths:dxfPaths,tracePaths:dxfTracePaths,selected:()=>dxfProfileIds,select:ids=>{dxfProfileIds=ids;},
    machine:()=>camWorkspace.open('setup','machine',{force:true}),
    resume:()=>camWorkspace.open('operation','strategy',{force:true}),
-   engine:{cylindricalInspection,paintCollisionDrawing,getPostProcessor,postRotaryLines,validateControllerProgram,validateMach4Tools,cutterProfile,createProgram,gcodeLines,requiresToolChange,Simulation,simulationTimingSummary,stoppedLinearMotionDuration,simulationMotionSegments,createFixtureCollisionQuery,
+   engine:{resolveMachiningLimits,cylindricalInspection,paintCollisionDrawing,getPostProcessor,postRotaryLines,validateControllerProgram,validateMach4Tools,cutterProfile,createProgram,gcodeLines,requiresToolChange,Simulation,simulationTimingSummary,stoppedLinearMotionDuration,simulationMotionSegments,createFixtureCollisionQuery,
      stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps},
    state:()=>({assembly,indexed:!!rotary,model,original:originalModel,rotation:appliedRotation,entries,operation,source:projectSource,post:selectedPostProcessor,machine:selectedMachine,
     example:originalModel===rotaryExample,imported:modelSourceContext().imported,rotaryStock,
