@@ -25,8 +25,9 @@ can differ between MSAA and Canvas antialiasing.
 The cache holds immutable samples keyed by visible result and model identity. The fixed style uses uniforms, including the viewport scale.
 Camera changes reuse the upload. Each XYZ vertex buffer holds at most 960,032
 bytes for 40,000 segments and four quad corners. This excludes driver,
-program and framebuffer memory. A separate transparent layer is capped at
-6 million device pixels. Hiding paths, leaving the eligible view or replacing
+program and framebuffer memory. A separate transparent layer holds at most
+3840 × 2160 device pixels. A larger view draws a scaled layer instead of
+falling back to Canvas. Hiding paths, leaving the eligible view or replacing
 the sample drops its buffer. Closing the page also disposes the program and
 listeners. Context loss triggers Canvas redraw and restoration rebuilds lazily.
 Unsupported transforms, missing WebGL2, inadequate MSAA or stencil, failed
