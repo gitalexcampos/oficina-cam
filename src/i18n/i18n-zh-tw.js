@@ -1,5 +1,13 @@
 // Traditional Chinese (Taiwan) interface phrases. Preserve user input and NC words verbatim.
 export const I18N_ZH_TW = {
+ "Falta:":"尚缺：",
+ "Escolher região":"選擇區域",
+ "Confirmar desbaste":"確認粗加工",
+ "Rever inclinação":"檢查斜率",
+ "Rever alturas":"檢查高度",
+ "Sem superfície na faixa":"範圍內無曲面",
+ "Atualize ou descarte a edição para mudar de operação.":"請先更新或捨棄編輯，再切換作業。",
+ "Rever seleção":"檢查選取範圍",
  "O sentido do spindle mudou. Recalcule o Contorno 2D.":"主軸轉向已變更。請重新計算 2D 外形。",
  "Confira a direção de corte do Contorno 2D.":"請檢查 2D 外形的切削方向。",
  "Original (G1)":"原始（G1）",

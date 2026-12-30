@@ -1,5 +1,13 @@
 // Turkish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_TR = {
+ "Falta:":"Eksik:",
+ "Escolher região":"Bölge seçin",
+ "Confirmar desbaste":"Kaba işlemeyi onaylayın",
+ "Rever inclinação":"Eğimi kontrol edin",
+ "Rever alturas":"Yükseklikleri kontrol edin",
+ "Sem superfície na faixa":"Aralıkta yüzey yok",
+ "Atualize ou descarte a edição para mudar de operação.":"İşlem değiştirmek için düzenlemeyi güncelleyin veya atın.",
+ "Rever seleção":"Seçimi gözden geçirin",
  "O sentido do spindle mudou. Recalcule o Contorno 2D.":"İş mili yönü değişti. 2B Kontur işlemini yeniden hesaplayın.",
  "Confira a direção de corte do Contorno 2D.":"2B Kontur kesme yönünü kontrol edin.",
  "Original (G1)":"Özgün (G1)",
