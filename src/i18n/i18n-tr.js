@@ -1,5 +1,8 @@
 // Turkish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_TR = {
+ "Esta parede não forma área vista de cima. Escolha o fundo ou a cavidade.":"Bu duvarın üstten görünüşte alanı yok. Tabanı veya cebi seçin.",
+ "Toque no primeiro canto.":"İlk köşeye dokunun.",
+ "Toque no canto oposto.":"Karşı köşeye dokunun.",
  "Azul indica superfícies compatíveis. Rosa indica a seleção.":"Mavi uygun yüzeyleri, pembe seçiminizi gösterir.",
  "Face plana (0°). Escolha uma parede na faixa de inclinação.":"Düz yüzey (0°). Eğim aralığında bir duvar seçin.",
  "Esta face está fora das alturas de usinagem.":"Yüzey işleme yüksekliklerinin dışında.",

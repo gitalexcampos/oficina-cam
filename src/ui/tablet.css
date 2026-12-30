@@ -453,3 +453,7 @@ body.cad-app.tablet {
  .tablet .viewport.show-size .workspace-dimensions{top:10px;left:90px;font-size:10px}
  .tablet .viewport.show-legend .legend{bottom:170px}
 }
+
+.tablet:not([data-dock=edit]):has(.touch-picking:not([hidden])) .operation-footer #operation-needs{display:none}
+.tablet .viewport:has(.touch-picking:not([hidden])) #view{height:calc(100% - 84px)}
+.tablet .touch-picking .touch-summary{max-height:54px}

@@ -1,5 +1,8 @@
 // Traditional Chinese (Taiwan) interface phrases. Preserve user input and NC words verbatim.
 export const I18N_ZH_TW = {
+ "Esta parede não forma área vista de cima. Escolha o fundo ou a cavidade.":"此壁俯視時無面積。請選底面或型腔。",
+ "Toque no primeiro canto.":"點選第一個角落。",
+ "Toque no canto oposto.":"點選對角。",
  "Azul indica superfícies compatíveis. Rosa indica a seleção.":"藍色為適用曲面，粉紅色為選取範圍。",
  "Face plana (0°). Escolha uma parede na faixa de inclinação.":"平面 (0°)。請選擇斜率範圍內的側壁。",
  "Esta face está fora das alturas de usinagem.":"此面超出加工高度。",

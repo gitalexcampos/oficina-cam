@@ -135,7 +135,7 @@ export function paintViewportPaths(results,view){
     cache.set(result,display);
    }
    if(preparation)dataset.pathPreparation=display.source??'fallback';
-   const backend=paintPathSegments(ctx,display,project,width,height,capture?null:renderer,model);
+   const backend=paintPathSegments(ctx,display,project,width,height,capture?null:renderer,model,view.opacity);
    if(renderer)dataset.pathRenderer=[undefined,backend].includes(dataset.pathRenderer)?backend:'mixed';
    if(display.simplified){
     ctx.fillStyle='#b4c6c1';

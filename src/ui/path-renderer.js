@@ -7,15 +7,15 @@ const passes=[
  {kind:'entry',width:1.25,alpha:.94}
 ];
 
-export function paintPathSegments(ctx,display,project,W,H,renderer,geometry){
- const backend=renderer?.draw(ctx,display,project,W,H,geometry);
+export function paintPathSegments(ctx,display,project,W,H,renderer,geometry,opacity=1){
+ const backend=renderer?.draw(ctx,display,project,W,H,geometry,null,opacity);
  if(backend==='pending')return backend;
  if(backend){
   ctx.strokeStyle=PATH_COLORS.entry;ctx.lineWidth=1.25;ctx.globalAlpha=1;
   return 'webgl';
  }
  for(const {kind,width,alpha} of passes){
-  ctx.strokeStyle=PATH_COLORS[kind];ctx.lineWidth=width;ctx.globalAlpha=alpha;ctx.beginPath();
+  ctx.strokeStyle=PATH_COLORS[kind];ctx.lineWidth=width;ctx.globalAlpha=alpha*opacity;ctx.beginPath();
   for(const segment of display.segments){
    if(segment.kind!==kind)continue;
    const a=project(segment.a),b=project(segment.b);
@@ -296,7 +296,7 @@ export function createPathRenderer({canvas,onChange,diagnostics,retain=!!diagnos
   if(ctx.canvas.dataset)ctx.canvas.dataset.pathRenderer=used?'webgl':'canvas2d';
   return used;
  }
- function draw(ctx,display,project,W,H,geometry,sim=null){
+ function draw(ctx,display,project,W,H,geometry,sim=null,opacity=1){
   if(disposed||lost||unavailable||rejected.has(display))return false;
   try{
    const {a:ratio,b,c,d,e,f}=ctx.getTransform();
@@ -329,7 +329,9 @@ export function createPathRenderer({canvas,onChange,diagnostics,retain=!!diagnos
    // Its source buffer, exact transform, backing size and DPR must all match.
    const key=retain&&!sim?[...x,...y,width,height,ratio,outputWidth,outputHeight]:null;
    if(key&&painted?.cache===cache&&key.every((v,i)=>v===painted.key[i])&&!gl.isContextLost()){
-    ctx.drawImage(canvas,0,0,outputWidth,outputHeight);
+    ctx.globalAlpha=opacity;
+    try{ctx.drawImage(canvas,0,0,outputWidth,outputHeight);}
+    finally{ctx.globalAlpha=1;}
     stats.reused=(stats.reused??0)+1;
     return true;
    }
@@ -363,7 +365,9 @@ export function createPathRenderer({canvas,onChange,diagnostics,retain=!!diagnos
    if(gl.isContextLost()||(!cache.verified&&gl.getError()!==gl.NO_ERROR))throw Error('draw');
    cache.verified=true;
    if(key)painted={cache,key};
-   ctx.drawImage(canvas,0,0,outputWidth,outputHeight);
+   ctx.globalAlpha=opacity;
+    try{ctx.drawImage(canvas,0,0,outputWidth,outputHeight);}
+    finally{ctx.globalAlpha=1;}
    stats.reason=null;stats.draws++;return true;
   }catch(error){
    if(buffers.get(display)?.failed)rejected.add(display);

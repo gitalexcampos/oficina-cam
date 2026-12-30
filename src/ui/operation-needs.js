@@ -64,6 +64,7 @@ export function operationGuidance(get,open){
    get('zSlopeMax').max=p.operation==='scallop'?'85':'90';
    for(const id of ['cavity-fields','area-usage-hint','profile-area-mode','area-summary'])get(id).hidden=true;
    if(picking)get('area-message').hidden=true;
+   get('z-pick-region').dataset.corner=corner?'second':'first';
    get('z-pick-region').setAttribute('aria-pressed',String(picking));
    let count=null;
    try{if(limits)count=highlight(model,p,limits).size;}catch{/* Incomplete region. */}
