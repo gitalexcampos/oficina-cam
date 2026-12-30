@@ -309,7 +309,7 @@ export const workflowChapters = [
 <h2 id="operacoes-editar">Edit a saved operation</h2>
 <p>Open a card to edit it. Its operation type stays fixed. Within 2D or 3D Roughing you can change the strategy in Passes. Recalculate, inspect and update the operation. To switch from roughing to finishing, create a separate operation.</p>
 <p>Changing parameters invalidates the editing result. Calculate and use <strong>Update operation</strong> to replace the stored version. <strong>Discard edits</strong> abandons the panel changes and retains the saved operation. When switching or closing panels, confirmation offers update, discard or continue. The project tool remains populated even if it is absent from the local library.</p>
-<h2 id="operacoes-controles">Sequence controls</h2><p>In Geometry, pick a region from the button row. In Z-Level and Scallop, an XY region can also limit faces or a cavity.</p>
+<h2 id="operacoes-controles">Sequence controls</h2><p>In Geometry, pick a region from the button row. In Z-Level and Scallop, an XY region can also limit faces or a cavity.</p>{{screenshot:region-picker}}
 <table><thead><tr><th>Control</th><th>Effect</th></tr></thead><tbody>
 <tr><td>Checkbox</td><td>Includes the step in toolpath display, simulation and export; does not remove it from the project.</td></tr>
 <tr><td>Move up / Move down</td><td>Changes its position in the sequence. The program and simulation follow that order.</td></tr>

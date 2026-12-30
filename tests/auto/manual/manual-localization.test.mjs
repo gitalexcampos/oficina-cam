@@ -157,7 +157,7 @@ for(const language of languages){
  assert.doesNotMatch(html.split('<script>')[0],/novidades-0[0-9]+|0[.,](?:8[0-9]|9[012])\.0\b/,'No stale release chapters or links');
  const updates=articles(html).find(([,id])=>id==='modelo')?.[2];
  assert.ok(updates?.includes('id="modelo-cad"'),language+': CAD guidance lives in the import chapter');
- for(const id of ['workspace','simulation','photo','vcarve','trace','scallop','z-contour','roughing2d','roughing3d','vector','relief','rotary-setup','rotary-index','rotary-cut','fanuc']){
+ for(const id of ['region-picker','workspace','simulation','photo','vcarve','trace','scallop','z-contour','roughing2d','roughing3d','vector','relief','rotary-setup','rotary-index','rotary-cut','fanuc']){
   const image=fs.readFileSync(capture(id,language));
   assert.ok(html.includes('data:image/jpeg;base64,'+image.toString('base64')),language+': own screenshot '+id);
  }
@@ -237,7 +237,7 @@ for(const language of languages){
  assert.ok(mcp.includes('aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc"'),language+': accessible local MCP diagram');
  const mcpConfig=JSON.parse(plain(mcp.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)?.[1]||'null'));
  assert.deepEqual(mcpConfig,{mcpServers:{'oficina-cam':{type:'http',url:'http://127.0.0.1:49731/mcp'}}},language+': copyable local configuration needs no secret');
- assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,33,'all screenshots work offline');
+ assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,34,'all screenshots work offline');
  const linkingPages=new Map(articles(html).map(([,id,body])=>[id,body]));
  assert.match(linkingPages.get('interface'),/href="#operacoes-ligacoes"/);
  const linkingGuide=linkingPages.get('operacoes');
