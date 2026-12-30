@@ -223,7 +223,8 @@ console.log('PASS: drilling preset form, material selection, custom material, an
 
 {
  const h=harness(),v=saveLibraryTool(h.storage,{name:'Chanfrar',toolNumber:8,tool:'vbit',diameter:6,tipDiameter:.2,vAngle:90,flute:3,feed:600,plunge:120,rpm:12000});
- Object.assign(h.current,v,{operation:'chamfer',libraryToolId:v.id,reach:null,chamferWidth:.7});
+ // Like applyLibraryTool, clear the previous mill's shank when the V-bit doesn't specify one.
+ Object.assign(h.current,v,{operation:'chamfer',libraryToolId:v.id,reach:null,shankDiameter:v.shankDiameter??null,chamferWidth:.7});
  h.ui.openForCurrent(v.id);
  const original=h.choose(v.id,'softwood');
  assert.deepEqual(h.node('operation').children.map(option=>option.value),['chamfer']);
@@ -232,6 +233,12 @@ console.log('PASS: drilling preset form, material selection, custom material, an
  assert.equal(h.node('use').disabled,true);
  h.edit('feed',590);h.edit('plunge',90);h.submit();
  assert.deepEqual(savedRecord(h,original.id).operations.chamfer,{feed:590,rpm:12000,plunge:90});
+ assert.equal(h.node('use').disabled,false);
+ h.current.shankDiameter=4;
+ h.ui.refresh();
+ assert.equal(h.node('use').disabled,true,'a different shank must block a mismatched chamfer preset');
+ h.current.shankDiameter=null;
+ h.ui.refresh();
  h.node('use').click();assert.deepEqual(h.applications.at(-1).change,{feed:590,rpm:12000,plunge:90});
  assert.equal(h.current.chamferWidth,.7);
  h.node('new').click();h.edit('name','Material para chanfro');h.edit('feed',450);h.submit();

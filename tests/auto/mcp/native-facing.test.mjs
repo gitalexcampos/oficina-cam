@@ -17,7 +17,7 @@ import expected from '../../fixtures/cam-reference.json' with {type:'json'};
 const {model,p}=manualFacing(),machine=defaultMachineProfile();
 const setup={...Object.fromEntries(['marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originAxis'].map(key=>[key,p[key]])),
  originX:0,originY:0,originZValue:0};
-const snapshot={...p,...setup,faceSelectionMode:'curved',faceAngle:20,taperAngle:5,shankDiameter:null};
+const snapshot={...p,...setup,faceSelectionMode:'curved',faceAngle:20,taperAngle:5,shankDiameter:4};
 const workbench={mode:'xyz',channel:'workbench',authorize:()=>true,model,snapshot};
 const resolve=(patch,host=workbench)=>resolveNativeOperation('face',1,host,patch);
 
