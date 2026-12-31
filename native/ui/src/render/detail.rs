@@ -115,7 +115,27 @@ impl DetailLayer {
     }
 
     pub fn stats(&self) -> Option<StockStats> {
-        self.gpu.as_ref().map(|tex| tex.stats)
+        self.gpu.as_ref().map(StockTexture::stats)
+    }
+
+    /// Light XYZ, normalized contrast and raking flag, as submitted to WGSL.
+    /// The CPU fallback does not use the GPU lighting model.
+    pub fn lighting(&self) -> Option<[f32; 5]> {
+        self.gpu.as_ref().map(StockTexture::lighting)
+    }
+
+    /// Relight this projection without rebuilding the mesh or touching playback.
+    /// The inspector supplies degrees (0..=360) and percent (0..=100).
+    pub fn set_lighting(
+        &mut self,
+        grazing: bool,
+        angle: u16,
+        contrast: u8,
+    ) -> Result<(), &'static str> {
+        self.gpu
+            .as_mut()
+            .ok_or("stock lighting requires a GPU layer")?
+            .set_lighting(grazing, angle, contrast)
     }
 
     pub fn fills(&self) -> &[Polygon] {

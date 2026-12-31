@@ -20,6 +20,7 @@ pub(super) fn background(
     offset: f32,
     text: &DetailReadout,
     open: bool,
+    language: crate::localization::Language,
 ) {
     let panel = ui.painter_at(frame);
     panel.rect_filled(frame, 0., RGB(48, 56, 68));
@@ -144,7 +145,14 @@ pub(super) fn background(
         Stroke::new(1., RGB(69, 83, 98)),
     );
     if open {
-        lighting_notes(&painter, inset, card_width);
+        paragraph(
+            &painter,
+            inset + vec2(0., 1138.765625),
+            card_width,
+            language.text("Gire e aproxime a peça com o mouse. A luz rasante ajuda a enxergar degraus e marcas entre passadas."),
+            11.,
+            MUTED,
+        );
     }
 }
 
@@ -155,41 +163,4 @@ fn bold(size: f32) -> FontId {
 fn paragraph(p: &Painter, pos: egui::Pos2, width: f32, text: &str, size: f32, ink: Color32) {
     let galley = p.layout(text.to_owned(), FontId::proportional(size), ink, width);
     p.galley(pos, galley, ink);
-}
-
-fn lighting_notes(p: &Painter, inset: egui::Pos2, width: f32) {
-    p.text(
-        inset + vec2(0., 886.765625),
-        Align2::LEFT_TOP,
-        "Iluminação",
-        FontId::proportional(12.),
-        INK,
-    );
-    for (y, label, value) in [
-        (980.765625, "Direção da luz", "315°"),
-        (1034.765625, "Contraste", "60%"),
-    ] {
-        p.text(
-            inset + vec2(0., y),
-            Align2::LEFT_TOP,
-            label,
-            FontId::proportional(12.),
-            INK,
-        );
-        p.text(
-            inset + vec2(width, y),
-            Align2::RIGHT_TOP,
-            value,
-            FontId::proportional(12.),
-            RGB(216, 234, 250),
-        );
-    }
-    paragraph(
-        p,
-        inset + vec2(0., 1138.765625),
-        width,
-        "Gire e aproxime a peça com o mouse. A luz rasante ajuda a enxergar degraus e marcas entre passadas.",
-        11.,
-        MUTED,
-    );
 }

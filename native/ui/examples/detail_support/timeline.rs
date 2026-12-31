@@ -169,6 +169,14 @@ impl Player {
             return;
         };
         if let Some(info) = self.inspection.as_mut() {
+            let light = &info.panel.lighting;
+            if let Err(error) =
+                self.scene
+                    .layer
+                    .set_lighting(light.grazing, light.angle, light.contrast)
+            {
+                return self.refuse(transport::Refusal::Lighting(error));
+            }
             info.paint(&self.scene, ui.ctx(), view, before);
         } else {
             self.scene.paint_geometry_in(ui.ctx(), view, before);

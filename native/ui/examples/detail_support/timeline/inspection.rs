@@ -103,6 +103,7 @@ impl Player {
             &self.readout,
             info.state,
             &info.holder_label,
+            self.contacts.browser.as_deref().unwrap_or_default(),
         ) {
             info.edits += 1;
             match change {
@@ -114,6 +115,7 @@ impl Player {
                 }
             }
         }
+        info.edits += info.panel.light_inputs;
         if reframe {
             // app.js:2697..2703. The zero-margin example still includes
             // the safety plane when the holder disappears.

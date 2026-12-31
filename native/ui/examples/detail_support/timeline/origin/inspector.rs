@@ -52,4 +52,34 @@ impl Probe {
         }
         row
     }
+
+    pub fn light_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
+        let mut row = self.holder_metrics(slot);
+        if row.is_empty() {
+            return row;
+        }
+        let player = self.player().or(slot).unwrap();
+        let light = &player.inspection.as_ref().unwrap().panel.lighting;
+        row.extend([
+            f64::from(light.grazing),
+            f64::from(light.angle),
+            f64::from(light.contrast),
+            f64::from(light.focused),
+            f64::from(light.ring),
+        ]);
+        for r in light.boxes {
+            row.extend(r.map_or([-1.; 4], |r| {
+                [r.left(), r.top(), r.width(), r.height()].map(f64::from)
+            }));
+        }
+        row.extend(
+            player
+                .scene
+                .layer
+                .lighting()
+                .expect("observer requires stock lighting")
+                .map(f64::from),
+        );
+        row
+    }
 }

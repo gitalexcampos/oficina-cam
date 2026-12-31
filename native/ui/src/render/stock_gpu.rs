@@ -1,6 +1,5 @@
-//! Offscreen stock pass for the reference XYZ studio view, material 0.
-//! This is a fresh mesh for a single frame. It neither advances the simulation
-//! nor implements the incremental tile cache, machine scene or Canvas fallback.
+//! Offscreen XYZ stock, material 0. Lighting can change without uploading
+//! the mesh again. New material or framing still requires a new pass.
 mod view;
 
 use oficina_parity::render::{
@@ -77,11 +76,11 @@ fn upload(device: &Device, tile: Tile, stats: &mut StockStats) -> Result<Buffers
 
 fn pipeline(device: &Device) -> RenderPipeline {
     let shader = device.create_shader_module(ShaderModuleDescriptor {
-        label: Some("stock studio"),
+        label: Some("XYZ stock shading"),
         source: ShaderSource::Wgsl(include_str!("stock.wgsl").into()),
     });
     device.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some("stock studio"),
+        label: Some("XYZ stock shading"),
         layout: None,
         vertex: VertexState {
             module: &shader,
@@ -134,86 +133,146 @@ pub fn draw_stock(
     surface: &Surface<'_>,
     frame: &Frame,
 ) -> Result<StockStats, &'static str> {
-    let extent = Extent3d {
-        width: size[0],
-        height: size[1],
-        depth_or_array_layers: 1,
-    };
-    let target = output.texture();
-    if size != layer_size(viewport)?
-        || target.size() != extent
-        || target.sample_count() != 1
-        || target.format() != COLOR
-        || !target.usage().contains(TextureUsages::RENDER_ATTACHMENT)
-    {
-        return Err("stock requires a matching single-sample Rgba8Unorm target");
+    let pass = StockPass::prepare(device, output, size, viewport, surface, frame)?;
+    pass.draw(encoder, output);
+    Ok(pass.stats)
+}
+
+/// One layer owns its tile buffers and attachments. No reference to the live
+/// height field or copy of the CPU mesh is retained.
+pub(super) struct StockPass {
+    pub(super) stats: StockStats,
+    buffers: Vec<Buffers>,
+    pipeline: RenderPipeline,
+    group: BindGroup,
+    color: TextureView,
+    depth: TextureView,
+    camera: Buffer,
+    uniforms: view::Uniforms,
+}
+
+impl StockPass {
+    pub(super) fn prepare(
+        device: &Device,
+        output: &TextureView,
+        size: [u32; 2],
+        viewport: [f64; 2],
+        surface: &Surface<'_>,
+        frame: &Frame,
+    ) -> Result<Self, &'static str> {
+        let extent = Extent3d {
+            width: size[0],
+            height: size[1],
+            depth_or_array_layers: 1,
+        };
+        let target = output.texture();
+        if size != layer_size(viewport)?
+            || target.size() != extent
+            || target.sample_count() != 1
+            || target.format() != COLOR
+            || !target.usage().contains(TextureUsages::RENDER_ATTACHMENT)
+        {
+            return Err("stock requires a matching single-sample Rgba8Unorm target");
+        }
+        let tiles = chunks(surface, 128)?;
+        if surface.heights.len() * 96 + tiles.edges * 256 > BYTE_LIMIT {
+            return Err("stock mesh estimate exceeds the renderer memory limit");
+        }
+        let uniforms = view::uniforms(frame, viewport, surface, tiles.max_height)?;
+        let camera = device.create_buffer_init(&util::BufferInitDescriptor {
+            label: Some("stock projection"),
+            contents: &uniforms.bytes(),
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        });
+        let mut stats = StockStats::default();
+        let mut buffers = Vec::new();
+        for tile in tiles {
+            buffers.push(upload(device, tile, &mut stats)?);
+        }
+        let pipeline = pipeline(device);
+        let group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("stock projection"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: camera.as_entire_binding(),
+            }],
+        });
+        let attachment = |format| {
+            device
+                .create_texture(&TextureDescriptor {
+                    label: Some("stock attachment"),
+                    size: extent,
+                    mip_level_count: 1,
+                    sample_count: SAMPLES,
+                    dimension: TextureDimension::D2,
+                    format,
+                    usage: TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default())
+        };
+        let color = attachment(COLOR);
+        let depth = attachment(DEPTH);
+        Ok(Self {
+            stats,
+            buffers,
+            pipeline,
+            group,
+            color,
+            depth,
+            camera,
+            uniforms,
+        })
     }
-    let tiles = chunks(surface, 128)?;
-    if surface.heights.len() * 96 + tiles.edges * 256 > BYTE_LIMIT {
-        return Err("stock mesh estimate exceeds the renderer memory limit");
+
+    pub(super) fn lighting(&self) -> [f32; 5] {
+        self.uniforms.lighting()
     }
-    let camera = device.create_buffer_init(&util::BufferInitDescriptor {
-        label: Some("stock projection"),
-        contents: &view::uniforms(frame, viewport, surface, tiles.max_height)?,
-        usage: BufferUsages::UNIFORM,
-    });
-    let mut stats = StockStats::default();
-    let mut buffers = Vec::new();
-    for tile in tiles {
-        buffers.push(upload(device, tile, &mut stats)?);
+
+    /// Returns true if the caller must redraw the existing resolve target.
+    pub(super) fn set_lighting(
+        &mut self,
+        queue: &Queue,
+        grazing: bool,
+        angle: u16,
+        contrast: u8,
+    ) -> Result<bool, &'static str> {
+        if !self.uniforms.set_lighting(grazing, angle, contrast)? {
+            return Ok(false);
+        }
+        queue.write_buffer(&self.camera, 0, &self.uniforms.bytes());
+        Ok(true)
     }
-    let pipeline = pipeline(device);
-    let group = device.create_bind_group(&BindGroupDescriptor {
-        label: Some("stock projection"),
-        layout: &pipeline.get_bind_group_layout(0),
-        entries: &[BindGroupEntry {
-            binding: 0,
-            resource: camera.as_entire_binding(),
-        }],
-    });
-    let attachment = |format| {
-        device
-            .create_texture(&TextureDescriptor {
-                label: Some("stock attachment"),
-                size: extent,
-                mip_level_count: 1,
-                sample_count: SAMPLES,
-                dimension: TextureDimension::D2,
-                format,
-                usage: TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            })
-            .create_view(&Default::default())
-    };
-    let color = attachment(COLOR);
-    let depth = attachment(DEPTH);
-    let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-        label: Some("stock tiles"),
-        color_attachments: &[Some(RenderPassColorAttachment {
-            view: &color,
-            depth_slice: None,
-            resolve_target: Some(output),
-            ops: Operations {
-                load: LoadOp::Clear(Color::TRANSPARENT),
-                store: StoreOp::Discard,
-            },
-        })],
-        depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-            view: &depth,
-            depth_ops: Some(Operations {
-                load: LoadOp::Clear(1.),
-                store: StoreOp::Discard,
+
+    pub(super) fn draw(&self, encoder: &mut CommandEncoder, output: &TextureView) {
+        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            label: Some("stock tiles"),
+            color_attachments: &[Some(RenderPassColorAttachment {
+                view: &self.color,
+                depth_slice: None,
+                resolve_target: Some(output),
+                ops: Operations {
+                    load: LoadOp::Clear(Color::TRANSPARENT),
+                    store: StoreOp::Discard,
+                },
+            })],
+            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                view: &self.depth,
+                depth_ops: Some(Operations {
+                    load: LoadOp::Clear(1.),
+                    store: StoreOp::Discard,
+                }),
+                stencil_ops: None,
             }),
-            stencil_ops: None,
-        }),
-        ..Default::default()
-    });
-    pass.set_pipeline(&pipeline);
-    pass.set_bind_group(0, &group, &[]);
-    for tile in &buffers {
-        pass.set_vertex_buffer(0, tile.vertices.slice(..));
-        pass.set_index_buffer(tile.indices.slice(..), tile.format);
-        pass.draw_indexed(0..tile.count, 0, 0..1);
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.group, &[]);
+        for tile in &self.buffers {
+            pass.set_vertex_buffer(0, tile.vertices.slice(..));
+            pass.set_index_buffer(tile.indices.slice(..), tile.format);
+            pass.draw_indexed(0..tile.count, 0, 0..1);
+        }
     }
-    Ok(stats)
 }

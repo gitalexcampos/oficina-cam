@@ -37,7 +37,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
             | "dock"
             | "tree"
             | "inspector"
-            | "holder")
+            | "holder"
+            | "light")
     );
     if continuation || surface {
         // The short seek fixture cannot offer Continue. Supply the same

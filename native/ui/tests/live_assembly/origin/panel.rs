@@ -5,8 +5,19 @@ fn drive(h: &mut Live<'_>, args: &[&str]) {
     let point = |x: &str, y: &str| pos2(x.parse().unwrap(), y.parse().unwrap());
     match args {
         ["tap", x, y] => view_focus::hit_at(h, point(x, y), true),
-        ["key", "Space"] => h.key_press(Key::Space),
-        ["key", "Enter"] => h.key_press(Key::Enter),
+        ["key", "Shift+Tab"] => h.key_press_modifiers(Modifiers::SHIFT, Key::Tab),
+        ["key", key] => h.key_press(Key::from_name(key).expect("recorded panel key")),
+        ["drag", xy @ ..] => {
+            assert_eq!(xy.len(), 8);
+            for (i, p) in xy.chunks_exact(2).enumerate() {
+                let phase = if i == 0 { 1 } else { 2 };
+                touch::drive(
+                    h,
+                    format!("{phase} 0 1 {} {}", p[0], p[1]).split_whitespace(),
+                );
+            }
+            touch::drive(h, format!("3 0 1 {} {}", xy[6], xy[7]).split_whitespace());
+        }
         ["wheel", x, y, dy] => {
             move_to(h, point(x, y));
             h.input_mut().events.push(Event::MouseWheel {
@@ -26,6 +37,7 @@ pub(super) enum Route {
     Tree,
     Inspector,
     Holder,
+    Light,
 }
 
 impl Route {
@@ -34,6 +46,7 @@ impl Route {
             "tree" => Some(Self::Tree),
             "inspector" => Some(Self::Inspector),
             "holder" => Some(Self::Holder),
+            "light" => Some(Self::Light),
             _ => None,
         }
     }
@@ -46,6 +59,7 @@ impl Route {
             Self::Tree => ("tree", 13, 182),
             Self::Inspector => ("inspector", 10, 200),
             Self::Holder => ("holder", 22, 210),
+            Self::Light => ("light", 38, 232),
         }
     }
 }
@@ -75,7 +89,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     let mut file = File::create_new(dir.join(format!("{stem}.native.txt"))).unwrap();
     assert_eq!(
         actions.lines().count(),
-        portrait_states + usize::from(mode == "landscape")
+        portrait_states + usize::from(mode == "landscape" && !matches!(route, Route::Light))
     );
     for (i, line) in actions.lines().enumerate() {
         let mut tokens = line.split_whitespace();
@@ -98,6 +112,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::Tree => origin.tree_metrics(slot),
                 Route::Inspector => origin.inspector_metrics(slot),
                 Route::Holder => origin.holder_metrics(slot),
+                Route::Light => origin.light_metrics(slot),
             };
             assert_eq!(row.len(), fields, "{state}");
             assert_eq!(&row[144..146], &[1., 0.]);

@@ -1,6 +1,6 @@
-//! Holds a registered, single-frame stock layer for egui. The texture ID is
+//! Holds a registered stock texture and its reusable pass for egui. The texture ID is
 //! owned by this layer, not by the simulation or the viewport's background.
-use super::super::stock_gpu::{draw_stock, layer_size, StockStats};
+use super::super::stock_gpu::{layer_size, StockPass, StockStats};
 use egui::{pos2, Color32, Painter, Rect, TextureId};
 use egui_wgpu::RenderState;
 use oficina_parity::render::{guides::Frame, stock_surface::Surface};
@@ -9,7 +9,8 @@ use wgpu::*;
 pub(super) struct StockTexture {
     state: RenderState,
     id: TextureId,
-    pub stats: StockStats,
+    view: TextureView,
+    pass: StockPass,
 }
 
 impl StockTexture {
@@ -37,9 +38,8 @@ impl StockTexture {
                 view_formats: &[],
             })
             .create_view(&Default::default());
-        let mut encoder = device.create_command_encoder(&Default::default());
-        let stats = draw_stock(device, &mut encoder, &view, size, viewport, surface, frame)?;
-        state.queue.submit([encoder.finish()]);
+        let pass = StockPass::prepare(device, &view, size, viewport, surface, frame)?;
+        Self::render(state, &pass, &view);
         let id = state
             .renderer
             .write()
@@ -47,8 +47,38 @@ impl StockTexture {
         Ok(Self {
             state: state.clone(),
             id,
-            stats,
+            view,
+            pass,
         })
+    }
+
+    fn render(state: &RenderState, pass: &StockPass, view: &TextureView) {
+        let mut encoder = state.device.create_command_encoder(&Default::default());
+        pass.draw(&mut encoder, view);
+        state.queue.submit([encoder.finish()]);
+    }
+
+    pub fn stats(&self) -> StockStats {
+        self.pass.stats
+    }
+
+    pub fn lighting(&self) -> [f32; 5] {
+        self.pass.lighting()
+    }
+
+    pub fn set_lighting(
+        &mut self,
+        grazing: bool,
+        angle: u16,
+        contrast: u8,
+    ) -> Result<(), &'static str> {
+        if self
+            .pass
+            .set_lighting(&self.state.queue, grazing, angle, contrast)?
+        {
+            Self::render(&self.state, &self.pass, &self.view);
+        }
+        Ok(())
     }
 
     pub fn paint(&self, painter: &Painter, rect: Rect) {

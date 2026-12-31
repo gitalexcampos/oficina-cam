@@ -7,10 +7,10 @@ const {dir} = require('./region-origin-surface-input.cjs');
 
 module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow}) => {
  assert.ok(tablet);
- const [portrait,fields] = {tree:[13,182], inspector:[10,200],holder:[22,210]}[flow];
+ const [portrait,fields] = {tree:[13,182], inspector:[10,200],holder:[22,210],light:[38,232]}[flow];
  const stem = mode + '-' + flow;
  const commands = fs.readFileSync(join(dir,stem+'.actions'),'utf8').trim().split('\n');
- assert.equal(commands.length,portrait + Number(mode === 'landscape'));
+ assert.equal(commands.length,portrait + Number(mode === 'landscape' && flow !== 'light'));
  const sample = () => page.evaluate(flow => {
   const p = window.detailProbe;
   if(p.playing() || p.playback_refusal())throw Error('unexpected playback transition');
@@ -24,6 +24,17 @@ module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow})
    const [kind,x,y,dy]=args;
    if (kind==='tap') await page.touchscreen.tap(+x,+y);
    else if (kind==='key') await page.keyboard.press(x);
+   else if (kind==='drag') {
+    assert.equal(args.length,9);
+    const session=await page.context().newCDPSession(page);
+    try {
+     for(let j=1;j<args.length;j+=2){
+      await session.send('Input.dispatchTouchEvent',{type:j===1?'touchStart':'touchMove',
+       touchPoints:[{id:1,x:Number(args[j]),y:Number(args[j+1])}]});
+     }
+     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    } finally { await session.detach(); }
+   }
    else {
     assert.equal(kind,'wheel');
     await page.mouse.move(+x,+y);

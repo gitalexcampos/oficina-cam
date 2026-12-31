@@ -1,4 +1,4 @@
-//! src/simulation/stock-renderer.js:355-369. XYZ studio view only.
+//! src/simulation/stock-renderer.js:355-369. XYZ stock, studio and raking light.
 //! The camera framing may include safe Z and the tool, but the depth range
 //! for this pass uses only the eight corners of the displayed stock.
 use oficina_parity::render::{guides::Frame, stock_surface::Surface};
@@ -15,12 +15,62 @@ pub fn layer_size(viewport: [f64; 2]) -> Result<[u32; 2], &'static str> {
     Ok(viewport.map(|n| (n * scale).round().max(1.) as u32))
 }
 
+/// Mirrors stock.wgsl StockView. The last two rows contain light/contrast
+/// and view/raking. Read back the same f32 values submitted to the shader.
+pub(super) struct Uniforms {
+    rows: [[f32; 4]; 5],
+}
+
+impl Uniforms {
+    pub(super) fn lighting(&self) -> [f32; 5] {
+        let [x, y, z, contrast] = self.rows[3];
+        [x, y, z, contrast, self.rows[4][3]]
+    }
+
+    pub(super) fn set_lighting(
+        &mut self,
+        grazing: bool,
+        angle: u16,
+        contrast: u8,
+    ) -> Result<bool, &'static str> {
+        if angle > 360 || contrast > 100 {
+            return Err("stock lighting outside inspector range");
+        }
+        // Keep 360 distinct from 0. app.js converts degrees before WebGL
+        // rounds each component to f32, including sin(2 * PI).
+        let radians = f64::from(angle) * std::f64::consts::PI / 180.;
+        let elevation: f64 = if grazing { 0.22 } else { 0.8 };
+        let horizontal = elevation.cos();
+        let light = [
+            (radians.cos() * horizontal) as f32,
+            (radians.sin() * horizontal) as f32,
+            elevation.sin() as f32,
+            (f64::from(contrast) / 100.) as f32,
+        ];
+        let raking = if grazing { 1. } else { 0. };
+        if light == self.rows[3] && raking == self.rows[4][3] {
+            return Ok(false);
+        }
+        self.rows[3] = light;
+        self.rows[4][3] = raking;
+        Ok(true)
+    }
+
+    pub(super) fn bytes(&self) -> [u8; 80] {
+        let mut bytes = [0; 80];
+        for (slot, value) in bytes.chunks_exact_mut(4).zip(self.rows.iter().flatten()) {
+            slot.copy_from_slice(&value.to_le_bytes());
+        }
+        bytes
+    }
+}
+
 pub(super) fn uniforms(
     frame: &Frame,
     viewport: [f64; 2],
     surface: &Surface<'_>,
     max_height: f64,
-) -> Result<[u8; 80], &'static str> {
+) -> Result<Uniforms, &'static str> {
     let [w, h] = viewport;
     let [x0, y0] = surface.origin_xy;
     let [dx, dy] = surface.pitch;
@@ -46,16 +96,6 @@ pub(super) fn uniforms(
         return Err("invalid stock view direction");
     }
     let [vx, vy, vz] = view.map(|value| value / length);
-    // src/index.html:119 and app.js:3072-3074. Studio, 315 degrees, 60%.
-    let angle = 315. * std::f64::consts::PI / 180.;
-    let elevation = 0.8_f64;
-    let horizontal = elevation.cos();
-    let light = [
-        angle.cos() * horizontal,
-        angle.sin() * horizontal,
-        elevation.sin(),
-        0.6,
-    ];
     let rows = [
         [2. * xx / w, 2. * xy / w, 2. * xz / w, 2. * ox / w - 1.],
         [-2. * yx / h, -2. * yy / h, -2. * yz / h, 1. - 2. * oy / h],
@@ -65,16 +105,15 @@ pub(super) fn uniforms(
             -view[2] / span,
             (middle - oz) / span,
         ],
-        light,
+        [0.; 4],
         [vx, vy, vz, 0.],
-    ];
-    let mut bytes = [0; 80];
-    for (slot, value) in bytes.chunks_exact_mut(4).zip(rows.into_iter().flatten()) {
-        let scalar = value as f32;
-        if !scalar.is_finite() {
-            return Err("invalid stock projection");
-        }
-        slot.copy_from_slice(&scalar.to_le_bytes());
+    ]
+    .map(|row| row.map(|value| value as f32));
+    if !rows.iter().flatten().all(|value| value.is_finite()) {
+        return Err("invalid stock projection");
     }
-    Ok(bytes)
+    let mut uniforms = Uniforms { rows };
+    // src/index.html and app.js:3072-3074.
+    uniforms.set_lighting(false, 315, 60)?;
+    Ok(uniforms)
 }

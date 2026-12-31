@@ -16,6 +16,7 @@ use oficina_parity::{
 pub(super) enum Refusal {
     UnverifiedContinuation,
     InactiveClock,
+    Lighting(&'static str),
     Seek(SeekError),
     Clock(PlayError),
 }
@@ -25,6 +26,7 @@ impl Refusal {
             Self::Seek(e) => format!("seek: {e:?}"),
             Self::Clock(e) => format!("clock: {e:?}"),
             Self::UnverifiedContinuation => "unverified continuation".into(),
+            Self::Lighting(e) => format!("stock lighting: {e}"),
             Self::InactiveClock => "inactive clock".into(),
         }
     }

@@ -171,6 +171,14 @@ impl TimelineProbe {
             Ok(p.packed_motion().to_vec())
         })
     }
+    pub fn light_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .light_metrics(self.state.borrow().as_ref())
+    }
+
     pub fn holder_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

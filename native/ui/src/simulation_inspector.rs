@@ -1,6 +1,8 @@
 //! Tablet simulation settings in the paused whole-assembly view.
 //! Controls only emit presentation commands. The host owns CAM and clock state.
+mod lighting;
 mod paint;
+pub use lighting::Lighting;
 
 use crate::panel_scroll::Scroll;
 use egui::{
@@ -35,6 +37,8 @@ impl Default for Visibility {
 #[derive(Default)]
 pub struct Inspector {
     pub open: bool,
+    pub lighting: Lighting,
+    pub light_inputs: u32,
     pub focused: u8,
     pub ring: bool,
     /// Scroll port, active tab, paths checkbox/label, lighting, tool checkbox/label.
@@ -65,7 +69,8 @@ impl Inspector {
         self.scroll
             .layout(crop.height(), 1126. + if self.open { 302. } else { 0. });
         self.scroll.top = top.clamp(0., self.scroll.height - self.scroll.client);
-        self.scroll.input(ui, Some(crop));
+        self.scroll
+            .input_except(ui, Some(crop), &self.lighting.boxes[1..]);
         (tab, crop)
     }
 
@@ -77,6 +82,7 @@ impl Inspector {
         text: &DetailReadout,
         state: Visibility,
         holder_label: &str,
+        contacts: &[oficina_parity::editor::touch_navigation::Input],
     ) -> Option<Change> {
         let ids = [
             "sim-show-paths",
@@ -88,16 +94,27 @@ impl Inspector {
         self.boxes = [None; 7];
         self.holder = [None; 2];
         self.focused = 0;
+        self.light_inputs = 0;
         self.ring = false;
         let Some(frame) = frame else {
             self.scroll.input(ui, None);
+            self.lighting.show(ui, None, 0., contacts);
             for id in ids {
                 ui.memory_mut(|m| m.surrender_focus(id));
             }
             return None;
         };
         let (tab, crop) = self.bounds(ui, frame, initial_scroll);
-        paint::background(ui, frame, tab, crop, self.scroll.top, text, self.open);
+        paint::background(
+            ui,
+            frame,
+            tab,
+            crop,
+            self.scroll.top,
+            text,
+            self.open,
+            self.lighting.language,
+        );
         let base = crop.min - vec2(0., self.scroll.top);
         let label = |x, y, height| {
             Rect::from_min_size(base + vec2(x, y), vec2(crop.width() - 2. * x, height))
@@ -133,10 +150,21 @@ impl Inspector {
         for (index, r, name, checked) in [
             (0, paths, "Mostrar percursos", Some(state.paths)),
             (3, holder, holder_label, Some(state.transparent)),
-            (1, lighting, "Luz e visualização", None),
+            (
+                1,
+                lighting,
+                self.lighting.language.text("Luz e visualização"),
+                None,
+            ),
             (2, tool, "Mostrar ferramenta", Some(state.tool)),
         ] {
             let id = ids[index];
+            // Register the fields after their summary and before the tool.
+            if index == 2 {
+                self.light_inputs =
+                    self.lighting
+                        .show(ui, self.open.then_some(crop), base.y, contacts);
+            }
             if index == 2 && self.boxes[5].is_none() {
                 ui.memory_mut(|m| m.surrender_focus(id));
                 continue;

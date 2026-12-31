@@ -21,6 +21,12 @@ impl Scroll {
     }
 
     pub fn input(&mut self, ui: &Ui, clip: Option<Rect>) {
+        self.input_except(ui, clip, &[]);
+    }
+
+    /// A gesture starting on a horizontal range belongs to that control.
+    /// Wheel scrolling still applies across the whole port.
+    pub fn input_except(&mut self, ui: &Ui, clip: Option<Rect>, reserved: &[Option<Rect>]) {
         let Some(clip) = clip else {
             self.drag = None;
             return;
@@ -37,7 +43,9 @@ impl Scroll {
                     Event::PointerButton {
                         pressed: true, pos, ..
                     } => {
-                        self.drag = clip.contains(pos).then_some(pos);
+                        self.drag = (clip.contains(pos)
+                            && !reserved.iter().flatten().any(|r| r.contains(pos)))
+                        .then_some(pos);
                     }
                     Event::PointerMoved(pos) => {
                         if let Some(last) = &mut self.drag {

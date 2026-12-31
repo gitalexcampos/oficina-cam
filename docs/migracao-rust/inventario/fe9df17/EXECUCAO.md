@@ -198,8 +198,10 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   42 estados e buffer de exibição completo. Regressão de sim-region no DX12.
 - [x] [REG-ZERO-26a–d](PORTA-FERRAMENTAS-PAUSA-RUST.md). Transparência, bloqueio,
   restauração e percursos em 90 observações de tablet DX12 e Edge WASM.
-- [ ] 26v. Faltam ações de máquina, inspeção de acabamento, material, iluminação e
-  fechamento no painel integrado. Próximo lote de iluminação e direção da luz.
+- [x] [REG-ZERO-27a–e](ILUMINACAO-PAUSA-RUST.md). Modos de luz, direção e contraste na cena.
+  152 estados, 35.264 campos, 912 textos. Sete chaves e 70 traduções verificadas.
+- [ ] 27v. Próximo grupo no material do bloco XYZ. Permanecem pendentes máquina, vista,
+  inspeção de acabamento, fechamento e integração completa de persistência e idiomas.
 - [ ] I18N-131. Preservar pt, en, es, de, it, fr, ru, tr, pl e zh-TW em uma camada Rust compartilhada.
   Reutilizar chaves de `src/i18n`, alertas de segurança e tabelas de montagem. Conferir fontes e glifos
   inclusive CJK offline, marcadores, formatos, unidades, idioma salvo e fallback de cada alvo.

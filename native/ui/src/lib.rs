@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 pub mod add_operation;
 pub mod generate;
+pub mod localization;
 mod spinner;
 mod tool_row;
 #[cfg(feature = "inspector-project")]

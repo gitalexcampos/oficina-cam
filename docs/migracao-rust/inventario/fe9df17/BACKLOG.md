@@ -32,3 +32,8 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   Captura portrait-enter-open.png e estado enter-open de region-origin-panel. A sobreposição dificulta ler
   as dimensões sem recolher o painel. Nenhum indício de alteração do cálculo. Avaliar fora do porte.
   Evidência em [REG-ZERO-20](SUPERFICIE-ORIGEM-RUST.md).
+- B16 · Baixa, a investigar na referência. Portátil fe9df17, pausa por haste em Paralelo 3D,
+  dois tablets emulados. Recolher e restaurar o painel alterou o hash RGBA do canvas
+  com os mesmos parâmetros de luz, câmera observada, estoque e relógio. Ver `effects`
+  de region-tablet-light/reference/report.json e [REG-ZERO-27](ILUMINACAO-PAUSA-RUST.md).
+  Não se demonstrou erro de usinagem nem causa. Preservar a referência e avaliar separadamente.
