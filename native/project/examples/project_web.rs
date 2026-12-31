@@ -85,3 +85,35 @@ pub fn check_copy(before: &[u8], copy: &[u8]) -> Result<(), String> {
         .map(drop)
         .map_err(|e| format!("{e:?}"))
 }
+// Portable host probe for the two fields in view-copy.cjs. Never accept an
+// operation, geometry or project as an unverified template.
+#[cfg(feature = "host")]
+#[wasm_bindgen]
+pub fn copy_with_view(
+    before: &[u8],
+    pending: bool,
+    speed: u16,
+    limits: bool,
+) -> Result<Vec<u8>, String> {
+    use oficina_project_probe::simulation_view::SimulationView;
+    let host = Example::from_before(before).map_err(|e| format!("{e:?}"))?;
+    let mut doc = if pending {
+        host.add_pending(6.5).map_err(|e| format!("{e:?}"))?
+    } else {
+        host.calculate(6.5).map_err(|e| format!("{e:?}"))?.confirm()
+    };
+    let view = SimulationView::new(speed, limits).map_err(|e| format!("{e:?}"))?;
+    doc.set_simulation_view(view)
+        .map_err(|e| format!("{e:?}"))?;
+    doc.named_copy("Projeto CAM").map_err(|e| format!("{e:?}"))
+}
+
+#[cfg(feature = "host")]
+#[wasm_bindgen]
+pub fn opened_view(before: &[u8], bytes: &[u8]) -> Result<Vec<u16>, String> {
+    let view = Example::from_before(before)
+        .and_then(|host| host.reopen(bytes))
+        .and_then(|record| record.simulation_view())
+        .map_err(|e| format!("{e:?}"))?;
+    Ok(vec![view.speed(), u16::from(view.show_limits())])
+}

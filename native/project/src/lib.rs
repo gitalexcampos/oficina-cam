@@ -2,11 +2,13 @@
 //! machining output or general-purpose reader. See fixture.rs for admission.
 #![forbid(unsafe_code)]
 
+pub mod dimensions;
 #[cfg(feature = "host")]
 pub mod face_host;
-pub mod dimensions;
 mod fixture;
 pub mod portable;
+pub mod simulation_view;
+use simulation_view::SimulationView;
 
 use serde_json::{json, Map, Value};
 
@@ -123,16 +125,19 @@ impl Example {
         // copy without calculating, trusting or reviving a saved result.
         let mut draft = self.draft();
         draft.edit_diameter(diameter)?;
-        let expected = draft
-            .committed_document(draft.request_fields()?)
-            .named_copy(name)?;
-        if expected != bytes {
+        let view = SimulationView::read(&incoming)?;
+        let expected = |mut operation: Confirmed| -> Result<Vec<u8>, Error> {
+            operation.set_simulation_view(view)?;
+            operation.named_copy(name)
+        };
+        let calculated = expected(draft.committed_document(draft.request_fields()?))?;
+        if calculated != bytes {
             // An uncalculated inclusion retains five inactive settings and no
             // machine holder. Admit only that exact alternative document.
             let raw = draft.0["draft"]["parameters"]
                 .as_object()
                 .ok_or(Error::OutsideFixture)?;
-            if draft.insert_operation(raw.clone()).named_copy(name)? != bytes {
+            if expected(draft.insert_operation(raw.clone()))? != bytes {
                 return Err(Error::InconsistentCopy);
             }
         }
