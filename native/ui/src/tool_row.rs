@@ -1,5 +1,5 @@
 //! Two-column tool inspector. Labels come from the host, state from the shared editor.
-use crate::spinner::spinner;
+use crate::spinner::{spinner, touch_hover};
 use egui::{
     vec2, Align, Color32, FontId, Frame, Key, Label, Layout, Rect, RichText, Stroke, StrokeKind,
     TextEdit, Ui, UiBuilder,
@@ -112,8 +112,11 @@ pub fn tool_row(
         if r.has_focus() {
             out.focus = Some(i);
         }
-        let show_arrows =
-            (i != 0 || state.diameter().input_type() == "number") && (r.has_focus() || r.hovered());
+        let touched = tablet && touch_hover(ui, id, rect);
+        // The arrow has its own hit area over the text field. Keep it registered
+        // when the pointer crosses onto it and the edit loses hover.
+        let show_arrows = (i != 0 || state.diameter().input_type() == "number")
+            && (r.has_focus() || ui.rect_contains_pointer(rect) || touched);
         let direction = if show_arrows {
             spinner(ui, id, rect, size, r.has_focus())
         } else if r.has_focus() {
