@@ -46,6 +46,7 @@ impl BrowserCommand {
         fixture: Vec<u8>,
         touch: bool,
         gl_only: bool,
+        view: Vec<u8>,
     ) -> Result<(), JsValue> {
         let trace = self.trace.clone();
         let output = self.output.clone();
@@ -66,8 +67,17 @@ impl BrowserCommand {
                     fonts(&cc.egui_ctx, font, bold);
                     let render = cc.wgpu_render_state.as_ref().ok_or("no render state")?;
                     let gpu = format!("{:?}", render.adapter.get_info().backend);
+                    let probe = CommandProbe::new(touch, fixture);
+                    #[cfg(feature = "inspector-scene")]
+                    let probe = {
+                        let mut p = probe;
+                        p.attach(&cc.egui_ctx, render.clone(), &view)?;
+                        p
+                    };
+                    #[cfg(not(feature = "inspector-scene"))]
+                    let _ = view;
                     Ok(Box::new(Inspector {
-                        probe: CommandProbe::new(touch, fixture),
+                        probe,
                         trace,
                         output,
                         gpu,

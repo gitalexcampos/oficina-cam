@@ -269,3 +269,7 @@ Para reproduzir, repetir os dois comandos `cargo tree --frozen` do corte inicial
 ### Limite do aceite e retorno
 
 A origem descrita em [CENA-F0](CENA-F0.md) continua sendo o controle da comparação. O recorte de código solicita limite 2D de 8192, usa limites WebGL2 na via GL e prevê quatro amostras e stencil na camada de trajetórias. Esses requisitos devem ser confrontados com o dispositivo efetivo. As medições do editor não validam esses passes. Conferir separadamente camadas, composição, câmera, detalhe, seleção, backend e recuperação em cada alvo, inclusive sem WebGPU. Preservar os caminhos da main disponíveis em aparelhos com menos recursos. Em divergência, isolar `scene` e manter a versão anterior. Para reproduzir integralmente o corte anterior, restaurar o conjunto coerente de manifesto, lock, fontes e artefatos do editor, pois desativar a feature ainda deixa a aresta direta de desenvolvimento de pollster.
+
+## Composição do inspetor
+
+A feature opcional inspector-scene consome egui-wgpu 0.38.1 diretamente. Biblioteca já presente no lock de egui_kittest e eframe. A única diferença do lock foi a dependência explícita em oficina-ui. Checksum e82e660b4546ed85f3130a3aed566861d59fa3b01ed2dc61c42b63224c64088e. Licença MIT OR Apache-2.0. Reutiliza o renderizador fixado para compor texturas de modelo e caminhos no mesmo contexto da UI, papel da sobreposição canvas/WebGL2 da referência. Sem versão de pacote adicional. [Evidência nos dois alvos](INSPETOR-RUST.md). Medições de memória, velocidade e revisão para distribuir seguem abertas.

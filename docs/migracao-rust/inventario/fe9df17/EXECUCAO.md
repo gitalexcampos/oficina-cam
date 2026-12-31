@@ -126,3 +126,9 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [Quatro seletores](SELETORES-F0.md) observados nos três formatos. [Matriz acumulada](COBERTURA-F0.md) em 954 estados e 2.641 hashes de referência. Mantidos os 613 IDs de portátil com duas confirmações rotativas sem montagem comprovada. B10 no backlog. Lotes de GPU e de botão não integram o denominador dos campos.
 - [x] [Controle do botão](GERAR-F0.md) medido duas vezes na referência. [27 casos](CLIQUE-RUST.md) de entrada e cálculo na bancada compartilhada, com teste de recusa.
 - [ ] Igualdade visual e integração na mesma janela. [Último registro da issue antes da ligação do botão](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8242301638).
+
+## Primeira vista integrada
+
+- [x] [Recusa de saída rotativa](RECUSA-ROTATIVA-F0.md) nas três dimensões. Total acumulado de 969 estados, incluindo repetições, e 2.687 artefatos verificados. 613 IDs portáteis montados, 330 com caixa, 162 com hit e 43 acionados. Mais quatro seletores sem ID e três IDs na web de plugins. Os indicadores anteriores permanecem históricos. A presença de um controle não fecha o seu comportamento.
+- [x] [Entrada até a cena](INSPETOR-RUST.md) no subconjunto de Faceamento com 45 verificações em cinco rotas gráficas e três formatos. Teste visual bloqueado.
+- [ ] Completar os fluxos e estados ausentes na referência e na candidata. Não promover ou emitir NC.

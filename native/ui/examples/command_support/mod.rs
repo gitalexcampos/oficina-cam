@@ -1,6 +1,8 @@
-//! Isolated acceptance harness. Only the ported fields and the actual command
-//! are shown. The fixture supplies all other resolved, non-editable fields.
+//! Isolated acceptance harness for the ported fields, command and optional
+//! live GPU layers. The fixture supplies all other resolved, non-editable fields.
 //! This is not a project editor and never authorizes simulation or output.
+#[cfg(feature = "inspector-scene")]
+mod canvas;
 #[path = "../scene_support/face.rs"]
 #[allow(dead_code)]
 mod face;
@@ -28,6 +30,8 @@ pub fn fonts(ctx: &egui::Context, normal: Vec<u8>, bold: Vec<u8>) {
 }
 
 pub struct CommandProbe {
+    #[cfg(feature = "inspector-scene")]
+    canvas: Option<canvas::Canvas>,
     editor: FacingEditor,
     fixture: Vec<u8>,
     touch: bool,
@@ -38,6 +42,8 @@ pub struct CommandProbe {
 impl CommandProbe {
     pub fn new(touch: bool, fixture: Vec<u8>) -> Self {
         Self {
+            #[cfg(feature = "inspector-scene")]
+            canvas: None,
             editor: FacingEditor::metric_face(CuttingFields {
                 diameter: "4".into(),
                 flutes: "2".into(),
@@ -50,6 +56,17 @@ impl CommandProbe {
             focus: None,
             outcome: None,
         }
+    }
+
+    #[cfg(feature = "inspector-scene")]
+    pub fn attach(
+        &mut self,
+        ctx: &egui::Context,
+        state: egui_wgpu::RenderState,
+        view: &[u8],
+    ) -> Result<(), String> {
+        self.canvas = Some(canvas::Canvas::new(ctx, state, view)?);
+        Ok(())
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui) {
@@ -79,7 +96,21 @@ impl CommandProbe {
         self.focus = response.focus;
         if response.changed.iter().any(|b| *b) {
             self.outcome = None;
+            #[cfg(feature = "inspector-scene")]
+            if let Some(canvas) = self.canvas.as_mut() {
+                canvas.clear()
+            }
         }
+        // Observed CTA in the measured before/after states only.
+        let y = if matches!(self.outcome, Some(Ok(_))) {
+            match screen.width() as u32 {
+                1440 => 683.21875,
+                1024 => 608.90625,
+                _ => 780.015625,
+            }
+        } else {
+            y
+        };
         let rect = Rect::from_min_size(
             pos2(x + footer, y),
             vec2((panel - 2. * footer - 7.) / 2., bh),
@@ -89,10 +120,19 @@ impl CommandProbe {
         let button = generate_button(ui, rect, "Calcular percurso →");
         if button.clicked() {
             button.surrender_focus();
-            self.outcome = Some(
-                face::resolve(&self.fixture, Some(&self.editor))
-                    .and_then(|preview| face::transfer(&preview)),
-            );
+            self.outcome = Some(face::resolve(&self.fixture, Some(&self.editor)).and_then(
+                |preview| {
+                    #[cfg(feature = "inspector-scene")]
+                    if let Some(canvas) = self.canvas.as_mut() {
+                        canvas.set(&preview)?
+                    }
+                    face::transfer(&preview)
+                },
+            ));
+        }
+        #[cfg(feature = "inspector-scene")]
+        if let Some(canvas) = &self.canvas {
+            canvas.show(ui);
         }
     }
 

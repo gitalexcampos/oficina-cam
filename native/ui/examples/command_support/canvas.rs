@@ -1,0 +1,154 @@
+//! Real wgpu textures sampled in the same egui frame as the controls.
+//! The command supplies all segments. The fixture supplies only projection,
+//! unmodified original triangles, selection and pass styles. No reference PNG.
+#[path = "../scene_support/layers.rs"]
+mod layers;
+use egui::{pos2, vec2, Color32, ColorImage, Rect, TextureHandle, TextureId, Ui};
+use egui_wgpu::RenderState;
+use oficina_parity::render::path_preview::{pack, Preview};
+use oficina_ui::render::paths::{draw_paths, PathDraw};
+use wgpu::*;
+
+pub struct Canvas {
+    state: RenderState,
+    size: [u32; 2],
+    rect: Rect,
+    background: TextureHandle,
+    model: TextureId,
+    paths: Option<TextureId>,
+    draws: Vec<PathDraw>,
+}
+
+fn surface(state: &RenderState, [width, height]: [u32; 2]) -> TextureView {
+    state
+        .device
+        .create_texture(&TextureDescriptor {
+            label: Some("inspector preview layer"),
+            size: Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            format: TextureFormat::Rgba8Unorm,
+            dimension: TextureDimension::D2,
+            mip_level_count: 1,
+            sample_count: 1,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&Default::default())
+}
+
+fn register(state: &RenderState, layer: &TextureView) -> TextureId {
+    state
+        .renderer
+        .write()
+        .register_native_texture(&state.device, layer, FilterMode::Nearest)
+}
+
+// src/ui/workspace.css .cad-app .viewport, radial-gradient ellipse at
+// center, farthest-corner, #303336 to #242628 at 85%.
+fn gradient([w, h]: [u32; 2]) -> ColorImage {
+    let mut pixels = Vec::with_capacity((w * h) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let u = (2. * x as f64 + 1.) / w as f64 - 1.;
+            let v = (2. * y as f64 + 1.) / h as f64 - 1.;
+            let t = (u.hypot(v) / (std::f64::consts::SQRT_2 * 0.85)).min(1.);
+            let channel = |a: f64, b: f64| (a + (b - a) * t).round() as u8;
+            pixels.push(Color32::from_rgb(
+                channel(48., 36.),
+                channel(51., 38.),
+                channel(54., 40.),
+            ));
+        }
+    }
+    ColorImage::new([w as usize, h as usize], pixels)
+}
+
+impl Canvas {
+    pub fn new(ctx: &egui::Context, state: RenderState, mut data: &[u8]) -> Result<Self, String> {
+        if data.len() < 20 {
+            return Err("missing viewport".into());
+        }
+        let [x, y, w, h, len] = layers::floats::<5>(&mut data);
+        if !(1.0..=4096.).contains(&w) || !(1.0..=4096.).contains(&h) || len as usize > data.len() {
+            return Err("invalid viewport dimensions".into());
+        }
+        let size = [w as u32, h as u32];
+        let (model_input, mut header) = data.split_at(len as usize);
+        let draws = layers::path_headers(&mut header)?;
+        if !header.is_empty() {
+            return Err("expected only style and projection parameters".into());
+        }
+        let view = surface(&state, size);
+        let mut encoder = state.device.create_command_encoder(&Default::default());
+        layers::model(&state.device, &mut encoder, &view, size, model_input)?;
+        state.queue.submit([encoder.finish()]);
+        let model = register(&state, &view);
+        let background =
+            ctx.load_texture("viewport", gradient(size), egui::TextureOptions::NEAREST);
+        Ok(Self {
+            state,
+            size,
+            rect: Rect::from_min_size(pos2(x, y), vec2(w, h)),
+            background,
+            model,
+            paths: None,
+            draws,
+        })
+    }
+
+    pub fn clear(&mut self) {
+        if let Some(id) = self.paths.take() {
+            self.state.renderer.write().free_texture(&id);
+        }
+    }
+
+    pub fn set(&mut self, preview: &Preview) -> Result<(), String> {
+        self.clear();
+        let packed = pack(preview)?;
+        for draw in &self.draws {
+            let len = preview
+                .segments
+                .iter()
+                .filter(|(_, s)| s.category as u32 + 1 == draw.stencil_ref)
+                .count();
+            if len != draw.instances as usize {
+                return Err("outside captured pass layout".into());
+            }
+        }
+        let state = &self.state;
+        let view = surface(state, self.size);
+        let mut encoder = state.device.create_command_encoder(&Default::default());
+        draw_paths(
+            &state.device,
+            &mut encoder,
+            &view,
+            self.size,
+            &packed,
+            &self.draws,
+        )?;
+        state.queue.submit([encoder.finish()]);
+        self.paths = Some(register(state, &view));
+        Ok(())
+    }
+
+    pub fn show(&self, ui: &Ui) {
+        let paint = ui.painter_at(self.rect);
+        let normal = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
+        let inverted = Rect::from_min_max(pos2(0., 1.), pos2(1., 0.));
+        paint.image(self.background.id(), self.rect, normal, Color32::WHITE);
+        paint.image(self.model, self.rect, inverted, Color32::WHITE);
+        if let Some(id) = self.paths {
+            paint.image(id, self.rect, inverted, Color32::WHITE);
+        }
+    }
+}
+
+impl Drop for Canvas {
+    fn drop(&mut self) {
+        self.clear();
+        self.state.renderer.write().free_texture(&self.model);
+    }
+}

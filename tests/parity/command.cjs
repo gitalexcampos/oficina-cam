@@ -7,7 +7,10 @@ const {createHash}=require('node:crypto');
 const {command}=require('./preview-fixture.cjs');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const folder=resolve('artifacts/131/command');
+const live=process.argv.includes('--scene');
+const recovery=process.argv.includes('--recovery');
+if(recovery)assert.ok(live,'recovery mode requires integrated scene');
+const folder=resolve('artifacts/131',live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -30,6 +33,27 @@ function prepare(mode){
  fs.writeFileSync(out(mode+'.request'),fixture);
  fs.writeFileSync(out(mode+'-draft.oracle'),oracle);
  fs.writeFileSync(out(mode+'-edit.oracle'),edit.oracle);
+ if(live){
+  const data=read('artifacts/131/scene-reference/reference/'+mode+'-preview.json');
+  assert.equal(data.sha,sha);
+  const previous=read('artifacts/131/gpu-command/report.json');
+  assert.equal(previous.sha,sha);
+  const get=kind=>{
+   const name=mode+'-preview-'+kind;
+   const b=fs.readFileSync('artifacts/131/gpu-command/'+name+'.in');
+   assert.equal(hash(b),previous.inputs[name]);
+   assert.equal(b.readFloatLE(0),kind==='model'?0:3);
+   assert.deepEqual([b.readFloatLE(4),b.readFloatLE(8)],data.model.size);
+   return b.subarray(12);
+  };
+  const model=get('model');
+  const path=get('paths');
+  const headers=path.subarray(0,4+18*4*path.readFloatLE(0));
+  assert.deepEqual(path.subarray(headers.length),line);
+  const pos=data.view.box.slice(0,2).map(Math.round);
+  const view=Buffer.concat([Buffer.from(Float32Array.from([...pos,...data.model.size,model.length]).buffer),model,headers]);
+  fs.writeFileSync(out(mode+'.view'),view);
+ }
  const base=read('artifacts/131/ref-'+mode+'/05-tab-3.json');
  assert.equal(base.sha,sha);
  assert.equal(base.dpr,1);
@@ -53,7 +77,8 @@ async function run(browser,assets,mode,route){
  page.on('pageerror',e=>row.errors.push(String(e).slice(0,180)));
  await context.route('**/*',req=>{
   const url=new URL(req.request().url());
-  const asset=url.pathname==='/request'?['application/octet-stream',fs.readFileSync(out(mode+'.request'))]:assets[url.pathname];
+  const asset=live&&url.pathname==='/view'?['application/octet-stream',fs.readFileSync(out(mode+'.view'))]:
+   url.pathname==='/request'?['application/octet-stream',fs.readFileSync(out(mode+'.request'))]:assets[url.pathname];
   return url.origin===origin&&asset?req.fulfill({contentType:asset[0],body:asset[1]}):req.abort();
  });
  const state=()=>page.evaluate(()=>window.command131.state());
@@ -61,14 +86,32 @@ async function run(browser,assets,mode,route){
  const wait=async suffix=>page.waitForFunction(v=>window.command131.state().endsWith(v),suffix,{timeout:5500});
  try {
   await page.goto(origin);
-  await page.evaluate(async ({touch,route})=>{
+  row.start=await page.evaluate(async ({touch,route,live})=>{
    if(route==='absent')Object.defineProperty(navigator,'gpu',{value:undefined});
+   if(route==='null')Object.defineProperty(navigator,'gpu',{value:{requestAdapter:async()=>null}});
+   let refused=false;
+   if(route==='device')GPUAdapter.prototype.requestDevice=async()=>{refused=true;throw new Error('forced requestDevice refusal')};
    const {default:init,BrowserCommand}=await import('/command_web.js');
    await init();
-   const probe=window.command131=new BrowserCommand();
+   let probe=window.command131=new BrowserCommand();
    const load=async path=>new Uint8Array(await (await fetch(path)).arrayBuffer());
-   await probe.start(document.querySelector('canvas'),await load('/normal'),await load('/bold'),await load('/request'),touch,false);
-  },{touch,route});
+   const [regular,bold,fixture,view]=await Promise.all([load('/normal'),load('/bold'),load('/request'),live?load('/view'):new Uint8Array()]);
+   const start=(canvas,gl)=>probe.start(canvas,regular,bold,fixture,touch,gl,view);
+   const original=document.querySelector('canvas');
+   let retry=false;
+   try{await start(original,false);}catch(error){
+    if(!refused||!String(error).includes('forced requestDevice refusal'))throw error;
+    probe.stop();
+    const fresh=document.createElement('canvas');
+    original.replaceWith(fresh);
+    probe=window.command131=new BrowserCommand();
+    retry=true;
+    await start(fresh,true);
+   }
+   return {refused,retry};
+  },{touch,route,live});
+  assert.equal(row.start.refused,route==='device');
+  assert.equal(row.start.retry,route==='device');
   await wait('4|2|None|idle');
   row.backend=(await state()).split('|')[0];
   assert.equal(row.backend,route==='auto'?'BrowserWebGpu':'Gl');
@@ -89,6 +132,10 @@ async function run(browser,assets,mode,route){
    await click(f.button);
    await wait(expected?'|ok':'|'+refusal);
    trace.after=await state();
+   if(live){
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    trace.afterImage=hash(await page.screenshot({path:out(route+'-'+mode+'-'+(expected||'invalid')+'.png')}));
+   }
    const bytes=Buffer.from(await page.evaluate(()=>Array.from(window.command131.output())));
    trace.bytes=bytes.length;
    trace.output=hash(bytes);
@@ -116,11 +163,11 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
  try{
   proof.browser=browser.version();
-  for(const route of ['auto','absent'])for(const mode of modes){
+  for(const route of recovery?['null','device']:['auto','absent'])for(const mode of modes){
    await run(browser,assets,mode,route);
    if(!proof.runs.at(-1).passed)break;
   }
- }finally{await browser.close(); fs.writeFileSync(out('report.json'),JSON.stringify(proof,null,2)+'\n');}
+ }finally{await browser.close(); fs.writeFileSync(out(recovery?'recovery.json':'report.json'),JSON.stringify(proof,null,2)+'\n');}
  assert.ok(proof.runs.length===6&&proof.runs.every(r=>r.passed),'incomplete command evidence');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

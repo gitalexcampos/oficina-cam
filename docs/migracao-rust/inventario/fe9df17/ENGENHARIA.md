@@ -73,3 +73,7 @@ Executar apenas as linhas da unidade afetada. Para o build web e o teste de recu
 ## Projeção da prévia
 
 native/src/render/face_preview.rs limita a conversão a uma família de parâmetros resolvidos. path_preview.rs recebe movimentos em coordenadas de modelo, corta apenas a representação visual e produz os bytes de desenho. Não usar a representação visual para gerar NC ou simular remoção. O adaptador local em native/ui/examples/scene_support/face.rs aceita somente as fixtures da bancada. [Comandos e cobertura dos testes](PREVIA-RUST.md).
+
+## Integração do desenho
+
+examples/command_support/canvas.rs liga as texturas da bancada ao mesmo egui-wgpu do editor. examples/scene_support/layers.rs lê o modelo e a projeção de teste para ambos os adaptadores. O renderizador em src/render recebe somente a geometria já calculada. [Limites e reprodução](INSPETOR-RUST.md).
