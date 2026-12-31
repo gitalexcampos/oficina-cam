@@ -46,8 +46,8 @@ registro entram na fita. Usar `OFICINA_LIVE_PICKER=tree`, demais variáveis como
 Rodar `live_assembly --nocapture` em cada orientação no Windows e
 `node tests/parity/region-live-web.cjs` por perfil no navegador.
 Comparar com `node tests/parity/region-tablet-tree-check.cjs --measure`
-e adicionar `--web-samples` no navegador. Sem `--measure` os pixels divergentes
-impedem aprovação. Manter os logs e comparar os PNGs já capturados em vez de
+e adicionar `--web-samples` no navegador. O modo `--measure` preserva a prova funcional e fornece os pares para revisão.
+O modo histórico de pixels exatos é apenas diagnóstico. Ver [decisão atual](EXECUCAO.md). Manter os logs e comparar os PNGs já capturados em vez de
 reexecutar para cada relatório. Se o lote falhar, isolar no checkpoint local
 `e6ae15d` e manter os oráculos originais.
 

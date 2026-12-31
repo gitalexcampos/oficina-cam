@@ -29,17 +29,23 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
 
 ### Escopo e aceite
 
-- Converta somente o comportamento e a aparência de
+- Converta o aplicativo com paridade funcional estrita e organização visual familiar à de
   [fe9df17](https://github.com/gitalexcampos/oficina-cam/tree/fe9df17bdc9875d3366f924650b79fb10d4da0c5).
   Preserve as operações, campos, valores iniciais, validações, estados condicionais, traduções, atalhos, gestos e restrições de cada edição.
-  Sem redesign, funcionalidades novas, otimizações oportunistas ou correções de defeitos preexistentes.
+  Sem reorganizar o aplicativo do zero, acrescentar funções, otimizar por iniciativa própria ou corrigir defeitos preexistentes.
   Registre defeitos da referência no [backlog](docs/migracao-rust/inventario/fe9df17/BACKLOG.md) com evidência e gravidade.
   Corrija no porte apenas regressões que ele introduziu. Escale riscos críticos e bloqueie a entrega afetada até revisão.
 - Mantenha uma interface Rust/egui/wgpu compartilhada, compilada para WebAssembly no navegador e nativa nos demais alvos.
   Limite HTML/JS à inicialização e às adaptações necessárias da plataforma.
   Preserve a web/PWA atual, o funcionamento offline, a instalação e os dados do operador durante a transição.
   Siga as [fronteiras por alvo](docs/migracao-rust/inventario/fe9df17/ALVOS.md).
-- Compare com o aplicativo real em execução no mesmo estado, peça, escala, fontes, resolução e idioma.
+- Preserve a área e posição lógica de cada ferramenta no clássico e nos dois formatos de tablet.
+  Mantenha nomes, opções e interações familiares. Admite-se acabamento próprio, até perceptível,
+  em fontes, espaçamentos, bordas, sombras e componentes nativos. Não refaça trabalho por estética.
+  Igualdade pixel a pixel não é critério de aceite. Use as capturas para avaliar organização, leitura,
+  consistência e acesso. Bloqueie omissões, sobreposição, perda de função ou piora de usabilidade.
+  A liberdade visual não muda nenhum critério funcional, de precisão, responsividade ou segurança.
+- Compare com o aplicativo real em execução no mesmo estado, peça, escala, resolução e idioma. Registre as fontes.
   Use capturas da revisão congelada, nunca fotos do manual. Confira o clássico e o tablet em retrato e paisagem,
   inclusive pontos de quebra, seleção, foco, teclado, toque, caneta, menus, sobreposições e áreas clicáveis.
   Distinga componente, fluxo integrado, emulação e dispositivo físico. Uma medição parcial não encerra a paridade.

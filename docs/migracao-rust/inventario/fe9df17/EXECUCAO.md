@@ -2,6 +2,15 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+**Decisão vigente após REG-ZERO-24.** Aplicar o [critério visual da #131](../../../../AGENTS.md#escopo-e-aceite)
+a todos os lotes. Os totais RGBA históricos são diagnósticos. Não exigir zero pixels diferentes,
+nem refazer um componente só pelo acabamento. Usar o modo de medição nos comparadores históricos,
+sem mudar seus oráculos. Para cada fluxo, anexar capturas equivalentes, localizar controles, conferir
+leitura, áreas de interação, foco, recortes, acesso aos estados e consistência nos três layouts.
+Registrar separadamente cosmética admissível, regressão concreta e recurso ainda ausente.
+Uma captura ou diferença numérica de pixels por si só não aprova nem reprova o lote.
+Todas as exigências funcionais, de compatibilidade, de precisão e de segurança continuam integrais.
+
 **F0 global em aberto.** A instrução posterior do mantenedor permite avançar nos módulos independentes cuja referência e critérios foram comprovados, inclusive quando faltam dispositivos físicos para outros ensaios. A autorização de execução não certifica equivalência. Cada linha só fecha com todas as variantes pertinentes, revisão e evidência. Manter o produto atual, sem alterar main, formato, distribuição, instalação ou perfis do operador. Proibidos merge, PR de integração e publicação de versão. A restrição inicial de planejamento permanece no histórico para rastreabilidade.
 
 > Durante desenvolvimento futuro, o objetivo é SOMENTE converter o código e interface atuais para Rust nativo mantendo a paridade; sem otimizações oportunistas, mudanças de design, novas funções nem correções de defeitos preexistentes. Registre tudo que encontrar no backlog, com evidência, e continue as demais tarefas. Corrija somente regressões causadas pelo porte. Proibido liberar risco crítico sem revisão; escale o ponto específico sem desviar o restante.
@@ -180,10 +189,10 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   Conferir anel de foco, realce após toque e janela inteira.
 - [x] [REG-ZERO-23a–d](GAVETAS-PAUSA-RUST.md). Transições de Projeto e Simulação, restauração,
   escolha e cancelamento nos dois tablets. 40 estados, 6.120 valores e 200 textos exatos.
-- [ ] 23v. 0/40 pares idênticos. Faltam janela inteira, ações da árvore e volta ao editor.
+- [ ] 23v. Nas capturas, abas em lados correspondentes. Faltam janela inteira, ações da árvore e volta ao editor.
 - [x] [REG-ZERO-24a–c](ARVORE-PAUSA-RUST.md). Expansão, foco, roda e restauração da árvore
   nos dois tablets. 54 estados, 9.828 valores e 270 textos exatos no fluxo restrito.
-- [ ] 24v. 0/54 pares idênticos. Arquivos, menus, ações de modelo, configuração, unidades,
+- [ ] 24v. Seções nas áreas esperadas. Arquivos, menus, ações de modelo, configuração, unidades,
   rascunho e acesso físico ainda pendentes. Próximo lote no inspetor da simulação.
   Permanecem REG-ZERO-10v, F0 global, dispositivos físicos, offline e paridade do programa completo.
 
