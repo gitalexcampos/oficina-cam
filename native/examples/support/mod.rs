@@ -14,6 +14,7 @@ pub fn compare(line: &str) -> String {
     let flag = |i: usize| values[i] == "1";
     let option = |i: usize| (values[i] != "-").then_some(values[i]);
     match values[0] {
+        "region_view" => assembly::camera(&values),
         "region" => assembly::bounds(&values),
         "selector" => assembly::selector(&values),
         "layout" => {

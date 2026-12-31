@@ -1,6 +1,10 @@
 //! Tab-separated test adapter. Only the fixtures use this wire format.
 use oficina_parity::cam::assembly_region::{region, Part, Region, RegionError};
-use oficina_parity::editor::assembly_region::{update, Labels, Simulation};
+use oficina_parity::editor::assembly_region::{
+    update, Display, Labels, RegionView, Simulation, View,
+};
+
+use oficina_parity::editor::gestures::Projection;
 
 pub(super) fn selector(v: &[&str]) -> String {
     let region = Region {
@@ -67,4 +71,48 @@ pub(super) fn bounds(v: &[&str]) -> String {
         Err(RegionError::InvalidLayout) => "assembly.invalidLayout".into(),
         Err(RegionError::Profile(_)) => panic!("invalid fixture radius"),
     }
+}
+
+fn view(s: &str) -> View {
+    let fields: Vec<_> = s.split(',').collect();
+    let [zoom, pan_x, pan_y] = xyz(s);
+    let display = match fields[3] {
+        "model" => Display::Model,
+        "stock" => Display::Stock,
+        _ => panic!("fixture display"),
+    };
+    View {
+        projection: Projection { zoom, pan_x, pan_y },
+        display,
+    }
+}
+
+fn encode(view: View) -> String {
+    let Projection { zoom, pan_x, pan_y } = view.projection;
+    let display = match view.display {
+        Display::Stock => "stock",
+        Display::Model => "model",
+    };
+    format!("{zoom},{pan_x},{pan_y},{display}")
+}
+
+pub(super) fn camera(v: &[&str]) -> String {
+    let part = |i: usize| Region {
+        id: v[i],
+        bounds: [0.; 4],
+    };
+    let old = part(1);
+    let next = part(2);
+    let sim = if old.id.is_empty() {
+        Simulation::Whole
+    } else {
+        Simulation::Detail(&old)
+    };
+    let input = RegionView {
+        active: view(v[3]),
+        whole: (v[4] != "-").then(|| view(v[4])),
+    };
+    let out = input.after_switch(sim, (!next.id.is_empty()).then_some(&next));
+    let saved = out.whole.map(encode).unwrap_or_else(|| "-".to_owned());
+    format!("{}\t{saved}", encode(out.active))
 }

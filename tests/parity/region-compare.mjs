@@ -107,6 +107,12 @@ for(const run of ref.runs){
 }
 for(const key of ['geometry','language','measured'])console.log(key,cases.filter(c=>c.group===key).length);
 console.log('reference cases',hash(JSON.stringify(cases)));
+if(process.argv.includes('--parts')){
+ const {compareParts}=await import('./region-parts.mjs');
+ compareParts({sha,hash,add,presentation});
+ for(const group of ['windows','choices','switches'])console.log(group,cases.filter(c=>c.group===group).length);
+ console.log('combined cases',hash(JSON.stringify(cases)));
+}
 const result=execFileSync('cargo',['run','--quiet','--locked','--offline','--manifest-path','native/Cargo.toml','--example','compare'],{
  input:cases.map(c=>c.line+'\n').join(''),encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024
 }).replaceAll('\r','').split('\n');

@@ -1,6 +1,7 @@
 //! Presentation data for syncAssemblySimulation, independent of panel visibility.
 //! The simulation owns the selected region. The caller resolves the catalog.
 
+use super::gestures::Projection;
 use crate::cam::assembly_region::Region;
 
 #[derive(Clone, Copy)]
@@ -65,4 +66,59 @@ pub fn update<'a>(
         quality_hidden: detail.is_some(),
         selector,
     })
+}
+
+/// The only two options of sim-view (src/index.html). Rotation is independent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Display {
+    Stock,
+    Model,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct View {
+    pub projection: Projection,
+    pub display: Display,
+}
+
+/// Value in transit between the scene and the current simulation. Only the
+/// simulation retains the optional whole-block view, never the selector.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RegionView {
+    pub active: View,
+    pub whole: Option<View>,
+}
+
+impl RegionView {
+    /// Camera part of rebuildSimulationQuality (src/app/app.js:2999–3017).
+    /// Call only after successful resolution, construction and renderer bind.
+    /// None means a resolved whole block, never a failed region lookup.
+    pub fn after_switch(self, old: Simulation<'_>, next: Option<&Region<'_>>) -> Self {
+        let previous_id = match old {
+            Simulation::Missing => return self,
+            Simulation::Whole => None,
+            Simulation::Detail(r) => Some(r.id),
+        };
+        if previous_id == next.map(|r| r.id) {
+            return self;
+        }
+        if next.is_some() {
+            Self {
+                active: View {
+                    projection: Projection {
+                        zoom: 1.,
+                        pan_x: 0.,
+                        pan_y: 0.,
+                    },
+                    display: Display::Stock,
+                },
+                whole: self.whole.or(Some(self.active)),
+            }
+        } else {
+            Self {
+                active: self.whole.unwrap_or(self.active),
+                whole: None,
+            }
+        }
+    }
 }
