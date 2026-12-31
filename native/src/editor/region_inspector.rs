@@ -116,6 +116,27 @@ impl Source {
 }
 
 impl RegionInspector {
+    /// Construct a new material domain for a player that owns its cursor.
+    /// Only transfer the material after all geometry/quality checks succeeded.
+    pub fn new_stock(
+        size: [f64; 3],
+        stage: Stage,
+        resolution: f64,
+        id: &str,
+        quality: Quality,
+    ) -> Result<(Option<Region<'static>>, DetailPlayback), InspectorError> {
+        Self::check_source(size, stage, resolution)?;
+        let source = Source {
+            size,
+            stage,
+            resolution,
+            time: 0.,
+            plunge: None,
+        };
+        let built = source.build(id, quality)?;
+        Ok((built.region, built.stock))
+    }
+
     pub fn new(
         size: [f64; 3],
         stage: Stage,

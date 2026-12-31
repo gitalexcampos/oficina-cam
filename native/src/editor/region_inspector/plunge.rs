@@ -227,4 +227,45 @@ mod tests {
         let dwell = RegionInspector::new(SIZE, STAGE, 2., DURATION, 3., 1).unwrap();
         assert_eq!((dwell.position(), dwell.index()), (None, None));
     }
+
+    #[test]
+    fn one_cursor_per_rebuilt_grid() {
+        for (quality, n) in [
+            (Quality::Standard, 100),
+            (Quality::Detail, 288),
+            (Quality::Finish, 576),
+        ] {
+            for id in ["", "i1"] {
+                let (region, mut stock) =
+                    RegionInspector::new_stock(SIZE, STAGE, 0.5, id, quality).unwrap();
+                assert_eq!(region.is_some(), id == "i1");
+                assert_eq!(stock.grid().cells, [if id == "i1" { 576 } else { n }; 2]);
+                let shank = Shank {
+                    flute: 12.,
+                    reach: 40.,
+                    radius: 2.,
+                };
+                let mut c = DetailSeek::new(3., motions(), 0., 2., shank, 1.).unwrap();
+                assert!(c.seek(&mut stock, 18. / 1000. * DURATION).unwrap());
+                assert_eq!(stock.material().revision(), 2);
+                assert!(c.seek(&mut stock, 19. / 1000. * DURATION).unwrap());
+                assert_eq!(stock.material().revision(), 3);
+                assert!(c.contact().is_none());
+                assert_eq!(c.seek(&mut stock, DURATION), Ok(false));
+                let (time, fraction) = match stock.grid().cells[0] {
+                    100 => (7.505222695900962, 0.36000071428594227),
+                    288 => (7.489671661366022, 0.15312657993083656),
+                    576 => (7.4767566064376565, 0.03646207521665357),
+                    _ => unreachable!(),
+                };
+                assert_eq!(c.time(), time);
+                let hit = c.contact().unwrap();
+                assert_eq!((hit.fraction, hit.gap), (fraction, 0.));
+                assert!(c.paused());
+                let revision = stock.material().revision();
+                assert_eq!(c.seek(&mut stock, DURATION), Ok(false));
+                assert_eq!(revision, stock.material().revision());
+            }
+        }
+    }
 }

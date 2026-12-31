@@ -63,6 +63,25 @@ fn clock(seconds: f64) -> String {
     format!("{:02}:{:02}", whole / 60, whole % 60)
 }
 
+fn volume_text(removed: f64, regional: bool) -> String {
+    let label = if regional {
+        "Removido na região"
+    } else {
+        "Removido"
+    };
+    format!("{label} ≈ {} cm³", fixed(removed / 1000., 2))
+}
+impl DetailReadout {
+    /// app.js:3025. Use the same unrounded volume as the active material.
+    pub fn set_whole_volume(&mut self, removed: f64) -> Result<(), InvalidReadout> {
+        if !removed.is_finite() || removed < 0. || removed / 1000. >= 1e21 {
+            return Err(InvalidReadout);
+        }
+        self.volume = volume_text(removed, false);
+        Ok(())
+    }
+}
+
 /// app.js:3019-3026, simulation-alerts.js:41-74 and unit-display.js:7-18.
 /// xyz must already be in work coordinates (toWork), removed is the regional
 /// volume in mm³. The host retains the unrounded values for any other units.
@@ -134,7 +153,7 @@ pub fn detail_readout(
         percent: format!("{}%", fixed(pct * 100., 1)),
         time: format!("{} / {}", clock(time), clock(duration)),
         position: format!("X {x}   Y {y}   Z {z}"),
-        volume: format!("Removido na região ≈ {} cm³", fixed(removed / 1000., 2)),
+        volume: volume_text(removed, true),
         state: format!("Pausada · {label}"),
         play,
         alert_title,
@@ -194,4 +213,23 @@ fn approach_allows_playback_but_a_collision_must_stop() {
     );
     assert!(make(ReadoutState::ShankPause, true, false).is_err());
     assert!(make(ReadoutState::ShankPause, false, true).is_err());
+}
+
+#[test]
+fn volume_follows_selected_domain() {
+    let mut v = detail_readout(
+        ReadoutState::Entry,
+        5.,
+        288.,
+        [69.5, 3., -0.86],
+        3.9932508293602544,
+    )
+    .unwrap();
+    assert_eq!(v.volume, "Removido na região ≈ 0.00 cm³");
+    v.set_whole_volume(3.9932508293602544).unwrap();
+    assert_eq!(v.volume, "Removido ≈ 0.00 cm³");
+    v.set_whole_volume(147.29899529558963).unwrap();
+    assert_eq!(v.volume, "Removido ≈ 0.15 cm³");
+    assert!(v.set_whole_volume(f64::NAN).is_err());
+    assert_eq!(v.volume, "Removido ≈ 0.15 cm³");
 }
