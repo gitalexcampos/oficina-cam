@@ -62,6 +62,30 @@ impl StockTexture {
         self.pass.stats
     }
 
+    pub fn material_id(&self) -> u8 {
+        self.pass.material_id()
+    }
+
+    pub fn set_material(
+        &mut self,
+        surface: &Surface<'_>,
+        initial: f64,
+        id: u8,
+        preview: bool,
+    ) -> Result<(), &'static str> {
+        if self.pass.set_material(
+            &self.state.device,
+            &self.state.queue,
+            surface,
+            initial,
+            id,
+            preview,
+        )? {
+            Self::render(&self.state, &self.pass, &self.view);
+        }
+        Ok(())
+    }
+
     pub fn lighting(&self) -> [f32; 5] {
         self.pass.lighting()
     }

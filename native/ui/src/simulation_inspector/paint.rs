@@ -115,18 +115,11 @@ pub(super) fn background(
         FontId::proportional(8.),
         RGB(155, 180, 200),
     );
-    painter.text(
-        inset + vec2(0., 450.765625),
-        Align2::LEFT_TOP,
-        "Material do bloco",
-        FontId::proportional(12.),
-        INK,
-    );
     paragraph(
         &painter,
         inset + vec2(0., 526.765625),
         card_width,
-        "Altera somente a aparência do material simulado.",
+        language.text("Altera somente a aparência do material simulado."),
         10.,
         MUTED,
     );

@@ -1,5 +1,7 @@
-//! Offscreen XYZ stock, material 0. Lighting can change without uploading
-//! the mesh again. New material or framing still requires a new pass.
+//! Offscreen XYZ stock. A new geometry or framing requires a fresh pass.
+//! Lights and appearance reuse the buffers of the current publication.
+mod maps;
+mod material;
 mod view;
 
 use oficina_parity::render::{
@@ -74,10 +76,21 @@ fn upload(device: &Device, tile: Tile, stats: &mut StockStats) -> Result<Buffers
     })
 }
 
-fn pipeline(device: &Device) -> RenderPipeline {
+fn pipeline(device: &Device, textured: bool) -> RenderPipeline {
     let shader = device.create_shader_module(ShaderModuleDescriptor {
         label: Some("XYZ stock shading"),
-        source: ShaderSource::Wgsl(include_str!("stock.wgsl").into()),
+        source: ShaderSource::Wgsl(
+            if textured {
+                concat!(
+                    include_str!("stock.wgsl"),
+                    "\n",
+                    include_str!("stock_material.wgsl")
+                )
+            } else {
+                include_str!("stock.wgsl")
+            }
+            .into(),
+        ),
     });
     device.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some("XYZ stock shading"),
@@ -106,7 +119,7 @@ fn pipeline(device: &Device) -> RenderPipeline {
         },
         fragment: Some(FragmentState {
             module: &shader,
-            entry_point: Some("fs_main"),
+            entry_point: Some(if textured { "fs_material" } else { "fs_main" }),
             compilation_options: Default::default(),
             targets: &[Some(ColorTargetState {
                 format: COLOR,
@@ -149,6 +162,7 @@ pub(super) struct StockPass {
     depth: TextureView,
     camera: Buffer,
     uniforms: view::Uniforms,
+    appearance: Option<material::MaterialPass>,
 }
 
 impl StockPass {
@@ -189,7 +203,7 @@ impl StockPass {
         for tile in tiles {
             buffers.push(upload(device, tile, &mut stats)?);
         }
-        let pipeline = pipeline(device);
+        let pipeline = pipeline(device, false);
         let group = device.create_bind_group(&BindGroupDescriptor {
             label: Some("stock projection"),
             layout: &pipeline.get_bind_group_layout(0),
@@ -223,6 +237,7 @@ impl StockPass {
             depth,
             camera,
             uniforms,
+            appearance: None,
         })
     }
 
@@ -267,8 +282,12 @@ impl StockPass {
             }),
             ..Default::default()
         });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.group, &[]);
+        if let Some(appearance) = self.appearance.as_ref().filter(|_| self.material_id() != 0) {
+            appearance.bind(&mut pass);
+        } else {
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.group, &[]);
+        }
         for tile in &self.buffers {
             pass.set_vertex_buffer(0, tile.vertices.slice(..));
             pass.set_index_buffer(tile.indices.slice(..), tile.format);

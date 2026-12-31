@@ -200,8 +200,10 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   restauração e percursos em 90 observações de tablet DX12 e Edge WASM.
 - [x] [REG-ZERO-27a–e](ILUMINACAO-PAUSA-RUST.md). Modos de luz, direção e contraste na cena.
   152 estados, 35.264 campos, 912 textos. Sete chaves e 70 traduções verificadas.
-- [ ] 27v. Próximo grupo no material do bloco XYZ. Permanecem pendentes máquina, vista,
-  inspeção de acabamento, fechamento e integração completa de persistência e idiomas.
+- [x] [REG-ZERO-28a–e](MATERIAL-PAUSA-RUST.md). Onze materiais do bloco na pausa XYZ,
+  116 estados, 80 mudanças de cor, 200 entradas de catálogos e 48 regressões de seletores.
+- [ ] 28v. Inspecionar acabamento e retorno à qualidade Detalhada na pausa, com alvo
+  de tempo, altura, revisão e alerta próprios. Persistem as lacunas de 27v fora de material.
 - [ ] I18N-131. Preservar pt, en, es, de, it, fr, ru, tr, pl e zh-TW em uma camada Rust compartilhada.
   Reutilizar chaves de `src/i18n`, alertas de segurança e tabelas de montagem. Conferir fontes e glifos
   inclusive CJK offline, marcadores, formatos, unidades, idioma salvo e fallback de cada alvo.

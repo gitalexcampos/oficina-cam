@@ -82,4 +82,29 @@ impl Probe {
         );
         row
     }
+
+    pub fn material_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
+        let mut row = self.light_metrics(slot);
+        if row.is_empty() {
+            return row;
+        }
+        let player = self.player().or(slot).unwrap();
+        let material = &player.inspection.as_ref().unwrap().panel.material;
+        row.extend([
+            material.index() as f64,
+            f64::from(
+                player
+                    .scene
+                    .layer
+                    .material_id()
+                    .expect("material requires GPU"),
+            ),
+            f64::from(material.focused),
+            f64::from(material.ring),
+        ]);
+        row.extend(material.rect.map_or([-1.; 4], |r| {
+            [r.left(), r.top(), r.width(), r.height()].map(f64::from)
+        }));
+        row
+    }
 }

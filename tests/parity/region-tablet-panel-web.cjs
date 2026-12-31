@@ -7,10 +7,10 @@ const {dir} = require('./region-origin-surface-input.cjs');
 
 module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow}) => {
  assert.ok(tablet);
- const [portrait,fields] = {tree:[13,182], inspector:[10,200],holder:[22,210],light:[38,232]}[flow];
+ const [portrait,fields] = {tree:[13,182], inspector:[10,200],holder:[22,210],light:[38,232],material:[29,240]}[flow];
  const stem = mode + '-' + flow;
  const commands = fs.readFileSync(join(dir,stem+'.actions'),'utf8').trim().split('\n');
- assert.equal(commands.length,portrait + Number(mode === 'landscape' && flow !== 'light'));
+ assert.equal(commands.length,portrait + Number(mode === 'landscape' && !['light','material'].includes(flow)));
  const sample = () => page.evaluate(flow => {
   const p = window.detailProbe;
   if(p.playing() || p.playback_refusal())throw Error('unexpected playback transition');

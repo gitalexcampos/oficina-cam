@@ -177,6 +177,15 @@ impl Player {
             {
                 return self.refuse(transport::Refusal::Lighting(error));
             }
+            let preview =
+                self.transport.clock.playing() || self.transport.clock.updating_material();
+            if let Err(error) = self.scene.layer.set_material(
+                &self.scene.playback,
+                info.panel.material.shader_id(),
+                preview,
+            ) {
+                return self.refuse(transport::Refusal::Material(error));
+            }
             info.paint(&self.scene, ui.ctx(), view, before);
         } else {
             self.scene.paint_geometry_in(ui.ctx(), view, before);

@@ -115,7 +115,7 @@ impl Player {
                 }
             }
         }
-        info.edits += info.panel.light_inputs;
+        info.edits += info.panel.light_inputs + info.panel.material_inputs;
         if reframe {
             // app.js:2697..2703. The zero-margin example still includes
             // the safety plane when the holder disappears.

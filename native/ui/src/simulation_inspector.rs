@@ -1,8 +1,10 @@
 //! Tablet simulation settings in the paused whole-assembly view.
 //! Controls only emit presentation commands. The host owns CAM and clock state.
 mod lighting;
+mod material;
 mod paint;
 pub use lighting::Lighting;
+pub use material::Material;
 
 use crate::panel_scroll::Scroll;
 use egui::{
@@ -38,6 +40,8 @@ impl Default for Visibility {
 pub struct Inspector {
     pub open: bool,
     pub lighting: Lighting,
+    pub material: Material,
+    pub material_inputs: u32,
     pub light_inputs: u32,
     pub focused: u8,
     pub ring: bool,
@@ -95,10 +99,12 @@ impl Inspector {
         self.holder = [None; 2];
         self.focused = 0;
         self.light_inputs = 0;
+        self.material_inputs = 0;
         self.ring = false;
         let Some(frame) = frame else {
             self.scroll.input(ui, None);
             self.lighting.show(ui, None, 0., contacts);
+            self.material.show(ui, None, self.lighting.language);
             for id in ids {
                 ui.memory_mut(|m| m.surrender_focus(id));
             }
@@ -159,6 +165,13 @@ impl Inspector {
             (2, tool, "Mostrar ferramenta", Some(state.tool)),
         ] {
             let id = ids[index];
+            if index == 1 {
+                self.material_inputs = self.material.show(
+                    ui,
+                    Some((crop, label(25., 484.765625, 44.))),
+                    self.lighting.language,
+                );
+            }
             // Register the fields after their summary and before the tool.
             if index == 2 {
                 self.light_inputs =

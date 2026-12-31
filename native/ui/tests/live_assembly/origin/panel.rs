@@ -38,6 +38,7 @@ pub(super) enum Route {
     Inspector,
     Holder,
     Light,
+    Material,
 }
 
 impl Route {
@@ -47,6 +48,7 @@ impl Route {
             "inspector" => Some(Self::Inspector),
             "holder" => Some(Self::Holder),
             "light" => Some(Self::Light),
+            "material" => Some(Self::Material),
             _ => None,
         }
     }
@@ -60,6 +62,7 @@ impl Route {
             Self::Inspector => ("inspector", 10, 200),
             Self::Holder => ("holder", 22, 210),
             Self::Light => ("light", 38, 232),
+            Self::Material => ("material", 29, 240),
         }
     }
 }
@@ -89,7 +92,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     let mut file = File::create_new(dir.join(format!("{stem}.native.txt"))).unwrap();
     assert_eq!(
         actions.lines().count(),
-        portrait_states + usize::from(mode == "landscape" && !matches!(route, Route::Light))
+        portrait_states
+            + usize::from(mode == "landscape" && !matches!(route, Route::Light | Route::Material))
     );
     for (i, line) in actions.lines().enumerate() {
         let mut tokens = line.split_whitespace();
@@ -113,6 +117,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::Inspector => origin.inspector_metrics(slot),
                 Route::Holder => origin.holder_metrics(slot),
                 Route::Light => origin.light_metrics(slot),
+                Route::Material => origin.material_metrics(slot),
             };
             assert_eq!(row.len(), fields, "{state}");
             assert_eq!(&row[144..146], &[1., 0.]);

@@ -2,6 +2,10 @@
 //! a request only after the corresponding stock has been rebuilt successfully.
 mod paint;
 
+pub(crate) fn focus_ring(ui: &Ui, rect: Rect) {
+    paint::ring(ui, rect)
+}
+
 use egui::{vec2, Event, EventFilter, Key, Pos2, Rect, Response, Role, Sense, Ui, WidgetInfo};
 use oficina_parity::{cam::whole_grid::Quality, editor::assembly_region::Selector};
 
@@ -118,18 +122,18 @@ impl RegionFields {
 }
 
 #[derive(Default)]
-struct Picker {
+pub(crate) struct Picker {
     // Only the uncommitted keyboard index while the popup is open.
     pending: Option<usize>,
 }
 
-struct Pick {
-    response: Response,
-    choice: Option<usize>,
+pub(crate) struct Pick {
+    pub(crate) response: Response,
+    pub(crate) choice: Option<usize>,
 }
 
 impl Picker {
-    fn show(
+    pub(crate) fn show(
         &mut self,
         ui: &Ui,
         name: &str,

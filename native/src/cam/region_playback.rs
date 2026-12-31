@@ -18,6 +18,7 @@ pub struct Cut {
 pub struct DetailPlayback {
     grid: DetailGrid,
     bottom: f64,
+    max_initial_height: f64,
     material: HeightField,
 }
 
@@ -41,6 +42,7 @@ impl DetailPlayback {
         Ok(Self {
             grid,
             bottom,
+            max_initial_height: seed.max_initial_height,
             material,
         })
     }
@@ -51,6 +53,12 @@ impl DetailPlayback {
 
     pub fn bottom(&self) -> f64 {
         self.bottom
+    }
+
+    /// Stable normalization of the display map, even after the highest
+    /// initial material has been entirely removed.
+    pub fn max_initial_height(&self) -> f64 {
+        self.max_initial_height
     }
 
     pub fn material(&self) -> &HeightField {

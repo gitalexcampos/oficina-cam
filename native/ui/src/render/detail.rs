@@ -64,7 +64,41 @@ pub struct DetailLayer {
     gpu: Option<StockTexture>,
 }
 
+fn stock_surface(detail: &DetailPlayback) -> Surface<'_> {
+    let grid = detail.grid();
+    Surface {
+        origin_xy: grid.origin_xy,
+        cells: grid.cells,
+        pitch: grid.pitch,
+        bottom: detail.bottom(),
+        heights: detail.material().heights(),
+    }
+}
+
 impl DetailLayer {
+    pub fn material_id(&self) -> Option<u8> {
+        self.gpu.as_ref().map(StockTexture::material_id)
+    }
+
+    /// Use the same playback as prepare_in_frame. A new stock or changed
+    /// heights require a new layer before applying display preferences.
+    pub fn set_material(
+        &mut self,
+        detail: &DetailPlayback,
+        id: u8,
+        preview: bool,
+    ) -> Result<(), &'static str> {
+        self.gpu
+            .as_mut()
+            .ok_or("stock materials require a GPU layer")?
+            .set_material(
+                &stock_surface(detail),
+                detail.max_initial_height(),
+                id,
+                preview,
+            )
+    }
+
     /// Some selects the untextured studio path at DPR 1. None selects Canvas.
     /// Both require a plain height field with no fixtures or machine scene.
     pub fn prepare(
@@ -84,15 +118,7 @@ impl DetailLayer {
         renderer: Option<&RenderState>,
         frame: &Frame,
     ) -> Result<Self, &'static str> {
-        let grid = detail.grid();
-        let surface = Surface {
-            origin_xy: grid.origin_xy,
-            cells: grid.cells,
-            pitch: grid.pitch,
-            bottom: detail.bottom(),
-            heights: detail.material().heights(),
-        };
-
+        let surface = stock_surface(detail);
         let guides = Guides::region(&view.block, frame, Some(view.region));
         let size = view.viewport.map(|v| v.round() as u32);
         if !size.into_iter().all(|v| (1..=4096).contains(&v)) {

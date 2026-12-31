@@ -100,28 +100,45 @@ pub(super) fn options(
             ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
             let size = vec2(width - 2., response.rect.height());
             let sense = Sense::click() - Sense::focusable_noninteractive();
-            let mut choice = None;
-            for (index, &text) in items.iter().enumerate() {
-                let (row, option) = ui.allocate_exact_size(size, sense);
-                option.widget_info(|| WidgetInfo::labeled(Role::ListBoxOption, true, text));
-                ui.ctx().accesskit_node_builder(option.id, |node| {
-                    node.set_selected(index == cursor);
-                });
-                if option.hovered() || index == cursor {
-                    ui.painter().rect_filled(row, 0., BORDER);
+            let entries = |ui: &mut Ui| {
+                let mut choice = None;
+                for (index, &text) in items.iter().enumerate() {
+                    let (row, option) = ui.allocate_exact_size(size, sense);
+                    option.widget_info(|| WidgetInfo::labeled(Role::ListBoxOption, true, text));
+                    ui.ctx().accesskit_node_builder(option.id, |node| {
+                        node.set_selected(index == cursor);
+                    });
+                    if option.hovered() || index == cursor {
+                        ui.painter().rect_filled(row, 0., BORDER);
+                    }
+                    ui.painter_at(row).text(
+                        row.left_center() + vec2(12., 0.),
+                        Align2::LEFT_CENTER,
+                        text,
+                        font(13.),
+                        INK,
+                    );
+                    if option.clicked() {
+                        choice = Some(index);
+                    }
                 }
-                ui.painter_at(row).text(
-                    row.left_center() + vec2(12., 0.),
-                    Align2::LEFT_CENTER,
-                    text,
-                    font(13.),
-                    INK,
-                );
-                if option.clicked() {
-                    choice = Some(index);
-                }
+                choice
+            };
+            // A native picker can extend past the window. An egui popup
+            // stays in the canvas, so long lists need a scrollable area.
+            let viewport = ui.ctx().content_rect();
+            let available = (response.rect.top() - viewport.top())
+                .max(viewport.bottom() - response.rect.bottom())
+                - 12.;
+            if items.len() as f32 * size.y > available {
+                egui::ScrollArea::vertical()
+                    .max_height(available.max(size.y))
+                    .auto_shrink([false, true])
+                    .show(ui, entries)
+                    .inner
+            } else {
+                entries(ui)
             }
-            choice
         })
         .and_then(|popup| popup.inner)
 }
