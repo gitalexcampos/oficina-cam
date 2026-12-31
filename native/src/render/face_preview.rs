@@ -1,4 +1,4 @@
-//! Display only, from a resolved Faceamento request in the qualified F0 subset.
+//! Display and timing only, from a resolved Faceamento request in the qualified F0 subset.
 //! One path, no local links or compaction, entry and retract at safe Z. The
 //! caller must confirm these facts against the host planner before using this.
 //! This projection cannot certify a plan or supply machine coordinates.
@@ -31,6 +31,37 @@ fn decimal3(x: f64) -> Result<f64, FaceValidationError> {
 }
 
 pub fn flat_face_preview(req: &FaceRequest<'_>) -> Result<Preview, FaceValidationError> {
+    let (moves, stock, _, _) = resolved_motion(req)?;
+    Ok(sample(stock, moves.into_iter(), 40000))
+}
+
+/// All rounded moves in the admitted host frame, before clipping or sampling.
+pub fn flat_face_motions(req: &FaceRequest<'_>) -> Result<Vec<Motion>, FaceValidationError> {
+    resolved_motion(req).map(|(moves, ..)| moves)
+}
+
+pub struct FaceView {
+    pub moves: Vec<Motion>,
+    pub preview: Preview,
+    pub passes: usize,
+    pub points: usize,
+}
+
+/// One validated sequence feeds both the timing model and the display.
+pub fn flat_face_view(req: &FaceRequest<'_>) -> Result<FaceView, FaceValidationError> {
+    let (moves, stock, passes, points) = resolved_motion(req)?;
+    let preview = sample(stock, moves.iter().copied(), 40000);
+    Ok(FaceView {
+        moves,
+        preview,
+        passes,
+        points,
+    })
+}
+
+fn resolved_motion(
+    req: &FaceRequest<'_>,
+) -> Result<(Vec<Motion>, Envelope, usize, usize), FaceValidationError> {
     let face = validate_resolved_face(req)?;
     let value = |name: &str| {
         req.parameters
@@ -100,7 +131,7 @@ pub fn flat_face_preview(req: &FaceRequest<'_>) -> Result<Preview, FaceValidatio
         low: [-r, -r, -h - bottom_margin - flute],
         high: [w + r, d + r, face.top],
     };
-    Ok(sample(stock, moves.into_iter(), 40000))
+    Ok((moves, stock, sweep.cut_passes, path.len()))
 }
 
 #[cfg(test)]

@@ -2,3 +2,5 @@
 pub mod cutting;
 pub mod face;
 pub mod face_validation;
+#[cfg(feature = "facing-time")]
+pub mod facing_time;

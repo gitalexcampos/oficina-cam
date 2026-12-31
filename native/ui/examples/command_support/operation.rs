@@ -1,6 +1,8 @@
 //! No file service. This host only ever accepts the before-state of the
 //! synthetic face operation, without authorizing NC or simulation.
 use oficina_parity::render::path_preview::Preview;
+#[cfg(feature = "inspector-time")]
+use oficina_project_probe::face_host::Estimate;
 use oficina_project_probe::{
     face_host::{Calculation, Failure},
     Example,
@@ -17,12 +19,16 @@ pub struct ResultState {
     pub next_id: u64,
     pub included: bool,
     pub drawing: Option<Preview>,
+    #[cfg(feature = "inspector-time")]
+    pub estimate: Option<Estimate>,
 }
 
 pub struct Operation {
     source: Example,
     computed: Option<Calculation>,
     pub result: ResultState,
+    #[cfg(feature = "inspector-time")]
+    changed: bool,
 }
 
 fn reason(e: Failure) -> String {
@@ -39,6 +45,8 @@ impl Operation {
             source,
             computed: None,
             result: ResultState::default(),
+            #[cfg(feature = "inspector-time")]
+            changed: false,
         })
     }
 
@@ -48,7 +56,44 @@ impl Operation {
 
     pub fn invalidate(&mut self) {
         self.computed = None;
+        #[cfg(feature = "inspector-time")]
+        {
+            self.changed = true;
+        }
         self.result = ResultState::default();
+    }
+
+    #[cfg(feature = "inspector-time")]
+    pub fn bar(&self) -> (String, String, Option<f64>) {
+        use oficina_ui::operation_status::hours;
+        if let Some(t) = self.result.estimate {
+            return (
+                self.result.message.into(),
+                format!("Total: {}", hours(t.seconds)),
+                Some(t.seconds),
+            );
+        }
+        if self.result.state == "pending" {
+            return (
+                self.result.message.into(),
+                "Total: aguardando cálculo · 1 pendente".into(),
+                None,
+            );
+        }
+        if self.result.state == "invalid" {
+            return (self.result.message.into(), String::new(), None);
+        }
+        if let Some(calculated) = &self.computed {
+            let t = calculated.estimate;
+            return (format!("Percurso calculado: {} passes e {} pontos. Use Simular para conferir e adicione à sequência.",t.passes,t.points),
+                format!("Operação atual: {}",hours(t.seconds)),Some(t.seconds));
+        }
+        let message = if self.changed {
+            "Parâmetros alterados. Calcule novamente o percurso."
+        } else {
+            ""
+        };
+        (message.into(), String::new(), None)
     }
 
     pub fn calculate(
@@ -122,6 +167,8 @@ impl Operation {
             selected_id: Some(id),
             included,
             next_id: id + 1,
+            #[cfg(feature = "inspector-time")]
+            estimate: self.computed.as_ref().map(|c| c.estimate),
             drawing: self.computed.take().map(|c| c.drawing),
             state,
             message,

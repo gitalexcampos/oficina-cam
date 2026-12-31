@@ -74,3 +74,29 @@ fn invalid_diameter_rejects_without_a_confirmable_result() {
         "8019e9e329b7cd9b9e2f812f5446b579f692a78296b86984c749b10a4e469c08",
     );
 }
+#[cfg(feature = "timing")]
+#[test]
+fn original_worker_time_and_endpoints_before_screen_clipping() {
+    let base = source();
+    for (name, d) in [("draft", 6.5), ("edit", 6.35)] {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+            "../../artifacts/131/face-command/reference/classic-{name}.json"
+        ));
+        let reference: Value = serde_json::from_slice(&fs::read(fixture).unwrap()).unwrap();
+        let output = base.calculate(d).unwrap();
+        let t = output.estimate;
+        let estimate = &reference["worker"]["reply"]["estimate"];
+        assert_eq!(
+            estimate["duration"].as_f64().unwrap().to_bits(),
+            t.seconds.to_bits()
+        );
+        for (key, coords) in [("start", t.start), ("end", t.end)] {
+            for (i, v) in coords.into_iter().enumerate() {
+                assert_eq!(estimate[key][i].as_f64().unwrap().to_bits(), v.to_bits());
+            }
+        }
+        let stats = &reference["ui"]["stats"];
+        assert_eq!(stats[0], t.passes.to_string());
+        assert_eq!(stats[1], t.points.to_string());
+    }
+}

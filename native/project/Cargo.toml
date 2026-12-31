@@ -9,6 +9,7 @@ publish = false
 path = "src/lib.rs"
 
 [features]
+timing = ["host", "oficina-parity/facing-time"]
 host = ["dep:oficina-parity"]
 
 [dependencies]

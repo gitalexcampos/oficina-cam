@@ -38,7 +38,9 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 #[test]
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
-        if cfg!(feature = "inspector-project") {
+        if cfg!(feature = "inspector-time") {
+            "status"
+        } else if cfg!(feature = "inspector-project") {
             "add-checkpoint"
         } else if cfg!(feature = "inspector-scene") {
             if env::var_os("OFICINA_OVERLAYS").is_some() {
@@ -248,6 +250,8 @@ fn verify_add(
     };
     let stem = format!("add-windows-{mode}-{scenario}");
     assert_eq!(harness.state().added().unwrap().state, "");
+    #[cfg(feature = "inspector-time")]
+    record_bar(harness.state(), dir, &stem, "before");
     harness
         .render()
         .unwrap()
@@ -271,6 +275,8 @@ fn verify_add(
         .unwrap();
     let record = harness.state().added().unwrap();
     assert_eq!(record.state, scenario);
+    #[cfg(feature = "inspector-time")]
+    record_bar(harness.state(), dir, &stem, "after");
     let valid = scenario != "invalid";
     assert_eq!(record.selected_id, valid.then_some(1));
     assert_eq!(record.included, valid);
@@ -286,4 +292,17 @@ fn verify_add(
     fs::write(dir.join(format!("{stem}.message")), record.message).unwrap();
     fs::write(dir.join(format!("{stem}.bin")), &record.document).unwrap();
     println!("{stem} {}", record.document.len());
+}
+
+#[cfg(feature = "inspector-time")]
+fn record_bar(probe: &CommandProbe, dir: &std::path::Path, stem: &str, stage: &str) {
+    let (message, total, seconds) = probe.status();
+    fs::write(
+        dir.join(format!("{stem}-{stage}.bar")),
+        format!(
+            "{message}\n{total}\n{}",
+            seconds.map(|s| s.to_string()).unwrap_or_default()
+        ),
+    )
+    .unwrap();
 }

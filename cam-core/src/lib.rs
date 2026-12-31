@@ -19,6 +19,8 @@ mod rest;
 mod simulation;
 mod stock;
 mod timing;
+#[cfg(feature = "rust-timing")]
+pub use timing::{timing_init, timing_push, timing_plan, timing_run};
 mod vcarve;
 mod z_contour;
 use std::cell::RefCell;

@@ -115,7 +115,29 @@ impl CommandProbe {
         face::transfer(&preview)
     }
 
+    #[cfg(feature = "inspector-time")]
+    pub fn status(&self) -> (String, String, Option<f64>) {
+        if let Some(Err(reason)) = &self.outcome {
+            return (reason.clone(), String::new(), None);
+        }
+        self.operation
+            .as_ref()
+            .map(operation::Operation::bar)
+            .unwrap_or_default()
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        self.content(ui);
+        #[cfg(feature = "inspector-time")]
+        if self.operation.is_some() {
+            let (message, total, _) = self.status();
+            if !message.is_empty() {
+                oficina_ui::operation_status::show(ui, self.touch, &message, &total)
+            }
+        }
+    }
+
+    fn content(&mut self, ui: &mut egui::Ui) {
         #[cfg(feature = "inspector-project")]
         if self
             .operation

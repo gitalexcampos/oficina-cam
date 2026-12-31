@@ -4,7 +4,18 @@ use super::{Confirmed, Draft, Error, Example};
 use oficina_parity::cam::face_validation::{
     validate_resolved_face, FaceRequest, FaceValidationError, FaceValue,
 };
-use oficina_parity::render::{face_preview::flat_face_preview, path_preview::Preview};
+#[cfg(feature = "timing")]
+use oficina_parity::cam::facing_time::{estimate, Machine};
+use oficina_parity::render::{face_preview::flat_face_view, path_preview::Preview};
+#[cfg(feature = "timing")]
+#[derive(Clone, Copy, Debug)]
+pub struct Estimate {
+    pub seconds: f64,
+    pub start: [f64; 3],
+    pub end: [f64; 3],
+    pub passes: usize,
+    pub points: usize,
+}
 use serde_json::{Map, Value};
 
 /// A calculation owns its inputs. Dropping it discards the pending result.
@@ -12,6 +23,8 @@ pub struct Calculation {
     draft: Draft,
     resolved: Map<String, Value>,
     pub drawing: Preview,
+    #[cfg(feature = "timing")]
+    pub estimate: Estimate,
 }
 
 impl Calculation {
@@ -87,11 +100,39 @@ impl Example {
     }
 
     pub fn calculate(&self, d: f64) -> Result<Calculation, Failure> {
-        let (draft, resolved, drawing) = self.face_input(d, flat_face_preview)?;
+        let (draft, resolved, view) = self.face_input(d, flat_face_view)?;
+        #[cfg(feature = "timing")]
+        let estimate = {
+            // The admitted example has global feed/acceleration limits only.
+            let profile = &draft.0["machine"];
+            let field = |k: &str| profile[k].as_f64().ok_or(Failure::OutsideFixture);
+            let max_feed = field("maxFeed")?;
+            let acceleration = field("acceleration")?;
+            let machine = Machine {
+                max_feed,
+                acceleration,
+                rapid_feed: field("rapidFeed")?,
+                junction_deviation: field("junctionDeviation")?,
+                axis_feed: [max_feed; 3],
+                axis_acceleration: [acceleration; 3],
+            };
+            let number = |k: &str| resolved[k].as_f64().ok_or(Failure::OutsideFixture);
+            let seconds = estimate(&view.moves, &machine, number("feed")?, number("plunge")?)
+                .map_err(|_| Failure::OutsideFixture)?;
+            Estimate {
+                seconds,
+                start: view.moves.first().ok_or(Failure::OutsideFixture)?.start,
+                end: view.moves.last().ok_or(Failure::OutsideFixture)?.end,
+                passes: view.passes,
+                points: view.points,
+            }
+        };
         Ok(Calculation {
             draft,
             resolved,
-            drawing,
+            drawing: view.preview,
+            #[cfg(feature = "timing")]
+            estimate,
         })
     }
 

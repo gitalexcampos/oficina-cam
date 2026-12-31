@@ -11,3 +11,9 @@ path = "src/lib.rs"
 [[example]]
 name = "web_compare"
 crate-type = ["cdylib"]
+
+[features]
+facing-time = ["dep:oficina-cam-core"]
+
+[dependencies]
+oficina-cam-core = { path = "../cam-core", optional = true, features = ["rust-timing"] }

@@ -8,7 +8,8 @@ const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')),'lib/utilsBundle.js'));
 const root=resolve('artifacts/131');
-const dir=join(root,'add-checkpoint');
+const timing=process.argv.includes('--status');
+const dir=join(root,timing?'status':'add-checkpoint');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const report=JSON.parse(fs.readFileSync(join(dir,'report.json')));
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
@@ -78,6 +79,19 @@ for(const [i,mode] of modes.entries())for(const scenario of ['ready','pending','
   const settled=scenario==='ready'?compare(stableImage,b,after.data.button.box):end;
   const record={mode,scenario,backend,document,start,end,settled,match:!start.changed&&!end.changed&&!settled.changed,
    hashes:[before.image,a,after.image,stableImage,b].map(hash)};
+  if(timing){
+   const {readBar,verifyBar}=require('./status-check.cjs');
+   record.bars={};
+   for(const [stage,ref,frame,candidate] of [['before',before,before.image,a],['after',after,stableImage,b]]){
+    const bar=item?.added[stage].bar??readBar(join(dir,stem+'-'+stage+'.bar'));
+    verifyBar(mode,scenario,stage,ref,bar);
+    const [width,height]=ref.data.viewport;
+    const h=mode==='classic'?29:30;
+    const diff=compare(frame,candidate,[0,height-h,width,h]);
+    assert.equal(diff.buttonPixels,width*h);
+    record.bars[stage]={...bar,pixels:diff.buttonPixels,different:diff.buttonChanged};
+   }
+  }
   evidence.runs.push(record);
   console.log(stem,start.changed,end.changed,settled.changed,start.buttonChanged);
   if(scenario==='ready'&&backend===['windows','auto','absent'][i]&&process.argv.includes('--compare')){
@@ -85,7 +99,7 @@ for(const [i,mode] of modes.entries())for(const scenario of ['ready','pending','
    const {width,height}=pair[0];
    const canvas=new PNG({width:2*width,height});
    pair.forEach((img,index)=>PNG.bitblt(img,canvas,0,0,width,height,index*width,0));
-   const file='Oficina-CAM-131-Adicionar-'+mode+'.png';
+   const file='Oficina-CAM-131-'+(timing?'Tempo-':'Adicionar-')+mode+'.png';
    const output=PNG.sync.write(canvas);
    fs.writeFileSync(join(dir,file),output,{flag:'wx'});
    console.log(file,hash(output));

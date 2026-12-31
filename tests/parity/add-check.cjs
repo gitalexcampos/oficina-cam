@@ -95,7 +95,15 @@ async function checkAdd({page,mode,scenario,click,outputDir,backend,previewHash}
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
   const file=['add',backend,mode,scenario,stage].join('-')+'.png';
   const image=await page.screenshot({path:join(outputDir,file)});
-  return {file,hash:hash(image),reference:ref.name,referenceHash:ref.data.png,
+  let bar;
+  if(process.argv.includes('--status')){
+   bar=await page.evaluate(()=>{
+    const c=window.command131;
+    return {message:c.statusText(),total:c.statusTotal(),seconds:c.statusSeconds()??null};
+   });
+   require('./status-check.cjs').verifyBar(mode,scenario,stage,ref,bar);
+  }
+  return {file,hash:hash(image),reference:ref.name,referenceHash:ref.data.png,bar,
    diff:compare(ref.image,image,ref.data.button.box)};
  };
  const initial=await page.evaluate(()=>window.command131.addState());

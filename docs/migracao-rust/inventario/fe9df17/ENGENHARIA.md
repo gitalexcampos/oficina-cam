@@ -77,3 +77,16 @@ native/src/render/face_preview.rs limita a conversão a uma família de parâmet
 ## Integração do desenho
 
 examples/command_support/canvas.rs liga as texturas da bancada ao mesmo egui-wgpu do editor. examples/scene_support/layers.rs lê o modelo e a projeção de teste para ambos os adaptadores. O renderizador em src/render recebe somente a geometria já calculada. [Limites e reprodução](INSPETOR-RUST.md).
+
+## Operação, projeto e tempo da bancada
+
+| Responsabilidade | Local | Fronteira |
+|---|---|---|
+| Movimento completo da operação XYZ admitida | native/src/render/face_preview.rs | Uma geração alimenta a prévia e a estimativa. O corte visual ocorre depois da separação das duas saídas. Não reutilizar uma amostra de tela para medir, simular ou exportar |
+| Estimativa | native/src/cam/facing_time.rs e cam-core/src/timing.rs | `facing-time` depende do núcleo existente com `rust-timing` e reutiliza quatro entradas do planejador. Nenhuma função nova de ABI. Operação síncrona e exclusiva por thread do ensaio. Não intercalar dois planejamentos no mesmo estado local da thread |
+| Documento e conversão de campos | native/project/src/fixture.rs, lib.rs e face_host.rs | Apenas a amostra v2 admitida. `host` habilita inclusão, `timing` acrescenta a estimativa do perfil admitido. Não é um leitor geral de projetos |
+| Estado da tela de ensaio | native/ui/examples/command_support/operation.rs e mod.rs | Contém o rascunho, resultado retido e a transição de inclusão. Sem acesso a arquivos do usuário. Textos de ensaio somente em pt-BR |
+| Botão e rodapé | native/ui/src/add_operation.rs e operation_status.rs | Mesmos componentes no Windows e navegador. A opção `inspector-project` exercita a inclusão, `inspector-time` acrescenta o tempo e a barra |
+| Comparadores | tests/parity/add-check.cjs, add-report.cjs e status-check.cjs | As expectativas JS, exemplos e telas de controle ficam fora do código de produto |
+
+O vínculo opcional reutiliza oficina-cam-core 0.1.0, MIT, do mesmo repositório. Não há substituição de biblioteca externa neste incremento. Os comandos, vínculos de testes, hashes e limites estão em [Adicionar](ADICIONAR-RUST.md) e [Estimativa](TEMPO-RUST.md). Conservar as suítes e os contratos de origem durante o porte. Sem habilitar essas opções os canais de produção continuam com a entrada e o ciclo de vida originais.

@@ -12,6 +12,8 @@ pub struct BrowserCommand {
     output: Rc<RefCell<Vec<u8>>>,
     guides: Rc<RefCell<Vec<u8>>>,
     session: Rc<RefCell<(Vec<u32>, Vec<u8>)>>,
+    #[cfg(feature = "inspector-time")]
+    status: Rc<RefCell<(String, String, Option<f64>)>>,
     added: Rc<RefCell<(String, String, Vec<u8>)>>,
 }
 
@@ -21,6 +23,8 @@ struct Inspector {
     output: Rc<RefCell<Vec<u8>>>,
     guides: Rc<RefCell<Vec<u8>>>,
     session: Rc<RefCell<(Vec<u32>, Vec<u8>)>>,
+    #[cfg(feature = "inspector-time")]
+    status: Rc<RefCell<(String, String, Option<f64>)>>,
     added: Rc<RefCell<(String, String, Vec<u8>)>>,
     gpu: String,
 }
@@ -30,6 +34,10 @@ impl eframe::App for Inspector {
         let state = format!("{}|{}", self.gpu, self.probe.state());
         if *self.trace.borrow() != state {
             *self.trace.borrow_mut() = state;
+            #[cfg(feature = "inspector-time")]
+            {
+                *self.status.borrow_mut() = self.probe.status();
+            }
             *self.guides.borrow_mut() = self.probe.guides();
             *self.output.borrow_mut() = self.probe.output().to_vec();
             #[cfg(feature = "inspector-project")]
@@ -69,6 +77,8 @@ impl BrowserCommand {
             guides: Rc::default(),
             added: Rc::default(),
             session: Rc::default(),
+            #[cfg(feature = "inspector-time")]
+            status: Rc::default(),
         }
     }
     pub async fn start(
@@ -87,6 +97,8 @@ impl BrowserCommand {
         let _ = project;
         let added = self.added.clone();
         let session = self.session.clone();
+        #[cfg(feature = "inspector-time")]
+        let status = self.status.clone();
         let trace = self.trace.clone();
         let output = self.output.clone();
         let guides = self.guides.clone();
@@ -127,6 +139,8 @@ impl BrowserCommand {
                         guides,
                         added,
                         session,
+                        #[cfg(feature = "inspector-time")]
+                        status,
                         gpu,
                     }))
                 }),
@@ -162,6 +176,22 @@ impl BrowserCommand {
     pub fn operation_preview(&self) -> Vec<u8> {
         self.session.borrow().1.clone()
     }
+    #[cfg(feature = "inspector-time")]
+    #[wasm_bindgen(js_name=statusText)]
+    pub fn status_text(&self) -> String {
+        self.status.borrow().0.clone()
+    }
+    #[cfg(feature = "inspector-time")]
+    #[wasm_bindgen(js_name=statusTotal)]
+    pub fn status_total(&self) -> String {
+        self.status.borrow().1.clone()
+    }
+    #[cfg(feature = "inspector-time")]
+    #[wasm_bindgen(js_name=statusSeconds)]
+    pub fn status_seconds(&self) -> Option<f64> {
+        self.status.borrow().2
+    }
+
     pub fn stop(&self) {
         self.runner.destroy();
     }
