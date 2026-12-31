@@ -232,6 +232,14 @@ impl Confirmed {
 
     pub fn named_copy(&self, name: &str) -> Result<Vec<u8>, Error> {
         check_name(name)?;
+        // F0 covers adding the initial cutter in memory only. File copies
+        // remain restricted to the two already measured edited diameters.
+        if !matches!(
+            self.0["operations"][0]["parameters"]["diameter"].as_f64(),
+            Some(6.5 | 6.35)
+        ) {
+            return Err(Error::UnsupportedDiameter);
+        }
         let mut copy = self.0.clone();
         copy["name"] = Value::String(name.into());
         encode(&copy)

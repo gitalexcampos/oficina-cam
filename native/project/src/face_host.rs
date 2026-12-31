@@ -53,20 +53,41 @@ impl From<FaceValidationError> for Failure {
     }
 }
 
+// A numeric value cannot establish that no editor input has occurred.
+enum FaceCommand {
+    Initial,
+    Edit(f64),
+}
+
 impl Example {
     fn face_input<T>(
         &self,
-        d: f64,
+        command: FaceCommand,
         run: impl FnOnce(&FaceRequest<'_>) -> Result<T, FaceValidationError>,
     ) -> Result<(Draft, Map<String, Value>, T), Failure> {
         let mut draft = self.draft();
-        // JSON stringification represents NaN as null, but CAM validation
-        // sees the numeric field, not a serialized draft.
-        if d.is_nan() || d == 0. {
-            draft.0["draft"]["pending"] = Value::Bool(true)
-        } else {
-            draft.edit_diameter(d)?
-        }
+        let d = match command {
+            FaceCommand::Initial => {
+                // The trusted example is the original source, never an edited draft.
+                // Calculating changes only pending. Keep integer 4 and the tool intact.
+                let initial = &mut draft.0["draft"];
+                if initial["pending"] != false || initial["parameters"]["diameter"] != 4 {
+                    return Err(Failure::OutsideFixture);
+                }
+                initial["pending"] = Value::Bool(true);
+                4.
+            }
+            FaceCommand::Edit(d) => {
+                // JSON stringification represents NaN as null, but CAM validation
+                // sees the numeric field, not a serialized draft.
+                if d.is_nan() || d == 0. {
+                    draft.0["draft"]["pending"] = Value::Bool(true)
+                } else {
+                    draft.edit_diameter(d)?
+                }
+                d
+            }
+        };
         let fields = draft.request_fields()?;
         let mut params = Vec::new();
         for (key, value) in &fields {
@@ -100,7 +121,17 @@ impl Example {
     }
 
     pub fn calculate(&self, d: f64) -> Result<Calculation, Failure> {
-        let (draft, resolved, view) = self.face_input(d, flat_face_view)?;
+        self.calculate_face(FaceCommand::Edit(d))
+    }
+
+    /// Calculate the untouched XYZ example. Only use before any input changes.
+    /// Callers must keep an explicit edit to 4 on the ordinary edit path.
+    pub fn calculate_initial(&self) -> Result<Calculation, Failure> {
+        self.calculate_face(FaceCommand::Initial)
+    }
+
+    fn calculate_face(&self, command: FaceCommand) -> Result<Calculation, Failure> {
+        let (draft, resolved, view) = self.face_input(command, flat_face_view)?;
         #[cfg(feature = "timing")]
         let estimate = {
             // The admitted example has global feed/acceleration limits only.
@@ -139,7 +170,7 @@ impl Example {
     /// saveOperation({allowPending:true}) retains all inactive draft values.
     /// No path generation, machine holder insertion or result restoration.
     pub fn add_pending(&self, d: f64) -> Result<Confirmed, Failure> {
-        let (draft, _, _) = self.face_input(d, validate_resolved_face)?;
+        let (draft, _, _) = self.face_input(FaceCommand::Edit(d), validate_resolved_face)?;
         let raw = draft.0["draft"]["parameters"]
             .as_object()
             .ok_or(Failure::OutsideFixture)?;
@@ -154,5 +185,77 @@ impl Example {
         draft.0["draft"]["parameters"]["diameter"] = Value::Null;
         draft.0["tools"] = Value::Array(Vec::new());
         draft.bytes()
+    }
+}
+
+#[cfg(test)]
+mod initial {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn untouched_draft_worker_request_and_full_path_match_each_profile() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../artifacts/131/default-face/reference");
+        for mode in ["classic", "landscape", "portrait"] {
+            let stage = |name: &str| -> Value {
+                let path = dir.join(format!("{mode}-{name}.json"));
+                serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+            };
+            let before = stage("tool");
+            let initial = before["document"]["raw"].as_str().unwrap().as_bytes();
+            let source = Example::from_before(initial).unwrap();
+            let reference = stage("draft");
+            let command = source.calculate_initial().unwrap();
+            let bytes = reference["document"]["raw"].as_str().unwrap().as_bytes();
+            assert!(
+                command.draft.bytes().unwrap() == bytes,
+                "{mode} pending draft"
+            );
+            assert!(source.draft().bytes().unwrap() == initial);
+            let request = &reference["worker"]["request"];
+            assert_eq!(command.resolved.len(), 48);
+            assert_eq!(command.resolved, *request["p"].as_object().unwrap());
+            assert_eq!(command.draft.0["machine"], request["context"]["machine"]);
+            assert_eq!(command.draft.0["fixtures"], request["fixtures"]);
+            assert_eq!(command.draft.0["model"]["size"], request["model"]["size"]);
+
+            // Verify endpoints before preview clipping, including tool approach and retract.
+            let (_, _, view) = source
+                .face_input(FaceCommand::Initial, flat_face_view)
+                .unwrap();
+            let result = &reference["worker"]["reply"]["result"];
+            let paths = result["paths"].as_array().unwrap();
+            assert_eq!(paths.len(), 1);
+            let path = paths[0].as_array().unwrap();
+            assert_eq!(
+                view.passes,
+                result["face"]["cutPasses"].as_u64().unwrap() as usize
+            );
+            assert_eq!(view.points, path.len());
+            assert_eq!(view.moves.len(), path.len() + 1);
+            for (i, step) in view.moves.iter().enumerate() {
+                let expected = if i == path.len() {
+                    &reference["worker"]["reply"]["estimate"]["end"]
+                } else {
+                    &path[i]
+                };
+                let start = if i == 0 {
+                    &reference["worker"]["reply"]["estimate"]["start"]
+                } else {
+                    &path[i - 1]
+                };
+                for axis in 0..3 {
+                    assert_eq!(
+                        step.start[axis].to_bits(),
+                        start[axis].as_f64().unwrap().to_bits()
+                    );
+                    assert_eq!(
+                        step.end[axis].to_bits(),
+                        expected[axis].as_f64().unwrap().to_bits()
+                    );
+                }
+            }
+        }
     }
 }
