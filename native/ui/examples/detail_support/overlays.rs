@@ -92,7 +92,20 @@ impl Overlays {
     }
 
     pub fn paint(&self, p: &Painter, base: Pos2, show_planes: bool) {
-        self.tool.paint(p, base, self.label);
+        self.paint_visible(p, base, show_planes, true);
+    }
+
+    // Framing changes rebuild this overlay and invalidate label placement.
+    pub(super) fn paint_visible(
+        &self,
+        p: &Painter,
+        base: Pos2,
+        show_planes: bool,
+        show_tool: bool,
+    ) -> bool {
+        if show_tool {
+            self.tool.paint(p, base, self.label);
+        }
         let annotations = self.labels.get_or_init(|| {
             // Only the verified pt-BR, mm, G54, X+ test case is in scope.
             let names = ["Superior", "Inferior", "Segurança"];
@@ -106,7 +119,7 @@ impl Overlays {
             let setup = Playback {
                 region: self.view.region,
                 origin: [0.; 3],
-                tool: Some(self.bounds),
+                tool: show_tool.then_some(self.bounds),
             };
             Annotations::simulation(
                 p,
@@ -128,6 +141,7 @@ impl Overlays {
         } else {
             0
         });
+        show_tool
     }
     pub(super) fn plane_boxes(&self) -> Vec<f64> {
         let n = self.shown_planes.get();

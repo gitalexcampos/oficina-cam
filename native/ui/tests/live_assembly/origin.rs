@@ -29,12 +29,23 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     let continuation = selection.as_deref() == Ok("resume");
     let surface = matches!(
         selection.as_deref(),
-        Ok("surface" | "motion" | "dismiss" | "touch" | "paused-touch" | "dock" | "tree")
+        Ok("surface"
+            | "motion"
+            | "dismiss"
+            | "touch"
+            | "paused-touch"
+            | "dock"
+            | "tree"
+            | "inspector")
     );
     if continuation || surface {
         // The short seek fixture cannot offer Continue. Supply the same
         // qualified prefix and manual clock as the explicit resume test.
         resume::prepare(h, dir, mode);
+    }
+    let inspection = selection.as_deref() == Ok("inspector");
+    if inspection {
+        panel::load_motion(h, dir, mode);
     }
     move_to(h, park);
     playing::tab_to(h, true, |p| p.panel()[14] == 3.);
@@ -47,8 +58,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     if continuation {
         return resume::run(h, dir, mode, &probe);
     }
-    if selection.as_deref() == Ok("tree") {
-        return panel::run(h, dir, mode, &probe);
+    if selection.as_deref() == Ok("tree") || inspection {
+        return panel::run(h, dir, mode, &probe, inspection);
     }
     if selection.as_deref() == Ok("dock") {
         return dock::run(h, dir, mode, &probe);

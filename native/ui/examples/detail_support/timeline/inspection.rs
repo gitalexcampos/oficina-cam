@@ -1,0 +1,147 @@
+//! Display a complete XYZ result alongside the bounded contact exercise.
+//! The original motion stream is separate from the seek prefix. The display
+//! never supplies a point, feed, collision flag or time to the solver.
+use super::{super::Scene, Player};
+use egui::{Context, LayerId, Rect, Ui};
+use oficina_parity::render::path_preview::{sample, Category, Envelope, Motion};
+use oficina_ui::{
+    render::simulation_paths::SimulationPaths,
+    simulation_inspector::{Change, Inspector, Visibility},
+};
+
+pub(super) struct Inspection {
+    pub panel: Inspector,
+    pub state: Visibility,
+    pub paths: SimulationPaths,
+    pub rendered: [bool; 2],
+    pub edits: u32,
+    scroll_at_stop: f32,
+    upper: f64,
+    paused: bool,
+}
+
+fn decode(input: &[f64]) -> Result<(Envelope, Vec<Motion>), &'static str> {
+    if input.len() < 13 || (input.len() - 6) % 7 != 0 || !input.iter().all(|x| x.is_finite()) {
+        return Err("invalid XYZ motion stream");
+    }
+    let envelope = Envelope {
+        low: input[..3].try_into().unwrap(),
+        high: input[3..6].try_into().unwrap(),
+    };
+    if (0..3).any(|i| envelope.low[i] >= envelope.high[i]) {
+        return Err("empty cutter envelope");
+    }
+    let mut moves = Vec::with_capacity((input.len() - 6) / 7);
+    for item in input[6..].chunks_exact(7) {
+        moves.push(Motion {
+            start: item[..3].try_into().unwrap(),
+            end: item[3..6].try_into().unwrap(),
+            category: match item[6] {
+                0. => Category::Travel,
+                1. => Category::Cut,
+                2. => Category::Entry,
+                _ => return Err("unknown motion category"),
+            },
+        });
+    }
+    Ok((envelope, moves))
+}
+
+impl Player {
+    /// Called once with the full active result, before navigation in the
+    /// inspector. No reference projections, expected boxes or pixels.
+    pub fn display_motion(&mut self, input: &[f64]) -> Result<(), &'static str> {
+        if !self.tablet
+            || self.inspection.is_some()
+            || !self.assembly.as_ref().is_some_and(|a| a.region.is_none())
+        {
+            return Err("expected one tablet assembly publication");
+        }
+        let (envelope, moves) = decode(input)?;
+        let preview = sample(envelope, moves.iter().copied(), 40000);
+        let paths = SimulationPaths::new(&self.renderer, &preview)?;
+        let assembly = self.assembly.as_ref().unwrap();
+        let upper = self.scene.overlays.as_ref().unwrap().view.upper;
+        self.inspection = Some(Inspection {
+            panel: Inspector::default(),
+            state: Visibility::default(),
+            paths,
+            rendered: [false; 2],
+            edits: 0,
+            upper,
+            scroll_at_stop: assembly.first_stop_scroll(),
+            paused: false,
+        });
+        Ok(())
+    }
+    pub fn packed_motion(&self) -> &[u8] {
+        self.inspection.as_ref().unwrap().paths.packed()
+    }
+
+    pub(super) fn inspection_panel(&mut self, ui: &mut Ui, side: Option<Rect>) {
+        let Some(info) = self.inspection.as_mut() else {
+            return;
+        };
+        let paused = self.scene.cursor.as_ref().unwrap().paused();
+        let mut reframe = false;
+        if paused && !info.paused && !info.state.tool {
+            // app.js:3046. A *new* safety pause brings back the tool.
+            info.state.tool = true;
+            reframe = true;
+        }
+        info.paused = paused;
+        if let Some(change) =
+            info.panel
+                .show(ui, side, info.scroll_at_stop, &self.readout, info.state)
+        {
+            info.edits += 1;
+            match change {
+                Change::Paths => info.state.paths = !info.state.paths,
+                Change::Tool => {
+                    info.state.tool = !info.state.tool;
+                    reframe = true;
+                }
+            }
+        }
+        if reframe {
+            // app.js:2697..2703. The zero-margin example still includes
+            // the safety plane when the holder disappears.
+            let view = &mut self.scene.overlays.as_mut().unwrap().view;
+            view.holder_extent = if info.state.tool {
+                self.mounting[16]
+            } else {
+                0.
+            };
+            view.upper = if info.state.tool {
+                info.upper
+            } else if self.legend.visible_planes() {
+                view.block.top.max(self.mounting[14])
+            } else {
+                view.block.top
+            };
+            self.buttons
+                .reframe(ui, &mut self.scene, &self.renderer, &self.mounting);
+        }
+    }
+}
+
+impl Inspection {
+    pub fn shift(&self) -> f32 {
+        self.scroll_at_stop - self.panel.scroll()[0]
+    }
+    pub fn paint(&mut self, scene: &Scene, ctx: &Context, view: Rect, planes: bool) {
+        let p = ctx
+            .layer_painter(LayerId::background())
+            .with_clip_rect(view);
+        let overlay = scene.overlays.as_ref().unwrap();
+        scene.paint_stock(&p, view);
+        self.rendered = [false; 2];
+        if self.state.paths {
+            self.paths
+                .paint(&p, view, &overlay.view.camera().unwrap())
+                .expect("supported XYZ path layer");
+            self.rendered[0] = true;
+        }
+        self.rendered[1] = overlay.paint_visible(&p, view.min, planes, self.state.tool);
+    }
+}

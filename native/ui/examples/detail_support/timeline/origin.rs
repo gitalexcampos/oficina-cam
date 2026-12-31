@@ -2,6 +2,7 @@
 //! holds the original Player while picking. No copied stock or second clock.
 //! The clip only qualifies the origin layer; there is no NC or file action.
 mod dock;
+mod inspector;
 mod surface;
 use super::{super::host_trig, Player};
 use egui::{vec2, Pos2, Rect, Ui};
@@ -239,6 +240,7 @@ impl Probe {
                 limits: player.legend.visible_planes(),
             });
             let before = player.buttons.edits();
+            let panel_inputs = player.inspection.as_ref().map_or(0, |p| p.edits);
             let moved = player.buttons.motion_edits;
             player.ui_with_origin(ui, true, self.panels);
             // The exercise has a single fixed XYZ block, no region editor.
@@ -252,7 +254,10 @@ impl Probe {
             let size = view.block.size;
             let draft = self.draft.get_or_insert_with(|| fixture(size));
             self.motion_edits += player.buttons.motion_edits - moved;
-            for _ in before..player.buttons.edits() + (player.buttons.motion_edits - moved) {
+            let changes = player.inspection.as_ref().map_or(0, |p| p.edits) - panel_inputs;
+            for _ in
+                before..player.buttons.edits() + (player.buttons.motion_edits - moved) + changes
+            {
                 draft.project.mark();
             }
             if view.region != [0., size[0], 0., size[1]] {

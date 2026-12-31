@@ -1,0 +1,40 @@
+//! The observer samples the same live drawer and stock as the navigation test.
+use super::{Player, Probe};
+
+impl Probe {
+    pub fn inspector_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
+        let mut row = self.dock_metrics(slot);
+        if row.is_empty() {
+            return row;
+        }
+        let player = self.player().or(slot).unwrap();
+        let info = player.inspection.as_ref().unwrap();
+        let panel = &info.panel;
+        let flags = info.state;
+        row.extend(
+            [
+                panel.open,
+                flags.paths,
+                flags.tool,
+                player.legend.visible_planes(),
+                !flags.tool,
+            ]
+            .map(f64::from),
+        );
+        row.extend([f64::from(panel.focused), f64::from(panel.ring)]);
+        row.extend(panel.scroll().map(f64::from));
+        let region = if panel.boxes[0].is_some() {
+            player.assembly.as_ref().and_then(|a| a.region_box())
+        } else {
+            None
+        };
+        for r in panel.boxes.into_iter().chain([region]) {
+            row.extend(r.map_or([-1.; 4], |r| {
+                [r.left(), r.top(), r.width(), r.height()].map(f64::from)
+            }));
+        }
+        row.extend(info.paths.counts().map(|n| n as f64));
+        row.extend(info.rendered.map(f64::from));
+        row
+    }
+}

@@ -216,11 +216,14 @@ impl Scene {
         let paint = ctx
             .layer_painter(LayerId::background())
             .with_clip_rect(rect);
-        paint.rect_filled(rect, 0., Color32::BLACK);
-        self.layer.paint(&paint, rect);
+        self.paint_stock(&paint, rect);
         if let Some(layer) = &self.overlays {
             layer.paint(&paint, rect.min, show_planes);
         }
+    }
+    fn paint_stock(&self, paint: &egui::Painter, rect: Rect) {
+        paint.rect_filled(rect, 0., Color32::BLACK);
+        self.layer.paint(paint, rect);
     }
     fn paint_contact(&self, paint: &egui::Painter, rect: Rect) {
         if let Some(text) = &self.report.message {

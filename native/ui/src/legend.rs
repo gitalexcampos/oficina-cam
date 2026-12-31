@@ -140,7 +140,7 @@ impl Legend {
     }
 }
 
-fn paint_checkbox(p: &Painter, rect: Rect, checked: bool, hover: bool, ring: bool) {
+pub(crate) fn paint_checkbox(p: &Painter, rect: Rect, checked: bool, hover: bool, ring: bool) {
     if ring {
         p.rect_stroke(
             rect.expand(6.),

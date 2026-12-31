@@ -4,6 +4,7 @@ use super::{overlays::Overlays, pause, readouts, Scene};
 mod assembly;
 mod camera;
 mod dock;
+mod inspection;
 mod mouse_drag;
 pub mod origin;
 mod panel;
@@ -58,6 +59,7 @@ pub fn fonts(ctx: &Context, fonts: Vec<Vec<u8>>) {
 
 pub struct Player {
     scene: Scene,
+    inspection: Option<inspection::Inspection>,
     assembly: Option<assembly::Assembly>,
     transport: transport::Transport,
     buttons: Buttons,
@@ -106,6 +108,7 @@ impl Player {
         scene.report.message = readout.contact.clone();
         Self {
             scene,
+            inspection: None,
             transport: transport::Transport::new(ctx),
             contacts: Default::default(),
             buttons,
@@ -165,7 +168,11 @@ impl Player {
         let Some(view) = self.viewport(ui, panels) else {
             return;
         };
-        self.scene.paint_geometry_in(ui.ctx(), view, before);
+        if let Some(info) = self.inspection.as_mut() {
+            info.paint(&self.scene, ui.ctx(), view, before);
+        } else {
+            self.scene.paint_geometry_in(ui.ctx(), view, before);
+        }
         self.panel.dimensions(ui, view, self.tablet);
         let detail = &self.scene.overlays.as_ref().unwrap().view;
         let [w, h] = detail.viewport;

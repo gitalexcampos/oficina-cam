@@ -67,6 +67,14 @@ impl Assembly {
         }
     }
 
+    pub(super) fn first_stop_scroll(&self) -> f32 {
+        // With no scroll the warning starts at y=347 in this fixture.
+        (347. - self.message.first_stop_top()).max(0.)
+    }
+    pub(super) fn region_box(&self) -> Option<Rect> {
+        self.last.boxes[2]
+    }
+
     fn simulation(&self) -> Simulation<'_> {
         self.region
             .as_ref()
@@ -146,6 +154,7 @@ impl Assembly {
         tablet: bool,
         text: &super::DetailReadout,
         paused: bool,
+        shift: f32,
     ) -> Option<Choice> {
         let labels = Labels {
             title: "Detalhe por região",
@@ -158,9 +167,14 @@ impl Assembly {
             .as_ref()
             .map_or(Simulation::Whole, Simulation::Detail);
         let selector = update(true, sim, &parts, labels).unwrap().selector.unwrap();
-        let dy = self
-            .message
-            .show(ui, self.origin.x - 13., self.width + 26., text, paused);
+        let dy = self.message.show_scrolled(
+            ui,
+            self.origin.x - 13.,
+            self.width + 26.,
+            text,
+            paused,
+            shift,
+        );
         self.last = self.fields.show(
             ui,
             self.origin + vec2(0., dy),
@@ -180,6 +194,9 @@ impl Player {
         panels: Option<super::dock::Frame>,
     ) -> Option<Rect> {
         let rect = ui.ctx().content_rect();
+        if let Some(frame) = panels {
+            self.inspection_panel(ui, frame.inspector);
+        }
         let Some(assembly) = &mut self.assembly else {
             return Some(rect);
         };
@@ -203,14 +220,25 @@ impl Player {
             Rect::from_min_size(Pos2::ZERO, vec2(w.round() as f32, h.round() as f32))
         };
         let side = Rect::from_min_max(view.right_top(), rect.right_bottom());
-        ui.painter()
-            .rect_filled(side, 0., Color32::from_rgb(39, 50, 62));
-        if let Some(choice) = assembly.show(
+        let previous_clip = ui.clip_rect();
+        let mut shift = 0.;
+        if let Some(info) = self.inspection.as_ref().filter(|_| panels.is_some()) {
+            let crop = info.panel.boxes[0]?;
+            ui.set_clip_rect(crop.intersect(previous_clip));
+            shift = info.shift();
+        } else {
+            ui.painter()
+                .rect_filled(side, 0., Color32::from_rgb(39, 50, 62));
+        }
+        let choice = assembly.show(
             ui,
             self.tablet,
             &self.readout,
             self.scene.cursor.as_ref().unwrap().paused(),
-        ) {
+            shift,
+        );
+        ui.set_clip_rect(previous_clip);
+        if let Some(choice) = choice {
             // app.js:2999-3017. A pending target belongs to the new grid;
             // the old scheduled frame and its timestamp do not.
             let time = if self.transport.clock.playing() {

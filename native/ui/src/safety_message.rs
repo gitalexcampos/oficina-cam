@@ -40,9 +40,30 @@ impl Message {
         self.offset + extra
     }
 
+    pub fn first_stop_top(&self) -> f32 {
+        self.initial_top
+            + (self.clip_top + self.padding - self.initial_top)
+                .round()
+                .max(0.)
+    }
+
     pub fn show(&mut self, ui: &Ui, x: f32, width: f32, text: &DetailReadout, paused: bool) -> f32 {
+        self.show_scrolled(ui, x, width, text, paused, 0.)
+    }
+
+    /// The host owns the scroll offset after the automatic stop.
+    pub fn show_scrolled(
+        &mut self,
+        ui: &Ui,
+        x: f32,
+        width: f32,
+        text: &DetailReadout,
+        paused: bool,
+        shift: f32,
+    ) -> f32 {
         let hit = !text.alert_hit.is_empty();
-        let delta = self.layout(x, width, hit, paused);
+        let delta = self.layout(x, width, hit, paused) + shift;
+        self.rect = self.rect.translate(vec2(0., shift));
         let signal = if text.collision {
             Color32::from_rgb(255, 130, 123)
         } else if hit {

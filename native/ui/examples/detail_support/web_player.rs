@@ -165,6 +165,20 @@ impl TimelineProbe {
         v
     }
 
+    pub fn display_motion(&self, input: Vec<f64>) -> Result<Vec<u8>, JsValue> {
+        self.playback_mut(|p| {
+            p.display_motion(&input).map_err(JsValue::from_str)?;
+            Ok(p.packed_motion().to_vec())
+        })
+    }
+    pub fn inspector_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .inspector_metrics(self.state.borrow().as_ref())
+    }
+
     pub fn tree_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

@@ -21,15 +21,37 @@ fn drive(h: &mut Live<'_>, args: &[&str]) {
     }
 }
 
-pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>) {
+pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str) {
+    let raw = fs::read(dir.join(format!("{mode}-motion.bin"))).unwrap();
+    assert_eq!(raw.len() % 8, 0);
+    let input: Vec<_> = raw
+        .chunks_exact(8)
+        .map(|b| f64::from_le_bytes(b.try_into().unwrap()))
+        .collect();
+    let player = h.state_mut().as_mut().unwrap();
+    player
+        .display_motion(&input)
+        .expect("full simulation motion");
+    let mut packed = File::create_new(dir.join(format!("{mode}-inspector.native.packed"))).unwrap();
+    packed.write_all(player.packed_motion()).unwrap();
+}
+
+pub(super) fn run(
+    h: &mut Live<'_>,
+    dir: &Path,
+    mode: &str,
+    probe: &RefCell<Probe>,
+    inspection: bool,
+) {
     assert_ne!(mode, "classic");
-    let stem = format!("{mode}-tree");
+    let panel = if inspection { "inspector" } else { "tree" };
+    let stem = format!("{mode}-{panel}");
     let actions = fs::read_to_string(dir.join(format!("{stem}.actions"))).unwrap();
     let stock = h.state().as_ref().unwrap().heights().to_vec();
     let mut file = File::create_new(dir.join(format!("{stem}.native.txt"))).unwrap();
     assert_eq!(
         actions.lines().count(),
-        if mode == "portrait" { 13 } else { 14 }
+        (if mode == "portrait" { 13 } else { 14 }) - if inspection { 3 } else { 0 }
     );
     for (i, line) in actions.lines().enumerate() {
         let mut tokens = line.split_whitespace();
@@ -48,8 +70,12 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
             let player = origin.player().or(slot).unwrap();
             assert!(player.heights() == stock);
             assert!(!player.playing() && player.playback_refusal().is_empty());
-            let row = origin.tree_metrics(slot);
-            assert_eq!(row.len(), 182, "{state}");
+            let row = if inspection {
+                origin.inspector_metrics(slot)
+            } else {
+                origin.tree_metrics(slot)
+            };
+            assert_eq!(row.len(), if inspection { 200 } else { 182 }, "{state}");
             assert_eq!(&row[144..146], &[1., 0.]);
             assert_eq!(row[152], 1.);
             println!("{stem} {state} {:?} {:?}", &row[..5], &row[153..162]);

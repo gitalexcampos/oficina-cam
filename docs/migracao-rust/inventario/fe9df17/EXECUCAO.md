@@ -193,7 +193,11 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [REG-ZERO-24a–c](ARVORE-PAUSA-RUST.md). Expansão, foco, roda e restauração da árvore
   nos dois tablets. 54 estados, 9.828 valores e 270 textos exatos no fluxo restrito.
 - [ ] 24v. Seções nas áreas esperadas. Arquivos, menus, ações de modelo, configuração, unidades,
-  rascunho e acesso físico ainda pendentes. Próximo lote no inspetor da simulação.
+  rascunho e acesso físico ainda pendentes.
+- [x] [REG-ZERO-25a–d](INSPETOR-PAUSA-RUST.md). Percursos e ferramenta no inspetor,
+  42 estados e buffer de exibição completo. Regressão de sim-region no DX12.
+- [ ] 25v. Faltam ações de máquina, material, iluminação e fechamento. A seguir,
+  transparência do porta-ferramentas, inclusive desabilitação e restauração.
   Permanecem REG-ZERO-10v, F0 global, dispositivos físicos, offline e paridade do programa completo.
 
 ### Cadência a partir de REG-ZERO-20

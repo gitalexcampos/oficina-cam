@@ -12,4 +12,6 @@ mod planes;
 #[cfg(feature = "detail-scene")]
 pub mod sim_tool;
 #[cfg(feature = "detail-scene")]
+pub mod simulation_paths;
+#[cfg(feature = "detail-scene")]
 pub mod stock_gpu;
