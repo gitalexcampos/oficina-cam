@@ -18,6 +18,8 @@ pub mod legend;
 pub mod region_fields;
 #[cfg(feature = "detail-scene")]
 pub mod safety_message;
+#[cfg(feature = "detail-scene")]
+pub mod stock_picker;
 #[cfg(feature = "inspector-time")]
 pub mod operation_status;
 #[cfg(feature = "inspector-save")]

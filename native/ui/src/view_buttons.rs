@@ -48,14 +48,7 @@ fn layout(view: Rect, tablet: bool) -> [Rect; 4] {
         rect
     })
 }
-pub fn show(ui: &mut Ui, view: Rect, tablet: bool) -> Buttons {
-    let rects = layout(view, tablet);
-    let mut result = Buttons {
-        rects,
-        action: None,
-        focused: 0,
-        ring: 0,
-    };
+pub(crate) fn keyboard_input(ui: &Ui) -> bool {
     // A pointer move alone must not clear the keyboard outline. Remember
     // modality for this group across frames, including a held Tab stop.
     let key = ui.make_persistent_id("view-tools-keyboard");
@@ -70,12 +63,23 @@ pub fn show(ui: &mut Ui, view: Rect, tablet: bool) -> Buttons {
             _ => None,
         })
     });
-    let keyboard = ui.data_mut(|data| {
+    ui.data_mut(|data| {
         if let Some(value) = last {
             data.insert_temp(key, value);
         }
         data.get_temp::<bool>(key).unwrap_or(false)
-    });
+    })
+}
+
+pub fn show(ui: &mut Ui, view: Rect, tablet: bool) -> Buttons {
+    let rects = layout(view, tablet);
+    let mut result = Buttons {
+        rects,
+        action: None,
+        focused: 0,
+        ring: 0,
+    };
+    let keyboard = keyboard_input(ui);
     let font = FontId::new(
         if tablet { 11. } else { 10. },
         FontFamily::Name(BODY.into()),

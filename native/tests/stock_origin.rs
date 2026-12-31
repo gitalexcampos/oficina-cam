@@ -122,3 +122,142 @@ fn reselect_and_unresolved_coordinates_still_invalidate() {
         assert_eq!(state.project.revision, revision);
     }
 }
+
+mod picker {
+    use super::paused;
+    use oficina_parity::editor::{
+        gestures::Projection,
+        stock_origin::{Cancel, Dismissal, StockContext},
+        view_preset::{Camera, Preset},
+    };
+
+    const AVAILABLE: StockContext = StockContext {
+        rotary: false,
+        xyz_workbench: true,
+        button_disabled: false,
+        simulation_active: true,
+        panel_open: true,
+    };
+    const TOP: Camera = Camera {
+        angles: [1.3, std::f64::consts::FRAC_PI_2, 0.4],
+        projection: Projection {
+            pan_x: 6.,
+            pan_y: -7.,
+            zoom: 1.5,
+        },
+    };
+
+    #[test]
+    fn denied_entry_does_not_touch_clock_or_camera() {
+        for context in [
+            StockContext {
+                rotary: true,
+                ..AVAILABLE
+            },
+            StockContext {
+                button_disabled: true,
+                ..AVAILABLE
+            },
+            StockContext {
+                xyz_workbench: false,
+                ..AVAILABLE
+            },
+            StockContext {
+                simulation_active: false,
+                panel_open: false,
+                ..AVAILABLE
+            },
+        ] {
+            let mut s = paused();
+            s.picking = false;
+            let mut c = TOP;
+            assert!(!s.open_stock_picker(context, &mut c, 0., f64::sin_cos, |_| panic!("blocked")));
+            assert_eq!(c, TOP);
+            assert!(!s.picking);
+            assert_eq!(s.preview, Some((7, 3)));
+        }
+    }
+
+    #[test]
+    fn top_entry_and_cancel_keep_automatic_orientation_and_old_publication() {
+        for context in [
+            AVAILABLE,
+            StockContext {
+                panel_open: false,
+                ..AVAILABLE
+            },
+            StockContext {
+                simulation_active: false,
+                ..AVAILABLE
+            },
+        ] {
+            let mut s = paused();
+            s.picking = false;
+            let mut c = TOP;
+            let mut calls = 0;
+            let axis = std::f64::consts::FRAC_PI_2;
+            assert!(
+                s.open_stock_picker(context, &mut c, axis, f64::sin_cos, |p| {
+                    assert_eq!(*p, (7, 3));
+                    calls += 1;
+                })
+            );
+            assert_eq!(calls, 1);
+            assert!(s.picking);
+            assert_eq!(
+                s.cancel_stock_picker(Cancel::Toggle),
+                Some(Dismissal::KeepToggleFocus)
+            );
+            assert_eq!(s.cancel_stock_picker(Cancel::Escape), None);
+            assert_eq!(c, TOP.apply(Preset::Isometric, axis));
+            assert_eq!(c.projection, TOP.projection);
+            assert_eq!(s.preview, Some((7, 3)));
+            assert_eq!(s.calculation_version, 7);
+            assert_eq!(s.project.revision, 4);
+            assert!(!s.project.dirty);
+            assert_eq!(s.parameters, paused().parameters);
+        }
+    }
+
+    #[test]
+    fn only_escape_propagates_to_the_workspace_and_neither_action_unpublishes_the_job() {
+        for (action, effect) in [
+            (Cancel::TabletFooter, Dismissal::ReleaseFooterFocus),
+            (
+                Cancel::Escape,
+                Dismissal::FocusToggleThenRequestInspectorClose,
+            ),
+        ] {
+            let mut s = paused();
+            assert_eq!(s.cancel_stock_picker(action), Some(effect));
+            assert!(!s.picking);
+            assert_eq!(s.preview, Some((7, 3)));
+            assert_eq!(s.calculation_version, 7);
+            assert_eq!(s.project.revision, 4);
+            assert_eq!(s.cancel_stock_picker(action), None);
+        }
+    }
+
+    #[test]
+    fn vertical_threshold_is_strict_on_both_sides_and_does_not_require_a_preview() {
+        for cos in [-0.12, -0.119, 0.119, 0.12] {
+            let mut c = Camera {
+                angles: [0., cos, 1.2],
+                ..TOP
+            };
+            let before = c;
+            let mut s = paused();
+            s.preview = None;
+            // Make the exact threshold representable, independent of host libm.
+            assert!(s.open_stock_picker(AVAILABLE, &mut c, 0., |v| (0., v), |_| panic!("empty")));
+            assert_eq!(
+                c,
+                if cos.abs() < 0.12 {
+                    before.apply(Preset::Isometric, 0.)
+                } else {
+                    before
+                }
+            );
+        }
+    }
+}

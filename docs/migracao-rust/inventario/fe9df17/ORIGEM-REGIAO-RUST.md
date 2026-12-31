@@ -42,3 +42,49 @@ Para reproduzir, usar `cargo test --offline --locked --manifest-path native/Carg
 - [ ] REG-ZERO-09. Conferir entrada, saídas e prioridade dos alvos na interface Rust. Verificar trabalhos em curso, operações gravadas, edição estacionada, vínculos geométricos, recalcular e salvar/reabrir antes de aceitar a cadeia. O descarte no comando isolado não dá aceite ao fluxo, ao pós ou ao NC.
 
 Para repetir, executar `node tests/parity/region-origin-apply.cjs` em área de referência livre. Com a referência selada e os binários do 07c recompilados na nova pasta, executar `node tests/parity/region-origin-command.cjs`. Usar `--probe` para conferir sem substituir o relatório. Não atualizar o hash de um oráculo em resposta a divergência.
+
+## Entrada e saída da seleção sobre o bloco inteiro
+
+- [x] REG-ZERO-09a. `region-origin-exit.cjs` parte da mesma montagem. Em `src/app/app.js:203–208,2566–2574,2610–2612,2624–2630,5526`,
+  acionar Topo incrementa a revisão de 4 para 5. Abrir Definir zero quando |cos(pitch)| < 0,12 força a vista isométrica
+  sem registrar outra edição. O giro preserva a projeção. A versão do cálculo, a operação e o hash das alturas permanecem.
+  O botão em cada perfil recebeu foco sem contorno visível. No tablet a tela usa toda a largura e o canvas perde 84 px de altura.
+- [x] REG-ZERO-09b. Em `src/ui/tablet.js:139–142`, Cancelar na barra de toque aciona o botão ativo. O painel continua aberto.
+  O documento recebe o foco. O monitor, o alvo, o material e a pausa permanecem. Já Escape também alcança
+  `src/ui/workspace.js:575`. No cenário observado, o inspetor fecha, a simulação é descartada e a câmera anterior é recuperada,
+  com limites e trajetórias visíveis. O cálculo permanece disponível. O foco volta ao botão da faixa Simulação no clássico
+  e a Definir zero nos dois tablets, com contorno visível. Foram 13 capturas em três perfis, mesma revisão, escala 1.
+  SHA-256 de `region-origin-exit/reference/report.json` em artifacts/131
+  `53576cec2ed1c3b750a55835ed0c103010a3436c912f54b8a749ca8ca32e5993`.
+- [x] REG-ZERO-09c. Em `native/src/editor/stock_origin.rs` o anfitrião fornece o contexto de edição, trigonometria,
+  ângulo dos eixos e a ação de pausar a publicação. A saída distingue botão, barra de toque e solicitação ao inspetor.
+  Só o controlador do painel pode decidir se deve fechá-lo. Nenhum cancelamento do seletor apaga o cálculo.
+  `cargo test --locked --offline --manifest-path native/Cargo.toml --test stock_origin --test view_preset` passou em 7 + 3 testes.
+  `node tests/auto/core/setup-session.test.mjs` passou como referência. A prova ainda não usa um trabalhador Rust em curso.
+- [ ] REG-ZERO-09d. Ligar o controlador ao painel, capturar a restauração efetiva da câmera, o foco final por layout e a
+  saída recusada quando não for possível deixar o inspetor. A câmera anterior e a isométrica coincidem nesta peça.
+  Conferir também um estado anterior distinto para distinguir restauração de simples cancelamento.
+
+## Componente egui e entrada do operador
+
+- [x] REG-ZERO-10a. `native/ui/src/stock_picker.rs` recebe a projeção, o bloco e as áreas cobertas pelas camadas superiores.
+  O módulo `stock_picker/paint.rs` desenha planos, ligações e botões. Os alvos têm diâmetro 30 px e recorte circular.
+  A projeção dos planos usa a região, as 18 alças usam o bloco inteiro. A paleta e os nomes são os do pt-BR da referência.
+  A indicação de foco por teclado usa a mesma decisão do grupo de vistas. Os testes de geometria distinguem a parte exposta
+  da alça 11 do seu centro encoberto pela linha do tempo no clássico, sem corrigir B14.
+- [x] REG-ZERO-10b. Regressão do porte reproduzida e corrigida. Ao soltar, o egui já não fornecia a origem do pressionamento.
+  O retângulo do botão aceitava um início a (11, 11) px do centro e soltura a (10, 10) px, alterando G54 indevidamente.
+  `node tests/parity/region-origin-edge.cjs --probe classic` comprovou captura pelo canvas no primeiro sentido e ausência
+  de clique do botão no sentido inverso. A referência manteve projeto e simulação em ambos. A bancada agora exige a mesma
+  alça circular no início e no fim. Ver `stock_picker/tests/input.rs`. Esse caso falhou antes da correção e passou depois.
+- [x] REG-ZERO-10c. `cargo test --locked --offline --manifest-path native/ui/Cargo.toml --features detail-scene --lib stock_picker`
+  executou sete testes no Windows, incluindo os eventos egui de mouse, toque primário emulado, Tab e Enter.
+  A confirmação no centro da base ocorre uma vez e usa o comando do rascunho. O cenário de entrada testa o componente isolado.
+  `cargo build --locked --offline --manifest-path native/ui/Cargo.toml --features detail-scene --target wasm32-unknown-unknown --example detail_web`
+  compilou o módulo compartilhado. Isso não verifica o uso das alças na tela WASM.
+- [ ] REG-ZERO-10v. Faltam comparação de pixels com a peça na cena, teclado em navegador, leitor de tela, toque e caneta físicos,
+  supressão após pinça e sobreposição de alças em outros ângulos. Não disponibilizar o botão geral no produto antes da cadeia de 05.
+  Próximo teste dirigido, abrir após a pausa com enquadramento compartilhado por todas as camadas e conferir a ordem entre
+  planos, eixos, alças, linha do tempo e painel de toque. Depois verificar cancelamento e confirmação no mesmo proprietário da cena.
+
+Reversão local dos itens 09–10 a partir de `922c49c`, preservando os oráculos. Nenhum componente deste lote escreve no perfil do operador.
