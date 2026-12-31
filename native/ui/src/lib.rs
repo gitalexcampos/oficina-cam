@@ -20,3 +20,5 @@ pub mod project_save;
 pub mod render;
 #[cfg(feature = "detail-scene")]
 pub mod timeline;
+#[cfg(feature = "detail-scene")]
+pub mod view_buttons;

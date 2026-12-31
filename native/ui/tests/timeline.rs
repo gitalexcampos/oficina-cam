@@ -175,7 +175,9 @@ fn timeline_handle_keys_drag_restore_and_reset() {
                 None,
             );
         h.run();
-        if dir.parent().unwrap().ends_with("detail-range") {
+        if dir.parent().unwrap().ends_with("detail-camera") {
+            exercise_camera(&mut h, &dir, mode);
+        } else if dir.parent().unwrap().ends_with("detail-range") {
             exercise_range(&mut h, &dir, mode);
         } else {
             exercise(&mut h, &dir, mode);
@@ -205,5 +207,37 @@ fn exercise_range(h: &mut Timeline<'_>, dir: &Path, mode: &str) {
         if state == "hit" {
             assert_eq!(v[38..42], initial[38..42]);
         }
+    }
+}
+fn exercise_camera(h: &mut Timeline<'_>, dir: &Path, mode: &str) {
+    let material = h.state().as_ref().unwrap().heights().to_vec();
+    for (name, index) in [
+        ("pause", None),
+        ("topview", Some(1)),
+        ("sideview", Some(2)),
+        ("iso", Some(0)),
+        ("fit", Some(3)),
+    ] {
+        if let Some(i) = index {
+            let v = h.state().as_ref().unwrap().camera();
+            let [x, y, w, height]: [f64; 4] = v[4 * i..4 * i + 4].try_into().unwrap();
+            let point = pos2((x + w / 2.) as f32, (y + height / 2.) as f32);
+            move_to(h, point);
+            pointer(h, point, true);
+            pointer(h, point, false);
+            h.run_steps(2);
+        }
+        let player = h.state().as_ref().unwrap();
+        assert!(player.heights() == material.as_slice());
+        let base = dir.join(format!("windows-{mode}-{name}"));
+        save_words(base.with_extension("metrics"), &player.camera());
+        if index.is_none() {
+            save_words(base.with_extension("heights"), player.heights());
+        }
+        let mut file = File::create_new(base.with_extension("png")).unwrap();
+        h.render()
+            .unwrap()
+            .write_to(&mut file, image::ImageFormat::Png)
+            .unwrap();
     }
 }

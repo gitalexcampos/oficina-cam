@@ -1,6 +1,8 @@
 //! Interactive probe: the same stock, tool and camera drive the scene before
 //! and after reset. Only the first contact is supported. No acknowledgement.
 use super::{overlays::Overlays, pause, readouts, Scene};
+mod camera;
+use camera::Buttons;
 use egui::{Context, FontData, FontDefinitions, FontFamily, Ui};
 use egui_wgpu::RenderState;
 use oficina_parity::editor::{detail_readout::DetailReadout, timeline_position::Save};
@@ -34,11 +36,18 @@ pub fn fonts(ctx: &Context, fonts: Vec<Vec<u8>>) {
         }
         defs.families.insert(FontFamily::Name(name.into()), family);
     }
+    // Hover text goes through egui's normal text style even for custom
+    // painted buttons. Reuse the local system typeface in this probe.
+    defs.families.insert(
+        FontFamily::Proportional,
+        vec![BODY.into(), "symbols".into()],
+    );
     ctx.set_fonts(defs);
 }
 
 pub struct Player {
     scene: Scene,
+    buttons: Buttons,
     renderer: RenderState,
     timeline: Timeline,
     tablet: bool,
@@ -67,6 +76,7 @@ impl Player {
         scene.report.message = readout.contact.clone();
         Self {
             scene,
+            buttons: Buttons::new(input),
             renderer: renderer.clone(),
             timeline: Timeline::default(),
             tablet,
@@ -129,6 +139,17 @@ impl Player {
     pub fn ui(&mut self, ui: &mut Ui) {
         self.scene.paint(ui.ctx());
         let view = ui.ctx().content_rect();
+        if self.buttons.show(
+            ui,
+            view,
+            self.tablet,
+            &mut self.scene,
+            &self.renderer,
+            &self.mounting,
+        ) {
+            ui.ctx().request_repaint();
+            return;
+        }
         let r = self.timeline.show(ui, view, self.tablet, &self.readout);
         if let Some(action) = self.timeline.position.take_save() {
             self.saved = match action {
@@ -162,6 +183,9 @@ impl Player {
             f64::from(self.scene.report.rect.get().is_some()),
         ]);
         words.extend(self.saved.unwrap_or([-1., -1.]));
+    }
+    pub fn camera(&self) -> Vec<f64> {
+        self.buttons.snapshot(&self.scene)
     }
     pub fn snapshot(&self) -> Vec<f64> {
         self.values.clone()

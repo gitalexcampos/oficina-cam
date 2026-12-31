@@ -65,6 +65,9 @@ impl TimelineProbe {
     pub fn backend(&self) -> String {
         self.ready.borrow().clone()
     }
+    pub fn camera(&self) -> Vec<f64> {
+        self.state.borrow().as_ref().unwrap().camera()
+    }
     pub fn snapshot(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().snapshot()
     }
