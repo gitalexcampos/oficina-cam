@@ -127,6 +127,35 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2) {
     assert!(end[11] > stop[11]);
     assert!(h.state().as_ref().unwrap().heights() != stock);
     assert!(h.state().as_ref().unwrap().playback_refusal().is_empty());
+    if env::var("OFICINA_LIVE_RESUME").as_deref() == Ok("guard") {
+        // Negative test of the isolated adapter, after all paired captures.
+        // No such command is sent to the original application.
+        let stock = h.state().as_ref().unwrap().heights().to_vec();
+        view_focus::hit_at(h, pos, mode != "classic");
+        move_to(h, park);
+        let refused = h.state().as_ref().unwrap();
+        assert_eq!(refused.playback_refusal(), "unverified continuation");
+        assert_eq!(refused.playback_metrics(), end[..17]);
+        assert!(refused.heights() == stock);
+        reset(h, park);
+        let clean = h.state().as_ref().unwrap();
+        assert!(clean.playback_refusal().is_empty());
+        let frame = clean.playback_metrics();
+        let delayed = h
+            .state_mut()
+            .as_mut()
+            .unwrap()
+            .sample_ticks(&[ticks[1] + 250.]);
+        assert!(delayed.0.is_empty() && delayed.1.is_empty());
+        h.run_steps(2);
+        let frozen = h.state().as_ref().unwrap();
+        assert_eq!(frozen.playback_refusal(), "inactive clock");
+        assert_eq!(frozen.playback_metrics(), frame);
+        assert!(frozen.heights().iter().all(|z| *z == 0.));
+        reset(h, park);
+        assert!(h.state().as_ref().unwrap().playback_refusal().is_empty());
+        println!("{mode}: unverified continuation and delayed sample refused, reset recovered");
+    }
     if !cycle {
         return;
     }

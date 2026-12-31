@@ -11,6 +11,15 @@ pub const MONO_BOLD: &str = "Consolas Bold";
 fn face(px: f32, name: &'static str) -> FontId {
     FontId::new(px, FontFamily::Name(name.into()))
 }
+// Measured in the Edge reference at 1 CSS px per point. Offset only
+// the text, never the hit rectangle, focus ring or progress layout.
+fn stopped_label_offset(label: &str) -> egui::Vec2 {
+    if label == "▶ Continuar simulação" {
+        vec2(0., -1.)
+    } else {
+        egui::Vec2::ZERO
+    }
+}
 pub fn panel(ui: &Ui, boxes: &[Rect; 9], text: &DetailReadout, tablet: bool) {
     let [panel, h, home, reset, time, position, volume, _, percent] = *boxes;
     let p = ui.painter();
@@ -44,7 +53,7 @@ pub fn panel(ui: &Ui, boxes: &[Rect; 9], text: &DetailReadout, tablet: bool) {
         StrokeKind::Inside,
     );
     p.text(
-        reset.center(),
+        reset.center() + stopped_label_offset(text.play),
         Align2::CENTER_CENTER,
         "↺ Reiniciar",
         face(10., FACE),
@@ -120,7 +129,7 @@ pub(super) fn play(ui: &Ui, rect: Rect, label: &str) {
     ui.painter()
         .rect_filled(rect, 3., C::from_rgb(148, 207, 250));
     ui.painter().text(
-        rect.center(),
+        rect.center() + stopped_label_offset(label),
         Align2::CENTER_CENTER,
         label,
         face(10., FACE),

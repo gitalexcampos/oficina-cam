@@ -1,5 +1,6 @@
 // Replay a single acknowledged shank contact. Only the linear feeds and
-// the original rAF timestamps enter the player. Never click at the next stop.
+// the original rAF timestamps enter the player. A separate negative test
+// of the Rust harness runs only after the last paired capture.
 'use strict';
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
@@ -90,6 +91,35 @@ module.exports=async({page,mode,tablet,read,write,route,press,focus,park,metrics
  await save('second-stop',1,0);
  assert.equal(lines.length,4);
  write(mode+'.'+route+'.resume',lines.join('\n')+'\n');
+ if(process.env.OFICINA_LIVE_RESUME==='guard'){
+  // Isolated Rust diagnostic. Never issue this request in the main reference.
+  if(tablet)await page.touchscreen.tap(x+w/2,y+h/2);
+  else await page.mouse.click(x+w/2,y+h/2);
+  await park();
+  await settle();
+  assert.equal(await page.evaluate(()=>window.detailProbe.playback_refusal()),'unverified continuation');
+  assert.deepEqual(await metrics(),end);
+  const digest=await page.evaluate(async()=>{
+   const bits=await crypto.subtle.digest('SHA-256',window.detailProbe.heights());
+   return Array.from(new Uint8Array(bits),v=>v.toString(16).padStart(2,'0')).join('');
+  });
+  assert.equal(digest,states[1].heights);
+  await reset();
+  const zero=await metrics();
+  const late=await page.evaluate(t=>{
+   const p=window.detailProbe;
+   if(p.playback_refusal())throw Error('reset did not clear refusal');
+   const [data,labels]=p.sample_ticks(new Float64Array([t]));
+   return [data.length,labels,p.playback_refusal(),p.heights().every(z=>z===0)];
+  },ticks[1]+250);
+  assert.deepEqual(late,[0,'','inactive clock',true]);
+  await settle();
+  assert.deepEqual(await metrics(),zero);
+  await reset();
+  assert.equal(await page.evaluate(()=>window.detailProbe.playback_refusal()),'');
+  write(mode+'.'+route+'.guard.json',JSON.stringify({digest,late})+'\n');
+  console.log(mode,route,'extra continuation and delayed sample refused');
+ }
  if(!cycle)return;
  await reset();
  const zero=await save('reset',1,0,0);
