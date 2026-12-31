@@ -67,8 +67,9 @@ async function exercise(browser,mode,route){
   const viewFocus=!!process.env.OFICINA_LIVE_FOCUS;
   const resuming=!!process.env.OFICINA_LIVE_RESUME;
   const cycle=process.env.OFICINA_LIVE_RESUME==='reset';
+  const switchRegion=!!process.env.OFICINA_LIVE_STOP_SWITCH;
   const switchQuality=!!process.env.OFICINA_LIVE_STOP_QUALITY;
-  assert.ok([moving,dragging,viewFocus,resuming,switchQuality,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
+  assert.ok([moving,dragging,viewFocus,resuming,switchQuality,switchRegion,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
   const settle=async()=>{
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
    assert.deepEqual(errors,[]);
@@ -125,9 +126,9 @@ async function exercise(browser,mode,route){
    assert.deepEqual(v.slice(84,86),[q,region]);
    const side=region?576:[100,288,576][q];
    assert.deepEqual(v.slice(86,88),[side,side]);
-   if(switchQuality){
+   if(switchQuality||switchRegion){
     assert.equal(await page.evaluate(()=>window.detailProbe.playback_refusal()),'');
-    const clean=state==='reset',near=state==='standard';
+    const clean=state==='reset',near=switchRegion?state==='whole':state==='standard';
     assert.deepEqual([v[37],v[41],v[44],v[45],v[88]],[clean?4:3,+!clean,state==='stop'?1000:-1,clean?0:2,+!(clean||near)]);
     if(clean)assert.deepEqual(v.slice(38,41),[0,0,0]);
    }else{
@@ -172,8 +173,9 @@ async function exercise(browser,mode,route){
   }
 
   await park();
-  if(switchQuality){
-   await require('./region-stop-quality-web.cjs')({page,metrics,focus,press,settle,save,reset});
+  if(switchRegion||switchQuality){
+   const scenario=switchRegion?'./region-stop-switch-web.cjs':'./region-stop-quality-web.cjs';
+   await require(scenario)({page,metrics,focus,press,settle,save,reset});
    return;
   }
   if(resuming){

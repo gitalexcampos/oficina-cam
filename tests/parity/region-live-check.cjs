@@ -118,6 +118,22 @@ if(qualityChange){
   assert.equal(r.states[0].heights,r.states[2].heights);
  }
 }
+const regionChange=process.env.OFICINA_LIVE_STOP_SWITCH?
+ reference('region-stop-switch','3c1d9526ce1ef43d082bb7d97fd433a0977d5fd3043e2ad3a4706626ec95cb9b',3):null;
+if(regionChange){
+ assert.ok(!orbit&&!playing&&!drag&&!focus&&!resume&&!qualityChange);
+ for(const k of ['producer','bundle','browser'])assert.equal(regionChange[k],live[k]);
+ for(const r of regionChange.runs){
+  assert.deepEqual(r.setup,stop.runs.find(t=>t.mode===r.mode&&t.op===r.op).setup);
+  assert.deepEqual(r.states.map(s=>s.state),['stop','i1','whole','reset']);
+  assert.deepEqual(r.states.map(s=>s.level),['collision','collision','near','normal']);
+  assert.ok(r.states.slice(1,3).every(s=>s.trace.replaced&&s.trace.newStock));
+  assert.deepEqual(r.states.map(s=>s.stockQuality),['detail','finish','detail','detail']);
+  assert.ok(r.states.every(s=>s.quality==='detail'));
+  assert.ok(r.states[1].time<r.states[0].time&&r.states[2].time===r.states[1].time);
+ }
+}
+const switched=regionChange||qualityChange;
 function input(r){
  const same=m=>m.mode===r.mode&&m.op==='parallel';
  const p=plunge.runs.find(same),s=style.runs.find(same).states[0];
@@ -169,6 +185,7 @@ function crop(bytes,r,s,main){
  return PNG.sync.write(scene);
 }
 const active=[
+ [regionChange,'region-stop-switch','whole','Retorno-bloco','Troca-regiao',12],
  [qualityChange,'region-stop-quality','standard','Proximidade','Troca-qualidade',15],
  [resume,resumeName,resetCycle?'reset':'stop',resetCycle?'Reiniciar':'Continuar',resetCycle?'Reinicio':'Retomada',resetCycle?12:6],
  [focus,'region-focus','tab-side','Teclado','Foco',21],
@@ -198,7 +215,7 @@ function compare(r,s,paused,route){
  check('material',[m[37],m[38],m[86],m[87],heights],[s.revision,s.volume,s.nx,s.ny,s.heights]);
  check('time',[m[39],m[40],m[45],...m.slice(46,49)],[s.time,s.progress,s.index,...s.position]);
  check('lock',[m[41],m[88],m[89],m[96],m[97]],[+!!s.contact,+s.paused,+s.playing,s.hit?.fraction??-1,s.hit?.gap??-1]);
- if(paused||qualityChange)check('request',m[44],resume?1000:s.requested);
+ if(paused||switched)check('request',m[44],resume?1000:s.requested);
  check('selector',m.slice(84,86),[['standard','detail','finish'].indexOf(s.quality),+!!s.selected]);
  check('focus',[m[36],m[83]],[focusCodes[s.focus]??0,selectorCodes[s.focus]??0]);
  if(resetCycle){
@@ -215,7 +232,7 @@ function compare(r,s,paused,route){
  const negativeZero=points.flatMap((v,i)=>Object.is(v,-0)?[i]:[]);
  check('points',points.map(v=>v===0?0:v),[...s.samples.flatMap(p=>p.slice(0,2)),...s.samples.map(p=>p[2])]);
  check('readouts',[...labels.slice(0,5),labels[7]],s.texts);
- if(paused||qualityChange)check('alert',[labels[5],labels[6],labels[8]],[s.alertTitle,s.alertHit,s.contact]);
+ if(paused||switched)check('alert',[labels[5],labels[6],labels[8]],[s.alertTitle,s.alertHit,s.contact]);
  for(let i=0;i<9;i++)check('timeline-'+i,m.slice(i*4,i*4+4),s.timeline[i]);
  check('cube',m.slice(67,75),[s.cube,s.home].flatMap(box=>box||[-1,-1,-1,-1]));
  check('fields',m.slice(75,83),s.fields.flatMap(place));
@@ -228,7 +245,7 @@ function compare(r,s,paused,route){
   check('inspector-allocation',s.safetyBox,[left-x,top-y,width,height]);
  }
  const box=allocation.boxes['.sim-alert-message'].rect;
- const expectedMessage=qualityChange?place(s.messageBox):[box[0]-Math.round(x),box[1]-Math.round(y),...box.slice(2)];
+ const expectedMessage=switched?place(s.messageBox):[box[0]-Math.round(x),box[1]-Math.round(y),...box.slice(2)];
  check('message',m.slice(98),expectedMessage);
  let controls;
  if(focus){
@@ -277,7 +294,7 @@ if(preview){
 }
 assert.equal(rows.length,targets.length*count);
 const sources={sha,browser:live.browser,manifests,orbit:orbit?.script,playing:playing?.script,drag:drag?.script,focus:focus?.script};
-put('comparison.json',JSON.stringify({...sources,resume:resume?.script,qualityChange:qualityChange?.script,rows},null,2)+'\n');
+put('comparison.json',JSON.stringify({...sources,resume:resume?.script,qualityChange:qualityChange?.script,regionChange:regionChange?.script,rows},null,2)+'\n');
 assert.equal(shown.size,0,'different behavior or geometry');
 if(!measure)assert.ok(rows.every(r=>!r.different),'scene pixels differ');
 
