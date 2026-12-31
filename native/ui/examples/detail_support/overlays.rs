@@ -1,0 +1,122 @@
+//! Acceptance harness for opaque XYZ tool + planes. The fixture supplies
+//! resolved assembly and work limits. Never supply the paused position,
+//! projected vertices, measured labels, palette or canvas pixels.
+use super::DetailView;
+use egui::{Context, FontData, FontDefinitions, FontFamily, Painter, Pos2};
+use oficina_ui::render::{
+    annotations::{self, Annotations, Labels, Playback, ToolBounds},
+    sim_tool::{self, MountedTool, ToolLayer},
+};
+
+/// Use the reference system fonts for this local probe only. Do not embed
+/// them in the product or distribute platform fonts in evidence.
+pub fn fonts(ctx: &Context, normal: Vec<u8>, bold: Vec<u8>) {
+    let mut defs = FontDefinitions::default();
+    for (name, data) in [(sim_tool::FACE, normal), (annotations::FACE, bold)] {
+        defs.font_data
+            .insert(name.into(), FontData::from_owned(data).into());
+        defs.families
+            .insert(FontFamily::Name(name.into()), vec![name.into()]);
+    }
+    ctx.set_fonts(defs);
+}
+
+// The host that projected the view also evaluates the ring tangents.
+#[cfg(target_arch = "wasm32")]
+fn host_asin(x: f64) -> f64 {
+    use wasm_bindgen::prelude::wasm_bindgen;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace=Math)]
+        fn asin(x: f64) -> f64;
+    }
+    asin(x)
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn host_asin(x: f64) -> f64 {
+    x.asin()
+}
+
+pub struct Overlays {
+    tool: ToolLayer,
+    label: &'static str,
+    bounds: ToolBounds,
+    planes: [f64; 3],
+    view: DetailView,
+    labels: std::cell::OnceCell<Annotations>,
+}
+
+impl Overlays {
+    pub fn new(view: DetailView, assembly: &[f64], contact: Option<[f64; 6]>, ball: bool) -> Self {
+        let [a, b, c, d, e, f, g, h, i, x, y, z, top, bottom, safe, height, radius] = *assembly
+        else {
+            panic!("incomplete mounting dimensions")
+        };
+        let position = contact.map_or([x, y, z], |p| [p[3], p[4], p[5]]);
+        let mount = MountedTool {
+            ball,
+            components: [[a, b, c], [d, e, f], [g, h, i]],
+            shank_collision: contact.is_some(),
+        };
+        let tool = ToolLayer::project(&view.camera().unwrap(), position, mount, host_asin).unwrap();
+        Self {
+            tool,
+            label: if contact.is_some() {
+                "G1 · corte"
+            } else {
+                "Ponta da fresa"
+            },
+            bounds: ToolBounds {
+                position,
+                height,
+                radius,
+            },
+            planes: [top, bottom, safe],
+            view,
+            labels: std::cell::OnceCell::new(),
+        }
+    }
+
+    pub fn paint(&self, p: &Painter, base: Pos2) {
+        self.tool.paint(p, base, self.label);
+        self.labels
+            .get_or_init(|| {
+                // Only the verified pt-BR, mm, G54, X+ test case is in scope.
+                let names = ["Superior", "Inferior", "Segurança"];
+                let words: [String; 3] =
+                    std::array::from_fn(|i| format!("{} · G54 Z{:.3}", names[i], self.planes[i]));
+                let frame = self.view.camera().unwrap();
+                let labels = Labels {
+                    heights: words.each_ref().map(String::as_str),
+                    origin: "G54 · ZERO",
+                };
+                let setup = Playback {
+                    region: self.view.region,
+                    origin: [0.; 3],
+                    tool: Some(self.bounds),
+                };
+                Annotations::simulation(
+                    p,
+                    &frame,
+                    &self.view.block,
+                    self.view.viewport,
+                    self.planes,
+                    labels,
+                    setup,
+                )
+            })
+            .paint(p, base);
+    }
+    pub fn trace(&self) -> Vec<f64> {
+        let mut values = self.tool.trace();
+        let labels = self.labels.get().expect("no overlay frame");
+        for plane in &labels.planes {
+            values.extend(plane.label);
+        }
+        for axis in &labels.axes {
+            values.extend(axis.tip);
+        }
+        values.extend(labels.origin);
+        values
+    }
+}

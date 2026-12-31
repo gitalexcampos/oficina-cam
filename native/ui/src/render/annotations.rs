@@ -1,6 +1,6 @@
 //! XYZ viewport annotations. Translation and work offset belong to the
 //! caller. Drawing an elevation never sets a machine limit or selects a tool.
-use super::planes::{place, LabelBox};
+use super::planes::{place, LabelBox, Reserved};
 use egui::{pos2, vec2, Color32, FontFamily, FontId, Galley, Painter, Pos2, Rect, Shape, Stroke};
 use oficina_parity::render::guides::{Frame, Stock};
 use std::sync::Arc;
@@ -12,6 +12,27 @@ pub const FACE: &str = "Viewport bold";
 pub struct Labels<'a> {
     pub heights: [&'a str; 3],
     pub origin: &'a str,
+}
+
+/// Visible tool assembly, from sim.position and sim.safety.bounds. Neither
+/// the cutter diameter nor the camera's upper bound describes this footprint.
+#[derive(Clone, Copy)]
+pub struct ToolBounds {
+    pub position: [f64; 3],
+    pub height: f64,
+    pub radius: f64,
+}
+
+/// XYZ detail during playback, including a paused frame. The region clips
+/// the planes, not the work origin or the length of the coordinate axes.
+#[derive(Clone, Copy)]
+pub struct Playback {
+    /// x0, x1, y0, y1 in model coordinates.
+    pub region: [f64; 4],
+    /// Current XYZ work origin, with axes aligned to the model.
+    pub origin: [f64; 3],
+    /// None when the assembly is hidden or has no safety bounds.
+    pub tool: Option<ToolBounds>,
 }
 
 pub struct Plane {
@@ -71,6 +92,34 @@ impl Annotations {
         heights: [f64; 3],
         labels: Labels<'_>,
     ) -> Self {
+        Self::build(p, frame, stock, viewport, heights, labels, None)
+    }
+
+    /// src/app/app.js:2784-2793,2817-2888. Pass the active operation's world
+    /// top, bottom and clearance (origin Z + safeZ), with labels in work units.
+    pub fn simulation(
+        p: &Painter,
+        frame: &Frame,
+        stock: &Stock,
+        viewport: Point,
+        heights: [f64; 3],
+        labels: Labels<'_>,
+        playback: Playback,
+    ) -> Self {
+        Self::build(p, frame, stock, viewport, heights, labels, Some(playback))
+    }
+
+    fn build(
+        p: &Painter,
+        frame: &Frame,
+        stock: &Stock,
+        viewport: Point,
+        heights: [f64; 3],
+        labels: Labels<'_>,
+        playback: Option<Playback>,
+    ) -> Self {
+        let corners = stock.corners(playback.map(|s| s.region));
+        let reserved = playback.map(|s| Reserved::playback(frame, s.tool));
         let project = |q| {
             let [x, y, _] = frame.project(q);
             [x, y]
@@ -79,7 +128,10 @@ impl Annotations {
         let mut planes = Vec::new();
         let palette = [[0x7c, 0xd7, 0xef], [0xf1, 0xb3, 0x6c], [0x7d, 0xea, 0xc1]];
         for (i, z) in heights.into_iter().enumerate() {
-            let vertices = stock.corners(None).map(|[x, y]| project([x, y, z]));
+            if playback.is_some() && !z.is_finite() {
+                continue;
+            }
+            let vertices = corners.map(|[x, y]| project([x, y, z]));
             let above = i == 2;
             let anchor = vertices.into_iter().skip(1).fold(vertices[0], |a, b| {
                 let better = if above { b[1] < a[1] } else { b[0] > a[0] };
@@ -98,6 +150,7 @@ impl Annotations {
                 advance.ceil() + 12.,
                 above,
                 i == 1,
+                reserved,
             );
             boxes.push(rect);
             planes.push(Plane {
@@ -109,11 +162,12 @@ impl Annotations {
                 color: palette[i],
             });
         }
-        let origin = project([0.; 3]);
+        let zero = playback.map_or([0.; 3], |s| s.origin);
+        let origin = project(zero);
         let length = stock.size[0].max(stock.size[1]) * 0.12;
         let axes = std::array::from_fn(|i| {
-            let mut end = [0.; 3];
-            end[i] = length;
+            let mut end = zero;
+            end[i] += length;
             let tip = project(end);
             let [x, y] = [tip[0] - origin[0], tip[1] - origin[1]];
             let arrow = if x.hypot(y) < 5. {

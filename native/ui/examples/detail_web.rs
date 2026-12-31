@@ -39,6 +39,8 @@ impl DetailProbe {
         &self,
         canvas: web_sys::HtmlCanvasElement,
         input: Vec<f64>,
+        normal: Vec<u8>,
+        bold: Vec<u8>,
     ) -> Result<(), JsValue> {
         let ready = self.ready.clone();
         let saved = self.scene.clone();
@@ -47,6 +49,9 @@ impl DetailProbe {
                 canvas,
                 eframe::WebOptions::default(),
                 Box::new(move |cc| {
+                    if input.first() == Some(&2.) {
+                        detail_support::fonts(&cc.egui_ctx, normal, bold);
+                    }
                     let render = cc.wgpu_render_state.as_ref().ok_or("no renderer")?;
                     let backend = format!("{:?}", render.adapter.get_info().backend);
                     let scene = Rc::new(Scene::prepare(&cc.egui_ctx, render, &input));
@@ -65,6 +70,9 @@ impl DetailProbe {
     }
     pub fn trace(&self) -> Vec<f64> {
         self.scene.borrow().as_ref().unwrap().trace()
+    }
+    pub fn overlays(&self) -> Vec<f64> {
+        self.scene.borrow().as_ref().unwrap().overlays()
     }
     pub fn heights(&self) -> Vec<f64> {
         self.scene

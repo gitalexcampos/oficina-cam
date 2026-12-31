@@ -8,4 +8,6 @@ pub mod model;
 pub mod paths;
 mod planes;
 #[cfg(feature = "detail-scene")]
+pub mod sim_tool;
+#[cfg(feature = "detail-scene")]
 pub mod stock_gpu;

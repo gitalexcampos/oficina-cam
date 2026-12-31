@@ -17,13 +17,15 @@ execFileSync('git',['diff','--quiet',sha,'--','src','scripts/build','package.jso
 const script=fs.readFileSync(__filename,'utf8').replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 assert.equal(script,script.trimEnd()+'\n');
 const stages={classic:[1440,900],landscape:[1024,768],portrait:[768,1024]};
-const gpu=process.argv.includes("--gpu");
-const root=resolve('artifacts/131'),out=join(root,gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
+const overlays=process.argv.includes('--overlays');
+const gpu=overlays||process.argv.includes("--gpu");
+const root=resolve('artifacts/131'),out=join(root,overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
 
 const probe=process.argv.includes('--probe');
 
 if(!probe){fs.mkdirSync(out,{recursive:true});fs.mkdirSync(dir);}
 const report={sha,bundle,script:hash(script),runs:[]};
+if(overlays)report.observer=hash(fs.readFileSync(join(__dirname,'detail-overlays.cjs'),'utf8').replaceAll('\r\n','\n'));
 
 async function run(browser,mode,mill){
  const route=mill?'parallel':'face';
@@ -180,6 +182,20 @@ async function run(browser,mode,mill){
    assert.equal(data.time,0);
    assert.equal(data.paused,false);
    assert.equal(data.spans.length,0);
+  }
+  if(overlays){
+   data.overlays=await page.evaluate(require('./detail-overlays.cjs'));
+   const a=data.overlays;
+   if(probe)console.log(JSON.stringify({...a,words:a.words.length}));
+   assert.equal(a.transparent,false);
+   assert.equal(a.offset,'G54');
+   assert.deepEqual(a.origin,[0,0,0]);
+   assert.deepEqual(a.origin,a.limitsOrigin);
+   assert.deepEqual(a.axes,[[1,0,0],[0,1,0],[0,0,1]]);
+   assert.equal(a.boxes.length,3);
+   assert.ok(a.words.every(Number.isFinite));
+   assert.equal(a.bounds.height,75);
+   assert.equal(a.bounds.radius,14);
   }
   record.data=data;
   assert.deepEqual(record.errors,[]);

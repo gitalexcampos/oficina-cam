@@ -1,5 +1,6 @@
 //! Real region states from the portable app. No images, heights, colors,
 //! polygon coordinates or safety decisions are supplied to the Rust renderer.
+mod overlays;
 mod pause;
 use egui::{Color32, Context, LayerId, Rect};
 use egui_wgpu::RenderState;
@@ -11,6 +12,7 @@ use oficina_parity::cam::{
 };
 use oficina_parity::render::guides::{Rotation, Stock};
 use oficina_ui::render::detail::{DetailLayer, DetailView};
+pub use overlays::fonts;
 
 #[path = "../shared/rotation.rs"]
 mod rotation;
@@ -20,6 +22,7 @@ pub struct Scene {
     pub layer: DetailLayer,
     pub playback: DetailPlayback,
     contact: Option<[f64; 6]>,
+    overlays: Option<overlays::Overlays>,
 }
 
 impl Scene {
@@ -62,9 +65,10 @@ impl Scene {
         let mut playback = DetailPlayback::new(grid, seed).unwrap();
         let gpu = match route {
             0. => false,
-            1. => true,
+            1. | 2. => true,
             _ => panic!("invalid renderer"),
         };
+        let (mounting, spans) = spans.split_at(if route == 2. { 17 } else { 0 });
         let mut contact = None;
         if gpu {
             if parallel_step > 0. {
@@ -104,7 +108,10 @@ impl Scene {
             rotation: Rotation::from_angles(yaw, pitch, roll, host_trig),
         };
         let layer = DetailLayer::prepare(ctx, &view, &playback, gpu.then_some(renderer)).unwrap();
+        let overlays = (route == 2.)
+            .then(|| overlays::Overlays::new(view, mounting, contact, parallel_step > 0.));
         Self {
+            overlays,
             layer,
             playback,
             contact,
@@ -116,6 +123,14 @@ impl Scene {
         let paint = ctx.layer_painter(LayerId::background());
         paint.rect_filled(rect, 0., Color32::BLACK);
         self.layer.paint(&paint, rect);
+        if let Some(layer) = &self.overlays {
+            layer.paint(&paint.with_clip_rect(rect), rect.min);
+        }
+    }
+    pub fn overlays(&self) -> Vec<f64> {
+        self.overlays
+            .as_ref()
+            .map_or_else(Vec::new, overlays::Overlays::trace)
     }
 
     pub fn trace(&self) -> Vec<f64> {

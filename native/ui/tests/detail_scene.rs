@@ -35,7 +35,18 @@ fn measured_viewports() {
             );
             println!("wgpu {:?}", state.adapter.get_info().backend);
             let renderer = WgpuTestRenderer::from_render_state(state.clone());
+            let overlays = v[0] == 2.;
             let mut harness = Harness::builder()
+                .with_context_setup(move |ctx| {
+                    if overlays {
+                        let d = PathBuf::from(env::var_os("WINDIR").unwrap()).join("Fonts");
+                        detail_support::fonts(
+                            ctx,
+                            fs::read(d.join("arial.ttf")).unwrap(),
+                            fs::read(d.join("arialbd.ttf")).unwrap(),
+                        );
+                    }
+                })
                 .with_size(size)
                 .with_pixels_per_point(1.)
                 .with_render_cursor(false)
@@ -52,6 +63,9 @@ fn measured_viewports() {
             let scene = harness.state().as_ref().unwrap();
             let base = dir.join(format!("windows-{name}"));
             save(base.with_extension("trace"), &scene.trace());
+            if overlays {
+                save(base.with_extension("overlays"), &scene.overlays());
+            }
             save(
                 base.with_extension("heights"),
                 scene.playback.material().heights(),
