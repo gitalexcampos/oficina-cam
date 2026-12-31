@@ -109,7 +109,7 @@ impl TimelineProbe {
             ]);
             v.extend(rect(p.above[0]));
             for i in 0..18 {
-                v.extend(rect(layer.targets.bounds(i).unwrap()));
+                v.extend(layer.targets.bounds(i).map_or([-1.; 4], rect));
             }
             v.extend(rect(hint.panel));
             v.extend(rect(hint.summary));
@@ -118,6 +118,14 @@ impl TimelineProbe {
             }
         }
         v
+    }
+
+    pub fn origin_view(&self) -> Vec<f64> {
+        let picker = self.picker.borrow();
+        let Some(probe) = picker.as_ref() else {
+            return Vec::new();
+        };
+        probe.view_row(self.state.borrow().as_ref())
     }
 
     pub fn backend(&self) -> String {

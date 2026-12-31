@@ -2,6 +2,8 @@
 //! No expected projections or image data as input. This does not qualify
 //! the separate camera controls or inspector of the complete app.
 use super::*;
+#[path = "origin/views.rs"]
+mod views;
 use detail_support::timeline::origin::Probe;
 use std::{cell::RefCell, rc::Rc};
 
@@ -16,6 +18,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     assert_eq!(before[84..90], [1., 0., 288., 288., 1., 0.]);
     assert_eq!(h.state().as_ref().unwrap().play_boxes()[13], 1.);
     let stock = h.state().as_ref().unwrap().heights().to_vec();
+    if env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("views") {
+        return views::run(h, dir, mode, &probe);
+    }
     let first = probe.borrow().toggle.unwrap();
     view_focus::hit_at(h, first.center(), tablet);
     let canvas = probe.borrow().layer.as_ref().unwrap().canvas;

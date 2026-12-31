@@ -29,7 +29,79 @@ pub struct Probe {
     pub above: Vec<Rect>,
 }
 
+fn fixture(size: [f64; 3]) -> Draft {
+    Draft {
+        size,
+        parameters: Parameters {
+            origin_ref: Some("stock"),
+            origin_point: Some(0.),
+            origin_z: Some("model-top"),
+            origin_axis: Some("x+"),
+            origin_x: Some(0.),
+            origin_y: Some(0.),
+            origin_z_value: Some(0.),
+            margin_x: Some(0.),
+            margin_y: Some(0.),
+            top: Some(0.),
+            bottom_margin: Some(0.),
+            ..Parameters::default()
+        },
+        preview: None,
+        geometry: None,
+        project: ProjectChanges {
+            revision: 4,
+            dirty: true,
+        },
+        calculation_version: 7,
+        picking: false,
+    }
+}
+
+fn prepare(ui: &Ui, draft: &Draft, outer: Rect) -> StockScene {
+    let p = draft.preview.as_ref().unwrap();
+    let zero = resolve_origin(draft.size, &draft.parameters).unwrap();
+    // model-top is not stock-top, even with a zero top margin.
+    StockScene::prepare(
+        ui,
+        &p.renderer,
+        p.scene.overlays.as_ref().unwrap().view,
+        &p.scene.playback,
+        outer,
+        p.tablet,
+        zero.position,
+        None,
+        p.mounting[12..15].try_into().unwrap(),
+    )
+    .unwrap()
+}
+
 impl Probe {
+    /// Projection and draft telemetry only. No fixture truth is read from the comparison.
+    pub fn view_row(&self, slot: Option<&Player>) -> Vec<f64> {
+        let Some(p) = self.player().or(slot) else {
+            return Vec::new();
+        };
+        let Some(draft) = &self.draft else {
+            return Vec::new();
+        };
+        let mut row = p.camera()[..22].to_vec();
+        row.extend(p.view_focus());
+        row.extend([
+            draft.project.revision as f64,
+            draft.calculation_version as f64,
+            f64::from(self.focus),
+            f64::from(draft.picking),
+        ]);
+        if let Some(layer) = &self.layer {
+            for i in 0..18 {
+                row.extend(layer.targets.bounds(i).map_or([-1.; 4], |r| {
+                    [r.left(), r.top(), r.width(), r.height()].map(f64::from)
+                }));
+            }
+        }
+        row
+    }
+
     pub fn player(&self) -> Option<&Player> {
         self.draft.as_ref()?.preview.as_ref()
     }
@@ -38,13 +110,27 @@ impl Probe {
         if self.confirmed.is_some() {
             return;
         }
-        if self.draft.is_none() {
+        if self.layer.is_none() {
             let player = slot.as_mut().expect("original simulation");
+            let before = player.buttons.edits();
             player.ui(ui);
-            if !player.scene.cursor.as_ref().is_some_and(|c| c.paused()) {
+            // The exercise has a single fixed XYZ block, no region editor.
+            if !player.scene.cursor.as_ref().is_some_and(|c| c.paused())
+                || !player.assembly.as_ref().is_some_and(|a| a.region.is_none())
+            {
+                self.toggle = None;
                 return;
             }
-            let view = &player.scene.overlays.as_ref().unwrap().view;
+            let view = player.scene.overlays.as_ref().unwrap().view;
+            let size = view.block.size;
+            let draft = self.draft.get_or_insert_with(|| fixture(size));
+            if player.buttons.edits() != before {
+                draft.project.mark();
+            }
+            if view.region != [0., size[0], 0., size[1]] {
+                self.toggle = None;
+                return;
+            }
             let [w, h] = view.viewport;
             let rect = Rect::from_min_size(Pos2::ZERO, vec2(w as f32, h as f32));
             let button = toggle(ui, rect, player.tablet, false);
@@ -54,32 +140,7 @@ impl Probe {
                 return;
             }
             let mut camera = player.buttons.camera();
-            let size = view.block.size;
-            let mut draft = Draft {
-                size,
-                parameters: Parameters {
-                    origin_ref: Some("stock"),
-                    origin_point: Some(0.),
-                    origin_z: Some("model-top"),
-                    origin_axis: Some("x+"),
-                    origin_x: Some(0.),
-                    origin_y: Some(0.),
-                    origin_z_value: Some(0.),
-                    margin_x: Some(0.),
-                    margin_y: Some(0.),
-                    top: Some(0.),
-                    bottom_margin: Some(0.),
-                    ..Parameters::default()
-                },
-                preview: slot.take(),
-                geometry: None,
-                project: ProjectChanges {
-                    revision: 4,
-                    dirty: true,
-                },
-                calculation_version: 7,
-                picking: false,
-            };
+            draft.preview = slot.take();
             let access = StockContext {
                 rotary: false,
                 xyz_workbench: true,
@@ -96,41 +157,24 @@ impl Probe {
                 })
             );
             let p = draft.preview.as_mut().unwrap();
-            assert_eq!(
-                camera,
-                p.buttons.camera(),
-                "probe requires the original oblique camera"
-            );
-            let view = p.scene.overlays.as_ref().unwrap().view;
-            assert_eq!(view.region, [0., size[0], 0., size[1]]);
+            if camera != p.buttons.camera() {
+                p.buttons.set_camera(camera);
+                p.buttons
+                    .reframe(ui, &mut p.scene, &p.renderer, &p.mounting);
+            }
             let outer = if p.tablet {
                 ui.ctx().content_rect()
             } else {
                 rect
             };
             self.above = vec![p.timeline.panel_rect(outer, p.tablet, &p.readout)];
-            let zero = resolve_origin(size, &draft.parameters).unwrap();
-            // model-top is not stock-top, even with a zero top margin.
-            let layer = StockScene::prepare(
-                ui,
-                &p.renderer,
-                view,
-                &p.scene.playback,
-                outer,
-                p.tablet,
-                zero.position,
-                None,
-                p.mounting[12..15].try_into().unwrap(),
-            )
-            .unwrap();
-            self.layer = Some(layer);
-            self.draft = Some(draft);
+            self.layer = Some(prepare(ui, draft, outer));
             ui.ctx().request_repaint();
             return;
         }
 
         let draft = self.draft.as_mut().unwrap();
-        let player = draft.preview.as_ref().unwrap();
+        let player = draft.preview.as_mut().unwrap();
         let layer = self.layer.as_ref().unwrap();
         let outer = if player.tablet {
             ui.ctx().content_rect()
@@ -142,6 +186,7 @@ impl Probe {
         let button = toggle(ui, outer, player.tablet, true);
         self.toggle = Some(button.rect);
         self.focus = button.has_focus();
+        let action = player.buttons.presets(ui, outer, player.tablet);
         let hint = Hint::layout(outer, player.tablet);
         self.hint = Some(hint);
         if !player.tablet {
@@ -162,18 +207,31 @@ impl Probe {
             }
             self.hint = None;
             *slot = draft.preview.take();
-            self.draft = None;
             self.layer = None;
             ui.ctx().request_repaint();
             return;
         }
+        if let Some(action) = action {
+            // Even repeating the same preset is a camera edit (app.js:5526).
+            draft.project.mark();
+            let next = player.buttons.camera().apply(action, 0.);
+            player.buttons.set_camera(next);
+            player
+                .buttons
+                .reframe(ui, &mut player.scene, &player.renderer, &player.mounting);
+            self.layer = Some(prepare(ui, draft, outer));
+            self.hint = None;
+            ui.ctx().request_repaint();
+            return;
+        }
         if let Some((plane, point)) = hits.chosen {
+            let revision = draft.project.revision;
             self.hint = None;
             self.confirmed = Some(draft.choose(point, plane, false, false).unwrap());
             assert!(
                 draft.preview.is_none()
                     && draft.calculation_version == 8
-                    && draft.project.revision == 5
+                    && draft.project.revision == revision + 1
             );
             self.layer = None;
         }

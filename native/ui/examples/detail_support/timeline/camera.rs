@@ -58,6 +58,25 @@ impl Buttons {
             .as_ref()
             .map_or([Rect::NOTHING; 2], |d| [d.rect, d.home])
     }
+    pub fn edits(&self) -> u32 {
+        self.activations
+    }
+    /// Shared command row, also active while the stock picker owns the scene.
+    pub(super) fn presets(
+        &mut self,
+        ui: &mut Ui,
+        view: Rect,
+        tablet: bool,
+    ) -> Option<oficina_parity::editor::view_preset::Preset> {
+        let buttons = oficina_ui::view_buttons::show(ui, view, tablet);
+        self.rects = buttons.rects;
+        self.focused = buttons.focused;
+        self.ring = buttons.ring;
+        if buttons.action.is_some() {
+            self.activations += 1;
+        }
+        buttons.action
+    }
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -80,10 +99,7 @@ impl Buttons {
                 "Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse",
             )
         });
-        let buttons = oficina_ui::view_buttons::show(ui, view, tablet);
-        self.rects = buttons.rects;
-        self.focused = buttons.focused;
-        self.ring = buttons.ring;
+        let preset = self.presets(ui, view, tablet);
         let detail = &s.overlays.as_ref().unwrap().view;
         let [w, h] = detail.viewport;
         let css = Rect::from_min_size(view.min, egui::vec2(w as f32, h as f32));
@@ -101,7 +117,7 @@ impl Buttons {
                         && !panel.is_some_and(|r| r.contains(p))
                         && !display.captures(p)
                         && !occluders.iter().flatten().any(|r| r.contains(p))
-                        && !buttons.rects.iter().any(|r| r.contains(p))
+                        && !self.rects.iter().any(|r| r.contains(p))
                 },
                 &mut self.camera,
             )
@@ -137,8 +153,7 @@ impl Buttons {
                 });
             }
         }
-        if let Some(action) = buttons.action {
-            self.activations += 1;
+        if let Some(action) = preset {
             self.camera = self.camera.apply(action, 0.);
         } else if let Some([yaw, pitch]) = selected {
             // The fixture's active G54 X direction has an angle of zero.
@@ -146,6 +161,19 @@ impl Buttons {
         } else if !wheel && !dragged {
             return false;
         }
+        self.reframe(ui, s, render, mounting);
+        true
+    }
+
+    /// Rebuild the paused projection without seeking, resetting stock or
+    /// registering an extra preset for the automatic opening angle.
+    pub(super) fn reframe(
+        &self,
+        ui: &Ui,
+        s: &mut Scene,
+        render: &RenderState,
+        mounting: &[f64; 17],
+    ) {
         let [yaw, pitch, roll] = self.camera.angles;
         let previous = s.overlays.take().unwrap();
         let mut view = previous.view;
@@ -166,7 +194,6 @@ impl Buttons {
                 .is_some_and(|hit| !hit.collision),
         );
         s.overlays = Some(overlays);
-        true
     }
     pub fn cube(&self, s: &Scene, timeline: &[f64]) -> Vec<f64> {
         let d = self.display.as_ref().unwrap();

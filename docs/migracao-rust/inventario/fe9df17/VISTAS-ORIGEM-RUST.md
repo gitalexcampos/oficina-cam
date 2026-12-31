@@ -1,0 +1,61 @@
+# #131 · Comandos de vista durante a seleção do zero
+
+Parte de F1, F3 e F7. [Origem e pausa](ORIGEM-REGIAO-RUST.md) em `076254d`,
+[referência fe9df17](https://github.com/gitalexcampos/oficina-cam/tree/fe9df17bdc9875d3366f924650b79fb10d4da0c5).
+Bancada de componente, montagem fixa XYZ, Paralelo, G54 X+, Ø4 mm, passo 1 mm, pausa automática no bloco a 1×.
+A ação de câmera não troca o estoque, não sinaliza aceitação do contato e não recalcula.
+Não transferir os resultados para outra operação, rotação ou região.
+
+## REG-ZERO-14 · Comandos de vista
+
+- [x] 14a. `src/app/app.js` 199–207, 2566–2574, 2613, 3168–3170 e 5526.
+  `tests/parity/region-origin-view.cjs` usa a referência portátil offline e os oráculos handles e exit.
+  Interações reais por mouse e toque emulado. Clássico 1440 × 900 e tablet 1024 × 768 e 768 × 1024,
+  pt-BR e escala 1. Verificar a presença de aria-pressed separadamente antes de entrar e após a primeira entrada.
+- [x] 14b. Pausa → Topo → Definir zero → Topo → Lateral → Ajustar → 3D → Cancelar → Topo →
+  Definir zero → Topo → Cancelar → Definir zero. Sete cliques explícitos nos comandos, inclusive Ajustar com a
+  projeção já centrada. Revisão 4 → 11. Versão de cálculo 7. Cancelar mantém a orientação.
+  A entrada a partir do Topo escolhe a isométrica sem marcar outra edição. As alças são reprojetadas
+  a cada mudança de vista. A Lateral agrupa os 18 botões em seis centros, uma medida de caixa não prova o clique.
+- [x] 14c. `native/ui/examples/detail_support/timeline/camera.rs` reaproveita a mesma faixa de comandos
+  e o reenquadramento da câmera. `origin.rs` guarda o rascunho entre aberturas e devolve o mesmo Player ao cancelar.
+  O seletor dessa bancada só está disponível na pausa do bloco inteiro. `web_player.rs` expõe medidas para o teste.
+  `native/ui/tests/live_assembly/origin/views.rs` e `tests/parity/region-origin-view-web.cjs` comparam estoque e contato
+  a cada comando. As coordenadas dos comandos clicados provêm da interface em execução.
+- [x] 14d. Run-30 Windows DX12, três perfis e run-31 Edge WebGL2 em retrato sem adaptador WebGPU.
+  Por combinação, quatro estados fechados de 29 números e oito abertos de 101. Iguais 924/924 medidas em cada
+  combinação, 3.696 no total. Caixas dos quatro comandos e das alças visíveis, orientação, foco, anel, revisões,
+  seleção e hash das 82.944 alturas. Na comparação de números, 0 e −0 equivalem porque JSON não preserva o sinal.
+  O cálculo usa os números originais. A versão do cálculo se mantém 7 e o estoque continua pausado nas doze etapas.
+- [ ] 14v. Nenhuma das 16 imagens é idêntica. Comparação por RGBA de toda a área do grupo, sem máscaras.
+  Diferenças persistem em tipografia, cores, abas, linha do tempo, cubo e composição de fundo. As provas medem
+  exclusivamente o trecho da cena, sem certificar a janela, o restante do programa, acessibilidade ou dispositivos físicos.
+
+| Pixels diferentes | Entrada | Topo | Lateral | 3D |
+|---|---:|---:|---:|---:|
+| DX12 clássico | 329842 | 267096 | 349606 | 329849 |
+| DX12 paisagem | 515011 | 456445 | 529203 | 516569 |
+| DX12 retrato | 471674 | 349207 | 497733 | 473471 |
+| WebGL2 retrato | 471816 | 349118 | 497797 | 473617 |
+
+### Reprodução
+
+1. Usar `node tests/parity/region-origin-view.cjs --probe classic` para inspecionar sem gravar.
+   Sem os argumentos é criada a referência em pasta nova. Não substituir arquivos.
+2. Seguir a preparação, compilação e execução de [REG-ACK-05](RETOMADA-REGIAO-RUST.md) em diretórios livres
+   de region-live, OFICINA_LIVE_PICKER=views e sem os outros cenários ativos. No Windows rodar live_assembly
+   nos três perfis. No Edge com OFICINA_ONLY=portrait e OFICINA_LIVE_BACKEND=absent usar
+   `node tests/parity/region-live-web.cjs`.
+3. `node tests/parity/region-origin-view-check.cjs --probe` compara apenas os dados.
+   Para o navegador acrescentar `--web-samples` com o mesmo filtro. Trocar `--probe` por `--measure` para
+   produzir os pares e inventariar diferenças sem aceite. A omissão de ambos exige zero diferenças de imagem.
+   Uma regressão bloqueia este componente. Preservar o anterior em `076254d` com seus limites.
+4. Próximas provas, alvos do cubo atrás do rodapé, foco e ordem de sobreposição, comandos da linha do tempo
+   e saída pela tecla Escape na janela. Manter PWA e desktop atuais.
+
+SHA-256 da referência, comparativos DX12 e web e módulo WASM
+
+- `c185636b6df9c9094074e7907e472bf913cd837b43008585ea386712dfa3735e`
+- `520714e625312bf62e9a91ef614a1780bdfe2e889ad3054536a5c758fefef1ca`
+- `2d32bbb64e7783cd406b680d5de0a2c69a0fc8e8f409ada11ccfdbb8804a947e`
+- `77f404e39de9861073afc5fd2bdce86a635512c44c123525127b9ea0698c5d10`

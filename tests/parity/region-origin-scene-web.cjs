@@ -44,6 +44,11 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
  const before=await metrics();
  assert.deepEqual(before.slice(84,90),[1,0,288,288,1,0]);
  const initial=await hash();
+ if(process.env.OFICINA_LIVE_PICKER==='views'){
+  return require('./region-origin-view-web.cjs')({
+   page,read,hash,settle,metrics,write,route,before,initial,mode,tablet
+  });
+ }
  const first=await read();
  assert.equal(first[0],1);
  await click(first.slice(2),2);
