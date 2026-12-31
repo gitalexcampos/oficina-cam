@@ -3,9 +3,10 @@
 //! proposed movements, never the observed hit, truncated coordinates or time.
 //! No fixture/holder/rotary monitoring, acknowledgement, export or machine IO.
 use oficina_parity::cam::{
-    region_playback::{Cut, DetailPlayback, Profile},
+    detail_seek::{DetailSeek, Span},
+    region_playback::DetailPlayback,
     segment_clock::{Motion, SegmentClock},
-    shank_contact::{shank_contact, Shank},
+    shank_contact::Shank,
 };
 
 /// Returns the first hit as [fraction, gap, time, X, Y, Z].
@@ -15,7 +16,18 @@ pub(super) fn until_hit(
     radius: f64,
     values: &[f64],
 ) -> [f64; 6] {
-    let [flute, reach, r, margin, mut time, x, y, z, ref motions @ ..] = *values else {
+    let mut cursor = decode(top, radius, values);
+    cursor.seek(stock, values[8 + 16 + 7]).unwrap();
+    paused(&cursor).expect("the recorded pause was not reproduced")
+}
+
+pub fn paused(cursor: &DetailSeek) -> Option<[f64; 6]> {
+    let hit = cursor.contact().filter(|c| c.collision)?;
+    let [x, y, z] = cursor.position();
+    Some([hit.fraction, hit.gap, cursor.time(), x, y, z])
+}
+pub fn decode(top: f64, radius: f64, values: &[f64]) -> DetailSeek {
+    let [flute, reach, r, margin, dwell, x, y, z, ref motions @ ..] = *values else {
         panic!("missing assembly")
     };
     assert_eq!(motions.len(), 32);
@@ -24,16 +36,13 @@ pub(super) fn until_hit(
         reach,
         radius: r,
     };
-    let mut from = [x, y, z];
-    assert!(z > top + margin);
-    for s in motions.chunks_exact(16) {
+    let spans: [Span; 2] = std::array::from_fn(|n| {
+        let s = &motions[n * 16..(n + 1) * 16];
         let [x, y, z, u, v, w, start, end, length, entry_speed, exit_speed, peak_speed, acceleration, acceleration_time, cruise_time, acceleration_distance] =
             *s
         else {
             unreachable!()
         };
-        assert_eq!([x, y, z], from);
-        assert_eq!(start, time);
         assert!(length > 0. && end > start);
         let clock = SegmentClock {
             start,
@@ -49,28 +58,12 @@ pub(super) fn until_hit(
                 acceleration_distance,
             }),
         };
-        let mut cut = Cut {
-            from,
+        Span {
+            clock,
+            from: [x, y, z],
             to: [u, v, w],
-            radius,
-            profile: Profile::Ball,
-        };
-        let hit = shank_contact(stock, top, cut, shank, margin)
-            .unwrap()
-            .filter(|c| c.collision);
-        if let Some(contact) = hit {
-            time = clock.contact_time(time, end, contact.fraction).unwrap();
-            cut.to = std::array::from_fn(|i| from[i] + (cut.to[i] - from[i]) * contact.fraction);
-        } else {
-            time = end;
         }
-        if time > start {
-            stock.cut(cut).unwrap();
-        }
-        from = cut.to;
-        if let Some(c) = hit {
-            return [c.fraction, c.gap, time, from[0], from[1], from[2]];
-        }
-    }
-    panic!("the recorded pause was not reproduced");
+    });
+    assert_eq!(spans[0].from, [x, y, z]);
+    DetailSeek::new(dwell, spans, top, radius, shank, margin).unwrap()
 }

@@ -84,12 +84,26 @@ fn save_words(path: PathBuf, values: &[f64]) {
 fn record(h: &mut Timeline<'_>, dir: &Path, mode: &str, state: &str) -> Vec<f64> {
     h.run_steps(2);
     let player = h.state().as_ref().unwrap();
-    let values = player.snapshot();
+    let range = dir.parent().unwrap().ends_with("detail-range");
+    let values = if range {
+        player.range()
+    } else {
+        player.snapshot()
+    };
     assert!(values.len() >= 9 * 4);
     assert!(values[..36].iter().all(|x| x.is_finite()));
     let base = dir.join(format!("windows-{mode}-{state}"));
     save_words(base.with_extension("metrics"), &values);
-    if matches!(state, "pause" | "drag" | "reset") {
+    if range {
+        File::create_new(base.with_extension("labels"))
+            .unwrap()
+            .write_all(player.labels().as_bytes())
+            .unwrap();
+    }
+    if matches!(
+        state,
+        "pause" | "drag" | "reset" | "middle" | "back" | "dwell" | "hit"
+    ) {
         save_words(base.with_extension("heights"), player.heights());
         let image = h.render().unwrap();
         let mut file = File::create_new(base.with_extension("png")).unwrap();
@@ -161,6 +175,35 @@ fn timeline_handle_keys_drag_restore_and_reset() {
                 None,
             );
         h.run();
-        exercise(&mut h, &dir, mode);
+        if dir.parent().unwrap().ends_with("detail-range") {
+            exercise_range(&mut h, &dir, mode);
+        } else {
+            exercise(&mut h, &dir, mode);
+        }
+    }
+}
+fn exercise_range(h: &mut Timeline<'_>, dir: &Path, mode: &str) {
+    let initial = record(h, dir, mode, "pause");
+    click(h, 7);
+    let mid = record(h, dir, mode, "middle");
+    assert_eq!(mid[37..42], initial[37..42]);
+    click(h, 7);
+    record(h, dir, mode, "mouse");
+    for (key, state) in [
+        (Key::End, "end"),
+        (Key::ArrowLeft, "back"),
+        (Key::ArrowRight, "partial"),
+        (Key::Home, "zero"),
+        (Key::ArrowRight, "dwell"),
+        (Key::PageUp, "forward"),
+        (Key::PageDown, "start"),
+        (Key::End, "hit"),
+    ] {
+        h.key_press(key);
+        let v = record(h, dir, mode, state);
+        assert_eq!(v[36], 4., "slider focus");
+        if state == "hit" {
+            assert_eq!(v[38..42], initial[38..42]);
+        }
     }
 }

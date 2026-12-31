@@ -17,17 +17,19 @@ execFileSync('git',['diff','--quiet',sha,'--','src','scripts/build','package.jso
 const script=fs.readFileSync(__filename,'utf8').replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 assert.equal(script,script.trimEnd()+'\n');
 const stages={classic:[1440,900],landscape:[1024,768],portrait:[768,1024]};
-const timeline=process.argv.includes('--timeline');
+const seek=process.argv.includes('--seek');
+const timeline=seek||process.argv.includes('--timeline');
 const controls=timeline||process.argv.includes('--controls');
 const overlays=controls||process.argv.includes('--overlays');
 const gpu=overlays||process.argv.includes("--gpu");
-const root=resolve('artifacts/131'),out=join(root,timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
+const root=resolve('artifacts/131'),out=join(root,seek?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
 
 const probe=process.argv.includes('--probe');
 
 if(!probe){fs.mkdirSync(out,{recursive:true});fs.mkdirSync(dir);}
 const report={sha,bundle,script:hash(script),runs:[]};
-if(timeline)report.timeline=hash(fs.readFileSync(join(__dirname,'detail-timeline.cjs'),'utf8').replaceAll('\r\n','\n'));
+if(seek)report.seek=hash(fs.readFileSync(join(__dirname,'detail-seek.cjs'),'utf8').replaceAll('\r\n','\n'));
+else if(timeline)report.timeline=hash(fs.readFileSync(join(__dirname,'detail-timeline.cjs'),'utf8').replaceAll('\r\n','\n'));
 else if(controls)report.controls=hash(fs.readFileSync(join(__dirname,'detail-ui.cjs'),'utf8').replaceAll('\r\n','\n'));
 if(overlays)report.observer=hash(fs.readFileSync(join(__dirname,'detail-overlays.cjs'),'utf8').replaceAll('\r\n','\n'));
 
@@ -213,7 +215,8 @@ async function run(browser,mode,mill){
    const view=await by('#view').screenshot({path:join(dir,mode+'-'+route+'-view.png')});
    record.view=hash(view);
   }
-  if(timeline)record.states=await require('./detail-timeline.cjs')({page,record,hit,probe,dir});
+  if(seek)record.states=await require('./detail-seek.cjs')({page,record,hit,probe,dir});
+  else if(timeline)record.states=await require('./detail-timeline.cjs')({page,record,hit,probe,dir});
   else if(controls)record.states=await require('./detail-ui.cjs')({page,record,hit,probe,dir});
   assert.deepEqual(record.errors,[]);
   record.passed=true;

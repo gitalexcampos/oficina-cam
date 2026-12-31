@@ -8,6 +8,12 @@
 pub enum ReadoutState {
     /// Ready, with a complete assembly and no alert.
     Ready,
+    /// Programmed dwell, with no material removal.
+    Dwell,
+    /// The end of a linear plunge is still above the stock.
+    Travel,
+    /// Linear plunge into the original stock envelope.
+    Entry,
     /// Confirmed automatic pause, shank versus remaining material, display
     /// kind cut. Not for a near miss, entry, travel or conservative limit.
     ShankPause,
@@ -91,6 +97,23 @@ pub fn detail_readout(
             String::new(),
             None,
         ),
+        ReadoutState::Dwell | ReadoutState::Travel | ReadoutState::Entry => {
+            if time <= 0. || time >= duration {
+                return Err(InvalidReadout);
+            }
+            let state = match state {
+                ReadoutState::Dwell => "Pausa programada",
+                ReadoutState::Travel => "Deslocamento / fora do bloco",
+                _ => "Entrada em hélice / rampa / mergulho",
+            };
+            (
+                state,
+                "▶ Simular",
+                "Sem alerta no trecho",
+                String::new(),
+                None,
+            )
+        }
         ReadoutState::ShankPause => {
             let title = "Pausa automática · Possível colisão";
             let pair = "Haste / Material restante";

@@ -22,6 +22,7 @@ mod rotation;
 use rotation::host_trig;
 
 pub struct Scene {
+    cursor: Option<oficina_parity::cam::detail_seek::DetailSeek>,
     pub report: readouts::Report,
     pub layer: DetailLayer,
     pub playback: DetailPlayback,
@@ -75,8 +76,15 @@ impl Scene {
         let (duration, spans) = spans.split_at(usize::from(route >= 3.));
         let (mounting, spans) = spans.split_at(if route >= 2. { 17 } else { 0 });
         let mut contact = None;
+        let mut cursor = None;
         if gpu {
-            if parallel_step > 0. {
+            if route == 4. {
+                let mut live = pause::decode(top_bound, diameter / 2., spans);
+                live.seek(&mut playback, duration[0]).unwrap();
+                contact = pause::paused(&live);
+                assert!(contact.is_some());
+                cursor = Some(live);
+            } else if parallel_step > 0. {
                 contact = Some(pause::until_hit(
                     &mut playback,
                     top_bound,
@@ -127,6 +135,7 @@ impl Scene {
         let overlays = (route >= 2.)
             .then(|| overlays::Overlays::new(view, mounting, contact, parallel_step > 0.));
         Self {
+            cursor,
             report,
             overlays,
             layer,

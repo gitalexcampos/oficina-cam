@@ -46,7 +46,7 @@ fn host_asin(x: f64) -> f64 {
 
 pub struct Overlays {
     tool: ToolLayer,
-    label: &'static str,
+    pub(super) label: &'static str,
     bounds: ToolBounds,
     planes: [f64; 3],
     pub(super) view: DetailView,

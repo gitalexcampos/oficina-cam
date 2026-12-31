@@ -1,7 +1,8 @@
 //! First working part of the simulation timeline. Slots for disconnected
-//! playback, speed and seek controls deliberately have no widgets or events.
+//! playback and speed controls deliberately have no widgets or events.
 mod layout;
 mod paint;
+mod progress;
 
 use egui::{vec2, Event, EventFilter, Key, PointerButton, Rect, Role, Sense, Ui, WidgetInfo};
 use oficina_parity::editor::{detail_readout::DetailReadout, timeline_position::TimelinePosition};
@@ -14,6 +15,7 @@ pub struct Timeline {
 }
 pub struct TimelineResponse {
     pub restart: bool,
+    pub requested: Option<u16>,
     pub boxes: [Rect; 9],
     pub focus: Option<&'static str>,
 }
@@ -174,7 +176,17 @@ impl Timeline {
                 egui::StrokeKind::Middle,
             );
         }
-        let focus = focus.map(|p| p.0);
+        let (requested, slider_focus) = progress::progress(
+            ui,
+            layout.progress.translate(d),
+            text.progress,
+            self.keyboard_focus,
+        );
+        let focus = if slider_focus {
+            Some("sim-progress")
+        } else {
+            focus.map(|p| p.0)
+        };
         grip.on_hover_cursor(if self.position.dragging() {
             egui::CursorIcon::Grabbing
         } else {
@@ -182,6 +194,7 @@ impl Timeline {
         });
         let result = TimelineResponse {
             restart: restart.clicked(),
+            requested,
             boxes,
             focus,
         };
