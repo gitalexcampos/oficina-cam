@@ -13,24 +13,33 @@ execFileSync('git',['diff','--quiet',sha,'--','src','tests/auto'],{windowsHide:t
 const dir=resolve(process.env.OFICINA_DETAIL_SCENE||'');
 const range=dirname(dir)===resolve('artifacts/131/detail-range');
 const camera=dirname(dir)===resolve('artifacts/131/detail-camera');
-const timeline=camera||range||dirname(dir)===resolve('artifacts/131/detail-timeline');
+const panel=dirname(dir)===resolve('artifacts/131/detail-panel');
+const timeline=panel||camera||range||dirname(dir)===resolve('artifacts/131/detail-timeline');
 const controls=timeline||dirname(dir)===resolve('artifacts/131/detail-controls');
 const overlays=controls||dirname(dir)===resolve('artifacts/131/detail-overlays');
 const gpu=overlays||dirname(dir)===resolve('artifacts/131/detail-gpu');
-const root=resolve('artifacts/131',camera?'detail-camera':range?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene');
+const root=resolve('artifacts/131',panel?'detail-panel':camera?'detail-camera':range?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene');
 assert.equal(dirname(dir),root);
 assert.match(dir.slice(root.length+1),/^run-[0-9]+$/);
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ref=name=>fs.readFileSync(join(root,'reference',name));
 const raw=ref('report.json');
-assert.equal(hash(raw),camera?'8f3203065fef046a78037384834c00bca9ecec35032e80cfebd5f6d6aff08962':range?'d4ba20ef97f9e6a262eed088ce490834c21648ac7e0fe010378c275fd0513022':timeline?'b13a011c069fad0db87051ceb23ae22e6cc94d9942d80350af9787afa513b7e8':controls?'97522e4b0cdeb41f98caa70eb4145a180b1c5a29002afdbdc5efc46c1f43ea94':overlays?'b3059659436b0f3746133c6aec18e79e16f493b9c2f6275a46cb6c19e8865228':gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
+assert.equal(hash(raw),panel?'aae627c9e9e6263e9060c880ff707596ed45c15e03c71c4def80dd3a7b957bc8':camera?'8f3203065fef046a78037384834c00bca9ecec35032e80cfebd5f6d6aff08962':range?'d4ba20ef97f9e6a262eed088ce490834c21648ac7e0fe010378c275fd0513022':timeline?'b13a011c069fad0db87051ceb23ae22e6cc94d9942d80350af9787afa513b7e8':controls?'97522e4b0cdeb41f98caa70eb4145a180b1c5a29002afdbdc5efc46c1f43ea94':overlays?'b3059659436b0f3746133c6aec18e79e16f493b9c2f6275a46cb6c19e8865228':gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
 const reference=JSON.parse(raw);
 assert.equal(reference.sha,sha);
 const producer=hash(fs.readFileSync(join(__dirname,'detail-scene.cjs'),'utf8').replaceAll('\r\n','\n'));
 // The compatibility capture was sealed in 016255a before the additional GPU probe.
 if(overlays){
- if(camera){
+ if(panel){
   assert.equal(reference.script,producer);
+  assert.equal(hash(fs.readFileSync(join(__dirname,'detail-panel.cjs'),'utf8').replaceAll('\r\n','\n')),reference.panel);
+  for(const r of reference.runs){
+   assert.equal(r.data.grid.region.id,'i1');
+   assert.deepEqual(r.data.size.slice(0,2),[72,72]);
+   assert.deepEqual([r.data.view.mx,r.data.view.my,r.data.view.top,r.data.view.bottom],[0,0,0,0]);
+  }
+ }else if(camera){
+  assert.equal(reference.script,'b72ebfd23ba2d672365868f69474864973dbc533a001a1cd9b43b37276af0762');
   assert.equal(hash(fs.readFileSync(join(__dirname,'detail-camera.cjs'),'utf8').replaceAll('\r\n','\n')),reference.camera);
  }else if(range){
   assert.equal(reference.script,'2f842a7a58c224f4a9db1ff584e771a2a26ffa37fdf83f7f98488e3d83d016e8');
@@ -170,7 +179,8 @@ async function browserRun(browser,r,route){
   },{route,timeline,tablet:r.hasTouch});
   await page.waitForFunction(()=>!!window.detailProbe.backend());
   if(timeline){
-   if(camera)await require('./camera-check.cjs').exercise({page,r,route,put});
+   if(panel)await require('./panel-check.cjs').exercise({page,r,route,put});
+   else if(camera)await require('./camera-check.cjs').exercise({page,r,route,put});
    else await require('./timeline-check.cjs').exercise({page,r,route,put,range});
    assert.deepEqual(errors,[]);
    return;
@@ -282,6 +292,7 @@ function compare(r,backend){
 }
 if(process.argv.includes('--prepare'))prepare();
 else if(process.argv.includes('--web'))web().catch(e=>{console.error(e);process.exitCode=1});
+else if(panel)require('./panel-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else if(camera)require('./camera-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else if(timeline)require('./timeline-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG,range});
 else {

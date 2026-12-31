@@ -55,15 +55,18 @@ impl Buttons {
         s.overlays = Some(overlays);
         true
     }
+    pub fn projection(&self) -> [f64; 6] {
+        let [yaw, pitch, roll] = self.camera.angles;
+        let p = self.camera.projection;
+        [yaw, pitch, roll, p.pan_x, p.pan_y, p.zoom]
+    }
     pub fn snapshot(&self, s: &Scene) -> Vec<f64> {
         let mut values = Vec::new();
         for b in self.rects {
             values.extend([b.left(), b.top(), b.width(), b.height()].map(f64::from));
         }
         let camera = s.overlays.as_ref().unwrap().view.camera().unwrap();
-        values.extend(self.camera.angles);
-        let p = self.camera.projection;
-        values.extend([p.pan_x, p.pan_y, p.zoom]);
+        values.extend(self.projection());
         let cursor = s.cursor.as_ref().unwrap();
         let m = s.playback.material();
         values.extend([

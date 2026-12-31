@@ -1,8 +1,8 @@
-//! First working part of the simulation timeline. Slots for disconnected
-//! playback and speed controls deliberately have no widgets or events.
+//! Simulation timeline. Play remains disconnected until the safety flow is covered.
 mod layout;
 mod paint;
 mod progress;
+mod speed;
 
 use egui::{vec2, Event, EventFilter, Key, PointerButton, Rect, Role, Sense, Ui, WidgetInfo};
 use oficina_parity::editor::{detail_readout::DetailReadout, timeline_position::TimelinePosition};
@@ -12,12 +12,16 @@ pub use paint::{BODY, MONO, MONO_BOLD};
 pub struct Timeline {
     pub position: TimelinePosition,
     keyboard_focus: bool,
+    speed: speed::Speed,
 }
 pub struct TimelineResponse {
     pub restart: bool,
     pub requested: Option<u16>,
     pub boxes: [Rect; 9],
     pub focus: Option<&'static str>,
+    pub speed: Rect,
+    pub multiplier: u16,
+    pub keyboard_ring: bool,
 }
 impl Timeline {
     pub fn show(
@@ -63,6 +67,19 @@ impl Timeline {
             Sense::click_and_drag(),
         );
         let restart = button("sim-reset", "↺ Reiniciar", reset, Sense::click());
+        // Keep the native tab order (restart, speed, restore). Read the
+        // modality before the speed menu consumes the keyboard events.
+        if ui.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, Event::Key { pressed: true, .. }))
+        }) {
+            self.keyboard_focus = true;
+        } else if ui.input(|i| i.pointer.primary_pressed()) && !grip.has_focus() {
+            self.keyboard_focus = false;
+        }
+        paint::panel(ui, &boxes, text, tablet);
+        let speed = self.speed.show(ui, reset, restore, self.keyboard_focus);
         let home = button(
             "sim-timeline-reset",
             "Reposicionar progresso na parte inferior",
@@ -167,7 +184,6 @@ impl Timeline {
         ]
         .into_iter()
         .find(|(_, r)| r.has_focus());
-        paint::panel(ui, &boxes, text, tablet);
         if let Some((_, r)) = focus.filter(|_| self.keyboard_focus) {
             ui.painter().rect_stroke(
                 r.rect.expand(3.),
@@ -182,7 +198,9 @@ impl Timeline {
             text.progress,
             self.keyboard_focus,
         );
-        let focus = if slider_focus {
+        let focus = if speed.has_focus() {
+            Some("sim-speed")
+        } else if slider_focus {
             Some("sim-progress")
         } else {
             focus.map(|p| p.0)
@@ -197,6 +215,9 @@ impl Timeline {
             requested,
             boxes,
             focus,
+            speed: speed.rect,
+            multiplier: self.speed.multiplier(),
+            keyboard_ring: focus.is_some() && self.keyboard_focus,
         };
         home.on_hover_cursor(egui::CursorIcon::PointingHand);
         restart.on_hover_cursor(egui::CursorIcon::PointingHand);

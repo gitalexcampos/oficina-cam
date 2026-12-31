@@ -13,6 +13,7 @@ const RING: Color32 = Color32::from_rgb(155, 211, 255);
 pub struct Readout {
     expanded: Option<bool>,
     by_keyboard: bool,
+    description: String,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -31,13 +32,19 @@ fn millimetres([x, y, z]: [f64; 3]) -> String {
 }
 
 impl Readout {
+    /// Same text as the live accessibility description. Hidden panels report none.
+    pub fn description(&self) -> &str {
+        &self.description
+    }
     pub fn show(&mut self, ui: &Ui, view: Rect, tablet: bool, dims: Dimensions) -> Display {
+        self.description.clear();
         let mut state = Display::default();
         // The tablet CSS container query has a different layout below this point.
         if tablet && view.width() <= 400. {
             return state;
         }
         let painter = ui.painter_at(view);
+        let focused = ui.memory(|m| m.has_focus(ui.make_persistent_id("touch-size")));
         if let Some(mode) = ui.input(|i| {
             i.events.iter().rev().find_map(|event| match event {
                 egui::Event::Key {
@@ -45,7 +52,14 @@ impl Readout {
                     pressed: true,
                     ..
                 } => Some(true),
-                egui::Event::PointerButton { .. } | egui::Event::Touch { .. } => Some(false),
+                // Re-pressing a keyboard-focused disclosure keeps the browser's
+                // focus-visible ring. A press on another control changes modality.
+                egui::Event::PointerButton {
+                    pressed: true, pos, ..
+                } => {
+                    let button = Rect::from_min_size(view.min + vec2(9., 10.), vec2(44., 44.));
+                    Some(self.by_keyboard && tablet && button.contains(*pos) && focused)
+                }
                 _ => None,
             })
         }) {
@@ -149,7 +163,7 @@ impl Readout {
             Color32::from_rgb(142, 162, 183),
             0.,
         );
-        let mut text = String::new();
+        let text = &mut self.description;
         for (row, (name, dimensions)) in [("STL", dims.model), ("Bloco", dims.stock)]
             .into_iter()
             .enumerate()
@@ -178,8 +192,9 @@ impl Readout {
             );
             text.push_str(&format!("{name} {value} "));
         }
+        text.pop();
         ui.ctx()
-            .accesskit_node_builder(id, |n| n.set_description(text.trim_end()));
+            .accesskit_node_builder(id, |n| n.set_description(text.as_str()));
         state
     }
 }

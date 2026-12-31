@@ -2,6 +2,7 @@
 //! and after reset. Only the first contact is supported. No acknowledgement.
 use super::{overlays::Overlays, pause, readouts, Scene};
 mod camera;
+mod panel;
 use camera::Buttons;
 use egui::{Context, FontData, FontDefinitions, FontFamily, Ui};
 use egui_wgpu::RenderState;
@@ -48,6 +49,7 @@ pub fn fonts(ctx: &Context, fonts: Vec<Vec<u8>>) {
 pub struct Player {
     scene: Scene,
     buttons: Buttons,
+    panel: panel::Panel,
     renderer: RenderState,
     timeline: Timeline,
     tablet: bool,
@@ -77,6 +79,7 @@ impl Player {
         Self {
             scene,
             buttons: Buttons::new(input),
+            panel: panel::Panel::single_instance(input),
             renderer: renderer.clone(),
             timeline: Timeline::default(),
             tablet,
@@ -137,8 +140,10 @@ impl Player {
         ctx.request_repaint();
     }
     pub fn ui(&mut self, ui: &mut Ui) {
-        self.scene.paint(ui.ctx());
+        self.scene.paint_geometry(ui.ctx());
         let view = ui.ctx().content_rect();
+        self.panel.dimensions(ui, view, self.tablet);
+        self.scene.paint_contact(ui.painter(), view);
         if self.buttons.show(
             ui,
             view,
@@ -151,6 +156,7 @@ impl Player {
             return;
         }
         let r = self.timeline.show(ui, view, self.tablet, &self.readout);
+        self.panel.observe(&r);
         if let Some(action) = self.timeline.position.take_save() {
             self.saved = match action {
                 Save::Store(f) => Some(f),

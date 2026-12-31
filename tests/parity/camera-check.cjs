@@ -52,20 +52,8 @@ function measure({reference,sha,raw,hash,ref,get,put,backends,PNG}){
    const heights=web?web.events[n].heights:hash(get(key+'pause.heights'));
    assert.equal(heights,s.heights);
    if(differences.length)console.log(name,differences.slice(0,4));
-   const source=ref(s.shot.file);
-   const candidate=get(name+'.png');
-   assert.equal(hash(source),s.shot.hash);
-   const left=PNG.sync.read(source),right=PNG.sync.read(candidate);
-   const {width,height}=left;
-   assert.deepEqual([right.width,right.height],[width,height]);
-   let different=0;
-   for(let i=0;i<left.data.length;i+=4)if(left.data.readUInt32LE(i)!==right.data.readUInt32LE(i))different++;
-   const pair=new PNG({width:width*2,height});
-   PNG.bitblt(left,pair,0,0,width,height,0,0);
-   PNG.bitblt(right,pair,0,0,width,height,width,0);
-   const file='Oficina-CAM-131-Vista-'+name+'.png';
-   put(file,PNG.sync.write(pair));
-   rows.push({name,differences,heights,file,different,width,height,source:s.shot.hash,candidate:hash(candidate)});
+   const pixels=require('./viewport-pair.cjs')({ref,get,put,hash,PNG},'Vista',name,s.shot);
+   rows.push({name,differences,heights,file:pixels.file,different:pixels.different,width:pixels.width,height:pixels.height,source:pixels.source,candidate:pixels.candidate});
   }
  }
  put('comparison.json',JSON.stringify({sha,reference:hash(raw),rows},null,2)+'\n');

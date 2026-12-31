@@ -145,6 +145,13 @@ impl Scene {
     }
 
     pub fn paint(&self, ctx: &Context) {
+        self.paint_geometry(ctx);
+        self.paint_contact(
+            &ctx.layer_painter(LayerId::background()),
+            ctx.content_rect(),
+        );
+    }
+    fn paint_geometry(&self, ctx: &Context) {
         let rect = Rect::from_min_size(egui::Pos2::ZERO, ctx.content_rect().size());
         let paint = ctx.layer_painter(LayerId::background());
         paint.rect_filled(rect, 0., Color32::BLACK);
@@ -152,6 +159,8 @@ impl Scene {
         if let Some(layer) = &self.overlays {
             layer.paint(&paint.with_clip_rect(rect), rect.min);
         }
+    }
+    fn paint_contact(&self, paint: &egui::Painter, rect: Rect) {
         if let Some(text) = &self.report.message {
             let bounds =
                 oficina_ui::render::contact::paint(&paint.with_clip_rect(rect), rect, text);
