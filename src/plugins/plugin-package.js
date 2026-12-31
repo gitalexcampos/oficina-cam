@@ -131,10 +131,16 @@ function validateManifest(m,edition,available){
  checkIdentity(m.id,m.publisher);label(m.author);label(m.name);versionParts(m.version);
  shape(m.sdk,['min','max']);count(m.sdk.min,65535);count(m.sdk.max,65535);
  choices(m.editions,['web','desktop'],1);
- check(m.editions.includes(edition)&&m.sdk.min<=1&&m.sdk.max>=1,'compatibility');
+ const reportSDK=m.sdk.min===2;
+ check(m.editions.includes(edition)&&m.sdk.min<=2&&m.sdk.max>=m.sdk.min,'compatibility');
  // SDK 1 resolves dependencies only within the signed inventory.
  list(m.dependencies,0);
- choices(m.capabilities,capabilities);
+ const readSetup=reportScope;
+ choices(m.capabilities,reportSDK?[...capabilities,readSetup]:capabilities);
+ if(reportSDK){
+  check(m.capabilities.includes(readSetup)&&m.capabilities.includes('js'),'compatibility');
+  check(m.capabilities.every(k=>['js','ribbon','workbench',readSetup].includes(k)));
+ }
  check(m.capabilities.every(item=>available.has(item)),'compatibility');
  const files=validateInventory(m.files),used=new Set(),ids=new Set(),actions=new Map(),modules=new Map(),unavailable=[];
  function file(path,type){check(files.get(path)===type);used.add(path);}
@@ -146,11 +152,12 @@ function validateManifest(m,edition,available){
  }
  if('icon' in m)file(m.icon,'png');
  if('translations' in m){
-  shape(m.translations,[],languages);
+  shape(m.translations,[],reportSDK?[...languages,'pl','zh-TW']:languages);
   for(const path of Object.values(m.translations))file(path,'json');
  }
  const c=m.contributions;
  shape(c,['workbenches','ribbon','importers','operations','modules']);
+ if(reportSDK)check(!c.importers.length&&!c.operations.length&&!c.modules.length);
  for(const mod of list(c.modules,12)){
   add(mod,['path','version','abi','memoryPages','functions']);
   file(mod.path,'wasm');versionParts(mod.version);
@@ -165,7 +172,17 @@ function validateManifest(m,edition,available){
  }
  for(const a of list(m.actions,64,1)){
   add(a,['name','version','entry','input','output','scopes','requires','optional'],['icon','helpers','origins','fields','connector']);
-  check(a.version===1&&typeof a.optional==='boolean');checkSchema(a.input);checkSchema(a.output);
+  check(a.version===1&&typeof a.optional==='boolean');
+  if(reportSDK){
+   check(a.input==='setup-summary'&&a.output==='setup-report'&&!a.optional);
+   check(!('connector' in a||'helpers' in a||'fields' in a||'origins' in a));
+   check(files.get(a.entry)==='js');
+   choices(a.scopes,[readSetup],1);
+   choices(a.requires,['js'],1);
+  }else{
+   checkSchema(a.input);
+   checkSchema(a.output);
+  }
   if('fields' in a){
    check(a.input==='message'&&a.output==='message');
    unique(list(a.fields,8,1).map(field=>{
@@ -176,7 +193,10 @@ function validateManifest(m,edition,available){
     return field.id;
    }));
   }
-  choices(a.scopes,scopes);choices(a.requires,capabilities);
+  if(!reportSDK){
+   choices(a.scopes,scopes);
+   choices(a.requires,capabilities);
+  }
   const type=files.get(a.entry);
   check(type==='js'||(type==='wasm'&&modules.get(a.entry)?.abi==='planner/1'));file(a.entry,type);
   const needsOrigin=a.scopes.some(scope=>['network.https','browser.external'].includes(scope));
@@ -299,21 +319,30 @@ function validateManifest(m,edition,available){
  check(used.size===files.size);
  return {files,unavailable};
 }
-function decode(value,max){
+export function decode(value,max){
  check(typeof value==='string'&&value.length<=4*Math.ceil(max/3),'limit');
  const raw=atob(value);check(raw.length<=max&&btoa(raw)===value,'file');
  const bytes=new Uint8Array(raw.length);
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  return bytes;
 }
-async function hash(bytes){
+export async function hash(bytes){
  const result=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
  return Array.from(result,n=>n.toString(16).padStart(2,'0')).join('');
 }
 // Recognition of a schema does not grant the capability. The host adds
 // operational capabilities only as their mediators become available.
-export async function verifyPackage(raw,edition,available=new Set(['js','ribbon','workbench','importer','geometry','native','xyz',
- 'rotary.indexed','rotary.cylinder','rotary.native',...(typeof WebAssembly==='object'?['wasm']:[])])){
+const reportScope='setup.summary.read';
+function hostFeatures(){
+ return new Set(['js','ribbon','workbench','importer','geometry','native','xyz',
+  'rotary.indexed','rotary.cylinder','rotary.native',reportScope,...(typeof WebAssembly==='object'?['wasm']:[])]);
+}
+export function catalogCompatibility(manifest,edition){
+ const {unavailable}=validateManifest(manifest,edition,hostFeatures());
+ check(manifest.actions.length>unavailable.length,'compatibility');
+ return unavailable;
+}
+export async function verifyPackage(raw,edition,available=hostFeatures()){
  check(typeof raw==='string'&&raw.length<=PACKAGE_LIMIT,'limit');
  const wireBytes=encoder.encode(raw).length;
  check(wireBytes<=PACKAGE_LIMIT,'limit');

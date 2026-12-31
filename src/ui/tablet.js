@@ -59,6 +59,10 @@ export function installTabletWorkspace({doc,ribbon,tree,inspector,fileCommands,o
  coarse.addEventListener('change',update);
  win.addEventListener('resize',update);
  update();
+ // A touch user may keep the classic layout from the first launch.
+ if(web&&!dispose&&coarse.matches&&win.navigator.serviceWorker){
+  void win.navigator.serviceWorker.register('./oficina-sw.js',{updateViaCache:'none'}).catch(()=>{});
+ }
 
  function activate(){
   const body=doc.body;

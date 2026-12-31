@@ -1,0 +1,55 @@
+{
+  "id": "org.example.workshop.other",
+  "publisher": "org.example.workshop",
+  "author": "Workshop Demo",
+  "name": "Other",
+  "version": "1.0.0",
+  "sdk": {
+    "min": 1,
+    "max": 1
+  },
+  "editions": [
+    "web",
+    "desktop"
+  ],
+  "dependencies": [],
+  "capabilities": [
+    "ribbon"
+  ],
+  "files": [
+    "main.js"
+  ],
+  "actions": [
+    {
+      "id": "show",
+      "name": "Other",
+      "version": 1,
+      "entry": "main.js",
+      "input": "none",
+      "output": "message",
+      "scopes": [],
+      "requires": [
+        "js"
+      ],
+      "optional": false
+    }
+  ],
+  "contributions": {
+    "ribbon": [
+      {
+        "id": "demo",
+        "name": "Other",
+        "placement": "button",
+        "target": "inspect",
+        "priority": 17,
+        "actions": [
+          "show"
+        ]
+      }
+    ],
+    "workbenches": [],
+    "operations": [],
+    "importers": [],
+    "modules": []
+  }
+}

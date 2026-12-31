@@ -84,7 +84,8 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,webActivity,ge
  page('project','Preferências',project);
  const pluginSettings=make('section','plugin-settings');
  let pluginUI,pluginHost;
- if(!$('portable-rotary')&&(globalThis.__TAURI__?.core?.invoke||globalThis.location?.protocol==='https:')){
+ const pluginPreview=globalThis.isSecureContext&&globalThis.location?.origin==='http://127.0.0.1:19109';
+ if(!$('portable-rotary')&&(globalThis.__TAURI__?.core?.invoke||globalThis.location?.protocol==='https:'||pluginPreview)){
   page('plugins','Plugins',pluginSettings);
  }
  async function showPlugins(){

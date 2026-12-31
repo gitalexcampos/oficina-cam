@@ -68,7 +68,8 @@ function desktopReader(invoke){
 }
 export function pluginStore(host){
  const invoke=host.__TAURI__?.core?.invoke;
- if(!invoke)check(host.location.protocol==='https:'&&host.isSecureContext&&host.indexedDB,'storage');
+ const loopback=host.location.origin==='http://127.0.0.1:19109';
+ if(!invoke)check((host.location.protocol==='https:'||loopback)&&host.isSecureContext&&host.indexedDB,'storage');
  const channel=host.BroadcastChannel?new host.BroadcastChannel(database):null;
  const listeners=new Set();
  function changed(){for(const listener of listeners)listener();}
@@ -88,6 +89,7 @@ export function pluginStore(host){
  host.addEventListener('focus',changed);
  return {
   edition:invoke?'desktop':'web',
+  appVersion:host.document?.querySelector?.('meta[name="application-version"]')?.content,
   forcedSafe:new URLSearchParams(host.location.search).get('plugins')==='off',
   watch(callback){listeners.add(callback);return ()=>listeners.delete(callback);},
   read:invoke?desktopReader(invoke):()=>transaction(host.indexedDB),

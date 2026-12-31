@@ -13,10 +13,10 @@ const driver=String.raw`(function(encoded,max,config,bridge){
  const getPrototype=Object.getPrototypeOf,descriptor=Object.getOwnPropertyDescriptor;
  const keys=Reflect.ownKeys,own=Object.hasOwn,create=Object.create,setPrototype=Object.setPrototypeOf;
  const isArray=Array.isArray,arrayProto=Array.prototype,finite=Number.isFinite;
- const {names,limit,cuts}=parse(config);
+ const {names,limit,cuts,report}=parse(config);
  let busy=false,failed=false;
  function copy(value,depth){
-  if(finite(value)||value==="mm"||value==="cuts")return value;
+  if(finite(value)||value==="mm"||value==="cuts"||report&&value==="setup-report")return value;
   if(depth>4||!value||typeof value!=="object")throw 0;
   const array=isArray(value),fields=keys(value);
   if(getPrototype(value)!==(array?arrayProto:proto))throw 0;
@@ -25,7 +25,8 @@ const driver=String.raw`(function(encoded,max,config,bridge){
   for(let i=0;i<(array?value.length:fields.length);i++){
    const key=array?i:fields[i],d=descriptor(value,key);
    if(!d||!d.enumerable||!own(d,"value")||(!array&&
-    key!=="points"&&key!=="unit"&&key!=="values"&&key!=="kind"&&key!=="paths"))throw 0;
+    key!=="points"&&key!=="unit"&&key!=="values"&&key!=="kind"&&key!=="paths"&&
+    !(report&&(key==="sections"||key==="tools"))))throw 0;
    target[key]=copy(d.value,depth+1);
   }
   return target;
@@ -56,7 +57,7 @@ const driver=String.raw`(function(encoded,max,config,bridge){
  return function(){
   const out=run(input);
   if(failed)return "";
-  if(cuts){
+  if(cuts||report){
    try{
     const data=stringify(copy(out,0));
     return data.length>limit?"!":"c"+data;
@@ -92,7 +93,8 @@ function execute(engine,source,step,computeMs,start,entry,maxPoints,names,invoke
   vm=rt.newContext({intrinsics:{...DefaultIntrinsics,Date:false}});
   const evaluate=(code,name)=>unwrap(vm.evalCode(code,name,{type:'global',strict:true}));
   const boot=evaluate(driver,'driver.js'),input=vm.newString(JSON.stringify(step)),max=vm.newNumber(limits.textBytes);
-  const config=vm.newString(JSON.stringify({names,limit:limits.transferBytes,cuts:entry.output==='cuts'}));
+   const config=vm.newString(JSON.stringify({names,limit:limits.transferBytes,
+    cuts:entry.output==='cuts',report:entry.output==='setup-report'}));
   const bridge=vm.newFunction('batch',(name,data)=>{
    try{
     if(failure)throw failure;

@@ -1,6 +1,7 @@
 import {machineGuide} from '../../docs/manual/shared/machine-simulation.mjs';
 import {inspectionNote} from '../../docs/manual/shared/collision-inspection.mjs';
 import {aiWorkspace,aiCaptions} from '../../docs/manual/shared/ai-workspace.mjs';
+import {setupSheetGuide} from '../../docs/manual/shared/setup-sheet.mjs';
 import {mcpDraftGuide} from '../../docs/manual/shared/mcp-drafts.mjs';
 import {unitChapter,unitNote} from '../../docs/manual/shared/units.mjs';
 import {chamferGuide} from '../../docs/manual/shared/chamfer.mjs';
@@ -82,6 +83,7 @@ export function renderManual(language='pt'){
   if(chapter.id==='mcp-desktop')html=aiWorkspace(language,html)+mcpDraftGuide(language);
   if(['maquinas','gcode'].includes(chapter.id))html=rotaryMountingNote(language,chapter.id)+html;
   if(chapter.id==='interface'){
+   html+=setupSheetGuide(language);
    const row='<tr><td>'+translateText('Ligações',language)+'</td><td><a href="#operacoes-ligacoes">'+linkingCopy[language].guide+'</a> · <a href="#operacoes-entre-passadas">'+translateText('Entre passadas',language)+'</a></td></tr>';
    html=html.replace(/(<h2 id="interface-painel">[\s\S]*?)(<\/tbody>)/,(_,body,end)=>body+row+end);
   }

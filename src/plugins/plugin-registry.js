@@ -44,6 +44,7 @@ function vectorCommand(a){
 export function messageCommand(a,operation){
  if(operation)return operation.strategy.kind===({xyz:'orthogonal-raster/1','rotary.indexed':'indexed-flutes/1',
   'rotary.cylinder':'cylinder-band/1','rotary.native':'native-editor/1'})[operation.family];
+ if(a.input==='setup-summary')return a.output==='setup-report'&&a.scopes.length===1&&a.scopes[0]==='setup.summary.read';
  if(vectorCommand(a))return true;
  if(a.connector)return true;
  return !a.scopes.length&&a.requires.every(item=>item==='js'||item==='wasm')&&
