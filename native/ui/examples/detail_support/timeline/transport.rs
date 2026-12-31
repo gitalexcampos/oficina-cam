@@ -157,10 +157,13 @@ impl Player {
         self.transport.context.request_repaint();
     }
 
-    pub(super) fn present(&mut self, ctx: &Context) {
-        if self.transport.dirty {
-            self.refresh(ctx);
+    /// True when another projection of the same stock must be repainted.
+    pub(super) fn present(&mut self, ctx: &Context) -> bool {
+        if !self.transport.dirty {
+            return false;
         }
+        self.refresh(ctx);
+        true
     }
 
     pub(super) fn describe(&mut self) {

@@ -81,7 +81,7 @@ SHA-256 da referência, comparativos DX12 e web e módulo WASM
 - [ ] 15v. Superior e Home têm respectivamente 266370/327407, 455181/514669 e 348062/471328 pixels
   divergentes em clássico, paisagem e retrato DX12. Em retrato WebGL2 são 347948/471479. Nenhum aceite visual.
   O ensaio não abrange todas as faces, pinça, tamanhos intermediários ou dispositivos físicos.
-- [ ] Próximo teste, Reiniciar, Tab até o progresso e End com a seleção aberta.
+- [x] Reiniciar, Tab até o progresso e End com a seleção aberta em REG-ZERO-16.
   Se houver regressão retirar a integração do cubo do ensaio isolado. Último estado anterior em `f8ad5b9`.
 
 Repetir a preparação de 14 com OFICINA_LIVE_PICKER=cube. Antes de executar a bancada usar
@@ -96,3 +96,45 @@ SHA-256 da referência, dos relatórios DX12 e web e do módulo WASM usado em ru
 - `1e1cc88ab299b5e624825d9ace605e5512d86c10e49b9c0648bb5403abd5c7aa`
 - `fe3cd24dfea73af72b272a9a8d724f03e4b712d574b03f9f4fc32ba95e636ad0`
 - `93caab85895a796f44962814a72e83231be7a23dbabadd902591c960e57448f2`
+
+## REG-ZERO-16 · Reiniciar e voltar à primeira pausa durante a seleção
+
+- [x] 16a. `region-origin-timeline.cjs` registra o aplicativo portátil da mesma revisão, idioma, escalas,
+  perfis e peça de 14. End → pausa → Definir zero → Reiniciar → Tab (velocidade) → Tab (reposicionar)
+  → Tab (progresso) → End. Não reconhecer colisão. O estoque passa de revisão 3 a 4 e 6,
+  retorna ao mesmo contato em 7,489671661366022 s, com a mesma posição, volume e SHA-256 de 82.944 alturas.
+  Na seleção, a revisão do projeto 4 muda para 5 apenas com o input do progresso (`src/app/app.js:5525`).
+  Versão do cálculo 7. No tablet tocar o centro do progresso encoberto entrega pointerdown e click
+  à barra, retira o foco e não produz input, edição, retomada ou nova remoção.
+- [x] 16b. A mesma instância de Player publica a nova cena da seleção após mudar o material.
+  `native/ui/examples/detail_support/timeline/{origin,transport}.rs` e `timeline.rs` mantêm relógio e
+  atualização compartilhados. A barra de `stock_picker/hint.rs` não acrescenta uma parada de Tab.
+  O primeiro toque vazava pelo teste bruto de posição em `native/ui/src/timeline/progress.rs`.
+  Run-37 Edge mudou o projeto de 5 para 7, run-38 DX12 de 5 para 6. Impedir só o início de gesto coberto,
+  preservar arrastes iniciados fora e acesso pelo teclado. Regressão dirigida com o mesmo toque.
+- [x] 16c. Run-39 DX12 nos três perfis e run-40 Edge WebGL2 em retrato sem adaptador WebGPU.
+  19 observações, 1.197 valores exatos e 171 textos iguais. Grade verificada também durante o foco.
+  Run-41 Cancelar, reabrir e escolher em retrato, 99 medidas e alturas iguais. 10 testes stock_picker passaram.
+- [ ] 16v. Sem aceite visual. Reinício/segunda chegada à primeira pausa, pixels diferentes em todo o recorte
+  sem alinhamento ou máscara, 303752/313592 clássico, 496928/500151 paisagem, 452128/457360 retrato DX12,
+  452075/457471 retrato WebGL2. Faltam abas, dados do bloco, tipografia, fundo e contorno de foco fiel.
+  Neste ensaio sem extensão do percurso, o texto de estado de Continuar é medido, mas o botão não é
+  desenhado na pausa. Conferir separadamente com movimentos e ticks reais. Sem validação de tablet físico.
+- [ ] Próximos, precedência de alças coincidentes na Lateral, retomada com seleção e Escape no aplicativo.
+  Para isolar regressão retornar ao recorte `614a6a9` na experimental, sem trocar a versão de uso.
+
+Reprodução em pastas vazias. Executar `node tests/parity/region-origin-timeline.cjs` (sondagem sem gravação com
+`--probe`). A pasta de referência é `region-origin-timeline-touch/reference`. Seguir o preparo de 14 com
+`OFICINA_LIVE_PICKER=timeline`, sem entrada pré-gravada de teclas ou resultados. Em cada perfil do teste
+`live_assembly/origin/timeline.rs` ou `region-origin-timeline-web.cjs`, selecionar OFICINA_ONLY e executar
+`node tests/parity/region-origin-timeline-check.cjs --probe`, depois trocar por `--measure`. Na web incluir
+`--web-samples`. Sem os modos de medição, o comparador exige zero pixels diferentes.
+
+SHA-256 da referência, relatórios clássico, paisagem e retrato DX12, retrato web e módulo WASM
+
+- `472799abc74d487f29aa9e37d9a8ddd040d4a3920f571d2f2c1d816d52b58dba`
+- `250f474be327793188437ce0a96e06e977669950885edde0802156b88e8c8611`
+- `65783a79f68066bb0fc8c239dde2c5022aa4ecfc6b1f4c5cd0638c2b6cbf7eb1`
+- `9e7de876810357f2725cee0b79659b2c89b227e289e5b27b97d62c205c26624a`
+- `3753c1b6a817ebca7ff23de1a13c6a6e28247050ac37dcf2ec1524aba0947cbb`
+- `2030c5434bb26a176d3016e4f923b9db3a17e4026f53b717624e8d434a448315`

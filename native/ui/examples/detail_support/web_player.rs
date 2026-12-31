@@ -120,6 +120,13 @@ impl TimelineProbe {
         v
     }
 
+    pub fn origin_timeline(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .map_or_else(Vec::new, Probe::timeline_row)
+    }
+
     pub fn origin_cube(&self) -> Vec<f64> {
         let picker = self.picker.borrow();
         let Some(probe) = picker.as_ref() else {
@@ -221,6 +228,9 @@ impl TimelineProbe {
         self.state.borrow().as_ref().unwrap().range()
     }
     pub fn labels(&self) -> String {
+        if let Some(p) = self.picker.borrow().as_ref().and_then(Probe::player) {
+            return p.labels();
+        }
         self.state.borrow().as_ref().unwrap().labels()
     }
     pub fn heights(&self) -> Vec<f64> {

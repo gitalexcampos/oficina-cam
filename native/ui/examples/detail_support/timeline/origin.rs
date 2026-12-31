@@ -102,6 +102,30 @@ impl Probe {
         row
     }
 
+    /// The picker always uses the actual player's controls and publication.
+    pub fn timeline_row(&self) -> Vec<f64> {
+        let Some(p) = self.player() else {
+            return Vec::new();
+        };
+        let m = p.live_metrics();
+        if m.len() != 102 {
+            return Vec::new();
+        }
+        let panel = p.panel();
+        let mut row = m[..42].to_vec();
+        row.extend_from_slice(&m[45..55]);
+        row.extend_from_slice(&m[86..90]);
+        row.extend_from_slice(&m[96..98]);
+        row.extend_from_slice(&panel[14..16]);
+        let draft = self.draft.as_ref().unwrap();
+        row.extend([
+            draft.project.revision as f64,
+            draft.calculation_version as f64,
+            f64::from(draft.picking),
+        ]);
+        row
+    }
+
     pub fn cube_row(&self, slot: Option<&Player>) -> Vec<f64> {
         let Some(p) = self.player().or(slot) else {
             return Vec::new();
@@ -193,12 +217,16 @@ impl Probe {
 
         let draft = self.draft.as_mut().unwrap();
         let player = draft.preview.as_mut().unwrap();
-        let layer = self.layer.as_ref().unwrap();
         let outer = if player.tablet {
             ui.ctx().content_rect()
         } else {
-            layer.canvas
+            self.layer.as_ref().unwrap().canvas
         };
+        if player.present(ui.ctx()) {
+            self.layer = Some(prepare(ui, draft, outer));
+        }
+        let player = draft.preview.as_mut().unwrap();
+        let layer = self.layer.as_ref().unwrap();
         layer.paint(ui);
         player.scene.paint_contact(ui.painter(), layer.canvas);
         let button = toggle(ui, outer, player.tablet, true);
@@ -212,6 +240,9 @@ impl Probe {
         }
         // The footer covers only a strip of Home and the lower faces. The
         // classic non-interactive hint does not obscure pointer targets.
+        self.above[0] = player
+            .timeline
+            .panel_rect(outer, player.tablet, &player.readout);
         self.above.truncate(1);
         if player.tablet {
             self.above.push(hint.panel);
@@ -222,6 +253,9 @@ impl Probe {
             .buttons
             .picker_cube(ui, outer, player.tablet, rotation, &self.above);
         self.over = hits.hovered;
+        if player.show_timeline(ui, outer, player.tablet.then_some(hint.panel)) {
+            draft.project.mark();
+        }
         let footer = player.tablet && hint.show(ui);
         if button.clicked() || footer {
             let source = if footer {

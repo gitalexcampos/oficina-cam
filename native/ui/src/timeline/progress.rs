@@ -15,7 +15,7 @@ fn thumb_x(rect: Rect, value: u16) -> f32 {
     rect.left() + INSET + (travel * f32::from(value) / f32::from(MAX)).round()
 }
 
-fn pointer(ui: &Ui, response: &Response, value: u16) -> Option<u16> {
+fn pointer(ui: &Ui, response: &Response, value: u16, cover: Option<Rect>) -> Option<u16> {
     let rect = response.rect;
     let travel = rect.width() - 2. * INSET;
     if travel <= 0. {
@@ -43,7 +43,10 @@ fn pointer(ui: &Ui, response: &Response, value: u16) -> Option<u16> {
                 pressed: true,
                 ..
             } => {
-                active = hit && rect.contains(pos);
+                // Same-layer egui responses can both contain the pointer.
+                // The picker footer owns presses in its bounds, not a drag
+                // captured earlier on an exposed part of the range.
+                active = hit && rect.contains(pos) && !cover.is_some_and(|r| r.contains(pos));
                 if active {
                     // Pressing the thumb itself does not jump to its edge.
                     if (pos.x - thumb_x(rect, value)).abs() > INSET
@@ -174,6 +177,7 @@ pub(super) fn progress(
     rect: Rect,
     value: u16,
     keyboard_focus: bool,
+    cover: Option<Rect>,
 ) -> (Option<u16>, bool) {
     let id = ui.make_persistent_id("sim-progress");
     let mut response = ui.interact(rect, id, Sense::click_and_drag());
@@ -181,7 +185,7 @@ pub(super) fn progress(
     let enabled = response.enabled();
     let mut next = value;
     if enabled {
-        next = pointer(ui, &response, value).unwrap_or(value);
+        next = pointer(ui, &response, value, cover).unwrap_or(value);
         next = keyboard(ui, &response, next);
         next = accessible_input(ui, &response, next);
     }

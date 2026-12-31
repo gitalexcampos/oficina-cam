@@ -57,6 +57,7 @@ impl Timeline {
         tablet: bool,
         text: &DetailReadout,
         can_resume: bool,
+        pointer_cover: Option<Rect>,
     ) -> TimelineResponse {
         let (layout, [x, y]) = self.placement(view, tablet, text);
         let d = view.min.to_vec2() + vec2(x as f32, y as f32);
@@ -236,6 +237,7 @@ impl Timeline {
             layout.progress.translate(d),
             text.progress,
             self.keyboard_focus,
+            pointer_cover,
         );
         let focus = if speed.has_focus() {
             Some("sim-speed")

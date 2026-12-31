@@ -4,6 +4,8 @@
 use super::*;
 #[path = "origin/cube.rs"]
 mod cube;
+#[path = "origin/timeline.rs"]
+mod timeline;
 #[path = "origin/views.rs"]
 mod views;
 use detail_support::timeline::origin::Probe;
@@ -20,6 +22,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     assert_eq!(before[84..90], [1., 0., 288., 288., 1., 0.]);
     assert_eq!(h.state().as_ref().unwrap().play_boxes()[13], 1.);
     let stock = h.state().as_ref().unwrap().heights().to_vec();
+    if env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("timeline") {
+        return timeline::run(h, dir, mode, &probe);
+    }
     if env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("cube") {
         return cube::run(h, dir, mode, &probe);
     }

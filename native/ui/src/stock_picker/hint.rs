@@ -92,6 +92,13 @@ impl Hint {
         let Some(rect) = self.finish else {
             return false;
         };
+        // The tablet summary intercepts taps on the range behind it, but
+        // adds no tab stop. The range remains accessible from the keyboard.
+        ui.interact(
+            self.panel,
+            ui.make_persistent_id("touch-picking"),
+            Sense::click() & !Sense::focusable_noninteractive(),
+        );
         let response = ui.interact(rect, ui.make_persistent_id("touch-finish"), Sense::click());
         response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), "Cancelar"));
         p.rect(

@@ -184,16 +184,24 @@ impl Player {
             // Keep registering the timeline in this same egui pass.
             ui.ctx().request_repaint();
         }
+        self.show_timeline(ui, view, None);
+    }
+
+    /// The picker changes the outer viewport, not ownership of the clock.
+    fn show_timeline(&mut self, ui: &mut Ui, view: egui::Rect, footer: Option<egui::Rect>) -> bool {
         let resume = self.can_resume();
         let r = self
             .timeline
-            .show(ui, view, self.tablet, &self.readout, resume);
+            .show(ui, view, self.tablet, &self.readout, resume, footer);
         self.panel.observe(&r);
+        // document input, app.js:5525. Buttons and focus are not input
+        // events. Report this separately from material or camera revisions.
+        let input = r.requested.is_some() || self.transport.speed != r.multiplier;
         self.transport.speed = r.multiplier;
         self.transport.play_box = r.play;
         if r.toggle {
             self.toggle(ui.ctx());
-            return;
+            return input;
         }
         if let Some(action) = self.timeline.position.take_save() {
             self.saved = match action {
@@ -203,7 +211,7 @@ impl Player {
         }
         if r.restart || r.requested.is_some() {
             self.update(ui.ctx(), r.requested);
-            return;
+            return input;
         }
         let words = &mut self.values;
         words.clear();
@@ -232,6 +240,7 @@ impl Player {
         // Apply user input before consuming the next animation tick. A pause,
         // reset or slider action above returns without a stale material sweep.
         self.animate(ui.ctx());
+        input
     }
     pub fn cube(&self) -> Vec<f64> {
         self.buttons.cube(&self.scene, &self.values)
