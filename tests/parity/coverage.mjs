@@ -103,8 +103,8 @@ for(const r of rows){
  assert.equal(ids.filter(id=>group.get(id)?.some(e=>e.box)).length,r.v,r.id);
 }
 assert.equal(group.size,437);
-const lots=['DOM','STARTUP','IMPORTS','VALIDADE','COMANDO','FERRAMENTAS','PLUGINS','EXTRA'];
-const dirs=['','startup-machine/reference','imports','validity/measured','face-command/reference','tools/measured','plugins','extra-controls/reference'];
+const lots=['DOM','STARTUP','IMPORTS','VALIDADE','COMANDO','FERRAMENTAS','PLUGINS','EXTRA','SELETORES'];
+const dirs=['','startup-machine/reference','imports','validity/measured','face-command/reference','tools/measured','plugins','extra-controls/reference','selectors/measured'];
 for(const [idx,lot] of lots.entries()){
  if(!idx)continue;
  const dir=dirs[idx]+'/';
@@ -187,6 +187,32 @@ for(const [idx,lot] of lots.entries()){
    }
   }
  }
+ if(lot==='SELETORES'){
+  assert.equal(hash(fs.readFileSync('tests/parity/selectors.cjs')),report.script);
+  assert.equal(report.runs.length,6);
+  assert.equal(report.definitions.length,4);
+  for(const run of report.runs){
+   assert.equal(run.status,'observed');assert.deepEqual(run.errors,[]);assert.equal(run.blocked,0);
+   for(const step of run.steps){
+    const key=dir+step.name,d=json(key+'.json',step.hashes.json);
+    assert.equal(d.sha,sha);assert.ok(d.offline);
+    verify(key+'.png',step.hashes.png);verify(key+'.aria.txt',step.hashes.aria);
+    const fields=d.observed.map(x=>{
+     assert.equal(x.id,'');
+     assert.equal(x.matches,1);
+     const ref=report.definitions.find(v=>v[0]===x.ref);
+     assert.equal(x.selector,ref[1]);
+     const entry=rows.find(r=>r.id===x.ref);
+     assert.equal(entry.n,1);
+     return {...x,id:entry.key,visible:x.box,box:x.rect};
+    });
+    const mark=frame(lot,key,mode(run.mode),fields);
+    for(const x of fields){
+     if(d.events.some(e=>e.ref===x.ref&&e.trusted&&e.type==='change'))mark(x.id,'evento:change por seletor');
+    }
+   }
+  }
+ }
  if(lot==='EXTRA'){
   assert.equal(hash(fs.readFileSync('tests/parity/extra-controls.cjs')),report.script);
   assert.equal(report.runs.length,24);
@@ -254,7 +280,7 @@ const portable=summary.filter(r=>r.lots!=='PLUGINS');
 const extra=summary.filter(r=>!names.has(r.id));
 const mm=['high','low','pivot','zero'].flatMap(k=>['X','Y','Z'].map(axis=>'mm-'+k+'-'+axis));
 assert.deepEqual(extra.map(r=>r.id),[...mm,'photo-coolant','plugin-file','plugin-key-file','plugin-safe']);
-assert.equal(Object.keys(frames).length,912);
+assert.equal(Object.keys(frames).length,954);
 assert.deepEqual(totals(all.map(id=>get(id,e=>e.lot==='DOM'))).slice(0,2),[437,150]);
 const evidence={sha,bundle,inputs,frames,duplicates,byId:{}};
 for(const r of summary){
@@ -304,13 +330,13 @@ const batches=lots.map((lot,i)=>{
 });
 const missing=portable.filter(r=>!r.mounted);
 const selectors=new Map([['reverse','name=reverse'],['seek','name=seek'],['paths','name=paths'],['Rolamento','data-f=bearing']]);
-for(const key of selectors.keys())assert.ok(missing.some(r=>r.id===key));
+for(const key of selectors.keys())assert.equal(get(key).used,'CHV');
 const portableIds=portable.filter(r=>!selectors.has(r.id));
 const unkeyed=rows.filter(r=>!r.n);
-const duplicateLots=portable.filter(r=>r.lots.includes('+'));
-const totalsByMode=modes.map(m=>totals(portable.map(r=>get(r.id,e=>e.m===m))));
+const duplicateLots=portableIds.filter(r=>r.lots.includes('+'));
+const totalsByMode=modes.map(m=>totals(portableIds.map(r=>get(r.id,e=>e.m===m))));
 const old=portable.filter(r=>group.get(r.id)?.some(e=>e.lot==='DOM'));
-const fresh=portable.filter(r=>r.visible&&!group.get(r.id)?.some(e=>e.lot==='DOM'&&e.box));
+const fresh=portableIds.filter(r=>r.visible&&!group.get(r.id)?.some(e=>e.lot==='DOM'&&e.box));
 const oldAdded=old.filter(r=>fresh.includes(r));
 const cross=old.filter(r=>r.visible);
 console.log({all:all.length,portable:portable.length,scope:totals(portable),web:totals(web),old:old.length,
@@ -327,8 +353,8 @@ const columns=['sha','origem','linha_DOM','referencia','auditoria','chave_origin
 const csv=[csvLine(columns)];
 const render=(r,a,s,source='')=>{
  const kind=selectors.has(s?.id)?'seletor sem ID':s?(source?'adicional':r.id.startsWith('AUD-')?'filho':'ID'):r.n?'molde':'sem ID pesquisável';
- const status=selectors.has(s?.id)?'pendente por '+selectors.get(s.id):s?s.status:r.n?(a.b===r.n?'molde com caixas':'molde incompleto'):r.parent==='sem DOM'?'sem DOM':'evidência insuficiente';
- const values=[sha,s?.lots==='PLUGINS'?'web':'portátil',r.line,r.id,aliases.get(r.id)||(r.id.startsWith('AUD-')?r.id:''),r.key,kind,s?.id,s?.types,
+ const status=selectors.has(s?.id)?s.status+' por '+selectors.get(s.id):s?s.status:r.n?(a.b===r.n?'molde com caixas':'molde incompleto'):r.parent==='sem DOM'?'sem DOM':'evidência insuficiente';
+ const values=[sha,s?.lots==='PLUGINS'?'web':'portátil',r.line,r.id,aliases.get(r.id)||(r.id.startsWith('AUD-')?r.id:''),r.key,kind,selectors.has(s?.id)?'':s?.id,s?.types,
   r.n,a.m,a.b,a.h,a.a,s?.mounted,s?.visible,s?.hit,s?.used,s?.indirect,s?.hidden,status,s?.lots,
   s?.observations,s?.ambiguous,s?.first,s?.boxFirst,s?.hitFirst,s?.useFirst,s?.proxyFirst,s?.methods,
   source,'sem aceite de paridade'];
@@ -356,11 +382,11 @@ const sections=[
  '| Universo | Chaves | Montados | Caixa | Hit | Acionados | Indiretos | Ocultos deliberados |',
  '|---|---:|---:|---:|---:|---:|---:|---:|',
  ...[['Portátil com aliases',portable],['Apenas IDs portáteis',portableIds],['Dentre os 437 montados na origem',old],['Web de plugins',web]].map(([k,list])=>'| '+[k,list.length,...totals(list)].join(' | ')+' |'),
- ...modes.map((m,i)=>'| Portátil '+m+' | '+portable.length+' | '+totalsByMode[i].join(' | ')+' |'),
+ ...modes.map((m,i)=>'| Portátil '+m+' | '+portableIds.length+' | '+totalsByMode[i].join(' | ')+' |'),
  '',
- 'O portátil acrescentou '+(totals(portable)[0]-437)+' montagens e '+fresh.length+' caixas frente aos 489 estados originais. Dessas caixas, '+oldAdded.length+' pertencem aos 437 IDs que já estavam montados e '+(fresh.length-oldAdded.length)+' pertencem a novas montagens. A união tem '+cross.length+' caixas dentre os 437 iniciais. Há '+duplicateLots.length+' IDs portáteis vistos em mais de um lote. Foram detectadas '+duplicates.length+' colisões de ID no mesmo estado entre os campos identificáveis capturados. Uma colisão exclui a ocorrência da qualificação. Repetições entre estados não criam novo ID.',
+ 'O portátil acrescentou '+(totals(portableIds)[0]-437)+' montagens e '+fresh.length+' caixas frente aos 489 estados originais. Dessas caixas, '+oldAdded.length+' pertencem aos 437 IDs que já estavam montados e '+(fresh.length-oldAdded.length)+' pertencem a novas montagens. A união tem '+cross.length+' caixas dentre os 437 iniciais. Há '+duplicateLots.length+' IDs portáteis vistos em mais de um lote. Foram detectadas '+duplicates.length+' colisões de ID no mesmo estado entre os campos identificáveis capturados. Uma colisão exclui a ocorrência da qualificação. Repetições entre estados não criam novo ID.',
  '',
- 'C identifica o perfil clássico, H o perfil tablet horizontal e V o vertical. São famílias de execução, não uma inferência de layout pelo nome do campo. No lote de fronteiras C e H incluem redimensionamentos. Os JSON de cada captura conservam o tamanho correspondente. Os testes de toque são emulados. Nos três perfis em comum houve '+count(portable,r=>r.visible==='CHV')+' IDs com caixa, '+count(portable,r=>r.hit==='CHV')+' com hit e '+count(portable,r=>r.used==='CHV')+' acionados. As ações e os hits podem ocorrer em estados diferentes.',
+ 'C identifica o perfil clássico, H o perfil tablet horizontal e V o vertical. São famílias de execução, não uma inferência de layout pelo nome do campo. No lote de fronteiras C e H incluem redimensionamentos. Os JSON de cada captura conservam o tamanho correspondente. Os testes de toque são emulados. Nos três perfis em comum houve '+count(portableIds,r=>r.visible==='CHV')+' IDs com caixa, '+count(portableIds,r=>r.hit==='CHV')+' com hit e '+count(portableIds,r=>r.used==='CHV')+' acionados. As ações e os hits podem ocorrer em estados diferentes.',
  '',
  '## Lotes e contribuição incremental',
  '',
@@ -376,6 +402,7 @@ const sections=[
  '- [VALIDADE](VALIDADE-F0.md) contribui com eventos e centro do diâmetro. Valores laterais, colagem simulada e foco isolado não comprovam ação nos outros campos.',
  '- [COMANDO](COMANDO-F0.md) inclui 15 estados. Apenas draft, invalid e edit leem o input de diâmetro em cada perfil. Os estágios de gravação e parâmetros internos não acrescentam campos. O clique confiável é no botão Calcular. A edição de diâmetro está no roteiro e não há medição de hit neste lote.',
  '- [FERRAMENTAS](FERRAMENTAS-F0.md) traz os estados de presets e configurações, inclusive o seletor oculto. Os dois checkboxes sem ID no diálogo de importação não viraram campos com ID artificial.',
+ '- [SELETORES](SELETORES-F0.md) cobre 42 estados pelo seletor e não cria IDs. Hit no centro do Rolamento apenas no clássico. O acionamento por teclado não fecha a prova de toque.',
  '- [EXTRA](EXTRA-F0.md) traz 90 estados do aplicativo e três entradas sintéticas. As 12 entradas numéricas da máquina criadas dinamicamente integram a união. Eventos confiáveis e seleções injetadas estão discriminados na coluna metodos.',
  '- [PLUGINS](PLUGINS-F0.md) vem de site/index.html servido localmente no teste. Há caixa e acionamento em plugin-safe. Os inputs de pacote e chave permanecem ocultos com fluxo indireto pelo botão. Não inferir suporte no portátil nem validação de catálogo em produção.',
  '',
@@ -394,7 +421,7 @@ const sections=[
  '',
  'Somente '+count(parent,r=>r.b>0)+' das 471 declarações têm ao menos uma caixa identificada. Moldes parcialmente visíveis incluem '+parentPartial.map(r=>r.ref+' ('+r.b+'/'+r.n+')').join(', ')+'. Mesmo cobertura de todos os IDs de um molde não valida as variantes. O diâmetro alterna number e text durante a edição e foi contado uma vez. A ocorrência adicional photo-coolant é criada em src/images/heightmap-ui.js:49 e lida na linha 179. Os 12 campos mm-{low,high,pivot,zero}-{X,Y,Z} vêm de src/machines/machine-editor.js:85–91. Três extras vêm de src/plugins/plugin-settings.js:257–258 e 317–320.',
  '',
- 'Chaves portáteis sem montagem por ID. Quatro chaves são seletores sem ID e permanecem pendentes por nome ou atributo. A referência usa name=reverse, seek e paths em src/cam/rotary/rotary-external-nc-view.js:101,106–107. Rolamento é aria-label de select[data-f=bearing] em src/ui/form-assembly.js:20. Os demais dois são aceites de saída rotativa não acionados.',
+ '[Quatro seletores sem ID](SELETORES-F0.md) foram comprovados por nome ou atributo. O campo ID_concreto fica vazio nesses registros. A referência usa name=reverse, seek e paths em src/cam/rotary/rotary-external-nc-view.js:101,106–107. Rolamento é aria-label de select[data-f=bearing] em src/ui/form-assembly.js:20. Os dois IDs ainda sem montagem são confirmações de saída rotativa não acionadas.',
  '',
  ...Array.from({length:Math.ceil(missing.length/8)},(_,i)=>'- '+missing.slice(i*8,(i+1)*8).map(r=>r.id).join(', ')),
  '',
@@ -402,7 +429,7 @@ const sections=[
  '',
  'Executar node tests/parity/coverage.mjs na raiz da worktree com os lotes já presentes. O modo padrão confere o CSV, o Markdown e o registro local sem gravação. A opção --write gera os documentos e o registro em artifacts/131/coverage. Não são necessários navegador, rede, perfil ou dependências de terceiros.',
  '',
- 'A reconciliação lê '+Object.keys(frames).length+' estados em oito lotes. O registro local contém hashes de '+Object.keys(inputs).length+' arquivos dos artefatos. As imagens foram comparadas aos digests dos respectivos relatórios. Para JSON e ARIA sem digest independente o hash é um registro local, sem atestação anterior. O site foi confrontado com os hashes do manifesto de plugins. Lotes exploratórios e provas da candidata Rust foram excluídos. Não usar essa contagem como aceite visual, funcional, de segurança ou de plataforma.',
+ 'A reconciliação lê '+Object.keys(frames).length+' estados em nove lotes. O registro local contém hashes de '+Object.keys(inputs).length+' arquivos dos artefatos. As imagens foram comparadas aos digests dos respectivos relatórios. Para JSON e ARIA sem digest independente o hash é um registro local, sem atestação anterior. O site foi confrontado com os hashes do manifesto de plugins. Lotes exploratórios e provas da candidata Rust foram excluídos. Não usar essa contagem como aceite visual, funcional, de segurança ou de plataforma.',
  ''
 ];
 const make=(path,data)=>{

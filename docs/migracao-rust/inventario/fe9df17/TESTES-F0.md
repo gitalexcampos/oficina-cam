@@ -8,7 +8,7 @@
 
 Na raiz da experimental com Node 24, Git local contendo o SHA e Acorn 8.19.2 já resolvido conforme package-lock da referência, executar apenas `node tests/parity/test-inventory.mjs`. A verificação compara os dois anexos. `node tests/parity/test-inventory.mjs --write` regenera somente esses anexos. O índice lê os blobs da main com git ls-tree e git cat-file --batch e verifica cada blob de código lido. Não depende de a cópia de trabalho estar na main. Preservar o índice histórico por SHA e reconciliar adições, remoções, renomes e desdobramentos por ID em cada revisão posterior.
 
-CSV UTF-8 com BOM, vírgula e campos entre aspas. Importar como texto, em especial a coluna de IDs. SHA-256 dos bytes com BOM e LF `fc0e238e98257b8959780ceaaf9e068edaae99a25e6e4bac2956d88e7dca183c`. O blob Git por arquivo e a URL da linha no SHA congelado são a evidência de origem. A coluna de prova de destino só é preenchida quando há vínculo demonstrável. Linha final em Rust indica a assinatura, a primeira linha indica o atributo. Em fixtures a linha 1 é um marcador de arquivo e o link aponta ao blob inteiro.
+CSV UTF-8 com BOM, vírgula e campos entre aspas. Importar como texto, em especial a coluna de IDs. SHA-256 dos bytes com BOM e LF `73be62982377e303e9cb1f0a7403db37ba60b4be6abe521201f83a99d34ccdbb`. O blob Git por arquivo e a URL da linha no SHA congelado são a evidência de origem. A coluna de prova de destino só é preenchida quando há vínculo demonstrável. Linha final em Rust indica a assinatura, a primeira linha indica o atributo. Em fixtures a linha 1 é um marcador de arquivo e o link aponta ao blob inteiro.
 
 ## Reconciliação estática
 
@@ -33,11 +33,11 @@ CSV UTF-8 com BOM, vírgula e campos entre aspas. Importar como texto, em especi
 
 | Situação do vínculo | Linhas |
 |---|---:|
-| lacuna | 3606 |
+| lacuna | 3604 |
 | suporte | 141 |
 | Rust existente | 147 |
-| parcial | 6 |
-| prova relacionada | 5 |
+| parcial | 7 |
+| prova relacionada | 6 |
 | regra pura | 2 |
 
 ## Leitura do CSV e limites
@@ -51,6 +51,7 @@ CSV UTF-8 com BOM, vírgula e campos entre aspas. Importar como texto, em especi
 
 - [Editor](ENGENHARIA.md). Quatro casos JS filtrados e seus equivalentes em native/tests/editor.rs foram executados no Windows. Apenas estado e limiar de gesto têm correspondência da regra pura. Atalhos e layout continuam parciais por conversões de entradas na fronteira. Isso não valida widgets, interação física ou a PWA.
 - [Faceamento](TESTES-FACE.md). Os onze casos Rust exercitam partes de quatro scripts sem test() nominal. Filtrar pelos IDs ARQ do anexo e seus filhos. Conferir separadamente validação completa, fixture, entrada via aplicativo, caminhos, movimentos, simulação e NC. Nenhum GRP herda sucesso do pai.
+- [Prévia de trajetórias](PREVIA-RUST.md). Dois vínculos específicos nesta fatia. ARQ-3D7C49FC54F2 é parcial. Os cinco testes em native/tests/path_preview.rs usam movimentos arredondados e categorias fornecidas, com vetores de recorte, fronteiras e limites de amostragem. GRP-EB634D8CA613 tem prova relacionada em vetores isolados. Os 16 IDs AST citados indicam origem ou analogia. Não atestam equivalência de todas as asserções. GRP-E23675AEE053 (NC) e GRP-9E1E7D989DBF (rampa do adaptive3d) continuam como lacunas. As 30 comparações exatas de dados do Faceamento não aprovam o desenho. A comparação visual estrita continua bloqueada por 212 diferenças acumuladas.
 - [Unidades e parâmetros](NATIVO.md), [estado do diâmetro](VALIDADE-F0.md) e [falha de instalação](OFFLINE-WASM.md) têm provas relacionadas. A interrupção usou o worker de origem na bancada, com hashes do par JS/Wasm daquele corte. Nova compilação requer repetição. Esses vínculos não substituem os scripts originais.
 - Para cada ID registrar o vetor real, pré-condições, entradas, saída esperada, fixture e variante de alvo. Na primeira execução elegível do recorte comparar nomes TAP e subtestes, Cargo por alvo e cfg, assertivas por script, chamadas CLI e skips com os casos registrados. Desdobrar combinações com ID filho e conservar o ID pai. Registrar indisponibilidade e motivo, sem contar o skip como sucesso. Manter evidências por SHA, versão do executável, SO, hardware e resultado de retorno.
 - Preservar as suítes antigas. Validar só casos alterados e dependências diretamente afetadas por entrega. Reservar baterias completas para marcos de integração e aceite final. Não fechar um pai sem todos os filhos e variantes aplicáveis. Se houver perda de cobertura ou regressão, bloquear a entrega afetada e manter o caminho anterior. Defeitos históricos permanecem no [backlog separado](BACKLOG.md).

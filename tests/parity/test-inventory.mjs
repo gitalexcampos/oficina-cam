@@ -270,6 +270,36 @@ face('2d/face','L6–11:face_stock_top_coverage L15:face_rejections L23–25:fac
 face('2d/face-passes','L15–26:passes_external_margins L38–42:passes_disabled L46–51:passes_quantization L54:passes_rejections L55–56:passes_bottom_and_budget');
 face('core/heights','L84–88,97:heights_face_limits');
 face('core/tolerance-operations','L90–96,119,135,196:tolerance_face_modes');
+// Keep the real adaptive3d groups open. The Rust probes consume a preclassified stream.
+{
+ const script='tests/auto/ui/path-display.test.mjs',file='native/tests/path_preview.rs';
+ const original=byFile.get(script);
+ const group=rows.find(r=>r.id==='GRP-EB634D8CA613');
+ const rustTests=read(path.join(root,file));
+ const tests=[
+  'crossing_stock_clips_the_middle_and_preserves_its_category',
+  'plunge_exterior_rapid_and_descending_finish',
+  'zero_length_corner_touch_and_flute_boundary',
+  'tiny_budgets_reserve_entry_first_but_emit_in_source_order',
+  'sampled_crossings_keep_original_fragments_and_repeated_ordinals'
+ ];
+ assert.equal(original.id,'ARQ-3D7C49FC54F2');
+ assert.equal(group.parent,original.id);
+ assert.equal(group.line,88);
+ assert.ok(rustTests.includes(original.id)&&rustTests.includes(group.id));
+ for(const name of tests)assert.ok(rustTests.includes('fn '+name+'('),name);
+ const ids=rustTests.match(/AST-[0-9A-F]{12}(?:-\d+)?/g)??[];
+ assert.equal(new Set(ids).size,16);
+ for(const key of ids)assert.ok([...original.ast,...group.ast].some(a=>a.startsWith(key+'@')),key);
+ const proof='PREVIA-RUST.md · 5 testes Rust no Windows e script JS original';
+ relate(script,file+' · L18–23 '+tests[0]+' · L24–30 '+tests[1]+' · bordas adicionais '+tests[2]+
+  ' · orçamentos '+tests[3]+' · análogo L83–88 '+tests[4],proof,
+  original.gap+' Movimentos já arredondados e classificados. Faltam identificação da rampa, limites JS inválidos e fracionários, adaptive3d, G54 não trivial, programa combinado, simulação e NC. A comparação visual estrita continua bloqueada.');
+ group.status='prova relacionada';
+ group.newTest=file+'::'+tests[4];
+ group.proof='PREVIA-RUST.md · amostragem isolada com 10 movimentos e 26 fragmentos';
+ group.gap+=' O teste de três categorias usa limites 8 e 12. Falta o plano adaptive3d original com limite 120 e metadados próprios. O grupo não herda o estado do pai.';
+}
 relate('tests/auto/ui/project-units.test.mjs:9','tests/parity/length.mjs','NATIVO.md · length','Somente comprimentos. Faltam taxas, grandezas restantes e equivalência integral do caso.','prova relacionada');
 relate('tests/auto/tools/tool-library.test.mjs','tests/parity/cutting.mjs','NATIVO.md · cutting','Somente a sincronização dos campos. Não cobre CRUD, migração ou backup da biblioteca.','prova relacionada');
 relate('tests/browser/unit-fields.cjs','tests/parity/diameter-state.mjs','VALIDADE-F0.md · L45–50 da origem, fração métrica','Restrito ao estado de diâmetro em Faceamento. Outros campos, entradas e unidades permanecem pendentes.','prova relacionada');
@@ -343,6 +373,7 @@ const body=[
  '',
  '- [Editor](ENGENHARIA.md). Quatro casos JS filtrados e seus equivalentes em native/tests/editor.rs foram executados no Windows. Apenas estado e limiar de gesto têm correspondência da regra pura. Atalhos e layout continuam parciais por conversões de entradas na fronteira. Isso não valida widgets, interação física ou a PWA.',
  '- [Faceamento](TESTES-FACE.md). Os onze casos Rust exercitam partes de quatro scripts sem test() nominal. Filtrar pelos IDs ARQ do anexo e seus filhos. Conferir separadamente validação completa, fixture, entrada via aplicativo, caminhos, movimentos, simulação e NC. Nenhum GRP herda sucesso do pai.',
+ '- [Prévia de trajetórias](PREVIA-RUST.md). Dois vínculos específicos nesta fatia. ARQ-3D7C49FC54F2 é parcial. Os cinco testes em native/tests/path_preview.rs usam movimentos arredondados e categorias fornecidas, com vetores de recorte, fronteiras e limites de amostragem. GRP-EB634D8CA613 tem prova relacionada em vetores isolados. Os 16 IDs AST citados indicam origem ou analogia. Não atestam equivalência de todas as asserções. GRP-E23675AEE053 (NC) e GRP-9E1E7D989DBF (rampa do adaptive3d) continuam como lacunas. As 30 comparações exatas de dados do Faceamento não aprovam o desenho. A comparação visual estrita continua bloqueada por 212 diferenças acumuladas.',
  '- [Unidades e parâmetros](NATIVO.md), [estado do diâmetro](VALIDADE-F0.md) e [falha de instalação](OFFLINE-WASM.md) têm provas relacionadas. A interrupção usou o worker de origem na bancada, com hashes do par JS/Wasm daquele corte. Nova compilação requer repetição. Esses vínculos não substituem os scripts originais.',
  '- Para cada ID registrar o vetor real, pré-condições, entradas, saída esperada, fixture e variante de alvo. Na primeira execução elegível do recorte comparar nomes TAP e subtestes, Cargo por alvo e cfg, assertivas por script, chamadas CLI e skips com os casos registrados. Desdobrar combinações com ID filho e conservar o ID pai. Registrar indisponibilidade e motivo, sem contar o skip como sucesso. Manter evidências por SHA, versão do executável, SO, hardware e resultado de retorno.',
  '- Preservar as suítes antigas. Validar só casos alterados e dependências diretamente afetadas por entrega. Reservar baterias completas para marcos de integração e aceite final. Não fechar um pai sem todos os filhos e variantes aplicáveis. Se houver perda de cobertura ou regressão, bloquear a entrega afetada e manter o caminho anterior. Defeitos históricos permanecem no [backlog separado](BACKLOG.md).',
