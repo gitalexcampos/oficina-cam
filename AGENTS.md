@@ -74,3 +74,15 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   Se faltar hardware, acesso ou decisão, registre o limite e avance nos itens independentes com referência validada.
   Não reduza critérios, pule testes necessários, contorne aprovações nem retome após interrupção intencional sem nova autorização.
   Preserve a main e os demais trabalhos. Não faça push, PR de integração, merge, publicação ou release sem autorização específica.
+
+### Delegação por complexidade
+
+- Mantenha o Astra 6.3 Ultra como agente principal, responsável pela arquitetura, integração e revisão.
+  Antes de integrar, o principal revisa e valida cada entrega com os mesmos critérios de paridade e segurança.
+- Quando a ferramenta permitir, use modelos mais econômicos com raciocínio médio para tarefas simples e independentes,
+  como porte mecânico de controles, telas especificadas, documentação e testes rotineiros.
+  Reserve modelos de maior capacidade com raciocínio alto ou Ultra para geometria, trajetórias, colisões, simulação,
+  G-code, decisões arquiteturais complexas e situações com falha ou ambiguidade relevante.
+- Defina escopo e arquivos exclusivos por responsável. Evite escritas concorrentes e execute diretamente uma tarefa pequena
+  quando o custo de delegar for maior. Se não houver a combinação solicitada de modelo e esforço, use os recursos disponíveis
+  e informe apenas a configuração efetiva. Esta regra não autoriza trocar o modelo principal, iniciar outra sessão ou ampliar o escopo.
