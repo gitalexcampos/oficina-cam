@@ -1,0 +1,261 @@
+//! One fixed assembly. The controls replace the grid at the confirmed
+//! program time. The timeline, orientation and clock belong to Player.
+use super::super::{host_trig, pause, DetailView, Rotation, Scene, Stock};
+use super::{Buttons, Player};
+use egui::{pos2, vec2, Color32, Context, Pos2, Rect, Ui};
+use egui_wgpu::RenderState;
+use oficina_parity::{
+    cam::{
+        assembly_region::Region,
+        region_grid::{Band, Stage},
+        whole_grid::Quality,
+    },
+    editor::{
+        assembly_region::{update, Display, Labels, RegionView, Simulation, View},
+        region_inspector::RegionInspector,
+    },
+};
+use oficina_ui::region_fields::{Choice, FieldsResponse, RegionFields};
+
+struct Source {
+    size: [f64; 3],
+    viewport: [f64; 2],
+    upper: f64,
+    resolution: f64,
+    prefix: [f64; 40],
+}
+
+pub(super) struct Assembly {
+    source: Source,
+    pub(super) region: Option<Region<'static>>,
+    quality: Quality,
+    whole: Option<View>,
+    fields: RegionFields,
+    origin: Pos2,
+    width: f32,
+    last: FieldsResponse,
+    message: oficina_ui::safety_message::Message,
+}
+
+impl Assembly {
+    pub(super) fn new(v: &[f64]) -> Self {
+        assert_eq!(v.len(), 88);
+        assert_eq!(&v[1..3], &[72., 72.]);
+        assert_eq!(v[9..13], [0., v[1], 0., v[2]]);
+        assert_eq!(v[21..23], [4., 1.]);
+        assert_eq!(v[40], 14.);
+        Self {
+            source: Source {
+                size: v[1..4].try_into().unwrap(),
+                viewport: [v[13], v[14]],
+                upper: v[8],
+                resolution: v[81],
+                prefix: v[41..81].try_into().unwrap(),
+            },
+            region: None,
+            quality: Quality::Detail,
+            whole: None,
+            fields: RegionFields::default(),
+            origin: pos2(v[82] as f32, v[83] as f32),
+            width: v[84] as f32,
+            message: oficina_ui::safety_message::Message::new(
+                v[85] as f32,
+                v[86] as f32,
+                v[87] as f32,
+            ),
+            last: FieldsResponse::default(),
+        }
+    }
+
+    fn simulation(&self) -> Simulation<'_> {
+        self.region
+            .as_ref()
+            .map_or(Simulation::Whole, Simulation::Detail)
+    }
+
+    // Resolve the new stock and projector before replacing the live scene.
+    pub(super) fn build(
+        &mut self,
+        ctx: &Context,
+        renderer: &RenderState,
+        buttons: &mut Buttons,
+        mounting: &[f64; 17],
+        at: f64,
+        choice: Choice,
+    ) -> Scene {
+        let (id, quality) = match &choice {
+            Choice::Region(id) => (id.as_str(), self.quality),
+            Choice::Quality(q) => {
+                assert!(self.region.is_none());
+                ("", *q)
+            }
+        };
+        let source = &self.source;
+        let stage = Stage {
+            section_width: 4.,
+            parallel_step: Some(1.),
+            band: Band::None,
+        };
+        let (region, mut stock) =
+            RegionInspector::new_stock(source.size, stage, source.resolution, id, quality)
+                .expect("fixed parallel assembly");
+        let mut cursor = pause::decode(0., stage.section_width / 2., &source.prefix);
+        cursor
+            .seek(&mut stock, at)
+            .expect("verified prefix, stopping at first contact");
+
+        let mut camera = buttons.camera();
+        let restored = RegionView {
+            active: View {
+                projection: camera.projection,
+                display: Display::Stock,
+            },
+            whole: self.whole,
+        }
+        .after_switch(self.simulation(), region.as_ref());
+        let p = restored.active.projection;
+        let [yaw, pitch, roll] = camera.angles;
+        let [width, depth, _] = source.size;
+        let view = DetailView {
+            block: Stock {
+                size: source.size,
+                margin: [0.; 2],
+                top: 0.,
+                bottom: stock.bottom(),
+            },
+            region: region.map_or([0., width, 0., depth], |part| part.bounds),
+            holder_extent: if region.is_some() { 0. } else { mounting[16] },
+            upper: source.upper,
+            viewport: source.viewport,
+            rotation: Rotation::from_angles(yaw, pitch, roll, host_trig),
+            pan: [p.pan_x, p.pan_y],
+            zoom: p.zoom,
+        };
+        let scene = Scene::new_live(ctx, renderer, view, stock, cursor, mounting);
+        camera.projection = p;
+        buttons.set_camera(camera);
+        self.whole = restored.whole;
+        self.region = region;
+        self.quality = quality;
+        scene
+    }
+
+    fn show(
+        &mut self,
+        ui: &mut Ui,
+        tablet: bool,
+        text: &super::DetailReadout,
+        paused: bool,
+    ) -> Option<Choice> {
+        let labels = Labels {
+            title: "Detalhe por região",
+            entire: "Bloco inteiro",
+            hint: "Recorte da peça em qualidade de acabamento. O volume é local e o tempo é do programa inteiro.",
+        };
+        let parts = [("i1", "Superfície de exemplo")];
+        let sim = self
+            .region
+            .as_ref()
+            .map_or(Simulation::Whole, Simulation::Detail);
+        let selector = update(true, sim, &parts, labels).unwrap().selector.unwrap();
+        let dy = self
+            .message
+            .show(ui, self.origin.x - 13., self.width + 26., text, paused);
+        self.last = self.fields.show(
+            ui,
+            self.origin + vec2(0., dy),
+            self.width,
+            tablet,
+            &selector,
+            self.quality,
+        );
+        self.last.action.take()
+    }
+}
+
+impl Player {
+    pub(super) fn viewport(&mut self, ui: &mut Ui) -> Option<Rect> {
+        let rect = ui.ctx().content_rect();
+        let Some(assembly) = &mut self.assembly else {
+            return Some(rect);
+        };
+        let [w, h] = assembly.source.viewport;
+        let view = Rect::from_min_size(Pos2::ZERO, vec2(w.round() as f32, h.round() as f32));
+        let side = Rect::from_min_max(view.right_top(), rect.right_bottom());
+        ui.painter()
+            .rect_filled(side, 0., Color32::from_rgb(39, 50, 62));
+        if let Some(choice) = assembly.show(
+            ui,
+            self.tablet,
+            &self.readout,
+            self.scene.cursor.as_ref().unwrap().paused(),
+        ) {
+            let time = self.scene.cursor.as_ref().unwrap().time();
+            self.scene = assembly.build(
+                ui.ctx(),
+                &self.renderer,
+                &mut self.buttons,
+                &self.mounting,
+                time,
+                choice,
+            );
+            self.transport.drain = false;
+            self.transport
+                .clock
+                .pause(self.scene.cursor.as_ref().unwrap());
+            self.requested = None;
+            self.describe();
+            ui.ctx().request_repaint();
+            return None;
+        }
+        Some(view)
+    }
+
+    /// Probe telemetry. Reuse the same six projected points as the camera tests.
+    pub fn live_metrics(&self) -> Vec<f64> {
+        let a = self.assembly.as_ref().unwrap();
+        let mut out = self.range();
+        if out.len() != 49 {
+            return Vec::new();
+        }
+        let camera = self.camera();
+        out.extend_from_slice(&camera[16..22]);
+        let samples = camera[27..].chunks_exact(3);
+        for point in samples.clone() {
+            out.extend_from_slice(&point[..2]);
+        }
+        for b in self
+            .buttons
+            .display_boxes()
+            .into_iter()
+            .chain([a.last.boxes[2], a.last.boxes[5]].map(|r| r.unwrap_or(Rect::NOTHING)))
+        {
+            out.extend(if b.is_positive() {
+                [b.left(), b.top(), b.width(), b.height()].map(f64::from)
+            } else {
+                [-1.; 4]
+            });
+        }
+        let [nx, ny] = self.scene.playback.grid().cells;
+        let q = match a.quality {
+            Quality::Standard => 0.,
+            Quality::Detail => 1.,
+            Quality::Finish => 2.,
+        };
+        let cursor = self.scene.cursor.as_ref().unwrap();
+        out.extend([
+            a.last.focus as f64,
+            q,
+            f64::from(a.region.is_some()),
+            nx as f64,
+            ny as f64,
+            f64::from(cursor.paused()),
+            f64::from(self.playing()),
+        ]);
+        out.extend(samples.map(|p| p[2]));
+        out.extend(cursor.contact().map_or([-1., -1.], |h| [h.fraction, h.gap]));
+        let b = a.message.rect;
+        out.extend([b.left(), b.top(), b.width(), b.height()].map(f64::from));
+        out
+    }
+}

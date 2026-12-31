@@ -16,6 +16,8 @@ pub use tool_row::{tool_row, RowResponse};
 pub mod legend;
 #[cfg(feature = "detail-scene")]
 pub mod region_fields;
+#[cfg(feature = "detail-scene")]
+pub mod safety_message;
 #[cfg(feature = "inspector-time")]
 pub mod operation_status;
 #[cfg(feature = "inspector-save")]

@@ -9,6 +9,7 @@ use egui::{Color32, Context, LayerId, Rect};
 use egui_wgpu::RenderState;
 use oficina_parity::cam::{
     assembly_region::Region,
+    detail_seek::{DetailSeek, Kind},
     region_grid::{detail_grid, Band, Stage},
     region_playback::{Cut, DetailPlayback, Profile},
     region_seed::{seed_detail, SeedParams},
@@ -22,7 +23,7 @@ mod rotation;
 use rotation::host_trig;
 
 pub struct Scene {
-    cursor: Option<oficina_parity::cam::detail_seek::DetailSeek>,
+    cursor: Option<DetailSeek>,
     pub report: readouts::Report,
     pub layer: DetailLayer,
     pub playback: DetailPlayback,
@@ -132,12 +133,67 @@ impl Scene {
             zoom,
             rotation: Rotation::from_angles(yaw, pitch, roll, host_trig),
         };
-        let layer = DetailLayer::prepare(ctx, &view, &playback, gpu.then_some(renderer)).unwrap();
-        let overlays = (route >= 2.)
-            .then(|| overlays::Overlays::new(view, mounting, contact, parallel_step > 0.));
+        let mut scene = Self::from_stock(
+            ctx,
+            gpu.then_some(renderer),
+            view,
+            playback,
+            (route >= 2.).then_some((mounting, parallel_step > 0.)),
+            contact,
+        );
+        scene.cursor = cursor;
+        scene.report = report;
+        scene
+    }
+
+    /// Adopt a matching XYZ ball D4 stock and cursor at their current time.
+    /// No seek, reset or collision acknowledgement. The player owns readouts.
+    pub fn new_live(
+        ctx: &Context,
+        renderer: &RenderState,
+        view: DetailView,
+        playback: DetailPlayback,
+        cursor: DetailSeek,
+        mounting: &[f64; 17],
+    ) -> Self {
+        let tip = cursor.position();
+        let mut pose = *mounting;
+        pose[9..12].copy_from_slice(&tip);
+        let label = match cursor.kind() {
+            Kind::Ready => "Ponta da fresa",
+            Kind::Plunge if tip[2] >= view.block.top => "Deslocamento",
+            Kind::Plunge => "G1 · entrada",
+            Kind::Dwell | Kind::Cut => "G1 · corte",
+        };
+        let mut scene = Self::from_stock(
+            ctx,
+            Some(renderer),
+            view,
+            playback,
+            Some((&pose, true)),
+            pause::paused(&cursor),
+        );
+        let overlay = scene.overlays.as_mut().unwrap();
+        overlay.label = label;
+        overlay.set_near(cursor.contact().is_some_and(|hit| !hit.collision));
+        scene.cursor = Some(cursor);
+        scene
+    }
+
+    fn from_stock(
+        ctx: &Context,
+        renderer: Option<&RenderState>,
+        view: DetailView,
+        playback: DetailPlayback,
+        tool: Option<(&[f64], bool)>,
+        contact: Option<[f64; 6]>,
+    ) -> Self {
+        let layer = DetailLayer::prepare(ctx, &view, &playback, renderer).unwrap();
+        let overlays =
+            tool.map(|(mounting, ball)| overlays::Overlays::new(view, mounting, contact, ball));
         Self {
-            cursor,
-            report,
+            cursor: None,
+            report: readouts::Report::default(),
             overlays,
             layer,
             playback,
@@ -154,11 +210,16 @@ impl Scene {
     }
     fn paint_geometry(&self, ctx: &Context, show_planes: bool) {
         let rect = Rect::from_min_size(egui::Pos2::ZERO, ctx.content_rect().size());
-        let paint = ctx.layer_painter(LayerId::background());
+        self.paint_geometry_in(ctx, rect, show_planes);
+    }
+    fn paint_geometry_in(&self, ctx: &Context, rect: Rect, show_planes: bool) {
+        let paint = ctx
+            .layer_painter(LayerId::background())
+            .with_clip_rect(rect);
         paint.rect_filled(rect, 0., Color32::BLACK);
         self.layer.paint(&paint, rect);
         if let Some(layer) = &self.overlays {
-            layer.paint(&paint.with_clip_rect(rect), rect.min, show_planes);
+            layer.paint(&paint, rect.min, show_planes);
         }
     }
     fn paint_contact(&self, paint: &egui::Painter, rect: Rect) {

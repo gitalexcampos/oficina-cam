@@ -1,0 +1,150 @@
+// Paired component crops, not screenshots of a complete migrated window.
+'use strict';
+const fs=require('node:fs');
+const {join,resolve,dirname}=require('node:path');
+const {createHash}=require('node:crypto');
+const {execFileSync}=require('node:child_process');
+const assert=require('node:assert/strict');
+const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')),'lib/utilsBundle.js'));
+const pair=require('./viewport-pair.cjs');
+const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
+execFileSync('git',['diff','--quiet',sha,'--','src','tests/auto'],{windowsHide:true});
+const root=resolve('artifacts/131/region-live'),dir=resolve(process.env.OFICINA_REGION_FIELDS||'');
+assert.equal(dirname(dir),root);
+assert.match(dir.slice(root.length+1),/^run-\d+$/);
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const source=(name,file)=>fs.readFileSync(join(root,'..',name,'reference',file));
+const get=file=>fs.readFileSync(join(dir,file));
+const put=(file,data)=>fs.writeFileSync(join(dir,file),data,{flag:'wx'});
+function reference(name,digest,count=6){
+ const raw=source(name,'report.json');
+ assert.equal(hash(raw),digest);
+ const ref=JSON.parse(raw);
+ assert.equal(ref.sha,sha);
+ assert.equal(ref.runs.length,count);
+ assert.equal(hash(fs.readFileSync(join(__dirname,name+'.cjs'),'utf8').replaceAll('\r\n','\n')),ref.script);
+ assert.ok(ref.runs.every(r=>r.passed&&!r.errors.length));
+ return ref;
+}
+const manifests={
+ 'region-alert':'66253d60a96d1343ed95c91e02ce0870776451f922c800e3698797a130f7af12',
+ 'region-live':'75c8fcf8386eae4c6710cc01a870fdb0b9e19ef2b0372059c4186d410b1b978c',
+ 'region-stop':'781e0ea66f703d6613be24a3d7c4204e708c8f0376efc5eb9f15c2d71f0e5002',
+ 'region-plunge':'bae7c7685ff95b970443134133812cfbc6ad3f54f2b3d2092d96ea2248bb4570',
+ 'region-frame':'4224d406faad15c0a74887670e5c00a8e58869324ef4094fd9c007374ce4dd53',
+};
+const [alerts,live,stop,plunge,frame]=Object.entries(manifests).map(([k,v])=>reference(k,v,3));
+const style=reference('region-style','660377ee33419e6b62bd05daab1b2ab5664edbdeac6c838a7e990c8be25d462a');
+for(const report of [live,stop,plunge,frame,alerts,style]){
+ assert.equal(report.bundle,live.bundle);
+ assert.equal(report.browser,live.browser);
+ if(report!==style)assert.equal(report.producer,hash(fs.readFileSync(join(__dirname,'assembly-reference.cjs'),'utf8').replaceAll('\r\n','\n')));
+}
+function input(r){
+ const same=m=>m.mode===r.mode&&m.op==='parallel';
+ const p=plunge.runs.find(same),s=style.runs.find(same).states[0];
+ const f=frame.runs.find(same).states[0],setup=stop.runs.find(same).setup;
+ const [x,y,w,h]=f.rect,[gx,gy,gw]=p.states[0].controls[0];
+ const {size:[a,b,z],diameter,step,resolution,components,duration,initial}=setup;
+ assert.deepEqual(components,p.prefix.components);
+ assert.deepEqual(setup.motion,p.prefix.motion);
+ const prefix=require('./region-plunge-input.cjs')(p,s).slice(1);
+ // The host allocates a viewport and a column. No results, output boxes,
+ // contact details, height buffers or state transitions in this input.
+ const origin=alerts.runs.find(same).states.find(t=>t.state==='origin');
+ const clip=origin.scrolls['.inspector-content'];
+ const parent=[clip.rect[1]-Math.round(y),parseFloat(clip.scrollPadding)||0,
+  origin.boxes['#sim-safety'].rect[1]-Math.round(y)];
+ const values=[5,a,b,z,0,0,0,0,f.upper,0,a,0,b,w,h,...f.view,diameter,step,duration,
+  ...components.flatMap(c=>[c.low,c.high,c.radius]),...initial,...f.mount,
+  ...prefix,resolution,gx-x,gy-Math.round(y),gw,...parent];
+ assert.ok(values.every(Number.isFinite));
+ assert.equal(values.length,88);
+ return values.join(' ')+'\n';
+}
+assert.deepEqual(live.runs.map(r=>r.mode),['classic','landscape','portrait']);
+if(process.argv.includes('--prepare')){
+ const inputs=live.runs.map(r=>[r.mode+'.input',input(r)]);
+ fs.mkdirSync(dir);
+ for(const [name,data] of inputs)put(name,data);
+ return;
+}
+
+// Compare each settled scene, not an internally forced widget state.
+const diagnose=process.argv.includes('--diagnose');
+const measure=process.argv.includes('--measure');
+const preview=process.argv.includes('--preview');
+const targets=preview?[process.env.OFICINA_LIVE_BACKEND||'native']:['native','web','gl','absent'];
+assert.ok(targets.every(t=>['native','web','gl','absent'].includes(t)));
+const rows=[];
+function crop(bytes,r,s,main){
+ const image=PNG.sync.read(bytes);
+ const [x,y,width,height]=s.rect.map(Math.round);
+ assert.deepEqual([image.width,image.height],main?[r.width,r.height]:[r.width-x,height]);
+ const scene=new PNG({width,height});
+ PNG.bitblt(image,scene,main?x:0,main?y:0,width,height,0,0);
+ return PNG.sync.write(scene);
+}
+function compare(r,s,paused,route){
+ if(preview&&process.env.OFICINA_ONLY&&r.mode!==process.env.OFICINA_ONLY)return;
+ if(preview&&(!paused||s.state!=='detail'))return;
+ const key=r.mode+'-'+(paused?'stop-':'')+s.state+'.'+route;
+ if(diagnose&&!fs.existsSync(join(dir,key+'.txt')))return;
+ const [nums,words]=get(key+'.txt').toString().trimEnd().split(/\r?\n/);
+ const m=nums.split(' ').map(Number),labels=words.split('\t');
+ assert.equal(m.length,102);
+ assert.ok(m.every(Number.isFinite));
+ const heights=route==='native'?hash(get(key+'.bin')):get(key+'.sha256').toString();
+ const delta=[];
+ function check(group,a,b){
+  if(!require('node:util').isDeepStrictEqual(a,b))delta.push({group,actual:a,expected:b});
+ }
+ const [x,y]=s.rect;
+ const place=box=>box?[box[0]+x-Math.round(x),box[1]+y-Math.round(y),...box.slice(2)]:[-1,-1,-1,-1];
+ check('material',[m[37],m[38],m[86],m[87],heights],[s.revision,s.volume,s.nx,s.ny,s.heights]);
+ check('time',[m[39],m[40],m[45],...m.slice(46,49)],[s.time,s.progress,s.index,...s.position]);
+ check('lock',[m[41],m[88],m[89],m[96],m[97]],[+!!s.contact,+s.paused,+s.playing,s.hit?.fraction??-1,s.hit?.gap??-1]);
+ if(paused)check('request',m[44],s.requested);
+ check('selector',m.slice(84,86),[['standard','detail','finish'].indexOf(s.quality),+!!s.selected]);
+ check('focus',[m[36],m[83]],[s.focus==='sim-progress'?4:s.focus==='sim-reset'?3:0,s.focus==='sim-region'?1:s.focus==='sim-quality'?2:0]);
+ check('camera',m.slice(49,55),s.view);
+ check('points',[...m.slice(55,67),...m.slice(90,96)],[...s.samples.flatMap(p=>p.slice(0,2)),...s.samples.map(p=>p[2])]);
+ check('readouts',[...labels.slice(0,5),labels[7]],s.texts);
+ if(paused)check('alert',[labels[5],labels[6],labels[8]],[s.alertTitle,s.alertHit,s.contact]);
+ for(let i=0;i<9;i++)check('timeline-'+i,m.slice(i*4,i*4+4),s.timeline[i]);
+ check('cube',m.slice(67,75),[s.cube,s.home].flatMap(box=>box||[-1,-1,-1,-1]));
+ check('fields',m.slice(75,83),s.fields.flatMap(place));
+ const allocation=alerts.runs.find(a=>a.mode===r.mode).states.find(t=>t.state===(paused?'stop':'origin'));
+ const box=allocation.boxes['.sim-alert-message'].rect;
+ check('message',m.slice(98),[box[0]-Math.round(x),box[1]-Math.round(y),...box.slice(2)]);
+ const shot=source(paused?'region-stop':'region-live',s.shot.file);
+ assert.equal(hash(shot),s.shot.hash);
+ const left=crop(shot,r,s,true);
+ const comparison=diagnose?{}:pair({ref:()=>left,get:file=>crop(get(file),r,s,false),put,hash,PNG},
+   preview?'Comparacao':'Simulacao',key,{file:s.shot.file,hash:hash(left)});
+ rows.push({key,...comparison,heights,values:m,labels,delta});
+}
+const shown=new Set();
+for(const route of targets)for(const data of [live,stop])for(const r of data.runs){
+ assert.equal(get(r.mode+'.input').toString(),input(r));
+ for(const s of r.states)compare(r,s,data===stop,route);
+}
+for(const row of rows)for(const d of row.delta)if(!shown.has(d.group)){
+ console.log(row.key,d.group,JSON.stringify([d.actual,d.expected]).slice(0,330));shown.add(d.group);
+}
+for(const route of targets){
+ const set=rows.filter(r=>r.key.endsWith('.'+route));
+ console.log(route,set.length,'states, exact',set.filter(r=>!r.delta.length).length,
+  'samples',set.reduce((n,r)=>n+r.values[86]*r.values[87],0));
+}
+if(diagnose)return;
+if(preview){
+ assert.equal(rows.length,process.env.OFICINA_ONLY?1:3);
+ assert.equal(shown.size,0);
+ console.log(rows.map(r=>[r.file,r.different]));
+ return;
+}
+assert.equal(rows.length,targets.length*39);
+put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,rows},null,2)+'\n');
+assert.equal(shown.size,0,'different behavior or geometry');
+if(!measure)assert.ok(rows.every(r=>!r.different),'scene pixels differ');

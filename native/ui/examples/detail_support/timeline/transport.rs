@@ -100,7 +100,7 @@ impl Player {
         scene.contact = pause::paused(cursor);
         let view = &scene.overlays.as_ref().unwrap().view;
         let pos = cursor.position();
-        // Fixed i1, G54 zero, linear plunge inside the XY envelope.
+        // Fixed assembly, G54 zero, linear plunge inside the XY envelope.
         let (state, label) = match cursor.kind() {
             Kind::Ready => (ReadoutState::Ready, "Ponta da fresa"),
             Kind::Dwell => (ReadoutState::Dwell, "G1 · corte"),
@@ -119,6 +119,11 @@ impl Player {
             cursor.contact().is_some_and(|hit| !hit.collision),
         )
         .unwrap();
+        if self.assembly.as_ref().is_some_and(|a| a.region.is_none()) {
+            self.readout
+                .set_whole_volume(scene.playback.material().removed())
+                .unwrap();
+        }
         self.transport.label = label;
         self.transport.dirty = true;
         scene.report.message = self.readout.contact.clone();

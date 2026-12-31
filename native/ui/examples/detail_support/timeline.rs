@@ -1,6 +1,7 @@
 //! Interactive probe: the same stock, tool and camera drive the scene before
 //! and after reset. Only the first contact is supported. No acknowledgement.
 use super::{overlays::Overlays, pause, readouts, Scene};
+mod assembly;
 mod camera;
 mod panel;
 mod sampling;
@@ -53,6 +54,7 @@ pub fn fonts(ctx: &Context, fonts: Vec<Vec<u8>>) {
 
 pub struct Player {
     scene: Scene,
+    assembly: Option<assembly::Assembly>,
     transport: transport::Transport,
     buttons: Buttons,
     panel: panel::Panel,
@@ -70,24 +72,38 @@ pub struct Player {
 }
 impl Player {
     pub fn new(ctx: &Context, renderer: &RenderState, input: &[f64], tablet: bool) -> Self {
-        let mut v = input.to_owned();
-        assert_eq!(v[0], 3.);
-        assert!(v[22] > 0.);
-        v[0] = 4.; // interactive, do not run the automatic replay adapter
-        let mut scene = Scene::prepare(ctx, renderer, &v);
-        let duration = v[23];
-        let mounting: [f64; 17] = v[24..41].try_into().unwrap();
-        let readout = readouts::values(
+        let duration = input[23];
+        let mounting: [f64; 17] = input[24..41].try_into().unwrap();
+        let mut buttons = Buttons::new(input);
+        let (mut scene, assembly) = if input[0] == 5. {
+            let mut model = assembly::Assembly::new(input);
+            let start = oficina_ui::region_fields::Choice::Region(String::new());
+            let scene = model.build(ctx, renderer, &mut buttons, &mounting, 0., start);
+            (scene, Some(model))
+        } else {
+            let mut v = input.to_owned();
+            assert_eq!(v[0], 3.);
+            assert!(v[22] > 0.);
+            v[0] = 4.; // interactive, do not run the automatic replay adapter
+            (Scene::prepare(ctx, renderer, &v), None)
+        };
+        let mut readout = readouts::values(
             &scene.playback,
             duration,
             mounting[9..12].try_into().unwrap(),
             scene.contact,
         );
+        if assembly.is_some() {
+            readout
+                .set_whole_volume(scene.playback.material().removed())
+                .unwrap();
+        }
         scene.report.message = readout.contact.clone();
         Self {
             scene,
             transport: transport::Transport::new(ctx),
-            buttons: Buttons::new(input),
+            buttons,
+            assembly,
             panel: panel::Panel::single_instance(input),
             legend: Default::default(),
             legend_state: Default::default(),
@@ -122,8 +138,10 @@ impl Player {
     pub fn ui(&mut self, ui: &mut Ui) {
         self.present(ui.ctx());
         let before = self.legend.visible_planes();
-        self.scene.paint_geometry(ui.ctx(), before);
-        let view = ui.ctx().content_rect();
+        let Some(view) = self.viewport(ui) else {
+            return;
+        };
+        self.scene.paint_geometry_in(ui.ctx(), view, before);
         self.panel.dimensions(ui, view, self.tablet);
         let detail = &self.scene.overlays.as_ref().unwrap().view;
         let [w, h] = detail.viewport;

@@ -121,6 +121,9 @@ impl TimelineProbe {
     pub fn snapshot(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().snapshot()
     }
+    pub fn live_metrics(&self) -> Vec<f64> {
+        self.state.borrow().as_ref().unwrap().live_metrics()
+    }
     pub fn range(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().range()
     }

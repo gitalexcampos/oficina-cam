@@ -163,7 +163,9 @@ pub fn layout(view: Vec2, tablet: bool, text: &DetailReadout) -> Layout {
     let time_w = mono_width(&text.time);
     let position_w = mono_width(&text.position);
     let volume_w = mono_width(&text.volume);
-    let space = (inner - time_w - position_w - volume_w) / 2.;
+    // Flex distributes the odd 1/64 CSS pixel to the first of the two
+    // gaps. The shorter whole-stock label leaves an odd remainder.
+    let space = ((inner - time_w - position_w - volume_w) * 32.).ceil() / 64.;
     let readout = |x, w| Rect::from_min_size(pos2(x, y), vec2(w, 12.));
     let time = readout(left, time_w);
     let position = readout(time.right() + space, position_w);
@@ -187,6 +189,17 @@ pub fn layout(view: Vec2, tablet: bool, text: &DetailReadout) -> Layout {
 mod tests {
     use super::*;
     use oficina_parity::editor::detail_readout::{detail_readout, ReadoutState};
+
+    #[test]
+    fn whole_block_first_gap_gets_remainder() {
+        let mut text = detail_readout(
+            ReadoutState::Ready, 0., 288.29518944158207, [69.5, 3., 10.], 0.,
+        ).unwrap();
+        text.set_whole_volume(0.).unwrap();
+        let row = layout(vec2(820., 683.), false, &text);
+        assert_eq!(row.position.left(), 138.03125);
+        assert_eq!(row.volume.left(), 312.53125);
+    }
 
     #[test]
     fn six_local_dom_boxes_match_the_recorded_detail_controls() {

@@ -28,6 +28,17 @@ impl Buttons {
             focused: 0,
         }
     }
+    pub fn camera(&self) -> Camera {
+        self.camera
+    }
+    pub fn set_camera(&mut self, camera: Camera) {
+        self.camera = camera;
+    }
+    pub fn display_boxes(&self) -> [Rect; 2] {
+        self.display
+            .as_ref()
+            .map_or([Rect::NOTHING; 2], |d| [d.rect, d.home])
+    }
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -50,12 +61,34 @@ impl Buttons {
         let display = self.cube.show(ui, css, tablet, detail.rotation, panel);
         let selected = display.selected;
         self.display = Some(display);
+        // The centered wheel gesture belongs to the scene only. The cube,
+        // transport and side selectors are separate hit surfaces.
+        let mut wheel = false;
+        if let Some(pos) = ui.input(|i| i.pointer.hover_pos()) {
+            let over_scene = view.contains(pos)
+                && !panel.is_some_and(|r| r.contains(pos))
+                && !self.display_boxes().iter().any(|r| r.contains(pos))
+                && !self.rects.iter().any(|r| r.contains(pos));
+            if over_scene {
+                ui.input(|i| {
+                    for event in &i.events {
+                        if let egui::Event::MouseWheel { delta, .. } = event {
+                            let zoom = &mut self.camera.projection.zoom;
+                            *zoom = (*zoom
+                                * super::super::rotation::host_exp(f64::from(delta.y) * 0.001))
+                            .clamp(0.25, 20.);
+                            wheel = true;
+                        }
+                    }
+                });
+            }
+        }
         if let Some(action) = buttons.action {
             self.camera = self.camera.apply(action, 0.);
         } else if let Some([yaw, pitch]) = selected {
             // The fixture's active G54 X direction has an angle of zero.
             self.camera.angles = [yaw, pitch, 0.];
-        } else {
+        } else if !wheel {
             return false;
         }
         let [yaw, pitch, roll] = self.camera.angles;

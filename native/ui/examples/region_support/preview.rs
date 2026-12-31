@@ -1,7 +1,11 @@
 //! Fixed 72 mm assembly, parallel ball D4, step 1, at 18/1000 of the program.
 //! Only the stock, mounted tool and XYZ annotations share this preview.
 use super::controls::Controls;
-use super::{overlays::Overlays, rotation::host_trig, DetailView};
+use super::{
+    overlays::Overlays,
+    rotation::{host_exp, host_trig},
+    DetailView,
+};
 use egui::{vec2, Event, Pos2, Rect, Ui};
 use egui_wgpu::RenderState;
 use oficina_parity::{
@@ -191,20 +195,4 @@ impl Preview {
         }
         values
     }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn host_exp(value: f64) -> f64 {
-    use wasm_bindgen::prelude::wasm_bindgen;
-    #[wasm_bindgen]
-    extern "C" {
-        #[wasm_bindgen(js_namespace = Math)]
-        fn exp(x: f64) -> f64;
-    }
-    exp(value)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn host_exp(value: f64) -> f64 {
-    value.exp()
 }
