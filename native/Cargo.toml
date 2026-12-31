@@ -13,7 +13,17 @@ name = "web_compare"
 crate-type = ["cdylib"]
 
 [features]
+region-playback = ["dep:oficina-cam-core", "oficina-cam-core/rust-playback"]
 facing-time = ["dep:oficina-cam-core"]
 
 [dependencies]
 oficina-cam-core = { path = "../cam-core", optional = true, features = ["rust-timing"] }
+
+[[example]]
+name = "detail_frames"
+required-features = ["region-playback"]
+
+[[example]]
+name = "detail_wasm"
+required-features = ["region-playback"]
+crate-type = ["cdylib"]

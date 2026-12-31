@@ -6,3 +6,6 @@ pub mod face_validation;
 #[cfg(feature = "facing-time")]
 pub mod facing_time;
 pub mod region_grid;
+pub mod region_seed;
+#[cfg(feature = "region-playback")]
+pub mod region_playback;

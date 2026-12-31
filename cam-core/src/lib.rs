@@ -17,6 +17,8 @@ mod pocket;
 mod ranking;
 mod rest;
 mod simulation;
+#[cfg(feature = "rust-playback")]
+pub use simulation::playback;
 mod stock;
 mod timing;
 #[cfg(feature = "rust-timing")]

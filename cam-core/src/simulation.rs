@@ -4,6 +4,9 @@ use crate::stock::js_length as hypot;
 use std::cell::RefCell;
 use std::f64::INFINITY;
 
+#[cfg(feature = "rust-playback")]
+pub mod playback;
+
 struct Grid {
     nx: usize,
     ny: usize,
