@@ -1,4 +1,5 @@
 //! Local differential test vocabulary shared by the two test adapters.
+mod assembly;
 use oficina_parity::editor::layout::{
     move_tablet_shortcut, tablet_layout, tablet_shortcut_ids, Preference,
 };
@@ -13,6 +14,8 @@ pub fn compare(line: &str) -> String {
     let flag = |i: usize| values[i] == "1";
     let option = |i: usize| (values[i] != "-").then_some(values[i]);
     match values[0] {
+        "region" => assembly::bounds(&values),
+        "selector" => assembly::selector(&values),
         "layout" => {
             let pref = match values[4] {
                 "classic" => Preference::Classic,
