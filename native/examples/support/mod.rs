@@ -15,6 +15,27 @@ pub fn compare(line: &str) -> String {
     let flag = |i: usize| values[i] == "1";
     let option = |i: usize| (values[i] != "-").then_some(values[i]);
     match values[0] {
+        "playback" => {
+            use oficina_parity::editor::playback_target::{playback_target, tick_dt};
+            let read = |i: usize| values[i].parse::<f64>().unwrap();
+            let mut last = read(1);
+            let dt = tick_dt(&mut last, read(2));
+            let mut called = 0;
+            let mut index = |dt| {
+                called += 1;
+                dt / 2.
+            };
+            let output = playback_target(
+                read(3),
+                read(4),
+                read(5),
+                flag(6),
+                dt,
+                read(7),
+                if flag(8) { Some(&mut index) } else { None },
+            );
+            format!("{last} {dt} {output} {called}")
+        }
         "region_grid" => region_grid::compare(&values),
         "region_view" => assembly::camera(&values),
         "region" => assembly::bounds(&values),
