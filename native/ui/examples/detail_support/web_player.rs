@@ -8,7 +8,7 @@ type Shared = Rc<RefCell<Option<Player>>>;
 type Origin = Rc<RefCell<Option<Probe>>>;
 
 struct App {
-    contacts: Option<web_touch::Capture>,
+    contacts: web_touch::Capture,
     state: Shared,
     picker: Origin,
     adapter: String,
@@ -18,12 +18,15 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
         let mut state = self.state.borrow_mut();
         if let Some(probe) = self.picker.borrow_mut().as_mut() {
-            if let Some(c) = &self.contacts {
-                probe.browser_contacts(c.take());
+            let events = self.contacts.take();
+            if let Some(active) = probe.player_mut().or(state.as_mut()) {
+                active.browser_contacts(events);
             }
             probe.ui(ui, &mut state);
         } else {
-            state.as_mut().unwrap().ui(ui);
+            let player = state.as_mut().unwrap();
+            player.browser_contacts(self.contacts.take());
+            player.ui(ui);
         }
         *self.ready.borrow_mut() = self.adapter.clone();
     }
@@ -98,14 +101,8 @@ impl TimelineProbe {
                     let renderer = cc.wgpu_render_state.as_ref().ok_or("no renderer")?;
                     let adapter = format!("{:?}", renderer.adapter.get_info().backend);
                     *state.borrow_mut() = Some(Player::new(&cc.egui_ctx, renderer, &input, tablet));
-                    let contacts = if picker.borrow().is_some() {
-                        Some(
-                            web_touch::Capture::bind(surface, cc.egui_ctx.clone())
-                                .map_err(|_| "cannot observe stock-picker touch events")?,
-                        )
-                    } else {
-                        None
-                    };
+                    let contacts = web_touch::Capture::bind(surface, cc.egui_ctx.clone())
+                        .map_err(|_| "cannot observe viewport touch events")?;
                     Ok(Box::new(App {
                         contacts,
                         state,
@@ -166,6 +163,14 @@ impl TimelineProbe {
             }
         }
         v
+    }
+
+    pub fn paused_navigation(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .paused_navigation(self.state.borrow().as_ref().unwrap())
     }
 
     pub fn origin_touch_rotating(&self) -> bool {

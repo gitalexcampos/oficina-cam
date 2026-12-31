@@ -25,7 +25,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     let continuation = selection.as_deref() == Ok("resume");
     let surface = matches!(
         selection.as_deref(),
-        Ok("surface" | "motion" | "dismiss" | "touch")
+        Ok("surface" | "motion" | "dismiss" | "touch" | "paused-touch")
     );
     if continuation || surface {
         // The short seek fixture cannot offer Continue. Supply the same
@@ -42,6 +42,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     assert_eq!(h.state().as_ref().unwrap().play_boxes()[13], 1.);
     if continuation {
         return resume::run(h, dir, mode, &probe);
+    }
+    if selection.as_deref() == Ok("paused-touch") {
+        return touch::paused(h, dir, mode, &probe);
     }
     if surface {
         return surface::run(h, dir, mode, &probe, selection.as_deref().unwrap());

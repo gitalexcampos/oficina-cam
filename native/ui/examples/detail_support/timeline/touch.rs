@@ -28,6 +28,7 @@ impl Contacts {
         view: Rect,
         camera: &mut Camera,
         previously_focused: bool,
+        anchor_y: f64,
         target: impl Fn(Pos2) -> Target,
     ) -> Change {
         // On the web Chromium filters touchmove near the tap boundary.
@@ -84,8 +85,8 @@ impl Contacts {
             width: view.width().into(),
             height: view.height().into(),
         };
-        // StockOrigin uses anchorY=-10, independent of the simulation's -55.
-        let frame = self.navigation.frame(&events, camera, rect, -10.);
+        // app.js:2708 uses the displayed camera, including the picker offset.
+        let frame = self.navigation.frame(&events, camera, rect, anchor_y);
         self.rotating = frame.rotating;
         let touch = ui.input(|i| i.events.iter().any(|e| matches!(e, Event::Touch { .. })));
         Change {

@@ -1,4 +1,4 @@
-//! DOM adapter for the stock-picker camera. No JS decisions or synthetic
+//! DOM adapter for the shared viewport camera. No JS decisions or synthetic
 //! widget events. Pointer events include motion suppressed from touchmove.
 //! eframe continues to own the canvas and its keyboard, buttons and focus.
 use oficina_parity::editor::touch_navigation::{Input, Phase, Target};

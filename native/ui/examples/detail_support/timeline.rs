@@ -7,6 +7,7 @@ mod mouse_drag;
 pub mod origin;
 mod panel;
 mod sampling;
+mod touch;
 mod transport;
 use camera::Buttons;
 use egui::{Context, FontData, FontDefinitions, FontFamily, Ui};
@@ -59,6 +60,7 @@ pub struct Player {
     assembly: Option<assembly::Assembly>,
     transport: transport::Transport,
     buttons: Buttons,
+    contacts: touch::Contacts,
     panel: panel::Panel,
     legend: oficina_ui::legend::Legend,
     legend_state: oficina_ui::legend::Display,
@@ -104,6 +106,7 @@ impl Player {
         Self {
             scene,
             transport: transport::Transport::new(ctx),
+            contacts: Default::default(),
             buttons,
             assembly,
             panel: panel::Panel::single_instance(input),
@@ -143,7 +146,19 @@ impl Player {
         self.describe();
         ctx.request_repaint();
     }
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn browser_contacts(
+        &mut self,
+        events: Vec<oficina_parity::editor::touch_navigation::Input>,
+    ) {
+        self.contacts.browser = Some(events);
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) {
+        self.ui_with_origin(ui, false);
+    }
+
+    fn ui_with_origin(&mut self, ui: &mut Ui, origin: bool) {
         self.present(ui.ctx());
         let before = self.legend.visible_planes();
         let Some(view) = self.viewport(ui) else {
@@ -171,11 +186,19 @@ impl Player {
             .as_ref()
             .and_then(|_| panel::mouse_hint(ui, view, self.tablet));
         self.scene.paint_contact(ui.painter(), view);
+        // The origin command sits above the canvas only in the whole-block
+        // exercise. A press starting there must not claim camera focus.
+        let toggle = (origin
+            && self.assembly.as_ref().is_some_and(|a| a.region.is_none())
+            && self.scene.cursor.as_ref().is_some_and(|c| c.paused()))
+        .then(|| oficina_ui::stock_picker::scene::toggle_rect(css, self.tablet, false));
         if self.buttons.show(
             ui,
             view,
             self.tablet,
             self.panel.occluders(self.legend_state.panel, hint),
+            toggle,
+            &mut self.contacts,
             &mut self.scene,
             &self.renderer,
             &self.mounting,

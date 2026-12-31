@@ -14,6 +14,7 @@ pub(super) struct Buttons {
     focused: usize,
     ring: usize,
     activations: u32,
+    pub(super) motion_edits: u32,
     canvas_focus: bool,
 }
 impl Buttons {
@@ -34,6 +35,7 @@ impl Buttons {
             focused: 0,
             ring: 0,
             activations: 0,
+            motion_edits: 0,
             canvas_focus: false,
         }
     }
@@ -168,6 +170,8 @@ impl Buttons {
         view: Rect,
         tablet: bool,
         occluders: [Option<Rect>; 4],
+        toggle: Option<Rect>,
+        contacts: &mut super::touch::Contacts,
         s: &mut Scene,
         render: &RenderState,
         mounting: &[f64; 17],
@@ -184,16 +188,34 @@ impl Buttons {
         let display = self.cube.show(ui, css, tablet, detail.rotation, panel);
         let selected = display.selected;
         self.display = Some(display);
-        let (navigated, _) = self.navigate(ui, &canvas, view, false, |p| {
+        let covered = |p| {
             panel.is_some_and(|r| r.contains(p))
+                || toggle.is_some_and(|r| r.contains(p))
                 || occluders.iter().flatten().any(|r| r.contains(p))
+        };
+        // Fixed XYZ viewport without a machine (app.js:2708). The picker
+        // and a scene with a machine have different vertical offsets.
+        let mut camera = self.camera;
+        let change = contacts.update(ui, css, &mut camera, self.canvas_focus, 0., |p| {
+            use oficina_parity::editor::touch_navigation::Target;
+            if css.contains(p) && !self.covers(p) && !covered(p) {
+                Target::Scene
+            } else {
+                Target::Covered
+            }
         });
+        if change.focus {
+            canvas.request_focus();
+        }
+        self.camera = camera;
+        let (navigated, edits) = self.navigate(ui, &canvas, view, false, covered);
+        self.motion_edits += edits + change.edits;
         if let Some(action) = preset {
             self.camera = self.camera.apply(action, 0.);
         } else if let Some([yaw, pitch]) = selected {
             // The fixture's active G54 X direction has an angle of zero.
             self.camera.angles = [yaw, pitch, 0.];
-        } else if !navigated {
+        } else if !navigated && change.edits == 0 {
             return false;
         }
         self.reframe(ui, s, render, mounting);

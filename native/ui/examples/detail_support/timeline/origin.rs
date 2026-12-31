@@ -2,7 +2,6 @@
 //! holds the original Player while picking. No copied stock or second clock.
 //! The clip only qualifies the origin layer; there is no NC or file action.
 mod surface;
-mod touch;
 use super::{super::host_trig, Player};
 use egui::{vec2, Pos2, Rect, Ui};
 use oficina_parity::editor::simulation_exit::SavedView;
@@ -27,7 +26,6 @@ pub struct Probe {
     saved: Option<SavedView>,
     restored: Option<surface::Returned>,
     motion_edits: u32,
-    contacts: touch::Contacts,
     mouse: Option<Rect>,
     tab_out: bool,
     pub layer: Option<StockScene>,
@@ -86,16 +84,43 @@ fn prepare(ui: &Ui, draft: &Draft, outer: Rect) -> StockScene {
 }
 
 impl Probe {
-    #[cfg(target_arch = "wasm32")]
-    pub fn browser_contacts(
-        &mut self,
-        input: Vec<oficina_parity::editor::touch_navigation::Input>,
-    ) {
-        self.contacts.browser = Some(input);
+    pub fn touch_rotating(&self) -> bool {
+        self.player().is_some_and(|p| p.contacts.rotating)
     }
 
-    pub fn touch_rotating(&self) -> bool {
-        self.contacts.rotating
+    /// Observe the actual player before the first transfer to the picker.
+    pub fn paused_navigation(&self, p: &Player) -> Vec<f64> {
+        assert!(self.layer.is_none() && self.player().is_none());
+        let draft = self.draft.as_ref().unwrap();
+        let cursor = p.scene.cursor.as_ref().unwrap();
+        let camera = p.scene.overlays.as_ref().unwrap().view.camera().unwrap();
+        let stock = p.scene.playback.material();
+        let mut row = p.buttons.projection().to_vec();
+        row.extend([
+            draft.project.revision as f64,
+            p.buttons.motion_edits as f64,
+            f64::from(draft.project.dirty),
+            draft.calculation_version as f64,
+            f64::from(p.buttons.view_focused()),
+            f64::from(p.contacts.rotating),
+            cursor.time(),
+            stock.revision() as f64,
+            stock.removed(),
+            f64::from(cursor.paused()),
+            f64::from(cursor.acknowledged()),
+            cursor.index() as f64,
+        ]);
+        row.extend(cursor.position());
+        row.extend(camera.project(cursor.position()));
+        row.extend(camera.project([0.; 3]));
+        let hit = cursor.contact().expect("first shank stop");
+        row.extend([
+            hit.fraction,
+            hit.gap,
+            f64::from(hit.collision),
+            f64::from(p.can_resume()),
+        ]);
+        row
     }
 
     /// Projection and draft telemetry only. No fixture truth is read from the comparison.
@@ -209,7 +234,8 @@ impl Probe {
                 limits: player.legend.visible_planes(),
             });
             let before = player.buttons.edits();
-            player.ui(ui);
+            let moved = player.buttons.motion_edits;
+            player.ui_with_origin(ui, true);
             // The exercise has a single fixed XYZ block, no region editor.
             if !player.scene.cursor.as_ref().is_some_and(|c| c.paused())
                 || !player.assembly.as_ref().is_some_and(|a| a.region.is_none())
@@ -220,7 +246,8 @@ impl Probe {
             let view = player.scene.overlays.as_ref().unwrap().view;
             let size = view.block.size;
             let draft = self.draft.get_or_insert_with(|| fixture(size));
-            if player.buttons.edits() != before {
+            self.motion_edits += player.buttons.motion_edits - moved;
+            for _ in before..player.buttons.edits() + (player.buttons.motion_edits - moved) {
                 draft.project.mark();
             }
             if view.region != [0., size[0], 0., size[1]] {
@@ -319,11 +346,12 @@ impl Probe {
             .picker_cube(ui, outer, player.tablet, rotation, &self.above);
         self.over = hits.hovered;
         let mut touch_camera = player.buttons.camera();
-        let change = self.contacts.update(
+        let change = player.contacts.update(
             ui,
             layer.canvas,
             &mut touch_camera,
             player.buttons.view_focused(),
+            -10.,
             |pos| {
                 if layer
                     .targets
@@ -396,8 +424,8 @@ impl Probe {
                 button.surrender_focus();
             }
             self.hint = None;
-            self.contacts = Default::default();
             *slot = draft.preview.take();
+            slot.as_mut().unwrap().contacts = Default::default();
             self.layer = None;
             ui.ctx().request_repaint();
             return;

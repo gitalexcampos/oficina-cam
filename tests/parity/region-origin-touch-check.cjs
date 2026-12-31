@@ -35,31 +35,7 @@ for (const run of runs) {
 
 const get = name => fs.readFileSync(join(dir, name));
 const put = (name, bytes) => fs.writeFileSync(join(dir, name), bytes, {flag: 'wx'});
-const typeCode = {touchStart: 1, touchMove: 2, touchEnd: 3, touchCancel: 4};
-
-function actions(run) {
- const lines = ['pick 0 0 0'];
- for (const [i, entry] of run.touch.tape.entries()) {
-  const state = run.states[i + 1];
-  const {type, touchPoints} = entry.params;
-  const [left, top] = entry.screen;
-  const local = points => points.map(({id, x, y}) => ({id, x: x - left, y: y - top}));
-  assert.ok(typeCode[type]);
-  assert.ok(Number.isInteger(entry.settleMs) && entry.settleMs >= 0);
-  assert.deepEqual(entry.canvasPoints, local(touchPoints));
-  let contacts = entry.canvasPoints;
-  if (!contacts.length) {
-   assert.ok(type === 'touchEnd' || type === 'touchCancel');
-   assert.deepEqual(entry.activeAfter, []);
-   contacts = local(entry.activeBefore);
-  }
-  assert.ok(contacts.length);
-  const fields = contacts.flatMap(({id, x, y}) => [id, x, y]);
-  assert.ok(fields.every(Number.isFinite));
-  lines.push([state.state, +!!state.shot, typeCode[type], entry.settleMs, ...fields].join(' '));
- }
- return lines.join('\n') + '\n';
-}
+const actions = require('./region-touch-input.cjs');
 
 const empty = [-1, -1, -1, -1];
 const preset = ['iso', 'topview', 'sideview', 'fit'];

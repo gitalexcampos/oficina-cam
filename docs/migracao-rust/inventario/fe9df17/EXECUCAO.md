@@ -174,8 +174,10 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   76 estados, 7.793 valores exatos. Pedido de foco ao sair ainda não prova o editor integral.
 - [x] [REG-ZERO-21a–c](TOQUE-ORIGEM-RUST.md). Pinça, rotação, deslocamento, cancelamento e
   guarda das alças em dois tablets emulados. 96 estados, 10.656 valores exatos em DX12 e Web.
-- [ ] 20v e 21v. 0/31 e 0/16 recortes idênticos. Integrar navegação por toque na simulação
-  sem escolha de G54, manter pausa e estoque. Validar também painéis laterais e janela inteira.
+- [x] [REG-ZERO-22a–c](TOQUE-PAUSA-RUST.md). Câmera da montagem sem máquina durante a pausa,
+  72 estados e mais 48 de regressão no seletor. Alerta, relógio, ponta e alturas preservados.
+- [ ] 20v, 21v, 22v. Respectivamente 0/31, 0/16, 0/16 recortes idênticos nos novos cenários.
+  Conferir abas e gavetas na pausa e na escolha, redimensionamento, anel de foco e janela inteira.
   Permanecem REG-ZERO-10v, F0 global, dispositivos físicos, offline e paridade do programa completo.
 
 ### Cadência a partir de REG-ZERO-20
