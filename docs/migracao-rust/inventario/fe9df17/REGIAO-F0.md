@@ -19,7 +19,7 @@
 
 ## Evidência, aceite e limites
 
-- [x] O [teste de origem](../../../../tests/auto/assembly/assembly-simulation.test.mjs) passou sem alterações, incluindo caso de duas peças e várias ferramentas. ARQ-994DED7016D0 permanece aberto para o porte completo.
+- [x] O [teste de origem](../../../../tests/auto/assembly/assembly-simulation.test.mjs) passou sem alterações, incluindo caso de duas peças e várias ferramentas. ARQ-FAB521FA2229 permanece aberto para o porte completo.
 - [x] Edge 159.0.4402.78, pt-BR, DPR 1, 1440 × 900, 1024 × 768, 768 × 1024. Três contextos descartados e 18 imagens de referência verificadas por SHA-256, tamanho e estado. Arquivos `artifacts/131/stock-region/reference/region-{classic,landscape,portrait}-{estado}.png` e report.json de SHA-256 `164763911479b755041d6a937a919dc1e597b510c4dadd1755ab22f19623bd32`. A duração é do programa simulado, não tempo de CPU.
 - [x] Suplemento ao [grupo de 43](CONFERENCIA-43-F0.md) após o seletor 3+1. São 32 IDs com caixa e centro nos três perfis, um seletor interno oculto e dez sem prova de exibição. Não altera o índice histórico.
 - [ ] Replicar entrada, foco, câmera, operação, qualidade, grade, segurança e resultados no Windows e WASM. O exemplo de uma só peça ocupa todo o bloco. Não usar sua geometria para provar recorte menor, remoção de material, combinação de operações, gestos, exportação ou segurança física. O teste de origem cobre condições adicionais em JS. Qualquer divergência impede o aceite do recorte afetado. Preservar as referências e retornar à interface vigente.
