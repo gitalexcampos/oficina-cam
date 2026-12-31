@@ -148,6 +148,30 @@ impl Probe {
         self.draft.as_ref()?.preview.as_ref()
     }
 
+    pub fn player_mut(&mut self) -> Option<&mut Player> {
+        self.draft.as_mut()?.preview.as_mut()
+    }
+
+    /// Playback and the still-open stock picker must describe a single publication.
+    pub fn resume_row(&self) -> Vec<f64> {
+        let Some(p) = self.player() else {
+            return Vec::new();
+        };
+        let draft = self.draft.as_ref().unwrap();
+        let mut row = p.playback_metrics();
+        let boxes = p.play_boxes();
+        row.extend_from_slice(&boxes[..4]);
+        row.extend_from_slice(&boxes[8..13]);
+        row.extend_from_slice(&p.camera()[16..22]);
+        row.extend([
+            draft.project.revision as f64,
+            draft.calculation_version as f64,
+            f64::from(draft.picking),
+            f64::from(p.scene.cursor.as_ref().unwrap().acknowledged()),
+        ]);
+        row
+    }
+
     pub fn ui(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
         if self.confirmed.is_some() {
             return;

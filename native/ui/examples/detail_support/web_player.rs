@@ -29,6 +29,27 @@ pub struct TimelineProbe {
     picker: Origin,
     ready: Rc<RefCell<String>>,
 }
+impl TimelineProbe {
+    // Opening the stock picker transfers the same player into the draft.
+    // No second clock or playback state in the WebRunner.
+    fn playback<T>(&self, read: impl FnOnce(&Player) -> T) -> T {
+        let picker = self.picker.borrow();
+        let slot = self.state.borrow();
+        let active = picker.as_ref().and_then(Probe::player).or(slot.as_ref());
+        read(active.expect("active simulation"))
+    }
+
+    fn playback_mut<T>(&self, update: impl FnOnce(&mut Player) -> T) -> T {
+        let mut picker = self.picker.borrow_mut();
+        let mut slot = self.state.borrow_mut();
+        let active = picker
+            .as_mut()
+            .and_then(Probe::player_mut)
+            .or(slot.as_mut());
+        update(active.expect("active simulation"))
+    }
+}
+
 #[wasm_bindgen]
 impl TimelineProbe {
     #[wasm_bindgen(constructor)]
@@ -120,6 +141,13 @@ impl TimelineProbe {
         v
     }
 
+    pub fn origin_resume(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .map_or_else(Vec::new, Probe::resume_row)
+    }
+
     pub fn origin_timeline(&self) -> Vec<f64> {
         self.picker
             .borrow()
@@ -161,34 +189,25 @@ impl TimelineProbe {
             .control_clock(manual);
     }
     pub fn finish_pause(&self, now_ms: f64) {
-        self.state
-            .borrow_mut()
-            .as_mut()
-            .unwrap()
-            .finish_pause(now_ms);
+        self.playback_mut(|p| p.finish_pause(now_ms));
     }
     pub fn playback_refusal(&self) -> String {
-        self.state.borrow().as_ref().unwrap().playback_refusal()
+        self.playback(Player::playback_refusal)
     }
     pub fn playing(&self) -> bool {
-        self.state.borrow().as_ref().unwrap().playing()
+        self.playback(Player::playing)
     }
     pub fn play_boxes(&self) -> Vec<f64> {
-        self.state.borrow().as_ref().unwrap().play_boxes()
+        self.playback(Player::play_boxes)
     }
     pub fn playback_metrics(&self) -> Vec<f64> {
-        self.state.borrow().as_ref().unwrap().playback_metrics()
+        self.playback(Player::playback_metrics)
     }
     pub fn play_labels(&self) -> String {
-        self.state.borrow().as_ref().unwrap().play_labels()
+        self.playback(Player::play_labels)
     }
     pub fn sample_ticks(&self, times: Vec<f64>) -> web_sys::js_sys::Array {
-        let (data, labels) = self
-            .state
-            .borrow_mut()
-            .as_mut()
-            .unwrap()
-            .sample_ticks(&times);
+        let (data, labels) = self.playback_mut(|p| p.sample_ticks(&times));
         let result = web_sys::js_sys::Array::new();
         result.push(&web_sys::js_sys::Float64Array::from(data.as_slice()));
         result.push(&JsValue::from_str(&labels));

@@ -4,6 +4,8 @@
 use super::*;
 #[path = "origin/cube.rs"]
 mod cube;
+#[path = "origin/resume.rs"]
+mod resume;
 #[path = "origin/side.rs"]
 mod side;
 #[path = "origin/timeline.rs"]
@@ -15,6 +17,10 @@ use std::{cell::RefCell, rc::Rc};
 
 pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: Rc<RefCell<Probe>>) {
     let tablet = mode != "classic";
+    let continuation = env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("resume");
+    if continuation {
+        resume::prepare(h, dir, mode);
+    }
     move_to(h, park);
     playing::tab_to(h, true, |p| p.panel()[14] == 3.);
     key(h, Key::Home);
@@ -23,6 +29,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     let before = metrics(h);
     assert_eq!(before[84..90], [1., 0., 288., 288., 1., 0.]);
     assert_eq!(h.state().as_ref().unwrap().play_boxes()[13], 1.);
+    if continuation {
+        return resume::run(h, dir, mode, &probe);
+    }
     let stock = h.state().as_ref().unwrap().heights().to_vec();
     if env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("side") {
         return side::run(h, dir, mode, &probe);

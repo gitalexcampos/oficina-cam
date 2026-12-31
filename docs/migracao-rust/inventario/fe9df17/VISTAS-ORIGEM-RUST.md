@@ -167,3 +167,50 @@ SHA-256 de referência, DX12 e web
 - `e5d9639faf2a61ada5efcaf41829fd15ee244b2d022c52efdd01d83b63619f74`
 - `2f79002a6405a65158d4d6c4703eead78cceba2ac1b6512abdc9f72610006d18`
 - `646e31e443b7f15f606e6bc3d88551fc40923eda7fc1e726a6179aac4e5b108a`
+
+## REG-ZERO-18 · Uma retomada durante a seleção do zero
+
+- [x] 18a. `region-origin-resume.cjs` na referência portátil. Mesmos perfis e peça. Após End e Definir zero,
+  o centro exposto de Continuar recebe um único clique ou toque confiável a 1×. O monitor reconhece o primeiro
+  contato, sem remover nada no clique nem no primeiro tick. No segundo contato a haste para a simulação.
+  O seletor continua aberto, projeto 4, versão 7, câmera inalterada, foco em sim-play. Tempo de máquina
+  7,489671661366022 → 7,4982166516395585 s. Volume 151,88275602121587 → 153,45110145701534 mm³.
+  Fração do segundo contato 0,12362386433683792. O reconhecimento não persiste.
+- [x] 18b. A extensão de movimentos de `region-resume` só entra após conferir todo o trecho comum de 27 segmentos.
+  Mesmo bloco, G54, perfis lineares 3–30. O arco 31 fica excluído. Os tempos de animação são desta nova captura.
+  O código em `timeline/origin.rs` e `web_player.rs` encontra o único Player durante a transferência ao rascunho.
+  `live_assembly/origin/resume.rs` e `region-origin-resume-web.cjs` enviam entradas reais por posição,
+  amostram o relógio manual e encerram na segunda pausa. Não autorizam outro avanço.
+- [x] 18c. Run-43 DX12 nos três perfis e run-44 Edge WebGL2 retrato com adaptador WebGPU ausente.
+  Nas duas pausas estabilizadas, 8/8 estados com 36 números, 9 textos por estado e hashes das 82.944 alturas
+  iguais. A medição inclui botão, painel, câmera, foco, seleção e reconhecimento. SHA-256 do segundo estoque
+  `0330f54f7315eef105f710c9066b1587890f61a9a397fb59b8202ca6796397d7`.
+  Run-45, controle de regressão do mesmo módulo em Edge WebGPU clássico, fora do seletor.
+  Cenário original `OFICINA_LIVE_RESUME=1`, 4 amostras de `region-resume-ui.cjs` e os dois hashes iguais.
+- [ ] 18d. **Publicação intermediária divergente**. Na captura do clássico e paisagem o alvo avançou a
+  7,589671661366022 s enquanto o estado publicado manteve posição, revisão e estoque por mais um quadro
+  com “Atualizando material…”. A bancada síncrona já publicou a segunda pausa. Em retrato não houve essa espera.
+  O comparador conserva os desvios por índice, inclusive de alturas. Não enviar ticks depois da parada.
+  `simulation.js:631–653` e `stock-frames.js:49–71` permitem que a reconstrução do cursor ceda por orçamento.
+  A causa do quadro específico exige telemetria de recomposição. Nunca atrasar um perfil por regra fixa.
+- [ ] 18e. A posição vertical do botão e da faixa durante a publicação do clique e da pausa antecede
+  o reposicionamento por ResizeObserver (`simulation-timeline.js:65`). Diferenças de 14 px no clássico e
+  28 px nos tablets entre publicação e posição estabilizada. Não confundir o DOM transitório com imagem apresentada.
+  O comparador mantém ambas. Pixels diferentes primeira/segunda pausa, 310754/310761, 495419/495418,
+  454905/452628 no DX12 e 455011/452734 na web. Sem aceite visual ou de tempo real e sem cobertura do programa inteiro.
+- [ ] Próximos, medir a recomposição com orçamento e a interrupção sem fresagem duplicada, depois Escape no painel.
+  Recuar o ensaio à seleção de `eae0fed` se a retomada violar pausa, estoque ou foco. Manter as demais provas.
+
+Usar diretórios vazios como em 16, com `OFICINA_LIVE_PICKER=resume`. Após a preparação de `region-live-check.cjs`,
+executar `node tests/parity/region-origin-resume-check.cjs --prepare`. Rodar o teste live_assembly ou o WebRunner
+e o mesmo comparador com `--probe` e depois `--measure`, na web incluindo `--web-samples`. Sem modo de medição,
+exige também as publicações intermediárias e as imagens. Sondagem e medição não concedem o aceite.
+Para recapturar o oráculo usar `node tests/parity/region-origin-resume.cjs` em diretório de evidências novo,
+sempre mantendo os originais e verificando hashes antes de vincular outras capturas.
+
+SHA-256 de referência, DX12, web e módulo WASM
+
+- `69cead8cef51b02132571445aa1e45750afc501b51c4187b41610567faf8b0c9`
+- `5fc153dd90fe7271749b4ff330e736247ed54d013281e500140456ba803cfaaa`
+- `864f1a4297ce5ebcd1546c68be1789b0d7c919e52be0aba6ef4f2e3b9cc4b34f`
+- `70cc9c5b0fb3bb3b89dcbe11478d91e64732e87831d58a5f8e3b502fa3e4a2a1`
