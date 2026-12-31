@@ -8,6 +8,8 @@ mod cube;
 mod resume;
 #[path = "origin/side.rs"]
 mod side;
+#[path = "origin/surface.rs"]
+mod surface;
 #[path = "origin/timeline.rs"]
 mod timeline;
 #[path = "origin/views.rs"]
@@ -17,8 +19,12 @@ use std::{cell::RefCell, rc::Rc};
 
 pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: Rc<RefCell<Probe>>) {
     let tablet = mode != "classic";
-    let continuation = env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("resume");
-    if continuation {
+    let selection = env::var("OFICINA_LIVE_PICKER");
+    let continuation = selection.as_deref() == Ok("resume");
+    let surface = matches!(selection.as_deref(), Ok("surface" | "motion" | "dismiss"));
+    if continuation || surface {
+        // The short seek fixture cannot offer Continue. Supply the same
+        // qualified prefix and manual clock as the explicit resume test.
         resume::prepare(h, dir, mode);
     }
     move_to(h, park);
@@ -31,6 +37,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     assert_eq!(h.state().as_ref().unwrap().play_boxes()[13], 1.);
     if continuation {
         return resume::run(h, dir, mode, &probe);
+    }
+    if surface {
+        return surface::run(h, dir, mode, &probe, selection.as_deref().unwrap());
     }
     let stock = h.state().as_ref().unwrap().heights().to_vec();
     if env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("side") {

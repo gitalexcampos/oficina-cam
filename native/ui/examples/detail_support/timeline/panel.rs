@@ -39,6 +39,15 @@ impl Panel {
             ring: false,
         }
     }
+    pub(super) fn restore_button_focus(&mut self, ui: &Ui) {
+        self.readout.restore_button_focus(ui);
+    }
+    pub(super) fn display(&self) -> Display {
+        self.display
+    }
+    pub(super) fn description(&self) -> &str {
+        self.readout.description()
+    }
     pub fn dimensions(&mut self, ui: &Ui, view: Rect, tablet: bool) {
         self.display = self.readout.show(ui, view, tablet, self.dims);
     }

@@ -1,8 +1,10 @@
 //! Isolated component probe on the first whole-stock shank stop. The draft
 //! holds the original Player while picking. No copied stock or second clock.
 //! The clip only qualifies the origin layer; there is no NC or file action.
+mod surface;
 use super::{super::host_trig, Player};
 use egui::{vec2, Pos2, Rect, Ui};
+use oficina_parity::editor::simulation_exit::SavedView;
 use oficina_parity::{
     cam::work_origin::{resolve_origin, Parameters},
     editor::{
@@ -20,6 +22,11 @@ type Draft = DraftOrigin<'static, (), Player>;
 #[derive(Default)]
 pub struct Probe {
     draft: Option<Draft>,
+    saved: Option<SavedView>,
+    restored: Option<surface::Returned>,
+    motion_edits: u32,
+    mouse: Option<Rect>,
+    tab_out: bool,
     pub layer: Option<StockScene>,
     pub confirmed: Option<Confirmation>,
     pub toggle: Option<Rect>,
@@ -173,11 +180,19 @@ impl Probe {
     }
 
     pub fn ui(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
+        if let Some(restored) = self.restored.as_mut() {
+            restored.dimensions(ui);
+            return;
+        }
         if self.confirmed.is_some() {
             return;
         }
         if self.layer.is_none() {
             let player = slot.as_mut().expect("original simulation");
+            self.saved.get_or_insert_with(|| SavedView {
+                camera: player.buttons.camera(),
+                limits: player.legend.visible_planes(),
+            });
             let before = player.buttons.edits();
             player.ui(ui);
             // The exercise has a single fixed XYZ block, no region editor.
@@ -252,6 +267,10 @@ impl Probe {
         let player = draft.preview.as_mut().unwrap();
         let layer = self.layer.as_ref().unwrap();
         layer.paint(ui);
+        surface::size_tab(ui, &mut self.tab_out, player.tablet, &mut player.panel);
+        let canvas = super::Buttons::canvas(ui, layer.canvas);
+        player.panel.dimensions(ui, outer, player.tablet);
+        self.mouse = super::panel::mouse_hint(ui, outer, player.tablet);
         player.scene.paint_contact(ui.painter(), layer.canvas);
         let button = toggle(ui, outer, player.tablet, true);
         self.toggle = Some(button.rect);
@@ -271,16 +290,56 @@ impl Probe {
         if player.tablet {
             self.above.push(hint.panel);
         }
+        self.above.extend(
+            player
+                .panel
+                .occluders(None, self.mouse)
+                .into_iter()
+                .flatten(),
+        );
         let hits = layer.targets.show_buttons(ui, outer, &self.above);
         let rotation = player.scene.overlays.as_ref().unwrap().view.rotation;
         let selected = player
             .buttons
             .picker_cube(ui, outer, player.tablet, rotation, &self.above);
         self.over = hits.hovered;
+        let covered = |pos| {
+            button.rect.contains(pos)
+                || self.above.iter().any(|r| r.contains(pos))
+                || layer
+                    .targets
+                    .hit(pos, outer, &self.above, hits.focus)
+                    .is_some()
+        };
+        let (navigated, edits) = player
+            .buttons
+            .navigate(ui, &canvas, layer.canvas, true, covered);
+        self.motion_edits += edits;
+        for _ in 0..edits {
+            draft.project.mark();
+        }
         if player.show_timeline(ui, outer, player.tablet.then_some(hint.panel)) {
             draft.project.mark();
         }
         let footer = player.tablet && hint.show(ui);
+        // Speed owns Escape while its menu is open. Check the remaining key
+        // events only after the timeline had the chance to consume that key.
+        if ui.input(|i| {
+            i.events.iter().any(|e| {
+                matches!(
+                    e,
+                    egui::Event::Key {
+                        key: egui::Key::Escape,
+                        pressed: true,
+                        ..
+                    }
+                )
+            })
+        }) {
+            button.request_focus();
+            self.escape(ui, slot);
+            return;
+        }
         if button.clicked() || footer {
             let source = if footer {
                 Cancel::TabletFooter
@@ -309,7 +368,7 @@ impl Probe {
                 ..camera
             })
         };
-        if let Some(next) = next {
+        if let Some(next) = next.or_else(|| navigated.then_some(camera)) {
             player.buttons.set_camera(next);
             player
                 .buttons

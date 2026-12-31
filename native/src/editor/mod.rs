@@ -12,6 +12,7 @@ pub mod operation;
 pub mod playback_target;
 #[cfg(feature = "region-playback")]
 pub mod region_inspector;
+pub mod simulation_exit;
 pub mod stock_origin;
 pub mod timeline_position;
 pub mod view_preset;

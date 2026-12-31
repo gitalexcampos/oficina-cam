@@ -1,4 +1,4 @@
-//! The fixed assembly has no active picker or fixture editor. Own only a
+//! The fixed assembly can transfer the same camera to the stock picker. Own only a
 //! mouse drag begun on the free part of the viewport (app.js:3095-3137).
 //! Synthetic pointer events accompanying a touch must not become mouse drags.
 use egui::{CursorIcon, Event, PointerButton, Pos2};
@@ -27,9 +27,11 @@ impl MouseDrag {
         events: &[Event],
         available: impl Fn(Pos2) -> bool,
         camera: &mut Camera,
-    ) -> (bool, bool) {
+        picking: bool,
+    ) -> (bool, bool, u32) {
         let mut focus = false;
         let mut changed = false;
+        let mut edits = 0;
         let touch = events.iter().any(|e| matches!(e, Event::Touch { .. }));
         if touch {
             self.active = None;
@@ -49,6 +51,18 @@ impl MouseDrag {
                     pressed,
                     ..
                 } if !touch && !self.touch => {
+                    // A short captured click can arrive on a separate frame.
+                    // egui clears non-interactive focus on an unhovered release.
+                    // Keep the picker's canvas focus for that same mouse press.
+                    if picking && !pressed {
+                        focus |= self.active.as_ref().is_some_and(|(drag, _)| {
+                            matches!(
+                                (drag.mode, button),
+                                (DragMode::Rotate, PointerButton::Primary)
+                                    | (DragMode::Pan, PointerButton::Secondary)
+                            )
+                        });
+                    }
                     if !pressed || self.active.is_some() {
                         self.active = None;
                         continue;
@@ -88,7 +102,12 @@ impl MouseDrag {
                         client_x: f64::from(pos.x),
                         client_y: f64::from(pos.y),
                     };
-                    if let Some(new) = move_view_drag(drag, *start, pointer, old, false) {
+                    if let Some(new) = move_view_drag(drag, *start, pointer, old, picking) {
+                        // app.js:5527 marks each move after the threshold,
+                        // including multiple pointer moves in the same frame.
+                        if drag.moved {
+                            edits += 1;
+                        }
                         changed |= old != new;
                         camera.angles[0] = new.yaw;
                         camera.angles[1] = new.pitch;
@@ -99,6 +118,6 @@ impl MouseDrag {
                 _ => {}
             }
         }
-        (focus, changed)
+        (focus, changed, edits)
     }
 }

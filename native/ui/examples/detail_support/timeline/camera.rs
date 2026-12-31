@@ -91,16 +91,59 @@ impl Buttons {
         }
         buttons.action
     }
-    pub fn show(
+    /// Reuse pointer capture and wheel scaling with the stock picker.
+    /// A covered start must never reach the canvas. Drags keep capture.
+    pub(super) fn navigate(
         &mut self,
-        ui: &mut Ui,
+        ui: &Ui,
+        canvas: &egui::Response,
         view: Rect,
-        tablet: bool,
-        occluders: [Option<Rect>; 4],
-        s: &mut Scene,
-        render: &RenderState,
-        mounting: &[f64; 17],
-    ) -> bool {
+        picking: bool,
+        covered: impl Fn(egui::Pos2) -> bool,
+    ) -> (bool, u32) {
+        let display = self.display.as_ref().unwrap();
+        let available = |p| {
+            view.contains(p)
+                && !display.captures(p)
+                && !covered(p)
+                && !self.rects.iter().any(|r| r.contains(p))
+        };
+        let (focus, dragged, mut edits) = ui.input(|i| {
+            self.drag
+                .update(&i.events, available, &mut self.camera, picking)
+        });
+        if focus {
+            canvas.request_focus();
+        }
+        self.canvas_focus = canvas.has_focus();
+        if let Some(icon) = self.drag.cursor() {
+            ui.ctx().set_cursor_icon(icon);
+        }
+        let mut wheel = false;
+        if let Some(pos) = ui.input(|i| i.pointer.hover_pos()) {
+            if view.contains(pos)
+                && !covered(pos)
+                && ![display.rect, display.home].iter().any(|r| r.contains(pos))
+                && !self.rects.iter().any(|r| r.contains(pos))
+            {
+                ui.input(|i| {
+                    for event in &i.events {
+                        if let egui::Event::MouseWheel { delta, .. } = event {
+                            let zoom = &mut self.camera.projection.zoom;
+                            *zoom = (*zoom
+                                * super::super::rotation::host_exp(f64::from(delta.y) * 0.001))
+                            .clamp(0.25, 20.);
+                            wheel = true;
+                            edits += 1;
+                        }
+                    }
+                });
+            }
+        }
+        (wheel || dragged, edits)
+    }
+
+    pub(super) fn canvas(ui: &Ui, view: Rect) -> egui::Response {
         let canvas = ui.interact(
             view,
             ui.make_persistent_id("view"),
@@ -113,6 +156,19 @@ impl Buttons {
                 "Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse",
             )
         });
+        canvas
+    }
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        view: Rect,
+        tablet: bool,
+        occluders: [Option<Rect>; 4],
+        s: &mut Scene,
+        render: &RenderState,
+        mounting: &[f64; 17],
+    ) -> bool {
+        let canvas = Self::canvas(ui, view);
         let preset = self.presets(ui, view, tablet);
         let detail = &s.overlays.as_ref().unwrap().view;
         let [w, h] = detail.viewport;
@@ -123,56 +179,17 @@ impl Buttons {
             .map(|r| r.rect);
         let display = self.cube.show(ui, css, tablet, detail.rotation, panel);
         let selected = display.selected;
-        let (focus, dragged) = ui.input(|i| {
-            self.drag.update(
-                &i.events,
-                |p| {
-                    view.contains(p)
-                        && !panel.is_some_and(|r| r.contains(p))
-                        && !display.captures(p)
-                        && !occluders.iter().flatten().any(|r| r.contains(p))
-                        && !self.rects.iter().any(|r| r.contains(p))
-                },
-                &mut self.camera,
-            )
-        });
-        if focus {
-            canvas.request_focus();
-        }
-        self.canvas_focus = canvas.has_focus();
-        if let Some(icon) = self.drag.cursor() {
-            ui.ctx().set_cursor_icon(icon);
-        }
         self.display = Some(display);
-        // The centered wheel gesture belongs to the scene only. The cube,
-        // transport and side selectors are separate hit surfaces.
-        let mut wheel = false;
-        if let Some(pos) = ui.input(|i| i.pointer.hover_pos()) {
-            let over_scene = view.contains(pos)
-                && !occluders.iter().flatten().any(|r| r.contains(pos))
-                && !panel.is_some_and(|r| r.contains(pos))
-                && !self.display_boxes().iter().any(|r| r.contains(pos))
-                && !self.rects.iter().any(|r| r.contains(pos));
-            if over_scene {
-                ui.input(|i| {
-                    for event in &i.events {
-                        if let egui::Event::MouseWheel { delta, .. } = event {
-                            let zoom = &mut self.camera.projection.zoom;
-                            *zoom = (*zoom
-                                * super::super::rotation::host_exp(f64::from(delta.y) * 0.001))
-                            .clamp(0.25, 20.);
-                            wheel = true;
-                        }
-                    }
-                });
-            }
-        }
+        let (navigated, _) = self.navigate(ui, &canvas, view, false, |p| {
+            panel.is_some_and(|r| r.contains(p))
+                || occluders.iter().flatten().any(|r| r.contains(p))
+        });
         if let Some(action) = preset {
             self.camera = self.camera.apply(action, 0.);
         } else if let Some([yaw, pitch]) = selected {
             // The fixture's active G54 X direction has an angle of zero.
             self.camera.angles = [yaw, pitch, 0.];
-        } else if !wheel && !dragged {
+        } else if !navigated {
             return false;
         }
         self.reframe(ui, s, render, mounting);

@@ -320,7 +320,11 @@ fn live_assembly_switch_and_first_stops() {
                 move |ui, player: &mut Option<Player>| {
                     if let Some(probe) = &probe {
                         let mut probe = probe.borrow_mut();
-                        if player.is_none() && probe.layer.is_none() && probe.confirmed.is_none() {
+                        if player.is_none()
+                            && probe.layer.is_none()
+                            && probe.confirmed.is_none()
+                            && !probe.returned()
+                        {
                             *player = Some(Player::new(ui.ctx(), &state, &input, tablet));
                         }
                         probe.ui(ui, player);

@@ -34,7 +34,9 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
    console.log(mode,'picker frame widths',frames.map(r=>r[1]).join(','));
   }
  };
- const continuation=process.env.OFICINA_LIVE_PICKER==='resume'
+ const flow=process.env.OFICINA_LIVE_PICKER;
+ const surface=['surface','motion','dismiss'].includes(flow);
+ const continuation=flow==='resume'||surface
   ?await require('./region-origin-resume-web.cjs')({page,mode,tablet,hash,settle,write,route}):null;
  const speed=()=>page.evaluate(()=>window.detailProbe.panel()[14]);
  for(let i=0;i<40&&await speed()!==3;i++)await press('Shift+Tab');
@@ -46,9 +48,13 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
  const before=await metrics();
  assert.deepEqual(before.slice(84,90),[1,0,288,288,1,0]);
  const initial=await hash();
- if(continuation){
+ if(continuation&&!surface){
   await click((await read()).slice(2),2);
   return continuation(initial);
+ }
+ if(surface){
+  await click((await read()).slice(2),2);
+  return require('./region-origin-surface-web.cjs')({page,read,hash,settle,write,route,mode,tablet,initial,flow});
  }
  if(process.env.OFICINA_LIVE_PICKER==='side'){
   await click((await read()).slice(2),2);

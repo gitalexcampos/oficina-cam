@@ -32,6 +32,12 @@ fn millimetres([x, y, z]: [f64; 3]) -> String {
 }
 
 impl Readout {
+    /// Host focus returns through the last tab stop in the tablet picker.
+    pub fn restore_button_focus(&mut self, ui: &Ui) {
+        self.by_keyboard = true;
+        let id = ui.make_persistent_id("touch-size");
+        ui.memory_mut(|m| m.request_focus(id));
+    }
     /// Same text as the live accessibility description. Hidden panels report none.
     pub fn description(&self) -> &str {
         &self.description

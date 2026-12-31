@@ -108,10 +108,14 @@ impl TimelineProbe {
         *self.picker.borrow_mut() = Some(Probe::default());
     }
 
-    /// 0 awaiting first stop or full layout, 1 toggle available, 2 picking, 3 applied.
+    /// 0 awaiting first stop or full layout, 1 toggle available, 2 picking, 3 applied, 4 closed.
     pub fn origin_metrics(&self) -> Vec<f64> {
         let owner = self.picker.borrow();
         let p = owner.as_ref().expect("origin exercise");
+        if p.returned() {
+            assert!(p.player().is_none() && self.state.borrow().is_none());
+            return vec![4.];
+        }
         if let Some(confirmation) = &p.confirmed {
             assert!(p.player().is_none() && self.state.borrow().is_none());
             let mut row = vec![3.];
@@ -148,6 +152,23 @@ impl TimelineProbe {
         v
     }
 
+    pub fn origin_continue_available(&self) -> bool {
+        self.picker
+            .borrow()
+            .as_ref()
+            .is_some_and(Probe::continuation_available)
+    }
+    pub fn origin_surface(&self) -> Vec<f64> {
+        self.picker.borrow().as_ref().unwrap().surface_row()
+    }
+    pub fn origin_measures(&self) -> String {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .surface_description()
+            .to_owned()
+    }
     pub fn origin_resume(&self) -> Vec<f64> {
         self.picker
             .borrow()
@@ -227,10 +248,10 @@ impl TimelineProbe {
         self.state.borrow().as_ref().unwrap().legend()
     }
     pub fn panel(&self) -> Vec<f64> {
-        self.state.borrow().as_ref().unwrap().panel()
+        self.playback(Player::panel)
     }
     pub fn measures(&self) -> String {
-        self.state.borrow().as_ref().unwrap().measures().to_owned()
+        self.playback(|p| p.measures().to_owned())
     }
     pub fn view_focus(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().view_focus().to_vec()
