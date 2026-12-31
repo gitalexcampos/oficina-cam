@@ -1471,10 +1471,14 @@ version = "0.1.0"
 name = "oficina-ui"
 version = "0.1.0"
 dependencies = [
+ "eframe",
  "egui",
  "egui_kittest",
  "image",
  "oficina-parity",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

@@ -3,7 +3,8 @@
 
 use egui::{pos2, vec2, Align, Color32, FontId, Frame, Id, Key, Label, Layout, Pos2, Rect,
            RichText, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder};
-use oficina_parity::length::{format_length, parse_length};
+use oficina_parity::cutting::{sync_facing, CuttingEdit, CuttingFields};
+use oficina_parity::diameter::DiameterState;
 pub use oficina_parity::layout::{tablet_layout, Preference, TabletLayout};
 
 const PANEL: Color32 = Color32::from_rgb(48, 56, 68);
@@ -14,8 +15,8 @@ const TEXT: Color32 = Color32::from_rgb(236, 240, 246);
 
 #[derive(Clone, Debug)]
 pub struct ToolRow {
-    pub diameter: String,
-    pub flutes: String,
+    pub diameter: DiameterState,
+    fields: CuttingFields,
 }
 
 pub struct RowResponse {
@@ -25,13 +26,20 @@ pub struct RowResponse {
 }
 
 impl ToolRow {
-    pub fn diameter_mm(&self, unit: &str) -> f64 {
-        parse_length(&self.diameter, unit)
+    /// Only the metric, pt-BR, flat face editor is covered by this slice.
+    pub fn metric_face(mut fields: CuttingFields) -> Self {
+        let diameter = DiameterState::new(&fields.diameter);
+        sync_facing(&mut fields, CuttingEdit::Refresh, "flat");
+        Self { diameter, fields }
+    }
+
+    pub fn values(&self) -> &CuttingFields {
+        &self.fields
     }
 
     /// The two columns share the row allocated by the inspector grid.
     pub fn show(&mut self, ui: &mut Ui, grid: Rect, tablet: bool,
-                labels: [&str; 2], unit: &str, decimal: char) -> RowResponse {
+                labels: [&str; 2]) -> RowResponse {
         let (line, gap, height, size) = if tablet {
             (16.1875, 6., 44., 16.)
         } else {
@@ -50,7 +58,14 @@ impl ToolRow {
             let label = label_ui.add(Label::new(RichText::new(labels[i])
                 .font(FontId::proportional(12.)).color(LABEL)).selectable(false).halign(Align::Min));
             let has_focus = ui.memory(|m| m.has_focus(id));
-            let ctrl = if i == 0 { &mut self.diameter } else { &mut self.flutes };
+            let mut value = if i == 0 { self.diameter.presentation_pt_br() }
+                else { self.fields.flutes.clone() };
+            let pasted = if i == 0 && has_focus {
+                ui.input(|input| input.events.iter().find_map(|event| match event {
+                    egui::Event::Paste(text) => Some(text.to_owned()),
+                    _ => None,
+                }))
+            } else { None };
             if has_focus {
                 ui.painter().rect_stroke(rect.expand(5.), 8., Stroke::new(3., Color32::from_gray(16)), StrokeKind::Inside);
             }
@@ -59,7 +74,7 @@ impl ToolRow {
                 .layout(Layout::top_down(Align::Min)));
             inner.visuals_mut().selection.bg_fill = Color32::from_rgb(0, 51, 153);
             inner.visuals_mut().selection.stroke.color = Color32::WHITE;
-            let mut editor = TextEdit::singleline(ctrl).id(id).font(FontId::proportional(size))
+            let mut editor = TextEdit::singleline(&mut value).id(id).font(FontId::proportional(size))
                 .frame(Frame::NONE.inner_margin(egui::Margin::symmetric(9, 0)))
                 .desired_width(width - 18.).min_size(rect.size()).align(egui::Align2::LEFT_CENTER)
                 .text_color(TEXT).show(&mut inner);
@@ -67,29 +82,58 @@ impl ToolRow {
             out.boxes[i] = r.rect;
             out.changed[i] = r.changed();
             if r.gained_focus() {
-                editor.state.cursor.set_char_range(Some(egui::text::CCursorRange::select_all_str(ctrl)));
+                editor.state.cursor.set_char_range(Some(egui::text::CCursorRange::select_all_str(&value)));
                 editor.state.store(ui.ctx(), id);
             }
             if r.has_focus() {
                 out.focus = Some(i);
             }
-            if i == 0 && r.lost_focus() {
-                let mm = parse_length(ctrl, unit);
-                if mm.is_finite() {
-                    *ctrl = format_length(mm, unit).replace('.', &decimal.to_string());
+            let show_arrows = (i != 0 || self.diameter.input_type() == "number")
+                && (r.has_focus() || r.hovered());
+            let direction = if show_arrows {
+                spinner(ui, id, rect, size, r.has_focus())
+            } else if r.has_focus() {
+                ui.input(|input| input.key_pressed(Key::ArrowUp) as i8 - input.key_pressed(Key::ArrowDown) as i8)
+            } else { 0 };
+            out.changed[i] |= direction != 0;
+            if i == 0 {
+                if r.gained_focus() {
+                    self.diameter.focus();
                 }
-            }
-            if r.has_focus() || r.hovered() {
-                let direction = spinner(ui, id, rect, size, r.has_focus());
-                if direction != 0 {
-                    let step = if i == 0 { 0.1 } else { 1. };
-                    let current = if i == 0 { parse_length(ctrl, unit) }
-                        else { ctrl.parse::<f64>().unwrap_or(f64::NAN) };
-                    if current.is_finite() {
-                        *ctrl = format_length(current + direction as f64 * step, if i == 0 {unit} else {"mm"});
-                        out.changed[i] = true;
+                if r.changed() {
+                    if let Some(text) = pasted.filter(|s| s.contains(|c: char| !matches!(c, '0'..='9'|'.'|'e'|'E'|'+'|'-'))) {
+                        self.diameter.paste(&text);
+                    } else {
+                        // A displayed comma is not by itself a typed expression.
+                        let typed_comma = ui.input(|input| input.events.iter().any(|event| {
+                            matches!(event, egui::Event::Text(s) if s.contains(','))
+                        }));
+                        if !typed_comma && self.diameter.input_type() == "number" {
+                            value = value.replace(',', ".");
+                        }
+                        self.diameter.input(&value);
                     }
                 }
+                match direction {
+                    1 => self.diameter.arrow_up(),
+                    -1 => self.diameter.arrow_down(),
+                    _ => {}
+                }
+                if r.lost_focus() {
+                    self.diameter.blur();
+                }
+                if out.changed[i] {
+                    self.fields.diameter = self.diameter.canonical().into();
+                    sync_facing(&mut self.fields, CuttingEdit::Diameter, "flat");
+                }
+            } else if out.changed[i] {
+                if direction != 0 {
+                    let n = value.parse::<f64>().unwrap_or(0.);
+                    let next = if direction > 0 { n.floor() + 1. } else { n.ceil() - 1. };
+                    value = next.clamp(1., 12.).to_string();
+                }
+                self.fields.flutes = value;
+                sync_facing(&mut self.fields, CuttingEdit::Flutes, "flat");
             }
         }
         out

@@ -98,3 +98,6 @@ Os cinco lotes principais do portátil totalizam 489 capturas que, com 30 de plu
 
 - [x] [Validade e cálculo do diâmetro](VALIDADE-F0.md). O lote final medido acrescenta 96 pares PNG/ARIA em 21 contextos. O subtotal chega a 720 capturas com repetições. A primeira coleta de diagnóstico ficou excluída. Em 12 casos o CAM calculou e nos outros nove recusou. O editor e o comando têm critérios diferentes.
 - [ ] [Testes por componente, edição e cálculo](NATIVO.md). Contar separadamente as entradas exercitadas em Windows e WebAssembly e os alvos ainda sem prova. Não somar casos de teste ao número de funções cobertas.
+- [x] [Configuração e presets](FERRAMENTAS-F0.md). 87 estados, 17 IDs adicionais em relação ao primeiro lote e uma entrada de arquivo acionada indiretamente.
+- [x] [Comando real de Faceamento](COMANDO-F0.md). 15 estados, seis cálculos, três recusas e seis gravações em memória no aplicativo de referência. Não regenerar o modelo do controle quando a malha F0 arquivada estiver disponível.
+- [ ] Com esses lotes, 822 capturas de referência incluindo repetições. Não incluir diagnósticos nem screenshots da candidata. Deduplicar IDs por evidência e manter a F0 global em aberto.

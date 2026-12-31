@@ -36,3 +36,22 @@ Diferenças abertas na tipografia e rasterização, realce, cursor de texto, set
 ## Critério para conectar ao comando
 
 O contrato precisa cobrir snapshot do editor e autorização atuais, resolução de operação e contexto, cancelamento e rejeição de resposta obsoleta. Testar máquina, porta-ferramenta, origem, margens, limites, fixadores, alcance, ligações, retrações e colisões antes de aceitar os caminhos, inclusive os bloqueios atuais. Zero caminhos não habilita prévia. Preservar o salvamento pendente válido e o recálculo obrigatório depois de reabrir. Exigir equivalência da sequência, da seleção e do NC antes de disponibilizar saída. Se houver divergência, isolar o módulo da experimental e repetir a evidência contra a referência sem mudar o produto original.
+
+## Integração ao editor e primeira renderização em Wasm
+
+![Comparação no navegador](evidencia/Oficina-CAM-131-editor-WASM.png)
+
+- A linha compartilhada usa DiameterState para o valor canônico em mm, representação pt-BR e validade. O comparador `node tests/parity/diameter-state.mjs` conferiu 21 contextos, 96 estados e 69 eventos de entrada, além de cinco testes unitários. A sincronização de avanço, dentes e Vc usa o módulo cutting. No ensaio nativo também foram verificados substituir o número de cortes selecionado, avanço 2700 com três cortes, seta para baixo, Shift+Tab, 1/0, 1/4 in, setas, zero e 6.5. Estados incompletos de digitação e validação dos demais campos continuam abertos.
+- Rodar `cargo build --locked --manifest-path native/ui/Cargo.toml --example tool_web --target wasm32-unknown-unknown`, depois `wasm-bindgen --target web --out-dir artifacts/131/web-editor --no-typescript native/ui/target/wasm32-unknown-unknown/debug/examples/tool_web.wasm`. Usar wasm-bindgen 0.2.131. Conferir `cargo tree --locked --manifest-path native/ui/Cargo.toml --target wasm32-unknown-unknown -e features -i wgpu`. Confirmadas webgpu e webgl em wgpu 30.0.2. Trata-se de dependências de bancada, com a mesma ToolRow. Não se trata do pacote da PWA.
+- `node tests/parity/web-editor.cjs` intercepta apenas os recursos locais do ensaio, com canvas e fonte do Windows em memória, navegador descartável sem origem de produção. No Edge 159.0.4402.78 a entrada foi clique ou toque emulado, Ctrl+A, digitação de 6,5, Tab, Shift+Tab, Ctrl+A, digitação de 1/4 in e Tab. Conferidos foco, valor, aviso de passo e parâmetros sincronizados. Cadastro de eventos, IME, acessibilidade, corte visual e hit targets exigem provas adicionais. A captura web dos tablets não apresenta as setas de hover do primeiro campo vistas no portátil. Não suprimir a diferença. A folha mostra a primeira rodada automática com WebGPU, guardada antes de acrescentar o retorno em GL.
+- 9/12 na primeira rodada. API ausente e adaptador nulo caíram em GL, mas a recusa induzida em requestDevice falhou nos três tamanhos. initial-report.json registra esse artefato Wasm, SHA-256 f29e444c636564da6b5ac12033f4f2c1b7714e4c2a06166bc3045885583a9225. A bancada agora encerra a tentativa de inicialização, troca o canvas já vinculado e inicia o mesmo componente uma vez com backend GL. A decisão ainda não cobre perda de dispositivo com estado em uso.
+- 12/12 na segunda rodada, report.json e 12 hashes de PNG conferidos. Binário Wasm de depuração com 49.002.241 bytes, SHA-256 923decea03b5eb96fe72d426432afd66f412c79e63e5842ee736fc5a62c66101. Não usar este tamanho como medida de distribuição. Os limites pedidos ao dispositivo foram dimensão 3D 2048 em BrowserWebGpu e 256 em Gl. No segundo caso foram zero o tamanho X de grupo de compute e os buffers de armazenamento por estágio. Valores de hardware dependem da máquina.
+
+| Cenário | Backend observado | Clássico | Paisagem | Retrato |
+|---|---|---|---|---|
+| Automático no Edge | BrowserWebGpu | passou | passou | passou |
+| API ausente induzida | Gl | passou | passou | passou |
+| Adaptador nulo induzido | Gl | passou | passou | passou |
+| requestDevice recusado com nova inicialização | Gl | passou | passou | passou |
+
+**Escopo do aceite parcial**. A lógica e a renderização do editor foram exercitadas. Faltam o comando da [referência](COMANDO-F0.md), cena 3D, trajetórias, perda de contexto, fallback sem GL2, instalação, interrupção real de atualização do WASM, arranque offline e qualificação por aparelho e origem. Os critérios WEB-G01 a WEB-O03 de [ALVOS](ALVOS.md) continuam abertos. Não mudar o canal de produção. As cifras acima não cobrem desempenho ou autorização de usinagem.
