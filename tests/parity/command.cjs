@@ -8,16 +8,18 @@ const {command}=require('./preview-fixture.cjs');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const live=process.argv.includes('--scene');
+const initial=process.argv.includes('--initial');
 const saving=process.argv.includes('--save');
 const timing=process.argv.includes('--status');
 if(saving)assert.ok(timing&&live);
+if(initial)assert.ok(timing&&live&&!saving);
 const adding=timing||process.argv.includes('--add');
 const overlays=adding||process.argv.includes('--overlays');
 const guided=overlays||process.argv.includes('--guides');
 if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
-const folder=resolve('artifacts/131',saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
+const folder=resolve('artifacts/131',initial?'initial-check':saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -27,6 +29,14 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="
 const origin='http://127.0.0.1:18435';
 
 function prepare(mode){
+ if(initial){
+  const start=read('artifacts/131/ref-'+mode+'/03-tool.json');
+  assert.equal(start.sha,sha);
+  const add=start.fields.find(f=>f.id==='save-operation');
+  assert.ok(add.disabled&&add.visible);
+  fs.writeFileSync(out(mode+'-initial.box'),Buffer.from(Float32Array.from(add.box).buffer));
+  fs.writeFileSync(out(mode+'-initial.status'),start.status);
+ }
  if(saving){
   if(mode!=='classic'){
    const {opened,settled}=require('./dock-check.cjs').reference(mode);
@@ -170,6 +180,19 @@ async function run(browser,assets,mode,route,scenario){
   if(adding)await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
   row.backend=(await state()).split('|')[0];
   assert.equal(row.backend,route==='auto'?'BrowserWebGpu':'Gl');
+  if(initial){
+   const start=read('artifacts/131/ref-'+mode+'/03-tool.json');
+   const add=start.fields.find(f=>f.id==='save-operation');
+   assert.equal(await page.evaluate(()=>window.command131.statusText()),start.status);
+   const image=await page.screenshot({path:out(route+'-'+mode+'-initial.png')});
+   const ref=fs.readFileSync('artifacts/131/ref-'+mode+'/03-tool.png');
+   row.initial={hash:hash(image),reference:hash(ref),diff:require('./add-check.cjs').compare(ref,image,add.box)};
+   await click(add.box);
+   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+   assert.equal(await page.evaluate(()=>window.command131.addState()),'');
+   assert.equal(await page.evaluate(()=>window.command131.documentBytes().length),0);
+   await wait('4|2|None|idle');
+  }
   for(const [raw,n,expected] of [['6,5','6.5','draft'],['1/4 in','6.35','edit'],['1/0','NaN',null]]){
    if(adding&&raw!==(scenario==='invalid'?'1/0':'6,5'))continue;
    await click(f.editor);
@@ -244,12 +267,12 @@ async function main(){
  try{
   proof.browser=browser.version();
   for(const route of recovery?['null','device']:['auto','absent'])for(const mode of modes){
-   for(const scenario of saving?['ready']:adding?['ready','pending','invalid']:[undefined]){
+   for(const scenario of saving||initial?['ready']:adding?['ready','pending','invalid']:[undefined]){
     await run(browser,assets,mode,route,scenario);
    }
    if(!proof.runs.at(-1).passed)break;
   }
  }finally{await browser.close(); fs.writeFileSync(out(recovery?'recovery.json':'report.json'),JSON.stringify(proof,null,2)+'\n');}
- assert.ok(proof.runs.length===(adding&&!saving?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
+ assert.ok(proof.runs.length===(adding&&!saving&&!initial?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

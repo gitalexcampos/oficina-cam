@@ -40,7 +40,9 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 #[test]
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
-        if cfg!(feature = "inspector-save") {
+        if env::var_os("OFICINA_INITIAL_CHECK").is_some() {
+            "initial-check"
+        } else if cfg!(feature = "inspector-save") {
             "save-dock"
         } else if cfg!(feature = "inspector-time") {
             "status"
@@ -135,6 +137,27 @@ fn edit_tab_and_calculate() {
                 CommandProbe::new(touch, request.clone()),
             );
             harness.run();
+            #[cfg(feature = "inspector-time")]
+            if env::var_os("OFICINA_INITIAL_CHECK").is_some() && oracle == Some("draft") {
+                let data = fs::read(dir.join(format!("{mode}-initial.box"))).unwrap();
+                assert_eq!(data.len(), 16);
+                let initial = std::array::from_fn(|i| {
+                    f32::from_le_bytes(data[i * 4..i * 4 + 4].try_into().unwrap())
+                });
+                harness
+                    .render()
+                    .unwrap()
+                    .save(dir.join(format!("windows-{mode}-initial.png")))
+                    .unwrap();
+                assert_eq!(
+                    harness.state().status().0,
+                    fs::read_to_string(dir.join(format!("{mode}-initial.status"))).unwrap()
+                );
+                click_center(&mut harness, initial);
+                assert!(harness.state().added().unwrap().state.is_empty());
+                assert!(harness.state().added().unwrap().document.is_empty());
+                assert!(harness.state().output().is_empty());
+            }
             click_center(&mut harness, diameter);
             assert_eq!(harness.state().state(), "4|2|Some(0)|idle", "{mode} {raw}");
             harness.key_press_modifiers(

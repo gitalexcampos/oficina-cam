@@ -20,13 +20,15 @@ mod desktop {
         out: PathBuf,
         captured: HashSet<&'static str>,
         opened: Instant,
+        initial_only: bool,
     }
     impl eframe::App for Window {
         fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
             self.probe.ui(ui);
             let ctx = ui.ctx();
             // Bound the lifetime of this test-only window. No customer data.
-            if self.opened.elapsed() > Duration::from_secs(240) {
+            if self.opened.elapsed() > Duration::from_secs(if self.initial_only { 12 } else { 240 })
+            {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
                 return;
             }
@@ -47,6 +49,8 @@ mod desktop {
                 ctx.pixels_per_point(),
                 ctx.native_pixels_per_point()
             );
+            fs::write(self.out.join(format!("{key}.lines")), self.probe.guides())
+                .expect("record geometry");
             if key == "calculated" {
                 fs::write(self.out.join("preview.bin"), self.probe.output())
                     .expect("write test transfer");
@@ -55,6 +59,13 @@ mod desktop {
                 let item = self.probe.added().expect("confirmed operation");
                 fs::write(self.out.join("committed.bin"), &item.document)
                     .expect("write test snapshot");
+                if let Some(path) = item.drawing.as_ref() {
+                    fs::write(
+                        self.out.join("retained.bin"),
+                        super::command_support::face::transfer(path).expect("preview transfer"),
+                    )
+                    .expect("write retained preview");
+                }
                 println!(
                     "selection {:?}, included {}, next {}, time {:?}",
                     item.selected_id,
@@ -64,6 +75,7 @@ mod desktop {
                 );
             }
             let output = self.out.join(format!("{key}.png"));
+            let close = self.initial_only.then(|| ctx.clone());
             ctx.request_screenshot(move |frame| {
                 let data: Vec<u8> = frame
                     .pixels()
@@ -78,7 +90,11 @@ mod desktop {
                     image::ColorType::Rgba8,
                 )
                 .expect("write app-only capture");
-                println!("captured {key}: {:?}", frame.size());
+                println!("captured {key}: {:?}", frame.resolution());
+                if let Some(ctx) = close {
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                    ctx.request_repaint();
+                }
             });
         }
     }
@@ -105,7 +121,14 @@ mod desktop {
         let normal = fs::read(font.join("segoeui.ttf"))?;
         let bold = fs::read(font.join("segoeuib.ttf"))?;
         let labels = fs::read(font.join("arialbd.ttf"))?;
-        let out = root.join("windows-live").join(mode);
+        let initial_only = env::args().nth(2).as_deref() == Some("--initial");
+        let out = root
+            .join(if initial_only {
+                "windows-initial"
+            } else {
+                "windows-live"
+            })
+            .join(mode);
         fs::create_dir_all(out.parent().unwrap())?;
         fs::create_dir(&out)?;
         let title = format!("Oficina CAM 131 | Bancada XYZ | {mode}");
@@ -135,6 +158,7 @@ mod desktop {
                     out,
                     captured: HashSet::new(),
                     opened: Instant::now(),
+                    initial_only,
                 }))
             }),
         )?;

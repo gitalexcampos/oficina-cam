@@ -29,7 +29,6 @@ pub struct Operation {
     source: Example,
     computed: Option<Calculation>,
     pub result: ResultState,
-    #[cfg(feature = "inspector-time")]
     changed: bool,
 }
 
@@ -49,7 +48,6 @@ impl Operation {
             confirmed: None,
             computed: None,
             result: ResultState::default(),
-            #[cfg(feature = "inspector-time")]
             changed: false,
         })
     }
@@ -58,12 +56,15 @@ impl Operation {
         matches!(self.result.state, "ready" | "pending")
     }
 
+    /// app.js save-operation in the admitted new-operation state.
+    /// No concurrent worker, edit, fixture or rotation is present here.
+    pub fn can_add(&self) -> bool {
+        !self.closed() && (self.changed || self.computed.is_some())
+    }
+
     pub fn invalidate(&mut self) {
         self.computed = None;
-        #[cfg(feature = "inspector-time")]
-        {
-            self.changed = true;
-        }
+        self.changed = true;
         self.result = ResultState::default();
     }
 
@@ -92,12 +93,11 @@ impl Operation {
             return (format!("Percurso calculado: {} passes e {} pontos. Use Simular para conferir e adicione à sequência.",t.passes,t.points),
                 format!("Operação atual: {}",hours(t.seconds)),Some(t.seconds));
         }
-        let message = if self.changed {
-            "Parâmetros alterados. Calcule novamente o percurso."
-        } else {
-            ""
-        };
-        (message.into(), String::new(), None)
+        (
+            "Parâmetros alterados. Calcule novamente o percurso.".into(),
+            String::new(),
+            None,
+        )
     }
 
     pub fn calculate(

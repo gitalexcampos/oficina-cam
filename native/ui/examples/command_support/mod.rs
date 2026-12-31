@@ -256,6 +256,13 @@ impl CommandProbe {
         } else {
             y
         };
+        #[cfg(feature = "inspector-project")]
+        let y = if self.operation.as_ref().is_some_and(|o| !o.can_add()) {
+            // The pending-draft notice has not been inserted yet (03-tool).
+            y + 34.
+        } else {
+            y
+        };
         let rect = Rect::from_min_size(
             pos2(x + footer, y),
             vec2((panel - 2. * footer - 7.) / 2., bh),
@@ -270,7 +277,17 @@ impl CommandProbe {
         #[cfg(feature = "inspector-project")]
         if let (Some(op), Some(canvas)) = (&mut self.operation, &mut self.canvas) {
             let at = rect.translate(vec2(rect.width() + 6., 0.));
-            let add = oficina_ui::add_operation::add_button(ui, at, "+ Adicionar operação");
+            let add = if op.can_add() {
+                oficina_ui::add_operation::add_button(ui, at, "+ Adicionar operação")
+            } else {
+                ui.painter()
+                    .rect_filled(at.expand(3.), 0., egui::Color32::from_rgb(44, 52, 64));
+                ui.add_enabled_ui(false, |ui| {
+                    ui.set_opacity(0.35);
+                    oficina_ui::add_operation::add_button(ui, at, "+ Adicionar operação")
+                })
+                .inner
+            };
             if add.clicked() {
                 match op.add(&self.editor, canvas, ui.ctx(), screen.width()) {
                     Ok(()) if op.closed() => {
