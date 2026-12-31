@@ -5,6 +5,7 @@
 #[cfg(feature = "host")]
 pub mod face_host;
 mod fixture;
+pub mod portable;
 
 use serde_json::{json, Map, Value};
 
