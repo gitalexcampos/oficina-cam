@@ -1,0 +1,11 @@
+### Dimensões XYZ e onze campos condicionais
+
+**F0 e F3 abertas.** Vale a [autorização da experimental por recorte validado](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8241158377). Uma interface Rust/egui compartilhada entre desktop e WASM. Sem promoção, distribuição ou alteração de formato. [Main fe9df17](https://github.com/gitalexcampos/oficina-cam/commit/fe9df17bdc9875d3366f924650b79fb10d4da0c5) reconferida. Trabalho local até 106e2a2.
+
+- [x] F0 · Dez campos em 21 contextos offline com 63 PNGs. Estlcam em polegadas, repetição indexada sem repetir cortes, Ø de aperto sem declarar medição, sugestão STEP cancelada, altura e amostras do relevo e três campos de material restante. No modelo da referência o desbaste pendente já obriga o uso do restante mesmo sem percurso calculado.
+- [x] F0 · Na abertura de Simulação com Faceamento 3+1 pendente, a própria referência recusa o avanço. Grupo aparece desabilitado, somente A 0°. Três contextos, nove capturas. Sem cálculo, reprodução ou aceite de alertas.
+- [ ] Dos 43 IDs deste grupo, 31 com caixa e centro nos três tamanhos, 1 entrada interna oculta e 11 ainda sem prova de exibição. Seis lotes congelados e um suplemento, 138 PNGs verificados no total. Comportamentos por ID, demais ambientes e validação física seguem abertos. Essas contagens não medem paridade global.
+- [x] F3 · No Faceamento do exemplo, quadro de dimensões após o desenho da cena e botão Bloco no tablet. Grupo, foco, expansão, clique, toque emulado, Espaço e Enter em 14 estados. Caixas e estados locais coincidiram em 14 comparações egui Windows fora de tela e 28 no Edge com WASM, WebGPU e WebGL2. Testados separadamente o cálculo de medidas do bloco e os textos numéricos após orientação já resolvida.
+- [ ] **Os 42 quadros completos divergem.** O destaque de toque da própria referência mudou entre a leitura imediata e a de 350 ms. A imagem do botão aos 350 e 1.300 ms coincidiu nas quatro sequências. Permanecem 225 a 242 pixels divergentes no botão mesmo estabilizado. Sem máscaras, alteração de expectativas ou aceite visual.
+
+Anexos da experimental em `docs/migracao-rust/inventario/fe9df17/` — DIMENSOES-F0, DIMENSOES-RUST, TESTES-ENTRADA, CONFERENCIA-43-F0 e GRUPO-PENDENTE-F0. Mantida a suíte de origem, com vínculos por ID e lacunas. As provas de interface são dirigidas e não autorizam uso de máquina.
