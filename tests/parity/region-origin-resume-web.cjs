@@ -54,15 +54,23 @@ module.exports=async({page,mode,tablet,hash,settle,write,route})=>{
   assert.equal(start.heights,initial);
   assert.deepEqual(start.row.slice(0,3),pick.row.slice(0,3));
   assert.deepEqual(start.row.slice(5,17),pick.row.slice(5,17));
+  const yielded=!!process.env.OFICINA_ORIGIN_REBUILD;
+  if(yielded)write(stem+'.'+route+'.yield','');
   for(const [j,now] of ticks.entries()){
-   const frame=await page.evaluate(now=>{
-    const [values,labels]=window.detailProbe.sample_ticks(new Float64Array([now]));
+   const frame=await page.evaluate(([now,wait])=>{
+    const p=window.detailProbe;
+    const [values,labels]=wait?p.sample_cursor_yield(now):p.sample_ticks(new Float64Array([now]));
     return [Array.from(values.slice(0,17)),labels];
-   },now);
+   },[now,yielded&&j===1]);
    const {row,heights}=await capture(j+2,frame);
    if(j===0){
     assert.deepEqual(row.slice(2,17),start.row.slice(2,17));
     assert.equal(heights,initial);
+   }
+   if(yielded&&j===1){
+    assert.equal(heights,initial);
+    assert.deepEqual(row.slice(2,17),start.row.slice(2,17));
+    assert.ok(row[0]>row[2]&&frame[1].includes('Atualizando material… · Corte em avanço'));
    }
    if(row[4]===1){
     assert.equal(row[0],row[2]);

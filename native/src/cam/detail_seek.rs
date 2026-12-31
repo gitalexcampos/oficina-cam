@@ -203,14 +203,8 @@ impl DetailSeek {
         self.resumed = false;
     }
 
-    /// Simulation.advance, src/simulation/simulation.js:645-685. The UI maps
-    /// its slider to seconds using the *whole* duration, never the prefix end.
-    /// The result reports arrival within 1e-7 s. Check paused() separately.
-    pub fn seek(
-        &mut self,
-        stock: &mut DetailPlayback,
-        target_seconds: f64,
-    ) -> Result<bool, SeekError> {
+    /// Validate even when restoring the generator delays the sweep.
+    pub(crate) fn checked_target(&self, target_seconds: f64) -> Result<f64, SeekError> {
         if !target_seconds.is_finite() {
             return Err(SeekError::InvalidTarget);
         }
@@ -221,6 +215,18 @@ impl DetailSeek {
         if self.resumed && !self.paused() && target > self.coverage_end() {
             return Err(SeekError::OutsidePrefix);
         }
+        Ok(target)
+    }
+
+    /// Simulation.advance, src/simulation/simulation.js:645-685. The UI maps
+    /// its slider to seconds using the *whole* duration, never the prefix end.
+    /// The result reports arrival within 1e-7 s. Check paused() separately.
+    pub fn seek(
+        &mut self,
+        stock: &mut DetailPlayback,
+        target_seconds: f64,
+    ) -> Result<bool, SeekError> {
+        let target = self.checked_target(target_seconds)?;
         // Rewind precedes the pause check. Seeking forward is not resume.
         if target < self.time - 1e-8 {
             self.reset(stock);

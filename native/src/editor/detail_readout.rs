@@ -1,4 +1,4 @@
-//! Static pt-BR text for the active, settled XYZ detail timeline in mm.
+//! pt-BR text for the active XYZ detail timeline in mm.
 //! Single operation with no program suffix. No commands, playback, monitor
 //! decisions or unit conversion. These labels never feed geometry or NC.
 
@@ -75,6 +75,14 @@ fn volume_text(removed: f64, regional: bool) -> String {
     format!("{label} ≈ {} cm³", fixed(removed / 1000., 2))
 }
 impl DetailReadout {
+    /// app.js:3026. Pending material takes precedence over the playback
+    /// prefix, without clearing a contact, progress or the pause control.
+    pub fn mark_material_pending(&mut self) {
+        if let Some((_, kind)) = self.state.split_once(" · ") {
+            self.state = format!("Atualizando material… · {kind}");
+        }
+    }
+
     /// app.js:3025. Use the same unrounded volume as the active material.
     pub fn set_whole_volume(&mut self, removed: f64) -> Result<(), InvalidReadout> {
         if !removed.is_finite() || removed < 0. || removed / 1000. >= 1e21 {
@@ -261,6 +269,27 @@ fn explicit_continue_keeps_red_signal_and_coordinates() {
     );
     assert_eq!(make(false, false).unwrap().play, "▶ Simular");
     assert!(make(true, true).is_err());
+}
+
+#[test]
+fn pending_stock_keeps_the_acknowledged_alert_and_pose() {
+    let mut v = frame_readout(
+        ReadoutState::ShankAcknowledged,
+        7.489671661366022,
+        288.29518944158207,
+        [69.42343671003458, 3., -12.252234367100346],
+        151.88275602121587,
+        true,
+        false,
+    )
+    .unwrap();
+    let old = (v.position.clone(), v.contact.clone(), v.volume.clone());
+    v.mark_material_pending();
+    assert_eq!(v.state, "Atualizando material… · Corte em avanço");
+    assert_eq!(v.play, "Ⅱ Pausar");
+    assert_eq!(v.progress, 26);
+    assert!(v.collision && v.contact.is_some());
+    assert_eq!((v.position, v.contact, v.volume), old);
 }
 
 #[test]

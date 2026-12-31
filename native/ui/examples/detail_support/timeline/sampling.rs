@@ -81,6 +81,28 @@ impl Player {
         ]
         .join("\t")
     }
+    /// Directed test of the worker boundary. This signal is independent
+    /// of device, geometry, host time and the expected simulation output.
+    pub fn sample_cursor_yield(&mut self, now_ms: f64) -> (Vec<f64>, String) {
+        if !self.transport.manual || !self.playing() {
+            self.refuse(super::transport::Refusal::InactiveClock);
+            return (Vec::new(), String::new());
+        }
+        let t = &mut self.transport;
+        if let Err(e) = t.clock.cursor_yielded(
+            self.scene.cursor.as_mut().unwrap(),
+            self.duration,
+            now_ms,
+            f64::from(t.speed),
+        ) {
+            self.refuse(super::transport::Refusal::Clock(e));
+            return (Vec::new(), String::new());
+        }
+        self.describe();
+        self.transport.context.request_repaint();
+        (self.playback_metrics(), format!("{}\n", self.play_labels()))
+    }
+
     pub fn sample_ticks(&mut self, times: &[f64]) -> (Vec<f64>, String) {
         if !self.transport.manual || !self.playing() {
             self.refuse(super::transport::Refusal::InactiveClock);

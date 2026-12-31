@@ -30,6 +30,13 @@ pub struct TimelineProbe {
     ready: Rc<RefCell<String>>,
 }
 impl TimelineProbe {
+    fn frame_sample((data, labels): (Vec<f64>, String)) -> web_sys::js_sys::Array {
+        let result = web_sys::js_sys::Array::new();
+        result.push(&web_sys::js_sys::Float64Array::from(data.as_slice()));
+        result.push(&JsValue::from_str(&labels));
+        result
+    }
+
     // Opening the stock picker transfers the same player into the draft.
     // No second clock or playback state in the WebRunner.
     fn playback<T>(&self, read: impl FnOnce(&Player) -> T) -> T {
@@ -207,11 +214,11 @@ impl TimelineProbe {
         self.playback(Player::play_labels)
     }
     pub fn sample_ticks(&self, times: Vec<f64>) -> web_sys::js_sys::Array {
-        let (data, labels) = self.playback_mut(|p| p.sample_ticks(&times));
-        let result = web_sys::js_sys::Array::new();
-        result.push(&web_sys::js_sys::Float64Array::from(data.as_slice()));
-        result.push(&JsValue::from_str(&labels));
-        result
+        Self::frame_sample(self.playback_mut(|p| p.sample_ticks(&times)))
+    }
+
+    pub fn sample_cursor_yield(&self, now_ms: f64) -> web_sys::js_sys::Array {
+        Self::frame_sample(self.playback_mut(|p| p.sample_cursor_yield(now_ms)))
     }
     pub fn cube(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().cube()

@@ -214,3 +214,32 @@ SHA-256 de referência, DX12, web e módulo WASM
 - `5fc153dd90fe7271749b4ff330e736247ed54d013281e500140456ba803cfaaa`
 - `864f1a4297ce5ebcd1546c68be1789b0d7c919e52be0aba6ef4f2e3b9cc4b34f`
 - `70cc9c5b0fb3bb3b89dcbe11478d91e64732e87831d58a5f8e3b502fa3e4a2a1`
+
+## REG-ZERO-19 · Reconstrução do cursor e estado pendente
+
+- [x] 19a. `node tests/parity/region-origin-rebuild.cjs` cria três simulações isoladas a partir do primeiro
+  contato da montagem do item 18. Na revisão fe9df17, restaurar o quadro deixa o cursor por reconstruir
+  (`simulation.js:620–653`). Sem limites ocorre novo contato. Com 1 segmento ou orçamento zero a primeira
+  chamada devolve false, recompõe até o índice 1 e conserva o material, alerta, tempo e posição. O alvo
+  7,589671661366022 s é mantido. Liberando o restante, as três vias convergem ao segundo contato do item 18
+  nos três perfis sem alterar a instância visível. Experimento controlado, sem atribuir a causa do tempo real.
+- [x] 19b. `DetailPlayer::cursor_yielded` consome o relógio do host sem receber o estoque.
+  `DetailSeek::checked_target` aplica a mesma proteção de prefixo. `detail_readout` conserva a indicação
+  de contato durante “Atualizando material…” e usa o limite do aplicativo. 8 testes detail_player passaram,
+  inclusive espera repetida, pausa, reinício e recusa além da cobertura. Passaram também os recortes
+  detail_readout, detail_seek, playback_target e os 10 casos originais de `simulation/stock-frames.test.mjs`.
+- [x] 19c. Run-46 clássico DX12 e run-47 paisagem WebGL2. Para repetir, seguir 18 em destinos novos com
+  `OFICINA_ORIGIN_REBUILD=1`. O teste injeta uma cessão do cursor no primeiro avanço após estabelecer a base
+  de tempo. Sem calibração por perfil. As cinco amostras de cada execução conferem em relógio, contato,
+  foco, posição, volume, revisão, mensagens e hash do estoque. Somente os dois Y transitórios em cada direção
+  de troca de altura diferem. Pixels diferentes 310754/310761 e 495390/495386. Sem aceite visual.
+- [ ] 19d. **O marcador .yield impede aceitar o ensaio como execução automática.** Repetir 18 sem a variável
+  ao integrar o serviço de reconstrução real e o descarte de respostas tardias por geração. Nenhum ajuste de
+  relógio por plataforma. Em caso de falha isolar o recorte após `9051f54` e preservar os registros sem espera.
+
+SHA-256 de referência, DX12, web e módulo WASM
+
+- `1357b80e8bfca147aa0c70ab4680857b2204b05d1a195de14a19cfcc31246c36`
+- `df1a7ee1dcace5a6676a5b303671445580ef91a6d5a25711f76ff6fe5d7ce471`
+- `f39fdf25cc68b196bef9b3e59b7cfbc224d6eaeaccc11110cff2b960a5377469`
+- `a364ee18b89b41344ed058bf53b4794cd17714398fffde1adc33292a74775fd0`

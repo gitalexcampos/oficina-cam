@@ -192,6 +192,9 @@ impl Player {
             cursor.contact().is_some_and(|hit| !hit.collision),
         )
         .unwrap();
+        if self.transport.clock.updating_material() {
+            self.readout.mark_material_pending();
+        }
         if self.assembly.as_ref().is_some_and(|a| a.region.is_none()) {
             self.readout
                 .set_whole_volume(scene.playback.material().removed())

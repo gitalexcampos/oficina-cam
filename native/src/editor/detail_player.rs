@@ -90,6 +90,24 @@ impl DetailPlayer {
         }
     }
 
+    /// A cursor reconstruction yielded before any sweep (simulation.js:631–653).
+    /// Keep the requested time and only advance the host clock. The next
+    /// frame retries this target. A pause or reset cancels it.
+    pub fn cursor_yielded(
+        &mut self,
+        cursor: &mut DetailSeek,
+        duration: f64,
+        now_ms: f64,
+        speed: f64,
+    ) -> Result<bool, PlayError> {
+        self.advance(cursor, None, duration, now_ms, speed)
+    }
+
+    /// app.js:3026 reports pending only for a gap strictly over 1e-7.
+    pub fn updating_material(&self) -> bool {
+        (self.target - self.cursor_time).abs() > 1e-7
+    }
+
     /// Returns arrival at the requested target, not permission to continue.
     /// A collision always stops playback, even when the target was reached.
     /// After a frame error discard the player and reset the cursor and stock.
@@ -97,6 +115,17 @@ impl DetailPlayer {
         &mut self,
         cursor: &mut DetailSeek,
         stock: &mut DetailPlayback,
+        duration: f64,
+        now_ms: f64,
+        speed: f64,
+    ) -> Result<bool, PlayError> {
+        self.advance(cursor, Some(stock), duration, now_ms, speed)
+    }
+
+    fn advance(
+        &mut self,
+        cursor: &mut DetailSeek,
+        stock: Option<&mut DetailPlayback>,
         duration: f64,
         now_ms: f64,
         speed: f64,
@@ -134,6 +163,12 @@ impl DetailPlayer {
 
         let dt = tick_dt(&mut self.last_ms, now_ms);
         self.target = playback_target(cursor.time(), duration, self.target, true, dt, speed, None);
+        let Some(stock) = stock else {
+            if let Err(error) = cursor.checked_target(self.target) {
+                return self.fail(cursor, PlayError::Seek(error));
+            }
+            return Ok((self.target - cursor.time()).abs() < 1e-7);
+        };
         let reached = match cursor.seek(stock, self.target) {
             Ok(reached) => reached,
             Err(error) => return self.fail(cursor, PlayError::Seek(error)),
@@ -157,6 +192,7 @@ impl DetailPlayer {
 
 #[cfg(test)]
 mod tests {
+    mod cursor_wait;
     use super::*;
     use crate::cam::{
         detail_seek::Span, region_grid::DetailGrid, region_seed::DetailSeed,

@@ -54,6 +54,30 @@ for(const r of input){
  const lines=get(stem+'.'+route+'.txt').toString().trimEnd().split(/\r?\n/);
  assert.ok(lines.length>=4&&lines.length<=ticks.length+2);
  const refRows=[r.states[0],r.trace.start,...r.trace.frames];
+ const yielded=fs.existsSync(join(dir,stem+'.'+route+'.yield'));
+ if(yielded){
+  // Explicit worker-boundary test, never evidence of automatic scheduling.
+  const proof=fs.readFileSync(resolve('artifacts/131/region-origin-rebuild/reference/report.json'));
+  assert.equal(hash(proof),'1357b80e8bfca147aa0c70ab4680857b2204b05d1a195de14a19cfcc31246c36');
+  const oracle=JSON.parse(proof);
+  assert.equal(oracle.sha,sha);
+  assert.equal(script('region-origin-rebuild'),oracle.script);
+  assert.equal(script('assembly-reference'),oracle.producer);
+  const run=oracle.runs.find(s=>s.mode===mode);
+  assert.ok(run.passed&&!run.errors.length);
+  assert.equal(lines.length,refRows.length);
+  assert.equal(lines.length,5);
+  for(const trial of run.rebuild.routes.slice(1)){
+   assert.equal(trial.first.reached,false);
+   assert.equal(trial.first.cursor.rebuilding,1);
+   assert.equal(trial.target,refRows[3].target);
+   assert.equal(trial.retained,trial.target);
+   for(const k of ['time','position','revision','volume','heights','index','paused','hit']){
+    assert.deepEqual(trial.first.state[k],refRows[3][k]);
+    assert.deepEqual(trial.terminal.state[k],r.states.at(-1)[k]);
+   }
+  }
+ }
  const diff=[];
  for(const [i,line] of lines.entries()){
   const last=i===lines.length-1;
@@ -62,7 +86,7 @@ for(const r of input){
   const values=raw.split(' ').map(Number).map(n=>n===0?0:n);
   assert.ok(values.length===36&&values.every(Number.isFinite)&&words.length===9);
   const heights=browser?get(name+'.sha256').toString():hash(get(name+'.bin'));
-  const row={mode,route,i,values,words,heights};
+  const row={mode,route,i,values,words,heights,yielded};
   const expected=a=>[a.target,a.last,a.time,+a.playing,+a.paused,3,a.index,...a.position,
    a.revision,a.volume,a.progress,+a.hit.collision,a.hit.fraction,a.hit.gap,a.speed,...a.playBox,
    ...a.timeline,{'sim-play':5,'pick-zero':0}[a.focus],...a.view,a.project[0],a.project[3],+a.picking,+a.acknowledged];
@@ -97,7 +121,7 @@ for(const r of input){
     return PNG.sync.write(dst);
    };
    const left=crop(original,true);
-   row.shot=pair({ref:()=>left,get:n=>crop(get(n),false),put,hash,PNG},'Continuar-zero',name,{file:a.shot.file,hash:hash(left)});
+   row.shot=pair({ref:()=>left,get:n=>crop(get(n),false),put,hash,PNG},yielded?'Espera-controlada':'Continuar-zero',name,{file:a.shot.file,hash:hash(left)});
   }
   rows.push(row);
  }
@@ -111,6 +135,7 @@ if(!prepare&&!probe){
  assert.equal(shots.length,2*input.length);
  put('origin-resume'+(browser?'-web':'')+(only?'-'+only:'')+'.json',JSON.stringify({sha,reference:hash(raw),rows},null,2)+'\n');
  if(!process.argv.includes('--measure')){
+  assert.ok(rows.every(r=>!r.yielded),'controlled yield is not automatic scheduling');
   assert.ok(rows.every(r=>!r.publicationDifferences?.length),'publication differs');
   assert.ok(shots.every(r=>r.shot.different===0),'different pixels');
  }

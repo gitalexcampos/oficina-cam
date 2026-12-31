@@ -90,12 +90,22 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     assert_eq!(start[3..5], [1., 0.]);
     assert_eq!(start[..3], pick[..3]);
     assert_eq!(start[5..17], pick[5..17]);
+    // A separate, explicitly labelled worker-contract exercise. Never
+    // infer a yield from profile, time, expected frame count or results.
+    let yielded = env::var_os("OFICINA_ORIGIN_REBUILD").is_some();
+    if yielded {
+        File::create_new(dir.join(format!("{mode}-continuation.native.yield"))).unwrap();
+    }
     for (n, now) in ticks.into_iter().enumerate() {
-        let (data, labels) = probe
-            .borrow_mut()
-            .player_mut()
-            .unwrap()
-            .sample_ticks(&[now]);
+        let (data, labels) = {
+            let mut owner = probe.borrow_mut();
+            let player = owner.player_mut().unwrap();
+            if yielded && n == 1 {
+                player.sample_cursor_yield(now)
+            } else {
+                player.sample_ticks(&[now])
+            }
+        };
         h.run_steps(3);
         let row = capture(h, dir, mode, probe, n + 2, &mut file);
         assert_eq!(data[..17], row[..17]);
@@ -105,6 +115,11 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
         );
         if n == 0 {
             assert_eq!(row[2..17], start[2..17]);
+        }
+        if yielded && n == 1 {
+            assert_eq!(row[2..17], start[2..17]);
+            assert!(row[0] > row[2]);
+            assert!(labels.contains("Atualizando material… · Corte em avanço"));
         }
         if row[4] == 1. {
             assert!(row[2] > pick[2] && row[2] < pick[2] + 0.1);
