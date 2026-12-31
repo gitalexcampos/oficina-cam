@@ -58,6 +58,20 @@ impl Buttons {
             .as_ref()
             .map_or([Rect::NOTHING; 2], |d| [d.rect, d.home])
     }
+    pub(super) fn picker_cube(
+        &mut self,
+        ui: &Ui,
+        view: Rect,
+        tablet: bool,
+        rotation: Rotation,
+        covered: &[Rect],
+    ) -> Option<[f64; 2]> {
+        let display = self.cube.show_below(ui, view, tablet, rotation, covered);
+        let selected = display.selected;
+        self.display = Some(display);
+        selected
+    }
+
     pub fn edits(&self) -> u32 {
         self.activations
     }

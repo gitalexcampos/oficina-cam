@@ -55,8 +55,8 @@ fn hypot(x: f64, y: f64) -> f64 {
     let (x, y) = (x / m, y / m);
     m * (x * x + y * y).sqrt()
 }
-fn hit(cube: &Cube, rect: Rect, home: Rect, covered: Option<Rect>, p: Pos2) -> Option<usize> {
-    if covered.is_some_and(|b| b.contains(p)) {
+fn hit(cube: &Cube, rect: Rect, home: Rect, covered: &[Rect], p: Pos2) -> Option<usize> {
+    if covered.iter().any(|b| b.contains(p)) {
         return None;
     }
     if home.contains(p) {
@@ -74,7 +74,7 @@ fn hit(cube: &Cube, rect: Rect, home: Rect, covered: Option<Rect>, p: Pos2) -> O
 }
 impl Display {
     pub fn captures(&self, point: Pos2) -> bool {
-        hit(&self.cube, self.rect, self.home, None, point).is_some()
+        hit(&self.cube, self.rect, self.home, &[], point).is_some()
     }
 }
 
@@ -86,6 +86,19 @@ impl Orientation {
         tablet: bool,
         rotation: Rotation,
         covered: Option<Rect>,
+    ) -> Display {
+        self.show_below(ui, view, tablet, rotation, covered.as_slice())
+    }
+
+    /// The timeline and the touch bar may obscure different parts of one
+    /// polygon. Do not use their bounding union: the strip between is live.
+    pub fn show_below(
+        &mut self,
+        ui: &Ui,
+        view: Rect,
+        tablet: bool,
+        rotation: Rotation,
+        covered: &[Rect],
     ) -> Display {
         let (rect, home) = layout(view, tablet);
         let cube = view_cube::project(rotation, hypot);
@@ -196,10 +209,37 @@ mod tests {
         let cube = view_cube::project(Rotation::from_angles(0., 0., 0., f64::sin_cos), hypot);
         let point = rect.min + vec2(56., 50.);
         let panel = Some(Rect::from_min_size(pos2(12., 735.), vec2(428., 147.)));
-        assert_eq!(hit(&cube, rect, home, None, point), Some(1));
-        assert_eq!(hit(&cube, rect, home, None, rect.min), None);
-        assert_eq!(hit(&cube, rect, home, None, home.center()), Some(5));
-        assert_eq!(hit(&cube, rect, home, panel, point), None);
-        assert_eq!(hit(&cube, rect, home, panel, home.center()), None);
+        assert_eq!(hit(&cube, rect, home, &[], point), Some(1));
+        assert_eq!(hit(&cube, rect, home, &[], rect.min), None);
+        assert_eq!(hit(&cube, rect, home, &[], home.center()), Some(5));
+        assert_eq!(hit(&cube, rect, home, panel.as_slice(), point), None);
+        assert_eq!(
+            hit(&cube, rect, home, panel.as_slice(), home.center()),
+            None
+        );
+    }
+
+    #[test]
+    fn footer_blocks_centres_but_keeps_the_exposed_strip_live() {
+        let cube = view_cube::project(Rotation::from_angles(-0.65, 0.8, 0., f64::sin_cos), hypot);
+        for (w, h) in [(1024., 638.), (768., 894.)] {
+            let view = Rect::from_min_size(Pos2::ZERO, vec2(w, h));
+            let (rect, home) = layout(view, true);
+            let footer = crate::stock_picker::hint::Hint::layout(view, true).panel;
+            let timeline = Rect::from_min_size(pos2((w - 430.) / 2., h - 159.), vec2(430., 147.));
+            let above = &[timeline, footer];
+            let right = pos2(w - 45., h - 65.);
+            assert_eq!(hit(&cube, rect, home, &[], right), Some(2));
+            assert_eq!(hit(&cube, rect, home, above, right), None);
+            assert_eq!(hit(&cube, rect, home, above, home.center()), None);
+            assert_eq!(
+                hit(&cube, rect, home, above, pos2(w - 123., h - 76.)),
+                Some(5)
+            );
+            assert_eq!(
+                hit(&cube, rect, home, above, pos2(w - 59., h - 85.)),
+                Some(0)
+            );
+        }
     }
 }

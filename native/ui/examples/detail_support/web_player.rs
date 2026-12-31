@@ -120,6 +120,14 @@ impl TimelineProbe {
         v
     }
 
+    pub fn origin_cube(&self) -> Vec<f64> {
+        let picker = self.picker.borrow();
+        let Some(probe) = picker.as_ref() else {
+            return Vec::new();
+        };
+        probe.cube_row(self.state.borrow().as_ref())
+    }
+
     pub fn origin_view(&self) -> Vec<f64> {
         let picker = self.picker.borrow();
         let Some(probe) = picker.as_ref() else {

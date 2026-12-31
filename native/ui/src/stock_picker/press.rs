@@ -6,7 +6,7 @@ use egui::{Event, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase, Ui};
 #[derive(Clone, Default)]
 struct Press {
     contacts: Vec<(TouchDeviceId, TouchId)>,
-    circle: Option<usize>,
+    pressed_target: Option<usize>,
     multiple: bool,
 }
 
@@ -33,13 +33,13 @@ impl Press {
                             }
                             if self.contacts.len() > 1 {
                                 self.multiple = true;
-                                self.circle = None;
+                                self.pressed_target = None;
                                 released = None;
                             }
                         }
                         TouchPhase::End | TouchPhase::Cancel => {
                             if phase == TouchPhase::Cancel {
-                                self.circle = None;
+                                self.pressed_target = None;
                                 released = None;
                             }
                             self.contacts.retain(|c| *c != contact);
@@ -57,9 +57,9 @@ impl Press {
                     ..
                 } => {
                     if pressed {
-                        self.circle = if self.multiple { None } else { target(pos) };
+                        self.pressed_target = if self.multiple { None } else { target(pos) };
                     } else {
-                        released = self.circle.take();
+                        released = self.pressed_target.take();
                     }
                 }
                 Event::WindowFocused(false) => {
@@ -73,10 +73,14 @@ impl Press {
     }
 }
 
-/// Only the circular part counts. A rectangular egui press may have begun
-/// in a transparent corner or under the simulation panel.
-pub(super) fn released(ui: &Ui, target: impl Fn(Pos2) -> Option<usize>) -> Option<usize> {
-    let key = ui.make_persistent_id("stock-zero-press");
+/// Remember the exact target under the initial press. egui's interaction
+/// radius extends beyond the button, including into covered controls.
+pub(super) fn released(
+    ui: &Ui,
+    group: &'static str,
+    target: impl Fn(Pos2) -> Option<usize>,
+) -> Option<usize> {
+    let key = ui.make_persistent_id(("stock-zero-press", group));
     let mut press = ui.data(|d| d.get_temp::<Press>(key)).unwrap_or_default();
     let released = ui.input(|i| press.update(&i.events, target));
     ui.data_mut(|d| d.insert_temp(key, press));

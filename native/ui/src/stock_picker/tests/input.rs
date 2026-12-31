@@ -75,6 +75,10 @@ fn picker(w: f32, h: f32, tablet: bool) -> Harness<'static, Pick> {
                 }
                 t.paint_canvas(ui);
                 let response = t.show_buttons(ui, viewport, &[bar]);
+                if tablet && hint::Hint::layout(viewport, true).show(ui) {
+                    let source = oficina_parity::editor::stock_origin::Cancel::TabletFooter;
+                    assert!(s.draft.cancel_stock_picker(source).is_some());
+                }
                 s.focus = response.focus;
                 if let Some((plane, point)) = response.chosen {
                     let choice = s.draft.choose(point, plane, false, false).unwrap();
@@ -261,4 +265,26 @@ fn cancellation_disarms_a_late_primary_release_but_not_the_next_tap() {
     assert!(h.state().confirmations.is_empty());
     hit(&mut h, at, true);
     assert_eq!(h.state().confirmations, [[36., 36., -14.53082010059234]]);
+}
+
+#[test]
+fn two_pixels_above_cancel_belong_to_the_bar_not_the_button() {
+    for (w, h) in [(1024., 554.), (768., 810.)] {
+        let mut harness = picker(w, h, true);
+        let footer = hint::Hint::layout(Rect::from_min_size(Pos2::ZERO, vec2(w, h + 84.)), true);
+        let finish = footer.finish.unwrap();
+        let near = pos2(w - 45., h + 19.);
+        let inside = near + vec2(0., 4.);
+        assert_eq!(near.y, finish.top() - 2.);
+        assert!(footer.panel.contains(near) && finish.contains(inside));
+        for (down, up) in [(near, near), (near, inside), (inside, near)] {
+            gesture(&mut harness, down, up, true);
+            assert!(harness.state().draft.picking);
+            assert_eq!(harness.state().draft.preview, Some(7));
+        }
+        hit(&mut harness, finish.center(), true);
+        assert!(!harness.state().draft.picking);
+        assert_eq!(harness.state().draft.preview, Some(7));
+        assert!(harness.state().confirmations.is_empty());
+    }
 }

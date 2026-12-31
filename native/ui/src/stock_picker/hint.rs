@@ -116,8 +116,16 @@ impl Hint {
                 StrokeKind::Inside,
             );
         }
-        let clicked = response.clicked();
-        if clicked {
+        // On both tablets the projected right face is 2 px above the
+        // button. The bar owns that touch; neither Cancel nor the cube does.
+        let inside =
+            |p: egui::Pos2| rect.contains(p) && rect.shrink(6.).distance_sq_to_pos(p) <= 36.;
+        let began = super::press::released(ui, "footer", |p| inside(p).then_some(0));
+        let pointer = response.clicked_by(egui::PointerButton::Primary);
+        let clicked = response.clicked()
+            && (!pointer
+                || (began.is_some() && response.interact_pointer_pos().is_some_and(inside)));
+        if response.clicked() {
             response.surrender_focus();
         }
         response.on_hover_cursor(egui::CursorIcon::PointingHand);

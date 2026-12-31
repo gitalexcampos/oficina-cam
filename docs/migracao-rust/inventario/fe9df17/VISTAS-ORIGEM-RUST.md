@@ -59,3 +59,40 @@ SHA-256 da referência, comparativos DX12 e web e módulo WASM
 - `520714e625312bf62e9a91ef614a1780bdfe2e889ad3054536a5c758fefef1ca`
 - `2d32bbb64e7783cd406b680d5de0a2c69a0fc8e8f409ada11ccfdbb8804a947e`
 - `77f404e39de9861073afc5fd2bdce86a635512c44c123525127b9ea0698c5d10`
+
+## REG-ZERO-15 · Cubo, Home e barra sobreposta
+
+- [x] 15a. `node tests/parity/region-origin-cube.cjs --probe portrait` verifica sem gravar.
+  Sem argumentos registra os três perfis. `src/ui/workspace.css` e `src/ui/tablet.css` posicionam o cubo
+  no grupo externo. A barra do tablet intercepta o centro de Home e da face Direita. Superior e a faixa
+  exposta de Home funcionam. Nem as duas recusas, nem a execução de Superior e Home marcam edição de câmera
+  ou revisão do projeto, conforme os eventos de `app.js` 3168–3170 e 5526.
+- [x] 15b. `view_cube.rs` recebe as áreas sobrepostas separadamente e mantém as partes livres clicáveis.
+  `timeline/origin.rs` usa a orientação da mesma cena e redesenha o bloco após a escolha.
+  Em run-32 o teste local do cubo passou, mas a comparação com o aplicativo falhou nos dois tablets.
+  O toque sobre a face Direita escondida caiu 2 px acima do botão Cancelar e encerrou a seleção no porte.
+  Em paisagem a borda esquerda do cubo passou de 909 para 593 px. A referência permaneceu em 909.
+  Corrigido em `stock_picker/hint.rs` e `press.rs`, exigindo pressão e soltura no botão. Mantidos
+  teclado, cancelamento e bloqueio com dois dedos. A guia de toque não é um segundo controle.
+- [x] 15c. Windows, dois testes dirigidos de view_cube e dez de stock_picker. Run-34 DX12,
+  84 + 126 + 126 valores iguais. Run-35 Edge WebGL2 em retrato sem adaptador, 126 iguais.
+  Total 462 em 22 estados. Medidos posição e tamanho, foco, contorno, câmera, projeto, cálculo,
+  seleção. Tempo, posição, pausa, contato e estoque preservados. SHA-256 das 82.944 alturas conferido.
+- [ ] 15v. Superior e Home têm respectivamente 266370/327407, 455181/514669 e 348062/471328 pixels
+  divergentes em clássico, paisagem e retrato DX12. Em retrato WebGL2 são 347948/471479. Nenhum aceite visual.
+  O ensaio não abrange todas as faces, pinça, tamanhos intermediários ou dispositivos físicos.
+- [ ] Próximo teste, Reiniciar, Tab até o progresso e End com a seleção aberta.
+  Se houver regressão retirar a integração do cubo do ensaio isolado. Último estado anterior em `f8ad5b9`.
+
+Repetir a preparação de 14 com OFICINA_LIVE_PICKER=cube. Antes de executar a bancada usar
+`node tests/parity/region-origin-cube-check.cjs --prepare`. Gera somente rótulos dos passos e posições do ponteiro
+relativas ao recorte, sem orientar a câmera ou fornecer resultados. Repetir o comparador após a execução
+com `--probe` e depois `--measure`, acrescentando `--web-samples` na web. Sem ambos exige zero diferenças.
+Os exemplos de teste são `live_assembly/origin/cube.rs` e `region-origin-cube-web.cjs`.
+
+SHA-256 da referência, dos relatórios DX12 e web e do módulo WASM usado em run-35
+
+- `879f932acf76b7c8ef2ef128668604de8106c22ec6e5fdef42302404fda9b29f`
+- `1e1cc88ab299b5e624825d9ace605e5512d86c10e49b9c0648bb5403abd5c7aa`
+- `fe3cd24dfea73af72b272a9a8d724f03e4b712d574b03f9f4fc32ba95e636ad0`
+- `93caab85895a796f44962814a72e83231be7a23dbabadd902591c960e57448f2`

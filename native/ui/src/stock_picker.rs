@@ -121,7 +121,7 @@ impl Targets {
             (0..18).find(|&i| self.bounds(i).is_some() && ui.memory(|m| m.has_focus(id(i))));
         let ring = focus.filter(|_| keyboard);
         let target = |p| self.hit(p, viewport, above, ring);
-        let pressed = press::released(ui, target);
+        let pressed = press::released(ui, "handles", target);
         let hover = ui.input(|input| input.pointer.hover_pos());
         let hovered = hover.and_then(target);
         let mut response = Response {

@@ -102,6 +102,24 @@ impl Probe {
         row
     }
 
+    pub fn cube_row(&self, slot: Option<&Player>) -> Vec<f64> {
+        let Some(p) = self.player().or(slot) else {
+            return Vec::new();
+        };
+        let mut row = p.cube()[..10].to_vec();
+        row.extend(p.buttons.projection());
+        if let Some(draft) = self.draft.as_ref() {
+            row.extend([
+                draft.project.revision as f64,
+                p.buttons.edits() as f64,
+                draft.calculation_version as f64,
+                f64::from(draft.picking),
+                f64::from(self.focus),
+            ]);
+        }
+        row
+    }
+
     pub fn player(&self) -> Option<&Player> {
         self.draft.as_ref()?.preview.as_ref()
     }
@@ -192,7 +210,17 @@ impl Probe {
         if !player.tablet {
             hint.show(ui);
         }
+        // The footer covers only a strip of Home and the lower faces. The
+        // classic non-interactive hint does not obscure pointer targets.
+        self.above.truncate(1);
+        if player.tablet {
+            self.above.push(hint.panel);
+        }
         let hits = layer.targets.show_buttons(ui, outer, &self.above);
+        let rotation = player.scene.overlays.as_ref().unwrap().view.rotation;
+        let selected = player
+            .buttons
+            .picker_cube(ui, outer, player.tablet, rotation, &self.above);
         self.over = hits.hovered;
         let footer = player.tablet && hint.show(ui);
         if button.clicked() || footer {
@@ -211,10 +239,19 @@ impl Probe {
             ui.ctx().request_repaint();
             return;
         }
-        if let Some(action) = action {
+        let camera = player.buttons.camera();
+        let next = if let Some(action) = action {
             // Even repeating the same preset is a camera edit (app.js:5526).
             draft.project.mark();
-            let next = player.buttons.camera().apply(action, 0.);
+            Some(camera.apply(action, 0.))
+        } else {
+            // app.js:3168-3170. Cube/Home do not mark a preset edit.
+            selected.map(|[yaw, pitch]| oficina_parity::editor::view_preset::Camera {
+                angles: [yaw, pitch, 0.],
+                ..camera
+            })
+        };
+        if let Some(next) = next {
             player.buttons.set_camera(next);
             player
                 .buttons
