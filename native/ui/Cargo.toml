@@ -52,3 +52,10 @@ crate-type = ["cdylib"]
 [[example]]
 name = "command_web"
 crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+eframe = { version = "=0.38.1", default-features = false, features = ["wgpu"] }
+
+[[example]]
+name = "command_windows"
+required-features = ["inspector-time"]
