@@ -40,7 +40,9 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 #[test]
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
-        if env::var_os("OFICINA_INITIAL_CHECK").is_some() {
+        if env::var_os("OFICINA_DEFAULT_FACE").is_some() {
+            "default-check"
+        } else if env::var_os("OFICINA_INITIAL_CHECK").is_some() {
             "initial-check"
         } else if cfg!(feature = "inspector-save") {
             "save-dock"
@@ -157,6 +159,12 @@ fn edit_tab_and_calculate() {
                 assert!(harness.state().added().unwrap().state.is_empty());
                 assert!(harness.state().added().unwrap().document.is_empty());
                 assert!(harness.state().output().is_empty());
+            }
+            #[cfg(feature = "inspector-time")]
+            if env::var_os("OFICINA_DEFAULT_FACE").is_some() {
+                assert!(cfg!(feature = "inspector-save"));
+                verify_default_face(&mut harness, mode, &dir);
+                continue;
             }
             click_center(&mut harness, diameter);
             assert_eq!(harness.state().state(), "4|2|Some(0)|idle", "{mode} {raw}");
@@ -418,4 +426,57 @@ fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::P
         "save-windows-{mode}: cancel, simulated transport, receipt, {} bytes",
         expected.len()
     );
+}
+
+#[cfg(feature = "inspector-time")]
+fn verify_default_face(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::Path) {
+    let read = |key: &str| fs::read(dir.join(format!("{mode}-default{key}"))).unwrap();
+    let point = |field: &str| {
+        let bytes = read(&format!("-{field}.box"));
+        assert_eq!(bytes.len(), 16);
+        std::array::from_fn(|i| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap()))
+    };
+    let labels = String::from_utf8(read(".bar")).unwrap();
+    let lines = labels.lines().collect::<Vec<_>>();
+    assert_eq!(lines.len(), 4);
+    let seconds = f64::from_le_bytes(read(".seconds").try_into().unwrap());
+    let picture = |h: &mut Harness<'_, CommandProbe>, stage: &str| {
+        h.render()
+            .unwrap()
+            .save(dir.join(format!("windows-{mode}-{stage}.png")))
+            .unwrap();
+    };
+    assert_eq!(h.state().state(), "4|2|None|idle");
+    picture(h, "tool");
+    click_center(h, point("generate"));
+    h.run_steps(3);
+    assert_eq!(h.state().state(), "4|2|None|ok");
+    assert!(
+        h.state().output() == read(".oracle"),
+        "initial preview {mode}"
+    );
+    assert_eq!(
+        h.state().status(),
+        (lines[0].into(), lines[1].into(), Some(seconds))
+    );
+    picture(h, "draft");
+    click_center(h, point("add"));
+    h.run_steps(4);
+    assert_eq!(h.state().state(), "added|ready");
+    assert_eq!(
+        h.state().status(),
+        (lines[2].into(), lines[3].into(), Some(seconds))
+    );
+    let op = h.state().added().unwrap();
+    assert!(op.document == read(".bin"), "initial operation {mode}");
+    assert_eq!(
+        (op.selected_id, op.next_id, op.included),
+        (Some(1), 2, true)
+    );
+    assert!(
+        command_support::face::transfer(op.drawing.as_ref().unwrap()).unwrap() == read(".oracle")
+    );
+    assert!(h.state().output().is_empty());
+    picture(h, "saved");
+    println!("initial Ø4 {mode} {seconds}");
 }

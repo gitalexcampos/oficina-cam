@@ -72,4 +72,4 @@ function command(mode,stage,sha){
   ...Object.entries(p).map(([k,v])=>k+'='+encode(v))].join(' '));
  return {line,oracle:expected(reply.preview)};
 }
-module.exports={command};
+module.exports={command,expected};

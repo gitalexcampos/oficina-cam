@@ -105,12 +105,17 @@ impl Operation {
         editor: &FacingEditor,
         present: impl FnOnce(&Preview) -> Result<Vec<u8>, String>,
     ) -> Result<Vec<u8>, String> {
-        self.invalidate();
+        // Computing a pristine draft enables Add without fabricating an edit.
+        // An input that returns to 4 must still follow the edited path.
+        self.computed = None;
+        self.result = ResultState::default();
         let d = diameter(editor)?;
-        let calculation = self
-            .source
-            .calculate(d)
-            .map_err(|e| format!("Não foi possível calcular: Faceamento · {}", reason(e)))?;
+        let calculation = if !self.changed && d == 4. {
+            self.source.calculate_initial()
+        } else {
+            self.source.calculate(d)
+        }
+        .map_err(|e| format!("Não foi possível calcular: Faceamento · {}", reason(e)))?;
         let bytes = present(&calculation.drawing)?;
         self.computed = Some(calculation);
         Ok(bytes)
@@ -179,7 +184,7 @@ impl Operation {
             document,
         };
         #[cfg(feature = "inspector-save")]
-        if state == "ready" {
+        if state == "ready" && self.changed {
             self.confirmed = Some(record);
         }
         Ok(())
@@ -198,6 +203,32 @@ fn diameter(editor: &FacingEditor) -> Result<f64, String> {
 mod tests {
     use super::*;
     use oficina_parity::cam::cutting::CuttingFields;
+
+    #[test]
+    fn initial_failed_preview_and_a_subsequent_edit_do_not_enable_the_initial_command() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../artifacts/131/project-oracle/sample/classic-before.ofcam");
+        let mut op = Operation::new(&std::fs::read(file).unwrap()).unwrap();
+        let editor = FacingEditor::metric_face(CuttingFields {
+            diameter: "4".into(),
+            flutes: "2".into(),
+            rpm: "15000".into(),
+            feed: "1800".into(),
+            ..Default::default()
+        });
+        assert!(!op.can_add());
+        assert_eq!(
+            op.calculate(&editor, |_| Err("projection".into())),
+            Err("projection".into())
+        );
+        assert!(!op.can_add());
+        op.calculate(&editor, |_| Ok(vec![1])).unwrap();
+        assert!(op.can_add());
+        op.invalidate();
+        assert!(op.calculate(&editor, |_| panic!("edited 4")).is_err());
+        assert!(op.computed.is_none());
+        assert!(op.commit(4., |_| panic!("pending 4")).is_err());
+    }
 
     #[test]
     fn failed_draw_cannot_confirm_and_failed_resize_does_not_consume_preview() {

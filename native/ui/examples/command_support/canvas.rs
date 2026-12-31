@@ -309,3 +309,70 @@ impl Drop for Canvas {
         self.state.renderer.write().free_texture(&self.model);
     }
 }
+
+// The camera is derived from the viewport and cutter, not read from the
+// expected projection. Compare every XY coefficient after converting to f32.
+#[cfg(all(test, target_os = "windows"))]
+#[test]
+fn initial_projection_matches_both_path_passes_and_model() {
+    use std::{fs, path::Path};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/131");
+    for mode in ["classic", "landscape", "portrait"] {
+        let file = format!("{mode}.view");
+        let actual = fs::read(root.join("default-check").join(&file)).unwrap();
+        let expected = fs::read(root.join("default-projection/reference").join(file)).unwrap();
+        let mut data = actual.as_slice();
+        let [_, _, _, _, len] = layers::floats::<5>(&mut data);
+        assert_eq!(actual[..20], expected[..20]);
+        let (model, mut headers) = data.split_at(len as usize);
+        let mut draws = layers::path_headers(&mut headers).unwrap();
+        assert_eq!(headers.len(), 22 * 8);
+        assert!(model[..32].iter().all(|b| *b == 0));
+        assert_eq!(draws.len(), 2);
+        assert!(draws
+            .iter()
+            .all(|d| d.row_x == [0.; 4] && d.row_y == [0.; 4]));
+        let setup = Setup::read(&headers[..19 * 8]).unwrap();
+        let frame = setup.frame(4.).unwrap();
+        let lines = Guides::xyz(&setup.stock, &frame);
+        let mut projection = Projected {
+            setup,
+            lines,
+            frame,
+            annotate: true,
+            annotations: None,
+            model: model.to_vec(),
+        };
+        projection.update(4., &mut draws).unwrap();
+        let (expected_model, mut raw) = expected[20..].split_at(len as usize);
+        let passes = layers::path_headers(&mut raw).unwrap();
+        assert!(raw.is_empty());
+        assert_eq!(
+            &projection.model[..32],
+            &expected_model[..32],
+            "{mode} model xy"
+        );
+        assert!(projection.model == expected_model, "{mode} model");
+        assert_eq!(draws.len(), passes.len());
+        for (got, want) in draws.iter().zip(passes) {
+            assert_eq!(
+                got.row_x.map(f32::to_bits),
+                want.row_x.map(f32::to_bits),
+                "{mode} x"
+            );
+            assert_eq!(
+                got.row_y.map(f32::to_bits),
+                want.row_y.map(f32::to_bits),
+                "{mode} y"
+            );
+            assert_eq!(
+                (got.instances, got.offset, got.stencil_ref),
+                (want.instances, want.offset, want.stencil_ref)
+            );
+            assert_eq!(
+                (got.clip_scale, got.width, got.color),
+                (want.clip_scale, want.width, want.color)
+            );
+        }
+    }
+}

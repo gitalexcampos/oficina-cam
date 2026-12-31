@@ -19,11 +19,13 @@ const guided=overlays||process.argv.includes('--guides');
 if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
+const pristine=process.argv.includes('--default-face');
+if(pristine)assert.ok(timing&&live&&!initial&&!saving&&!recovery);
 const abortSave=process.argv.includes("--abort-save");
 const control=process.argv.includes("--save-control");
 const singleSave=abortSave||control;
 if(singleSave)assert.ok(saving&&!recovery&&!(control&&abortSave));
-const folder=resolve('artifacts/131',abortSave?'save-abort':control?'save-control':initial?'initial-check':saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
+const folder=resolve('artifacts/131',pristine?'default-check':abortSave?'save-abort':control?'save-control':initial?'initial-check':saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=singleSave?['classic']:['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -125,6 +127,7 @@ function prepare(mode){
  assert.equal(button.label,'Calcular percurso →');
  proof.fixtures[mode]={size:base.size,button:button.box,editor:field('diameter').box,
   request:hash(fixture),draft:hash(oracle),edit:hash(edit.oracle)};
+ if(pristine)proof.fixtures[mode].pristine=require('./default-check.cjs').prepare(mode,folder);
 }
 function middle([x,y,w,h]){return [x+w/2,y+h/2]}
 async function run(browser,assets,mode,route,scenario){
@@ -196,6 +199,12 @@ async function run(browser,assets,mode,route,scenario){
    assert.equal(await page.evaluate(()=>window.command131.addState()),'');
    assert.equal(await page.evaluate(()=>window.command131.documentBytes().length),0);
    await wait('4|2|None|idle');
+  }
+  if(pristine){
+   row.pristine=await require('./default-check.cjs').checkDefault({page,mode,folder,click,route});
+   assert.deepEqual(row.errors,[]);
+   row.passed=true;
+   return;
   }
   for(const [raw,n,expected] of [['6,5','6.5','draft'],['1/4 in','6.35','edit'],['1/0','NaN',null]]){
    if(adding&&raw!==(scenario==='invalid'?'1/0':'6,5'))continue;
@@ -271,12 +280,12 @@ async function main(){
  try{
   proof.browser=browser.version();
   for(const route of singleSave?['auto']:recovery?['null','device']:['auto','absent'])for(const mode of modes){
-   for(const scenario of saving||initial?['ready']:adding?['ready','pending','invalid']:[undefined]){
+   for(const scenario of saving||initial||pristine?['ready']:adding?['ready','pending','invalid']:[undefined]){
     await run(browser,assets,mode,route,scenario);
    }
    if(!proof.runs.at(-1).passed)break;
   }
  }finally{await browser.close(); fs.writeFileSync(out(recovery?'recovery.json':'report.json'),JSON.stringify(proof,null,2)+'\n');}
- assert.ok(proof.runs.length===(singleSave?1:adding&&!saving&&!initial?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
+ assert.ok(proof.runs.length===(singleSave?1:adding&&!saving&&!initial&&!pristine?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
