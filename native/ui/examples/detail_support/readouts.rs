@@ -12,7 +12,7 @@ pub struct Report {
     pub rect: Cell<Option<egui::Rect>>,
 }
 
-fn values(
+pub(super) fn values(
     s: &DetailPlayback,
     duration: f64,
     initial: [f64; 3],

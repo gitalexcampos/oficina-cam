@@ -11,29 +11,33 @@ const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 execFileSync('git',['diff','--quiet',sha,'--','src','tests/auto'],{windowsHide:true});
 const dir=resolve(process.env.OFICINA_DETAIL_SCENE||'');
-const controls=dirname(dir)===resolve('artifacts/131/detail-controls');
+const timeline=dirname(dir)===resolve('artifacts/131/detail-timeline');
+const controls=timeline||dirname(dir)===resolve('artifacts/131/detail-controls');
 const overlays=controls||dirname(dir)===resolve('artifacts/131/detail-overlays');
 const gpu=overlays||dirname(dir)===resolve('artifacts/131/detail-gpu');
-const root=resolve('artifacts/131',controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene');
+const root=resolve('artifacts/131',timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene');
 assert.equal(dirname(dir),root);
 assert.match(dir.slice(root.length+1),/^run-[0-9]+$/);
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ref=name=>fs.readFileSync(join(root,'reference',name));
 const raw=ref('report.json');
-assert.equal(hash(raw),controls?'97522e4b0cdeb41f98caa70eb4145a180b1c5a29002afdbdc5efc46c1f43ea94':overlays?'b3059659436b0f3746133c6aec18e79e16f493b9c2f6275a46cb6c19e8865228':gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
+assert.equal(hash(raw),timeline?'b13a011c069fad0db87051ceb23ae22e6cc94d9942d80350af9787afa513b7e8':controls?'97522e4b0cdeb41f98caa70eb4145a180b1c5a29002afdbdc5efc46c1f43ea94':overlays?'b3059659436b0f3746133c6aec18e79e16f493b9c2f6275a46cb6c19e8865228':gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
 const reference=JSON.parse(raw);
 assert.equal(reference.sha,sha);
 const producer=hash(fs.readFileSync(join(__dirname,'detail-scene.cjs'),'utf8').replaceAll('\r\n','\n'));
 // The compatibility capture was sealed in 016255a before the additional GPU probe.
 if(overlays){
- if(controls){
-  assert.equal(producer,reference.script);
+ if(timeline){
+  assert.equal(reference.script,producer);
+  assert.equal(hash(fs.readFileSync(join(__dirname,'detail-timeline.cjs'),'utf8').replaceAll('\r\n','\n')),reference.timeline);
+ }else if(controls){
+  assert.equal(reference.script,'80b6f582dadd6909b7ef3fb03120a173c16ae13884a27585c074cb1c72bd2412');
   assert.equal(hash(fs.readFileSync(join(__dirname,'detail-ui.cjs'),'utf8').replaceAll('\r\n','\n')),reference.controls);
  }else assert.equal(reference.script,'76823f32f294a14a80c25eb60677d8a7022f524c4eea991a0492caa996bdddc9');
  assert.equal(hash(fs.readFileSync(join(__dirname,'detail-overlays.cjs'),'utf8').replaceAll('\r\n','\n')),reference.observer);
 }else if(gpu)assert.equal(reference.script,'b61cd7379b3e82114c66165bd589763629bc89076de026a0e858f255da4f50a8');
 else assert.equal(reference.script,'dcec54a9379cca15a579537c99be73bcc51ebc6a638577e2563adc1835089d93');
-assert.equal(reference.runs.length,6);
+assert.equal(reference.runs.length,timeline?3:6);
 const nameOf=r=>r.mode+'-'+r.route;
 const put=(name,b)=>fs.writeFileSync(join(dir,name),b,{flag:'wx'});
 const get=name=>fs.readFileSync(join(dir,name));
@@ -99,7 +103,11 @@ function prepare(){
   assert.deepEqual(r.errors,[]);
   for(const kind of ['full','view'])assert.equal(hash(ref(key+'-'+kind+'.png')),r[kind]);
   if(gpu)assert.equal(hash(ref(key+'-layer.png')),r.layer);
-  if(controls)for(const item of r.states){
+  if(timeline)for(const s of r.states.filter(s=>s.shot)){
+   assert.equal(s.shot.file,r.mode+'-'+s.state+'.png');
+   assert.equal(hash(ref(s.shot.file)),s.shot.hash);
+  }
+  if(controls&&!timeline)for(const item of r.states){
    assert.match(item.shot.file,/^(classic|landscape|portrait)-(parallel|face)-(ready|reset|pause|repeat)\.png$/);
    assert.equal(hash(ref(item.shot.file)),item.shot.hash);
   }
@@ -120,7 +128,7 @@ async function browserRun(browser,r,route){
   ['/detail_web.js',[get('detail_web.js'),'text/javascript']],
   ['/detail_web_bg.wasm',[get('detail_web_bg.wasm'),'application/wasm']]
  ]);
- if(overlays)for(const font of ['arial','arialbd',...(controls?['seguisb']:[])]){
+ if(overlays)for(const font of ['arial','arialbd',...(controls?['seguisb']:[]),...(timeline?['segoeui','seguisym','consola','consolab']:[])]){
   assets.set('/'+font,[fs.readFileSync(join(process.env.WINDIR,'Fonts',font+'.ttf')),'application/octet-stream']);
  }
  const width=Math.ceil(r.data.camera.W);
@@ -138,17 +146,26 @@ async function browserRun(browser,r,route){
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url);
-  await page.evaluate(async route=>{
+  await page.evaluate(async ({route,timeline,tablet})=>{
    if(route==='gl')Object.defineProperty(navigator,'gpu',{value:undefined});
    if(route==='absent')Object.defineProperty(navigator.gpu,'requestAdapter',{value:()=>Promise.resolve(null)});
-   const {default:init,DetailProbe}=await import('/detail_web.js');
+   const {default:init,DetailProbe,TimelineProbe}=await import('/detail_web.js');
    await init();
-   const probe=window.detailProbe=new DetailProbe();
+   const probe=window.detailProbe=timeline?new TimelineProbe():new DetailProbe();
    const input=new Float64Array(await (await fetch('/view')).arrayBuffer());
    const font=async name=>input[0]>=2?new Uint8Array(await (await fetch('/'+name)).arrayBuffer()):new Uint8Array();
+   if(timeline){
+    const names=['arial','arialbd','seguisb','segoeui','seguisym','consola','consolab'];
+    return await probe.start(document.querySelector('canvas'),input,tablet,await Promise.all(names.map(font)));
+   }
    await probe.start(document.querySelector('canvas'),input,await font('arial'),await font('arialbd'),input[0]===3?await font('seguisb'):new Uint8Array());
-  },route);
+  },{route,timeline,tablet:r.hasTouch});
   await page.waitForFunction(()=>!!window.detailProbe.backend());
+  if(timeline){
+   await require('./timeline-check.cjs').exercise({page,r,route,put});
+   assert.deepEqual(errors,[]);
+   return;
+  }
   const data=await page.evaluate(async()=>{
    const p=window.detailProbe;
    const hex=async words=>{
@@ -253,6 +270,7 @@ function compare(r,backend){
 }
 if(process.argv.includes('--prepare'))prepare();
 else if(process.argv.includes('--web'))web().catch(e=>{console.error(e);process.exitCode=1});
+else if(timeline)require('./timeline-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else {
  const rows=reference.runs.flatMap(r=>['windows',...backends].map(b=>compare(r,b)));
  put('comparison.json',JSON.stringify({sha,reference:hash(raw),rows},null,2)+'\n');

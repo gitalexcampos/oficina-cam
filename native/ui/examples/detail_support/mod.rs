@@ -3,6 +3,8 @@
 mod overlays;
 mod pause;
 mod readouts;
+#[allow(dead_code)]
+pub mod timeline;
 use egui::{Color32, Context, LayerId, Rect};
 use egui_wgpu::RenderState;
 use oficina_parity::cam::{
@@ -67,10 +69,10 @@ impl Scene {
         let mut playback = DetailPlayback::new(grid, seed).unwrap();
         let gpu = match route {
             0. => false,
-            1. | 2. | 3. => true,
+            1. | 2. | 3. | 4. => true,
             _ => panic!("invalid renderer"),
         };
-        let (duration, spans) = spans.split_at(usize::from(route == 3.));
+        let (duration, spans) = spans.split_at(usize::from(route >= 3.));
         let (mounting, spans) = spans.split_at(if route >= 2. { 17 } else { 0 });
         let mut contact = None;
         if gpu {

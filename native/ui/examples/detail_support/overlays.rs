@@ -49,7 +49,7 @@ pub struct Overlays {
     label: &'static str,
     bounds: ToolBounds,
     planes: [f64; 3],
-    view: DetailView,
+    pub(super) view: DetailView,
     labels: std::cell::OnceCell<Annotations>,
 }
 

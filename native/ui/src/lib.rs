@@ -18,3 +18,5 @@ pub mod operation_status;
 pub mod project_save;
 #[cfg(feature = "scene")]
 pub mod render;
+#[cfg(feature = "detail-scene")]
+pub mod timeline;
