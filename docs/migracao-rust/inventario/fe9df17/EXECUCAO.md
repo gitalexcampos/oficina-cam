@@ -200,6 +200,10 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   restauração e percursos em 90 observações de tablet DX12 e Edge WASM.
 - [ ] 26v. Faltam ações de máquina, inspeção de acabamento, material, iluminação e
   fechamento no painel integrado. Próximo lote de iluminação e direção da luz.
+- [ ] I18N-131. Preservar pt, en, es, de, it, fr, ru, tr, pl e zh-TW em uma camada Rust compartilhada.
+  Reutilizar chaves de `src/i18n`, alertas de segurança e tabelas de montagem. Conferir fontes e glifos
+  inclusive CJK offline, marcadores, formatos, unidades, idioma salvo e fallback de cada alvo.
+  Validar por lote nos dois layouts, com lacunas registradas antes do aceite. Primeiro recorte em REG-ZERO-27.
   Permanecem REG-ZERO-10v, F0 global, dispositivos físicos, offline e paridade do programa completo.
 
 ### Cadência a partir de REG-ZERO-20

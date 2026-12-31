@@ -39,6 +39,11 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   Limite HTML/JS à inicialização e às adaptações necessárias da plataforma.
   Preserve a web/PWA atual, o funcionamento offline, a instalação e os dados do operador durante a transição.
   Siga as [fronteiras por alvo](docs/migracao-rust/inventario/fe9df17/ALVOS.md).
+- Preserve os dez idiomas de `src/i18n` em uma camada de localização única do Rust/egui para desktop, WASM e tablet.
+  Reutilize os catálogos e chaves atuais, mensagens, parâmetros, unidades, formatos, seleção e persistência.
+  Evite texto fixo novo. Registre explicitamente qualquer lacuna por bloco. Confira chaves, glifos e leitura nos dez idiomas
+  por lote funcional, sem repetir a suíte por botão.
+- Mantenha a linguagem visual do Oficina CAM, com acabamento moderno, consistente e legível. Reutilize componentes.
 - Preserve a área e posição lógica de cada ferramenta no clássico e nos dois formatos de tablet.
   Mantenha nomes, opções e interações familiares. Admite-se acabamento próprio, até perceptível,
   em fontes, espaçamentos, bordas, sombras e componentes nativos. Não refaça trabalho por estética.
