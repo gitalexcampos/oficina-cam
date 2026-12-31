@@ -62,6 +62,9 @@ impl RegionProbe {
     pub fn metrics(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().metrics.clone()
     }
+    pub fn pointer_snapshot(&self) -> Vec<f64> {
+        self.state.borrow().as_ref().unwrap().pointer_snapshot()
+    }
     pub fn labels(&self) -> String {
         self.state.borrow().as_ref().unwrap().text.clone()
     }

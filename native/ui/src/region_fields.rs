@@ -31,10 +31,13 @@ pub struct FieldsResponse {
 pub struct RegionFields {
     region: Picker,
     quality: Picker,
-    keyboard: bool,
 }
 
 impl RegionFields {
+    pub fn is_open(&self) -> bool {
+        self.region.pending.is_some() || self.quality.pending.is_some()
+    }
+
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -44,17 +47,6 @@ impl RegionFields {
         selector: &Selector<'_>,
         quality: Quality,
     ) -> FieldsResponse {
-        // Read the modality before either picker consumes its arrow keys.
-        if let Some(keyboard) = ui.input(|input| {
-            input.events.iter().rev().find_map(|event| match event {
-                Event::Key { pressed: true, .. } => Some(true),
-                Event::PointerButton { pressed: true, .. } => Some(false),
-                _ => None,
-            })
-        }) {
-            self.keyboard = keyboard;
-        }
-
         // region-switch/reference, DPR 1. Each wrapping label is one Tab stop.
         let height = if tablet { 44. } else { 37. };
         let select = Rect::from_min_size(origin + vec2(0., 23.), vec2(width, height));
@@ -112,7 +104,9 @@ impl RegionFields {
         } else {
             None
         };
-        if let Some(rect) = focused.filter(|_| self.keyboard) {
+        // Both selectors kept :focus-visible throughout all 48 observations
+        // in the Edge reference, including taps while the popup was open.
+        if let Some(rect) = focused {
             out.ring = true;
             paint::ring(ui, rect);
         }
@@ -229,7 +223,9 @@ impl Picker {
                     Key::Home => 0,
                     Key::End => last,
                     Key::Escape if self.pending.is_some() => {
-                        self.pending = None;
+                        // Edge 159 in region-pointer/reference commits the
+                        // highlighted option on dismissal, including Escape.
+                        *choice = self.pending.take();
                         refocus = true;
                         return false;
                     }

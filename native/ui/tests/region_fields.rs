@@ -2,7 +2,7 @@
 #![cfg(all(target_os = "windows", feature = "detail-scene"))]
 #[path = "../examples/region_support/mod.rs"]
 mod region_support;
-use egui::{vec2, Key};
+use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton};
 use egui_kittest::{
     wgpu::{create_render_state, default_wgpu_setup, WgpuTestRenderer},
     Harness,
@@ -84,6 +84,62 @@ fn select_inspection_window_and_quality() {
                     .unwrap()
                     .write_to(&mut file, image::ImageFormat::Png)
                     .unwrap();
+            }
+            if op == "parallel" && env::var_os("OFICINA_REGION_POINTER").is_some() {
+                let height = if mode == "classic" { 37. } else { 44. };
+                let top = input[9] as f32 + 23. + height * 0.5;
+                let region = pos2(size.x * 0.5, top);
+                let quality = pos2(region.x, top + height + 33.);
+                use Key::{ArrowDown, ArrowUp, Enter, Escape};
+                enum Input {
+                    Press(Key),
+                    Click(egui::Pos2),
+                }
+                use Input::{Click, Press};
+                let inputs = [
+                    Click(region),
+                    Press(Escape),
+                    Click(region),
+                    Press(ArrowDown),
+                    Press(Enter),
+                    Click(region),
+                    Press(ArrowUp),
+                    Press(Escape),
+                    Click(quality),
+                    Press(Escape),
+                    Click(quality),
+                    Press(ArrowDown),
+                    Press(Enter),
+                    Click(quality),
+                    Press(ArrowUp),
+                    Press(Escape),
+                ];
+                for (step, event) in inputs.into_iter().enumerate() {
+                    match event {
+                        Press(key) => h.key_press(key),
+                        Click(pos) => {
+                            h.input_mut().events.push(Event::PointerMoved(pos));
+                            h.run_steps(2);
+                            for pressed in [true, false] {
+                                h.input_mut().events.push(Event::PointerButton {
+                                    pos,
+                                    button: PointerButton::Primary,
+                                    pressed,
+                                    modifiers: Modifiers::NONE,
+                                });
+                                h.run_steps(2);
+                            }
+                        }
+                    }
+                    h.run_steps(5);
+                    let state = h.state();
+                    let path = dir.join(format!("windows-{mode}-popup-{step}"));
+                    save(
+                        &path.with_extension("popup"),
+                        &encode(&state.pointer_snapshot()),
+                    );
+                    save(&path.with_extension("heights"), &encode(state.heights()));
+                }
             }
         }
     }

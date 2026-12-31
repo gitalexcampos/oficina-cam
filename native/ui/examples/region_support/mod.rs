@@ -58,6 +58,11 @@ impl Inspector {
             text: String::new(),
         }
     }
+    pub fn pointer_snapshot(&self) -> Vec<f64> {
+        let mut state = self.metrics[24..33].to_vec();
+        state.push(f64::from(self.ui.is_open()));
+        state
+    }
     pub fn heights(&self) -> &[f64] {
         self.model.stock().material().heights()
     }

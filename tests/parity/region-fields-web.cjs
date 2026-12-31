@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright-core');
-module.exports=async({observations,config,get,put,targets,encode,sequence})=>{
+module.exports=async({observations,config,get,put,targets,encode,sequence,pointer,runs})=>{
  const origin='http://127.0.0.1:18437';
  const assets=new Map([
   ['/', ['<!doctype html><style>html,body,canvas{display:block;margin:0;width:100%;height:100%;overflow:hidden}</style><canvas></canvas>','text/html']],
@@ -60,6 +60,10 @@ module.exports=async({observations,config,get,put,targets,encode,sequence})=>{
      put(file+'.labels',m.text);
      put(file+'.digest',m.heights);
      put(file+'.png',await page.screenshot());
+    }
+    if(pointer&&r.op==='parallel'){
+     const rows=runs.find(t=>t.mode===r.mode).states;
+     await pointer.drive({page,route,r,rows,settle,put,encode,width,input});
     }
     assert.deepEqual(errors,[]);
     console.log('Fields',route,key,backend);

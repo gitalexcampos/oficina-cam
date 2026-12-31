@@ -31,6 +31,8 @@ const observations=reference('region-switch','136f5d52bbced7cbfd63336e411a358a01
 const styles=reference('region-style','660377ee33419e6b62bd05daab1b2ab5664edbdeac6c838a7e990c8be25d462a');
 assert.equal(observations.browser,styles.browser);
 assert.equal(observations.bundle,styles.bundle);
+const pointer=process.env.OFICINA_REGION_POINTER?require('./region-pointer-check.cjs'):null;
+const runs=pointer?.source(source,hash,observations);
 const key=r=>r.mode+'-'+r.op;
 const targets=['gpu','gl','absent'];
 const sequence={advanced:[],i1:['Tab','ArrowDown'],whole:['ArrowUp'],standard:['Tab','Home'],finish:['End'],detail:['ArrowUp']};
@@ -119,6 +121,7 @@ function compare(){
     delta,heights,focus,x:c.x,y:c.y});
   }
  }
+ pointer?.compare({runs,targets,hash,put,get,inspect});
  if(inspect)return;
  assert.equal(rows.length,144);
  assert.ok(rows.every(r=>!r.delta.length),'region fields mismatch');
@@ -127,6 +130,6 @@ function compare(){
  if(!process.argv.includes('--measure'))assert.ok(rows.every(r=>!r.different),'visual differences');
 }
 if(process.argv.includes('--prepare'))prepare();
-else if(process.argv.includes('--web'))require('./region-fields-web.cjs')({observations,config,get,put,targets,encode,sequence})
+else if(process.argv.includes('--web'))require('./region-fields-web.cjs')({observations,config,get,put,targets,encode,sequence,pointer,runs})
  .catch(e=>{console.error(e);process.exitCode=1});
 else compare();
