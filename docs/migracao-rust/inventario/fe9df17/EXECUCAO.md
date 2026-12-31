@@ -138,3 +138,10 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [Grade](GRADE-RUST.md), [planos](PLANOS-RUST.md), [documento](PROJETO-RUST.md), [persistência em Wasm](PROJETO-WASM.md), [inclusão](ADICIONAR-RUST.md) e [tempo](TEMPO-RUST.md) verificados nos recortes descritos em cada anexo. Conservar a ligação aos testes e fixtures de origem. Nenhum aceite por família inteira.
 - [x] [Referência real de Salvar projeto](SALVAR-F0.md) e [primeiro download sem vínculo](SALVAR-RUST.md) com cancelamento, título, recuperação relida após fechar a aba e admissão pendente pelo núcleo. Ajuste da área de desenho ao painel nos tablets verificado. Transporte Windows em memória.
 - [ ] Bloqueios de fidelidade, acessibilidade, atalhos, segunda edição e salvamento, seletor do sistema, retomada após reinício, outras operações, PWA real, dispositivos físicos e produção permanecem. [Lote dos controles restantes](RESTANTES-F0.md) separado do índice. Não tratar cobertura estática como aceite.
+
+## Progresso do inspetor XYZ
+
+- [x] [Janela Windows](JANELA-RUST.md), [abertura em 125%](DPI-F0.md), [ciclo do painel](PAINEL-RUST.md) e [aborto da recuperação](RECUSA-SALVAR-RUST.md) nos limites de cada ensaio.
+- [x] [Ø4 sem edição](DIAMETRO-INICIAL-F0.md) e [prova dirigida de cálculo e inclusão](DIAMETRO-INICIAL-RUST.md). Manter separados o cálculo intacto e a entrada explícita do mesmo número.
+- [x] [Fundos, divisórias e identificação da cena](ESTRUTURA-RUST.md) medidos. Validar a vista em preparação e estável separadamente. Registrar os dois instantes.
+- [ ] F0 e paridade visual abertas. Nenhum dos 27 quadros desta prova é idêntico. Continuar os comandos e estados reais da referência, sem aceitar uma função pela presença de um fundo, um título ou um controle montado.

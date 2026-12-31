@@ -9,7 +9,8 @@ const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')
 const {compare}=require('./add-check.cjs');
 const root=join(__dirname,'../../artifacts/131');
 const control=join(root,'classic-dpi/reference');
-const out=join(root,'windows-initial/classic');
+const workspace=process.argv.includes('--workspace');
+const out=join(root,workspace?'windows-workspace/classic':'windows-initial/classic');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function read(path,expected){
  const b=fs.readFileSync(path);
@@ -36,9 +37,9 @@ const metrics=bytes=>{
  return result;
 };
 const report={sha:ref.sha,ref:hash(left),candidate:hash(right),scale:ref.dpr,current:metrics(right)};
-const first=join(root,'windows-live/classic/initial.png');
+const first=join(root,workspace?'windows-initial/classic/initial.png':'windows-live/classic/initial.png');
 if(fs.existsSync(first)){
- const prior=read(first,'add41ca29dec48f67b8149e0939b63f2fa5dc95d1f6e9cade805eb156ba28d0f');
+ const prior=read(first,workspace?readPrior():'add41ca29dec48f67b8149e0939b63f2fa5dc95d1f6e9cade805eb156ba28d0f');
  report.previous={hash:hash(prior),metrics:metrics(prior)};
 }
 function keep(name,bytes){
@@ -46,12 +47,15 @@ function keep(name,bytes){
  if(fs.existsSync(path))assert.ok(read(path).equals(bytes),'use an unused evidence location');
  else fs.writeFileSync(path,bytes,{flag:'wx'});
 }
+function readPrior(){
+ return JSON.parse(read(join(root,'windows-initial/classic/comparison.json'),'29ee2645aa35098bfe656daf80a614546de3261ebc1d3db2c8d0bcf4dd6208a0')).candidate;
+}
 const pair=new PNG({width:3600,height:1125});
 PNG.bitblt(raw,pair,0,0,1800,1125,0,0);
 PNG.bitblt(other,pair,0,0,1800,1125,1800,0);
 const data=PNG.sync.write(pair);
 report.pair=hash(data);
-keep('Oficina-CAM-131-Janela-Windows.png',data);
+keep(workspace?'Oficina-CAM-131-Janela-Estrutura.png':'Oficina-CAM-131-Janela-Windows.png',data);
 keep('comparison.json',Buffer.from(JSON.stringify(report,null,2)+'\n'));
 console.log(JSON.stringify(report));
 if(!process.argv.includes('--measure'))assert.equal(report.current.full.changed,0,'Windows image differs');

@@ -121,9 +121,13 @@ mod desktop {
         let normal = fs::read(font.join("segoeui.ttf"))?;
         let bold = fs::read(font.join("segoeuib.ttf"))?;
         let labels = fs::read(font.join("arialbd.ttf"))?;
-        let initial_only = env::args().nth(2).as_deref() == Some("--initial");
+        let semibold = fs::read(font.join("seguisb.ttf"))?;
+        let frame_only = env::args().nth(2).as_deref() == Some("--workspace");
+        let initial_only = frame_only || env::args().nth(2).as_deref() == Some("--initial");
         let out = root
-            .join(if initial_only {
+            .join(if frame_only {
+                "windows-workspace"
+            } else if initial_only {
                 "windows-initial"
             } else {
                 "windows-live"
@@ -149,7 +153,7 @@ mod desktop {
             &title,
             options,
             Box::new(move |cc| {
-                fonts(&cc.egui_ctx, normal, bold, Some(labels), None);
+                fonts(&cc.egui_ctx, normal, bold, Some(labels), Some(semibold));
                 let render = cc.wgpu_render_state.as_ref().ok_or("missing wgpu state")?;
                 println!("backend {:?}", render.adapter.get_info().backend);
                 probe.attach(&cc.egui_ctx, render.clone(), &view)?;

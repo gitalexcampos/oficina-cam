@@ -272,6 +272,31 @@ pub fn draw(ui: &Ui, tablet: bool, id: &Identity, stage: Stage) {
             RGB(88, 99, 115)
         },
     );
+    // Non-interactive group headings in src/ui/workspace.js. The empty
+    // ribbon space above them belongs to commands still outside this slice.
+    if !tablet {
+        band(ui, 171., bar + 4., 1., 73., RGB(90, 99, 113));
+        for x in [344., 424., 523., 1120., 1207.] {
+            band(ui, x, bar + 4., 1., 73., RGB(89, 98, 112));
+        }
+        for (x, text) in [
+            (235., "ARQUIVO"),
+            (354., "PREPARAÇÃO"),
+            (447., "BIBLIOTECA"),
+            (794., "OPERAÇÕES"),
+            (1148., "AÇÕES"),
+            (1213., "PROGRAMA NC"),
+        ] {
+            label(
+                ui,
+                pos2(x, 142.296875),
+                text,
+                FontId::proportional(10.),
+                RGB(209, 220, 232),
+                0.35,
+            );
+        }
+    }
     if stage != Stage::Closed {
         inspector(
             ui,

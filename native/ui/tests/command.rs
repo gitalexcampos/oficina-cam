@@ -40,7 +40,9 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 #[test]
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
-        if env::var_os("OFICINA_FRAME").is_some() {
+        if env::var_os("OFICINA_RIBBON").is_some() {
+            "default-ribbon"
+        } else if env::var_os("OFICINA_FRAME").is_some() {
             "default-frame"
         } else if env::var_os("OFICINA_DEFAULT_FACE").is_some() {
             "default-check"

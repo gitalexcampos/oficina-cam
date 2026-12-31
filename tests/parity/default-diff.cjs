@@ -9,7 +9,7 @@ const {PNG} = require(join(dirname(require.resolve('playwright-core/package.json
 const {compare} = require('./add-check.cjs');
 const root = resolve(__dirname,'../../artifacts/131');
 const original = join(root,'default-face/reference');
-const output = join(root,process.argv.includes('--frame')?'default-frame':'default-check');
+const output = join(root,process.argv.includes('--ribbon')?'default-ribbon':process.argv.includes('--frame')?'default-frame':'default-check');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const read = (path,digest) => {
   const bytes = fs.readFileSync(path);
@@ -52,7 +52,7 @@ for(const {variant:mode,stages,width,height} of src.runs){
           assert.deepEqual([input.width,input.height],[width,height]);
           PNG.bitblt(input,pair,0,0,width,height,index*width,0);
         }
-        const suffix=process.argv.includes('--frame')?'Estrutura':'Inicial';
+        const suffix=process.argv.includes('--ribbon')?'Faixa':process.argv.includes('--frame')?'Estrutura':'Inicial';
         const name='Oficina-CAM-131-'+suffix+'-D4-'+mode+'.png';
         const bytes=PNG.sync.write(pair);
         keep(name,bytes);
