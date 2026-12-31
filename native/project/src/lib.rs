@@ -2,6 +2,8 @@
 //! machining output or general-purpose reader. See fixture.rs for admission.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "host")]
+pub mod face_host;
 mod fixture;
 
 use serde_json::{json, Map, Value};
@@ -103,7 +105,14 @@ impl Example {
             .committed_document(draft.request_fields()?)
             .named_copy(name)?;
         if expected != bytes {
-            return Err(Error::InconsistentCopy);
+            // An uncalculated inclusion retains five inactive settings and no
+            // machine holder. Admit only that exact alternative document.
+            let raw = draft.0["draft"]["parameters"]
+                .as_object()
+                .ok_or(Error::OutsideFixture)?;
+            if draft.insert_operation(raw.clone()).named_copy(name)? != bytes {
+                return Err(Error::InconsistentCopy);
+            }
         }
         Ok(PendingRecalculation(incoming))
     }
@@ -171,13 +180,17 @@ impl Draft {
     }
 
     fn committed_document(&self, mut parameters: Map<String, Value>) -> Confirmed {
-        let mut doc = self.0.clone();
         // withMachineHolder supplies dimensions. projectFaceReferences sorts the
         // parameter map. Preserve order everywhere else.
         for field in ["holderDiameter", "holderLength"] {
-            parameters.insert(field.into(), doc["machine"][field].clone());
+            parameters.insert(field.into(), self.0["machine"][field].clone());
         }
         parameters.sort_keys();
+        self.insert_operation(parameters)
+    }
+
+    fn insert_operation(&self, parameters: Map<String, Value>) -> Confirmed {
+        let mut doc = self.0.clone();
         let draft = &doc["draft"];
         let operation = json!({
             "id": 1,
@@ -204,6 +217,14 @@ impl Preview<'_> {
 }
 
 impl Confirmed {
+    #[cfg(feature = "host")]
+    pub fn operation_selection(&self) -> (u64, bool) {
+        let op = &self.0["operations"][0];
+        (
+            op["id"].as_u64().expect("inserted operation"),
+            op["selected"] == true,
+        )
+    }
     pub fn bytes(&self) -> Result<Vec<u8>, Error> {
         encode(&self.0)
     }

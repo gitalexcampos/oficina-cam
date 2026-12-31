@@ -11,6 +11,8 @@ pub struct BrowserCommand {
     trace: Rc<RefCell<String>>,
     output: Rc<RefCell<Vec<u8>>>,
     guides: Rc<RefCell<Vec<u8>>>,
+    session: Rc<RefCell<(Vec<u32>, Vec<u8>)>>,
+    added: Rc<RefCell<(String, String, Vec<u8>)>>,
 }
 
 struct Inspector {
@@ -18,6 +20,8 @@ struct Inspector {
     trace: Rc<RefCell<String>>,
     output: Rc<RefCell<Vec<u8>>>,
     guides: Rc<RefCell<Vec<u8>>>,
+    session: Rc<RefCell<(Vec<u32>, Vec<u8>)>>,
+    added: Rc<RefCell<(String, String, Vec<u8>)>>,
     gpu: String,
 }
 impl eframe::App for Inspector {
@@ -28,6 +32,29 @@ impl eframe::App for Inspector {
             *self.trace.borrow_mut() = state;
             *self.guides.borrow_mut() = self.probe.guides();
             *self.output.borrow_mut() = self.probe.output().to_vec();
+            #[cfg(feature = "inspector-project")]
+            if let Some(entry) = self.probe.added() {
+                let buffer = entry
+                    .drawing
+                    .as_ref()
+                    .map(command_support::face::transfer)
+                    .transpose()
+                    .expect("previously validated drawing")
+                    .unwrap_or_default();
+                *self.session.borrow_mut() = (
+                    vec![
+                        entry.selected_id.unwrap_or(0) as u32,
+                        entry.next_id as u32,
+                        entry.included as u32,
+                    ],
+                    buffer,
+                );
+                *self.added.borrow_mut() = (
+                    entry.state.to_owned(),
+                    entry.message.to_owned(),
+                    entry.document.clone(),
+                );
+            }
         }
     }
 }
@@ -40,6 +67,8 @@ impl BrowserCommand {
             trace: Rc::default(),
             output: Rc::default(),
             guides: Rc::default(),
+            added: Rc::default(),
+            session: Rc::default(),
         }
     }
     pub async fn start(
@@ -52,7 +81,12 @@ impl BrowserCommand {
         gl_only: bool,
         view: Vec<u8>,
         labels: Option<Vec<u8>>,
+        project: Option<Vec<u8>>,
     ) -> Result<(), JsValue> {
+        #[cfg(not(feature = "inspector-project"))]
+        let _ = project;
+        let added = self.added.clone();
+        let session = self.session.clone();
         let trace = self.trace.clone();
         let output = self.output.clone();
         let guides = self.guides.clone();
@@ -78,6 +112,10 @@ impl BrowserCommand {
                     let probe = {
                         let mut p = probe;
                         p.attach(&cc.egui_ctx, render.clone(), &view)?;
+                        #[cfg(feature = "inspector-project")]
+                        if let Some(input) = project {
+                            p.set_project(&input)?;
+                        }
                         p
                     };
                     #[cfg(not(feature = "inspector-scene"))]
@@ -87,6 +125,8 @@ impl BrowserCommand {
                         trace,
                         output,
                         guides,
+                        added,
+                        session,
                         gpu,
                     }))
                 }),
@@ -101,6 +141,26 @@ impl BrowserCommand {
     }
     pub fn guides(&self) -> Vec<u8> {
         self.guides.borrow().clone()
+    }
+    #[wasm_bindgen(js_name=addState)]
+    pub fn add_state(&self) -> String {
+        self.added.borrow().0.clone()
+    }
+    #[wasm_bindgen(js_name=addMessage)]
+    pub fn add_message(&self) -> String {
+        self.added.borrow().1.clone()
+    }
+    #[wasm_bindgen(js_name=documentBytes)]
+    pub fn document_bytes(&self) -> Vec<u8> {
+        self.added.borrow().2.clone()
+    }
+    #[wasm_bindgen(js_name=operationSelection)]
+    pub fn selection(&self) -> Vec<u32> {
+        self.session.borrow().0.clone()
+    }
+    #[wasm_bindgen(js_name=operationPreview)]
+    pub fn operation_preview(&self) -> Vec<u8> {
+        self.session.borrow().1.clone()
     }
     pub fn stop(&self) {
         self.runner.destroy();

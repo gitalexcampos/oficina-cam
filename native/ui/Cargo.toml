@@ -9,7 +9,10 @@ publish = false
 scene = ["dep:wgpu"]
 inspector-scene = ["scene", "dep:egui-wgpu"]
 
+inspector-project = ["inspector-scene", "dep:oficina-project-probe"]
+
 [dependencies]
+oficina-project-probe = { path = "../project", optional = true, features = ["host"] }
 egui-wgpu = { version = "=0.38.1", default-features = false, optional = true }
 wgpu = { version = "=30.0.2", features = ["webgl"], optional = true }
 egui = "=0.38.1"

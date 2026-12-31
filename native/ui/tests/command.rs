@@ -38,7 +38,9 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 #[test]
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
-        if cfg!(feature = "inspector-scene") {
+        if cfg!(feature = "inspector-project") {
+            "add-checkpoint"
+        } else if cfg!(feature = "inspector-scene") {
             if env::var_os("OFICINA_OVERLAYS").is_some() {
                 "overlays"
             } else if env::var_os("OFICINA_GUIDES").is_some() {
@@ -77,11 +79,15 @@ fn edit_tab_and_calculate() {
         ),
     ] {
         let request = fs::read(dir.join(format!("{mode}.request"))).expect("Faceamento request");
-        for (raw, canonical, oracle) in [
+        let mut cases = [
             ("6,5", "6.5", Some("draft")),
             ("1/4 in", "6.35", Some("edit")),
             ("1/0", "NaN", None),
-        ] {
+        ];
+        if cfg!(feature = "inspector-project") {
+            cases[1] = ("6,5", "6.5", Some("pending"));
+        }
+        for (raw, canonical, oracle) in cases {
             let builder = Harness::builder()
                 .with_size(vec2(width as f32, height as f32))
                 .with_pixels_per_point(1.)
@@ -107,6 +113,13 @@ fn edit_tab_and_calculate() {
                     #[cfg(feature = "inspector-scene")]
                     if let Some((state, view)) = attach.take() {
                         probe.attach(ui.ctx(), state, &view).unwrap();
+                        #[cfg(feature = "inspector-project")]
+                        {
+                            let project = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+                                "../../artifacts/131/project-oracle/sample/{mode}-before.ofcam"
+                            ));
+                            probe.set_project(&fs::read(project).unwrap()).unwrap();
+                        }
                     }
                     probe.ui(ui)
                 },
@@ -138,6 +151,11 @@ fn edit_tab_and_calculate() {
                 "{mode} {raw} before click"
             );
 
+            if cfg!(feature = "inspector-project") {
+                #[cfg(feature = "inspector-project")]
+                verify_add(&mut harness, mode, &dir, button, oracle);
+                continue;
+            }
             let guided =
                 env::var_os("OFICINA_GUIDES").is_some() && cfg!(feature = "inspector-scene");
             if guided {
@@ -202,4 +220,70 @@ fn edit_tab_and_calculate() {
             }
         }
     }
+}
+
+#[cfg(feature = "inspector-project")]
+fn verify_add(
+    harness: &mut Harness<'_, CommandProbe>,
+    mode: &str,
+    dir: &std::path::Path,
+    button: [f32; 4],
+    oracle: Option<&str>,
+) {
+    let scenario = match oracle {
+        Some("draft") => {
+            click_center(harness, button);
+            harness.run_steps(3);
+            assert_eq!(harness.state().state(), "6.5|2|None|ok");
+            let bytes = fs::read(dir.join(format!("{mode}-draft.oracle"))).unwrap();
+            assert!(
+                harness.state().output() == bytes,
+                "wrong preview before addition"
+            );
+            "ready"
+        }
+        Some("pending") => "pending",
+        None => "invalid",
+        _ => unreachable!(),
+    };
+    let stem = format!("add-windows-{mode}-{scenario}");
+    assert_eq!(harness.state().added().unwrap().state, "");
+    harness
+        .render()
+        .unwrap()
+        .save(dir.join(format!("{stem}-before.png")))
+        .unwrap();
+    let coords = fs::read(dir.join(format!("{mode}-{scenario}.box"))).unwrap();
+    assert_eq!(coords.len(), 16);
+    let rect =
+        std::array::from_fn(|i| f32::from_le_bytes(coords[4 * i..4 * i + 4].try_into().unwrap()));
+    click_center(harness, rect);
+    harness.run_steps(4);
+    assert_eq!(
+        harness.state().state(),
+        format!("added|{scenario}"),
+        "{mode} {scenario}"
+    );
+    harness
+        .render()
+        .unwrap()
+        .save(dir.join(format!("{stem}-after.png")))
+        .unwrap();
+    let record = harness.state().added().unwrap();
+    assert_eq!(record.state, scenario);
+    let valid = scenario != "invalid";
+    assert_eq!(record.selected_id, valid.then_some(1));
+    assert_eq!(record.included, valid);
+    assert_eq!(record.next_id, if valid { 2 } else { 1 });
+    assert!(harness.state().output().is_empty());
+    if scenario == "ready" {
+        let bytes = command_support::face::transfer(record.drawing.as_ref().unwrap()).unwrap();
+        assert!(bytes == fs::read(dir.join(format!("{mode}-draft.oracle"))).unwrap());
+    } else {
+        assert!(record.drawing.is_none())
+    }
+    assert!(!record.message.is_empty() && !record.document.is_empty());
+    fs::write(dir.join(format!("{stem}.message")), record.message).unwrap();
+    fs::write(dir.join(format!("{stem}.bin")), &record.document).unwrap();
+    println!("{stem} {}", record.document.len());
 }

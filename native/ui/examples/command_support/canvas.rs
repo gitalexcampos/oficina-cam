@@ -158,6 +158,39 @@ impl Canvas {
         Ok(())
     }
 
+    #[cfg(feature = "inspector-project")]
+    pub fn expand(
+        &mut self,
+        ctx: &egui::Context,
+        screen_width: f32,
+        d: f64,
+        preview: Option<&Preview>,
+    ) -> Result<(), String> {
+        let width = screen_width - self.rect.left();
+        if !(1.0..=4096.).contains(&width) {
+            return Err("unexpected viewport width".into());
+        }
+        let projection = self.projection.as_mut().ok_or("missing projection")?;
+        projection.setup.viewport[0] = width as f64;
+        self.rect.max.x = screen_width;
+        self.size[0] = width as u32;
+        for pass in &mut self.draws {
+            pass.clip_scale[0] = 2. / width;
+        }
+        self.background = ctx.load_texture(
+            "committed viewport",
+            gradient(self.size),
+            egui::TextureOptions::NEAREST,
+        );
+        self.reframe(d)?;
+        if let Some(preview) = preview {
+            self.set(preview)?
+        } else {
+            self.clear()
+        }
+        Ok(())
+    }
+
     pub fn clear(&mut self) {
         if let Some(id) = self.paths.take() {
             self.state.renderer.write().free_texture(&id);

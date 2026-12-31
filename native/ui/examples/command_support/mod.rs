@@ -5,9 +5,11 @@
 mod canvas;
 #[path = "../scene_support/face.rs"]
 #[allow(dead_code)]
-mod face;
+pub(crate) mod face;
 #[cfg(feature = "inspector-scene")]
 mod framing;
+#[cfg(feature = "inspector-project")]
+mod operation;
 use egui::{pos2, vec2, FontData, FontDefinitions, FontFamily, Rect};
 use oficina_parity::cam::cutting::CuttingFields;
 use oficina_ui::{
@@ -39,6 +41,8 @@ pub fn fonts(ctx: &egui::Context, normal: Vec<u8>, bold: Vec<u8>, labels: Option
 }
 
 pub struct CommandProbe {
+    #[cfg(feature = "inspector-project")]
+    operation: Option<operation::Operation>,
     #[cfg(feature = "inspector-scene")]
     canvas: Option<canvas::Canvas>,
     editor: FacingEditor,
@@ -53,6 +57,8 @@ impl CommandProbe {
         Self {
             #[cfg(feature = "inspector-scene")]
             canvas: None,
+            #[cfg(feature = "inspector-project")]
+            operation: None,
             editor: FacingEditor::metric_face(CuttingFields {
                 diameter: "4".into(),
                 flutes: "2".into(),
@@ -78,7 +84,49 @@ impl CommandProbe {
         Ok(())
     }
 
+    #[cfg(feature = "inspector-project")]
+    pub fn set_project(&mut self, data: &[u8]) -> Result<(), String> {
+        self.operation = Some(operation::Operation::new(data)?);
+        Ok(())
+    }
+
+    #[cfg(feature = "inspector-project")]
+    pub fn added(&self) -> Option<&operation::ResultState> {
+        self.operation.as_ref().map(|o| &o.result)
+    }
+
+    fn calculate(&mut self) -> Result<Vec<u8>, String> {
+        #[cfg(feature = "inspector-project")]
+        if let Some(op) = self.operation.as_mut() {
+            let canvas = self.canvas.as_mut().ok_or("missing viewport")?;
+            return op.calculate(&self.editor, |preview| {
+                let bytes = face::transfer(preview)?;
+                canvas.reframe(self.editor.diameter().number())?;
+                canvas.set(preview)?;
+                Ok(bytes)
+            });
+        }
+        let preview = face::resolve(&self.fixture, Some(&self.editor))?;
+        #[cfg(feature = "inspector-scene")]
+        if let Some(canvas) = self.canvas.as_mut() {
+            canvas.reframe(self.editor.diameter().number())?;
+            canvas.set(&preview)?;
+        }
+        face::transfer(&preview)
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        #[cfg(feature = "inspector-project")]
+        if self
+            .operation
+            .as_ref()
+            .is_some_and(operation::Operation::closed)
+        {
+            if let Some(c) = self.canvas.as_mut() {
+                c.show(ui)
+            }
+            return;
+        }
         let screen = ui.ctx().content_rect();
         let layout = tablet_layout(
             self.touch,
@@ -105,6 +153,10 @@ impl CommandProbe {
         self.focus = response.focus;
         if response.changed.iter().any(|b| *b) {
             self.outcome = None;
+            #[cfg(feature = "inspector-project")]
+            if let Some(op) = self.operation.as_mut() {
+                op.invalidate()
+            }
             #[cfg(feature = "inspector-scene")]
             if let Some(canvas) = self.canvas.as_mut() {
                 canvas.clear();
@@ -138,16 +190,23 @@ impl CommandProbe {
         let button = generate_button(ui, rect, "Calcular percurso →");
         if button.clicked() {
             button.surrender_focus();
-            self.outcome = Some(face::resolve(&self.fixture, Some(&self.editor)).and_then(
-                |preview| {
-                    #[cfg(feature = "inspector-scene")]
-                    if let Some(canvas) = self.canvas.as_mut() {
-                        canvas.reframe(self.editor.diameter().number())?;
-                        canvas.set(&preview)?
+            self.outcome = Some(self.calculate());
+        }
+        #[cfg(feature = "inspector-project")]
+        if let (Some(op), Some(canvas)) = (&mut self.operation, &mut self.canvas) {
+            let at = rect.translate(vec2(rect.width() + 6., 0.));
+            let add = oficina_ui::add_operation::add_button(ui, at, "+ Adicionar operação");
+            if add.clicked() {
+                match op.add(&self.editor, canvas, ui.ctx(), screen.width()) {
+                    Ok(()) if op.closed() => {
+                        add.surrender_focus();
+                        self.outcome = None;
                     }
-                    face::transfer(&preview)
-                },
-            ));
+                    Ok(()) => add.request_focus(),
+                    Err(reason) => self.outcome = Some(Err(reason)),
+                }
+                ui.ctx().request_repaint();
+            }
         }
         #[cfg(feature = "inspector-scene")]
         if let Some(canvas) = &mut self.canvas {
@@ -171,6 +230,10 @@ impl CommandProbe {
     }
 
     pub fn state(&self) -> String {
+        #[cfg(feature = "inspector-project")]
+        if let Some(record) = self.added().filter(|r| !r.state.is_empty()) {
+            return format!("added|{}", record.state);
+        }
         let outcome = match &self.outcome {
             None => "idle",
             Some(Ok(_)) => "ok",

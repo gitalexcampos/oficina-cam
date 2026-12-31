@@ -8,12 +8,13 @@ const {command}=require('./preview-fixture.cjs');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const live=process.argv.includes('--scene');
-const overlays=process.argv.includes('--overlays');
+const adding=process.argv.includes('--add');
+const overlays=adding||process.argv.includes('--overlays');
 const guided=overlays||process.argv.includes('--guides');
 if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
-const folder=resolve('artifacts/131',overlays?'overlays':guided?'guides':live?'inspector':'command');
+const folder=resolve('artifacts/131',adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -23,6 +24,14 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="
 const origin='http://127.0.0.1:18435';
 
 function prepare(mode){
+ if(adding){
+  const input=fs.readFileSync('artifacts/131/project-oracle/sample/'+mode+'-before.ofcam');
+  assert.equal(hash(input),'8019e9e329b7cd9b9e2f812f5446b579f692a78296b86984c749b10a4e469c08');
+  for(const scenario of ['ready','pending','invalid']){
+   const {before}=require('./add-check.cjs').references(mode,scenario);
+   fs.writeFileSync(out(mode+'-'+scenario+'.box'),Buffer.from(Float32Array.from(before.data.button.box).buffer));
+  }
+ }
  const {line,oracle}=command(mode,'draft',sha);
  const edit=command(mode,'edit',sha);
  const invalid=read('artifacts/131/face-command/reference/'+mode+'-invalid.json');
@@ -86,13 +95,14 @@ function prepare(mode){
   request:hash(fixture),draft:hash(oracle),edit:hash(edit.oracle)};
 }
 function middle([x,y,w,h]){return [x+w/2,y+h/2]}
-async function run(browser,assets,mode,route){
+async function run(browser,assets,mode,route,scenario){
+ if(adding)assets['/project']=['application/octet-stream',fs.readFileSync('artifacts/131/project-oracle/sample/'+mode+'-before.ofcam')];
  const f=proof.fixtures[mode];
  const [width,height]=f.size;
  const touch=mode!=='classic';
  const context=await browser.newContext({viewport:{width,height},locale:'pt-BR',deviceScaleFactor:1,
   hasTouch:touch,serviceWorkers:'block'});
- const row={mode,route,errors:[],traces:[],passed:false};
+ const row={mode,route,scenario,errors:[],traces:[],passed:false};
  proof.runs.push(row);
  const page=await context.newPage();
  page.on('pageerror',e=>row.errors.push(String(e).slice(0,180)));
@@ -107,7 +117,7 @@ async function run(browser,assets,mode,route){
  const wait=async suffix=>page.waitForFunction(v=>window.command131.state().endsWith(v),suffix,{timeout:5500});
  try {
   await page.goto(origin);
-  row.start=await page.evaluate(async ({touch,route,live,overlays})=>{
+  row.start=await page.evaluate(async ({touch,route,live,overlays,adding})=>{
    if(route==='absent')Object.defineProperty(navigator,'gpu',{value:undefined});
    if(route==='null')Object.defineProperty(navigator,'gpu',{value:{requestAdapter:async()=>null}});
    let refused=false;
@@ -118,7 +128,8 @@ async function run(browser,assets,mode,route){
    const load=async path=>new Uint8Array(await (await fetch(path)).arrayBuffer());
    const [regular,bold,fixture,view]=await Promise.all([load('/normal'),load('/bold'),load('/request'),live?load('/view'):new Uint8Array()]);
    const labels=overlays?await load('/labels'):undefined;
-   const start=(canvas,gl)=>probe.start(canvas,regular,bold,fixture,touch,gl,view,labels);
+   const project=adding?await load('/project'):undefined;
+   const start=(canvas,gl)=>probe.start(canvas,regular,bold,fixture,touch,gl,view,labels,project);
    const original=document.querySelector('canvas');
    let retry=false;
    try{await start(original,false);}catch(error){
@@ -131,13 +142,15 @@ async function run(browser,assets,mode,route){
     await start(fresh,true);
    }
    return {refused,retry};
-  },{touch,route,live,overlays});
+  },{touch,route,live,overlays,adding});
   assert.equal(row.start.refused,route==='device');
   assert.equal(row.start.retry,route==='device');
   await wait('4|2|None|idle');
+  if(adding)await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
   row.backend=(await state()).split('|')[0];
   assert.equal(row.backend,route==='auto'?'BrowserWebGpu':'Gl');
   for(const [raw,n,expected] of [['6,5','6.5','draft'],['1/4 in','6.35','edit'],['1/0','NaN',null]]){
+   if(adding&&raw!==(scenario==='invalid'?'1/0':'6,5'))continue;
    await click(f.editor);
    await page.waitForFunction(()=>window.command131.state().includes('|Some(0)|'),null,{timeout:5500});
    await page.keyboard.press('Control+a');
@@ -147,6 +160,8 @@ async function run(browser,assets,mode,route){
    const trace={raw,before:await state()};
    row.traces.push(trace);
    assert.equal(await page.evaluate(()=>window.command131.output().length),0);
+   const checkAdd=()=>require('./add-check.cjs').checkAdd({page,mode,scenario,click,outputDir:folder,backend:route,previewHash:f.draft});
+   if(adding&&scenario!=='ready'){row.added=await checkAdd();continue;}
    if(expected==='draft'){
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
     trace.image=hash(await page.screenshot({path:out(route+'-'+mode+'.png')}));
@@ -172,6 +187,7 @@ async function run(browser,assets,mode,route){
    trace.bytes=bytes.length;
    trace.output=hash(bytes);
    if(expected)assert.equal(trace.output,f[expected]);else assert.equal(bytes.length,0);
+   if(adding)row.added=await checkAdd();
   }
   assert.deepEqual(row.errors,[]);
   row.passed=true;
@@ -197,10 +213,12 @@ async function main(){
  try{
   proof.browser=browser.version();
   for(const route of recovery?['null','device']:['auto','absent'])for(const mode of modes){
-   await run(browser,assets,mode,route);
+   for(const scenario of adding?['ready','pending','invalid']:[undefined]){
+    await run(browser,assets,mode,route,scenario);
+   }
    if(!proof.runs.at(-1).passed)break;
   }
  }finally{await browser.close(); fs.writeFileSync(out(recovery?'recovery.json':'report.json'),JSON.stringify(proof,null,2)+'\n');}
- assert.ok(proof.runs.length===6&&proof.runs.every(r=>r.passed),'incomplete command evidence');
+ assert.ok(proof.runs.length===(adding?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

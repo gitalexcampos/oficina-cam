@@ -1,0 +1,174 @@
+//! No file service. This host only ever accepts the before-state of the
+//! synthetic face operation, without authorizing NC or simulation.
+use oficina_parity::render::path_preview::Preview;
+use oficina_project_probe::{
+    face_host::{Calculation, Failure},
+    Example,
+};
+use oficina_ui::FacingEditor;
+
+#[derive(Default)]
+pub struct ResultState {
+    pub state: &'static str,
+    pub message: &'static str,
+    pub document: Vec<u8>,
+    // Session data, never embedded in the persisted operation.
+    pub selected_id: Option<u64>,
+    pub next_id: u64,
+    pub included: bool,
+    pub drawing: Option<Preview>,
+}
+
+pub struct Operation {
+    source: Example,
+    computed: Option<Calculation>,
+    pub result: ResultState,
+}
+
+fn reason(e: Failure) -> String {
+    match e {
+        Failure::OutsideFixture => "outside verified face operation".into(),
+        Failure::Rejected(why) => why.into(),
+    }
+}
+
+impl Operation {
+    pub fn new(bytes: &[u8]) -> Result<Self, String> {
+        let source = Example::from_before(bytes).map_err(|e| format!("{e:?}"))?;
+        Ok(Self {
+            source,
+            computed: None,
+            result: ResultState::default(),
+        })
+    }
+
+    pub fn closed(&self) -> bool {
+        matches!(self.result.state, "ready" | "pending")
+    }
+
+    pub fn invalidate(&mut self) {
+        self.computed = None;
+        self.result = ResultState::default();
+    }
+
+    pub fn calculate(
+        &mut self,
+        editor: &FacingEditor,
+        present: impl FnOnce(&Preview) -> Result<Vec<u8>, String>,
+    ) -> Result<Vec<u8>, String> {
+        self.invalidate();
+        let d = diameter(editor)?;
+        let calculation = self
+            .source
+            .calculate(d)
+            .map_err(|e| format!("Não foi possível calcular: Faceamento · {}", reason(e)))?;
+        let bytes = present(&calculation.drawing)?;
+        self.computed = Some(calculation);
+        Ok(bytes)
+    }
+
+    pub fn add(
+        &mut self,
+        editor: &FacingEditor,
+        canvas: &mut super::canvas::Canvas,
+        ctx: &egui::Context,
+        width: f32,
+    ) -> Result<(), String> {
+        let d = diameter(editor)?;
+        self.commit(d, |drawing| canvas.expand(ctx, width, d, drawing))
+    }
+
+    fn commit(
+        &mut self,
+        d: f64,
+        present: impl FnOnce(Option<&Preview>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        if self.closed() {
+            return Err("inspector already closed".into());
+        }
+        let (record, state, message) = if let Some(computed) = self.computed.as_ref() {
+            (
+                computed.confirm(),
+                "ready",
+                "Operação salva. Use Simular selecionadas para conferir.",
+            )
+        } else {
+            match self.source.add_pending(d) {
+                Ok(value) => {
+
+                    (
+                        value,
+                        "pending",
+                        "Operação salva. Use Recalcular operações abaixo da árvore para gerar o percurso.",
+                    )
+                }
+                Err(Failure::Rejected(message)) if d.is_nan() => {
+                    self.result = ResultState {
+                        state: "invalid",
+                        next_id:1,
+                        message,
+                        document: self.source.invalid_draft().map_err(|e| format!("{e:?}"))?,
+                        ..Default::default()
+                    };
+                    return Ok(());
+                }
+                Err(e) => return Err(reason(e)),
+            }
+        };
+        let document = record.bytes().map_err(|e| format!("{e:?}"))?;
+        let (id, included) = record.operation_selection();
+        present(self.computed.as_ref().map(|v| &v.drawing))?;
+        self.result = ResultState {
+            selected_id: Some(id),
+            included,
+            next_id: id + 1,
+            drawing: self.computed.take().map(|c| c.drawing),
+            state,
+            message,
+            document,
+        };
+        Ok(())
+    }
+}
+
+fn diameter(editor: &FacingEditor) -> Result<f64, String> {
+    let f = editor.values();
+    if f.flutes != "2" || f.rpm != "15000" || f.feed != "1800" {
+        return Err("unsupported change outside the diameter probe".into());
+    }
+    Ok(editor.diameter().number())
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::*;
+    use oficina_parity::cam::cutting::CuttingFields;
+
+    #[test]
+    fn failed_draw_cannot_confirm_and_failed_resize_does_not_consume_preview() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../artifacts/131/project-oracle/sample/classic-before.ofcam");
+        let mut op = Operation::new(&std::fs::read(file).unwrap()).unwrap();
+        let editor = FacingEditor::metric_face(CuttingFields {
+            diameter: "6.5".into(),
+            flutes: "2".into(),
+            rpm: "15000".into(),
+            feed: "1800".into(),
+            ..Default::default()
+        });
+        assert_eq!(
+            op.calculate(&editor, |_| Err("projection".into())),
+            Err("projection".into())
+        );
+        assert!(op.computed.is_none() && !op.closed());
+        op.calculate(&editor, |_| Ok(vec![1])).unwrap();
+        assert_eq!(
+            op.commit(6.5, |_| Err("resize".into())),
+            Err("resize".into())
+        );
+        assert!(op.computed.is_some() && !op.closed());
+        op.commit(6.5, |_| Ok(())).unwrap();
+        assert_eq!(op.result.drawing.as_ref().unwrap().segments.len(), 293);
+        assert!(op.commit(6.5, |_| Ok(())).is_err());
+    }
+}
