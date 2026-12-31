@@ -1,4 +1,5 @@
 //! Headless layer probe. Reference pixels are never read here.
+mod face;
 use oficina_parity::render::display_mesh::model_renderer_mesh;
 use oficina_ui::render::model::{draw_model, ModelView};
 use std::sync::{Arc, Mutex};
@@ -56,6 +57,7 @@ fn model(
 }
 
 fn paths(
+    from_command: bool,
     device: &Device,
     encoder: &mut CommandEncoder,
     target: &TextureView,
@@ -83,7 +85,24 @@ fn paths(
             stencil_ref: floats::<1>(&mut raw)[0] as u32,
         });
     }
-    draw_paths(device, encoder, target, size, raw, &batches)?;
+    let packed;
+    if from_command {
+        let preview = face::generate(raw)?;
+        for batch in &batches {
+            let count = preview
+                .segments
+                .iter()
+                .filter(|(_, part)| part.category as u32 + 1 == batch.stencil_ref)
+                .count();
+            if count != batch.instances as usize {
+                return Err("changed pass count".into());
+            }
+        }
+        packed = oficina_parity::render::path_preview::pack(&preview)?;
+        draw_paths(device, encoder, target, size, &packed, &batches)?;
+    } else {
+        draw_paths(device, encoder, target, size, raw, &batches)?;
+    }
     Ok(())
 }
 
@@ -165,6 +184,9 @@ impl Probe {
         if width == 0 || height == 0 || width > 4096 || height > 4096 {
             return Err("invalid fixture dimensions".into());
         }
+        if layer == 2.0 {
+            return face::inspect(data);
+        }
         let scope = self.device.push_error_scope(ErrorFilter::Validation);
         let size = Extent3d {
             width,
@@ -185,7 +207,14 @@ impl Probe {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         match layer as u32 {
             0 => model(&self.device, &mut encoder, &view, [width, height], data)?,
-            1 => paths(&self.device, &mut encoder, &view, [width, height], data)?,
+            1 | 3 => paths(
+                layer == 3.0,
+                &self.device,
+                &mut encoder,
+                &view,
+                [width, height],
+                data,
+            )?,
             _ => return Err("unsupported layer".into()),
         }
         let stride = (width * 4).next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);

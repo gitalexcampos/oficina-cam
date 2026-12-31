@@ -113,3 +113,10 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [Referência instrumentada](CENA-F0.md) repetida nas duas orientações e no clássico. Seis estados de cena separados do denominador de controles.
 - [x] [Catálogo inicial de testes](TESTES-F0.md) e [onze casos de Faceamento](TESTES-FACE.md). Cobertura parcial com oráculos conservados.
 - [ ] [Camadas de cena](CENA-RUST.md). Comparador estrito bloqueia promoção. [Registro na #131](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8241859252).
+
+## Revisão posterior à bancada de cena
+
+- [x] [90 novos estados](EXTRA-F0.md) na [união](COBERTURA-F0.md). Totais atuais substituem o subtotal de 822. 912 estados, 2.514 hashes, 611 de 613 IDs do portátil montados, 321 com caixa, 157 com hit e 42 acionados. Quatro outras chaves são seletores sem ID. Três IDs em lote web separado. Pendentes opções, visibilidade, ações, fluxos e dispositivos.
+- [x] [Comando até os fragmentos](PREVIA-RUST.md) nos seis casos. Imagem ainda bloqueada. Não emitir NC.
+- [x] [Transição WASM](TRANSICAO-WASM.md) apenas na bancada de cache.
+- [ ] Entrada única pelo editor, cálculo, visualização, salvar, reabrir, desfazer e recalcular. Manter o produto atual até aceite.

@@ -69,3 +69,7 @@ Executar apenas as linhas da unidade afetada. Para o build web e o teste de recu
 - native/ui/src/render/model.rs e model.wgsl implementam a camada da malha. paths.rs e paths.wgsl recebem lotes de segmentos XYZ, sem computação em shader. Os módulos não decidem se uma operação é usinável.
 - native/ui/examples/scene_support é o adaptador da bancada, compartilhado por scene (Windows) e scene_web (Wasm). Protocolo binário privado de teste, exclusivamente local com entrada confiável. Sem leitor de projeto novo.
 - [Medições e execução](CENA-RUST.md) · [Catálogo de testes](TESTES-F0.md) · [Vínculo de Faceamento](TESTES-FACE.md).
+
+## Projeção da prévia
+
+native/src/render/face_preview.rs limita a conversão a uma família de parâmetros resolvidos. path_preview.rs recebe movimentos em coordenadas de modelo, corta apenas a representação visual e produz os bytes de desenho. Não usar a representação visual para gerar NC ou simular remoção. O adaptador local em native/ui/examples/scene_support/face.rs aceita somente as fixtures da bancada. [Comandos e cobertura dos testes](PREVIA-RUST.md).

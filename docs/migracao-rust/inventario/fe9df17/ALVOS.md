@@ -65,3 +65,5 @@ Fontes da main congelada em src/app/app.js L2510–2512, 2669–2681 e 2730–27
 ### Provas parciais posteriores
 
 [WEB-G01–03](CENA-RUST.md) já têm leitura de pixels e conferência de backend para duas camadas XYZ. [WEB-O01](OFFLINE-WASM.md) tem corte real do download em origem local. Nenhuma dessas linhas está encerrada.
+
+[WEB-O01 e WEB-O02](TRANSICAO-WASM.md) ganharam evidência de atualização A a B com binários diferentes. A repetição da bancada de GPU [a partir dos pedidos do Worker](PREVIA-RUST.md) preservou a geometria. Permanecem abertos a imagem, o uso completo da PWA, a recuperação de dados e a qualificação por aparelho.

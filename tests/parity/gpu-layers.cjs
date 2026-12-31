@@ -9,7 +9,9 @@ const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright-core');
 const {PNG} = require(join(dirname(require.resolve('playwright-core/package.json')), 'lib/utilsBundle.js'));
 const sha = 'fe9df17bdc9875d3366f924650b79fb10d4da0c5';
-const folder = resolve('artifacts/131/gpu-layers');
+const fromCommand = process.argv.includes('--from-command');
+const folder = resolve('artifacts/131', fromCommand ? 'gpu-command':'gpu-layers');
+const fixtures = require('./preview-fixture.cjs');
 const source = resolve('artifacts/131/scene-reference/reference');
 const hash = bytes=>createHash('sha256').update(bytes).digest('hex');
 const floats = xs=>Buffer.from(Float32Array.from(xs).buffer);
@@ -26,7 +28,7 @@ function add(mode,step,kind,layer,body){
  const ref=PNG.sync.read(checked(layer.png,layer.hash));
  assert.deepEqual([ref.width,ref.height],[w,h]);
  const path=join(folder,key+'.in');
- const input=Buffer.concat([floats([kind==='model'?0:1,w,h]), ...body]);
+ const input=Buffer.concat([floats([kind==='model'?0:fromCommand?3:1,w,h]), ...body]);
  fs.writeFileSync(path,input);
  cases.push({key,path,input,ref,w,h});
 }
@@ -51,11 +53,33 @@ function prepare(mode,step){
     draw.attributes.a.offset,draw.instances,draw.stencilRef);
   }
   const segments=paths.buffers.segments;
-  add(mode,step,'paths',paths,[floats(headers),checked(segments.file,segments.hash)]);
+  const expected=checked(segments.file,segments.hash);
+  let payload=expected;
+  if(fromCommand){
+   for(const state of ['draft','edit']){
+    const key=mode+'-'+state+'-fragments';
+    const {line,oracle}=fixtures.command(mode,state,sha);
+    const path=join(folder,key+'.in');
+    const input=Buffer.concat([floats([2,1,1]),line]);
+    fs.writeFileSync(path,input);
+    cases.push({key,path,input,oracle});
+    if(state==='draft'){
+     assert.deepEqual(oracle.subarray(-expected.length),expected);
+     payload=line;
+    }
+   }
+  }
+  add(mode,step,'paths',paths,[floats(headers),payload]);
  }
 }
 function compare(test,host,out){
  const {key,w,h,ref}=test;
+ if(test.oracle){
+  const mismatch=test.oracle.findIndex((v,i)=>v!==out[i]);
+  assert.equal(out.length,test.oracle.length,key+' transfer length');
+  assert.equal(mismatch,-1,key+' first differing byte');
+  return {key,fragments:out.readUInt32LE(0),motions:out.readUInt32LE(4),sha256:hash(out)};
+ }
  assert.equal(out.length,w*h*4);
  const png=new PNG({width:w,height:h});
  let different=0,over16=0,max=0,coverage=0,miss=0,extra=0;
@@ -125,6 +149,7 @@ async function web(browser,route){
    return {backend:window.layerGpu.backend(),failure};
   },route);
   Object.assign(run,start);
+  if(route==='auto' && fromCommand)assert.ok(run.backend.startsWith('BrowserWebGpu/'),run.backend);
   if(route!=='auto')assert.ok(run.backend.startsWith('Gl/'),run.backend);
   if(route==='device')assert.match(run.failure,/injected refusal/);
   for(const test of cases){
@@ -144,7 +169,9 @@ async function web(browser,route){
     }finally{cancelAnimationFrame(frame);}
     await fetch('/'+key,{method:'POST',body:output});
    },test.key);
-   run.images.push(compare(test,route,rendered.get(test.key)));
+   const result=compare(test,route,rendered.get(test.key));
+   if(result.fragments)(run.geometry??=[]).push(result);
+   else run.images.push(result);
    rendered.delete(test.key);
   }
  }catch(e){
@@ -164,8 +191,10 @@ async function main(){
  if(!process.argv.includes('--web-only')){
   const exe=resolve('native/ui/target/debug/examples/scene'+(process.platform==='win32'?'.exe':''));
   const backend=execFileSync(exe,cases.map(c=>c.path),{windowsHide:true,encoding:'utf8',timeout:60000}).trim();
-  const images=cases.map(c=>compare(c,'windows',fs.readFileSync(c.path+'.rgba')));
+  const results=cases.map(c=>compare(c,'windows',fs.readFileSync(c.path+'.rgba')));
+  const images=results.filter(i=>!i.fragments);
   report.runs.push({route:'windows',backend,images,errors:[]});
+  if(fromCommand)report.runs.at(-1).geometry=results.filter(i=>i.fragments);
   console.log(backend,images.map(i=>[i.key,i.different,i.over16,i.miss,i.extra]));
  }
  if(!process.argv.includes('--native-only')){
@@ -177,6 +206,16 @@ async function main(){
  }
  fs.writeFileSync(join(folder,'report.json'),JSON.stringify(report,null,2)+'\n');
  assert.ok(report.runs.every(r=>r.images.length===9 && r.errors.length===0),'incomplete layer probes');
+ if(fromCommand){
+  assert.ok(report.runs.every(r=>r.geometry?.length===6),'incomplete motion comparisons');
+  const replay=read('artifacts/131/gpu-layers/report.json');
+  for(const run of report.runs){
+   const previous=replay.runs.find(r=>r.route===run.route);
+   assert.equal(run.backend,previous.backend);
+   assert.deepEqual(run.images,previous.images,'Rust command changed pixels compared with layer replay');
+  }
+  console.log('Exact Worker comparisons:',report.runs.length*6,'and identical pixels to replay');
+ }
  const delta=report.runs.reduce((sum,r)=>sum+r.images.reduce((n,i)=>n+i.different,0),0);
  console.log('Differing pixels across probes:',delta);
  if(delta && !process.argv.includes('--measure')){
