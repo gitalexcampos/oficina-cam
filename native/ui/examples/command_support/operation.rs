@@ -26,6 +26,7 @@ pub struct ResultState {
 pub struct Operation {
     #[cfg(feature = "inspector-save")]
     pub confirmed: Option<oficina_project_probe::Confirmed>,
+    pub identity: oficina_ui::workspace::Identity,
     source: Example,
     computed: Option<Calculation>,
     pub result: ResultState,
@@ -42,8 +43,19 @@ fn reason(e: Failure) -> String {
 impl Operation {
     pub fn new(bytes: &[u8]) -> Result<Self, String> {
         let source = Example::from_before(bytes).map_err(|e| format!("{e:?}"))?;
+        let metadata = source.identification().map_err(|e| format!("{e:?}"))?;
+        if metadata.processor != "mach3" || metadata.units != "mm" {
+            return Err("outside XYZ inspector".into());
+        }
+        let identity = oficina_ui::workspace::Identity {
+            title: format!("{} · {}", metadata.project, metadata.model),
+            name: metadata.model.to_owned(),
+            units: metadata.units.to_owned(),
+            processor: "Mach3".to_owned(),
+        };
         Ok(Self {
             source,
+            identity,
             #[cfg(feature = "inspector-save")]
             confirmed: None,
             computed: None,

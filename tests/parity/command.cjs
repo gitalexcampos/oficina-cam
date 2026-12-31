@@ -20,12 +20,14 @@ if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
 const pristine=process.argv.includes('--default-face');
+const frame=process.argv.includes('--frame');
+if(frame)assert.ok(pristine||saving);
 if(pristine)assert.ok(timing&&live&&!initial&&!saving&&!recovery);
 const abortSave=process.argv.includes("--abort-save");
 const control=process.argv.includes("--save-control");
 const singleSave=abortSave||control;
 if(singleSave)assert.ok(saving&&!recovery&&!(control&&abortSave));
-const folder=resolve('artifacts/131',pristine?'default-check':abortSave?'save-abort':control?'save-control':initial?'initial-check':saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
+const folder=resolve('artifacts/131',frame&&saving?'save-frame':frame?'default-frame':pristine?'default-check':abortSave?'save-abort':control?'save-control':initial?'initial-check':saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=singleSave?['classic']:['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -165,7 +167,7 @@ async function run(browser,assets,mode,route,scenario){
    const [regular,bold,fixture,view]=await Promise.all([load('/normal'),load('/bold'),load('/request'),live?load('/view'):new Uint8Array()]);
    const labels=overlays?await load('/labels'):undefined;
    const project=adding?await load('/project'):undefined;
-   const semibold=saving?await load('/semibold'):undefined;
+   const semibold=adding?await load('/semibold'):undefined;
    const start=(canvas,gl)=>probe.start(canvas,regular,bold,fixture,touch,gl,view,labels,project,semibold);
    const original=document.querySelector('canvas');
    let retry=false;
@@ -266,8 +268,8 @@ async function main(){
   '/command_web.js':['text/javascript',fs.readFileSync(out('command_web.js'))],
   '/command_web_bg.wasm':['application/wasm',fs.readFileSync(out('command_web_bg.wasm'))]};
  if(overlays)assets['/labels']=font('arialbd');
+ if(adding)assets['/semibold']=font('seguisb');
  if(saving){
-  assets['/semibold']=font('seguisb');
   assets['/save-host.js']=['text/javascript',fs.readFileSync('tests/parity/save-host.js')];
   for(const path of ['projects/project-writer','projects/project-persistence','projects/recovery-index',
      'projects/project-compression','desktop/desktop','i18n/browser-language']){

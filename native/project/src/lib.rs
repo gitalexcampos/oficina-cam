@@ -69,7 +69,27 @@ fn check_name(name: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Read-only identity from the verified project. No paths or filesystem handles.
+pub struct Identification<'a> {
+    pub project: &'a str,
+    pub model: &'a str,
+    pub processor: &'a str,
+    pub units: &'a str,
+}
+
 impl Example {
+    pub fn identification(&self) -> Result<Identification<'_>, Error> {
+        let field = |key: &str| self.0[key].as_str().ok_or(Error::InvalidDocument);
+        Ok(Identification {
+            project: field("name")?,
+            model: field("modelName")?,
+            processor: field("postProcessor")?,
+            units: self.0["units"]["display"]
+                .as_str()
+                .ok_or(Error::InvalidDocument)?,
+        })
+    }
+
     pub fn draft(&self) -> Draft {
         Draft(self.0.clone())
     }

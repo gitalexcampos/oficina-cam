@@ -52,6 +52,10 @@ pub fn fonts(
         f.families
             .insert(FontFamily::Name(name.into()), vec![name.into()]);
     }
+    // Hosts without the optional font still use the regular platform face.
+    f.families
+        .entry(FontFamily::Name("Segoe UI Semibold".into()))
+        .or_insert_with(|| vec!["Segoe UI".into()]);
     ctx.set_fonts(f);
 }
 
@@ -157,6 +161,27 @@ impl CommandProbe {
     }
 
     fn content(&mut self, ui: &mut egui::Ui) {
+        #[cfg(feature = "inspector-project")]
+        if let Some(op) = self.operation.as_ref() {
+            use oficina_ui::workspace::{self, Stage};
+            let stage = if op.closed() {
+                Stage::Closed
+            } else if matches!(self.outcome, Some(Ok(_))) {
+                Stage::Calculated
+            } else if op.can_add() {
+                Stage::Editing
+            } else {
+                Stage::Initial
+            };
+            workspace::draw(ui, self.touch, &op.identity, stage);
+            #[cfg(feature = "inspector-save")]
+            if !self.touch
+                && (!op.closed()
+                    || (op.confirmed.is_none() && self.save.borrow().phase() == "hidden"))
+            {
+                oficina_ui::project_save::fileless_status(ui, false, self.save.borrow().notice());
+            }
+        }
         #[cfg(feature = "inspector-project")]
         if self
             .operation
