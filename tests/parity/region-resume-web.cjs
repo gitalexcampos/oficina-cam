@@ -6,14 +6,15 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {createHash}=require('node:crypto');
 
-module.exports=async({page,mode,tablet,read,write,route,press,focus,park,metrics,settle,save})=>{
- const raw=readFileSync(join(__dirname,'../../artifacts/131/region-resume/reference/report.json'));
+module.exports=async({page,mode,tablet,read,write,route,press,focus,park,metrics,settle,save,reset,cycle})=>{
+ const source=cycle?'region-resume-reset':'region-resume';
+ const raw=readFileSync(join(__dirname,'../../artifacts/131',source,'reference/report.json'));
  assert.equal(createHash('sha256').update(raw).digest('hex'),
-  '5f710957d2efac1c5d289fe38ded30d9b6673b2bd67f71bf07e5e0f33cc54773');
+  cycle?'233defd6600513ab41525947068b3293de901bfdcc8c0aa2bf9b77c1d7a47eca':'5f710957d2efac1c5d289fe38ded30d9b6673b2bd67f71bf07e5e0f33cc54773');
  const run=JSON.parse(raw).runs.find(r=>r.mode===mode&&r.op==='parallel');
  assert.ok(run.passed&&!run.errors.length&&run.hasTouch===tablet);
  const {states,trace,setup}=run;
- assert.deepEqual(states.map(s=>s.state),['stop','second-stop']);
+ assert.deepEqual(states.map(s=>s.state),cycle?['stop','second-stop','reset','again']:['stop','second-stop']);
  assert.equal(trace.reason,'second-stop');
  assert.equal(setup.motion.findIndex(s=>s.arc),31);
  const numbers=ext=>read(mode+ext).toString('utf8').trim().split(/\s+/).map(Number);
@@ -41,7 +42,7 @@ module.exports=async({page,mode,tablet,read,write,route,press,focus,park,metrics
  assert.equal(await page.evaluate(()=>window.detailProbe.playback_metrics()[16]),1);
  await focus('progress');
  await press('End');
- await save('stop',1,0);
+ const first=await save('stop',1,0);
 
  const lines=[];
  async function capture(s,tick){
@@ -89,4 +90,31 @@ module.exports=async({page,mode,tablet,read,write,route,press,focus,park,metrics
  await save('second-stop',1,0);
  assert.equal(lines.length,4);
  write(mode+'.'+route+'.resume',lines.join('\n')+'\n');
+ if(!cycle)return;
+ await reset();
+ const zero=await save('reset',1,0,0);
+ assert.deepEqual(zero.v.slice(36,42),[3,5,0,0,0,0]);
+ assert.equal(zero.v[44],-1);
+ assert.equal(zero.digest,states[2].heights);
+ const stable=await page.evaluate(async()=>{
+  const p=window.detailProbe;
+  const sample=()=>[...p.playback_metrics(),p.heights().every(v=>v===0),p.playback_refusal()];
+  const frames=[sample()];
+  for(let i=0;i<4;i++){
+   await new Promise(done=>requestAnimationFrame(done));
+   frames.push(sample());
+  }
+  await new Promise(done=>setTimeout(done,250));
+  return [...frames,sample()];
+ });
+ const cleared=[0,0,0,0,0,0,0,...states[2].position,5,0,0,-1,-1,-1,1,true,''];
+ for(const frame of stable)assert.deepEqual(frame,cleared);
+ assert.deepEqual(await metrics(),zero.v);
+ await focus('progress');
+ await press('End');
+ const again=await save('again',1,0);
+ assert.equal(again.digest,first.digest);
+ assert.deepEqual(again.v.slice(0,37),first.v.slice(0,37));
+ assert.deepEqual(again.v.slice(38),first.v.slice(38));
+ write(mode+'.'+route+'.idle.json',JSON.stringify(stable)+'\n');
 };

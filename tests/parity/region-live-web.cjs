@@ -66,6 +66,7 @@ async function exercise(browser,mode,route){
   const dragging=!!process.env.OFICINA_LIVE_DRAG;
   const viewFocus=!!process.env.OFICINA_LIVE_FOCUS;
   const resuming=!!process.env.OFICINA_LIVE_RESUME;
+  const cycle=process.env.OFICINA_LIVE_RESUME==='reset';
   assert.ok([moving,dragging,viewFocus,resuming,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
   const settle=async()=>{
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
@@ -115,21 +116,25 @@ async function exercise(browser,mode,route){
    await settle();
    const v=await metrics();
    assert.equal(v[89],0,'must be stationary at capture');
-   const stop=state.startsWith('stop-')||resuming;
-   if(resuming)assert.ok(state==='stop'||state==='second-stop');
+   const stop=state.startsWith('stop-')||(resuming&&state!=='reset');
+   if(resuming){
+    assert.ok(state==='stop'||state==='second-stop'||(cycle&&['reset','again'].includes(state)));
+    assert.equal(await page.evaluate(()=>window.detailProbe.playback_refusal()),'');
+   }
    assert.deepEqual(v.slice(84,86),[q,region]);
    assert.equal(v[88],Number(stop));
    assert.equal(v[41],Number(stop));
    const side=region?576:[100,288,576][q];
    assert.deepEqual(v.slice(86,88),[side,side]);
    if(stop){
-    const again=resuming&&state==='second-stop';
-    assert.deepEqual([v[36],v[37],v[44],v[45]],again?[5,4,1000,2]:[4,3,1000,2]);
+    const second=resuming&&state==='second-stop';
+    const revision=second?4:cycle&&state==='again'?7:3;
+    assert.deepEqual([v[36],v[37],v[44],v[45]],[second?5:4,revision,1000,2]);
     assert.ok(v[38]>0&&v[39]>0&&v[40]>0&&v[40]<1000);
     assert.ok(v[96]>0&&v[96]<1&&v[97]===0);
    }else{
     assert.equal(v[40],step);
-    assert.equal(v[37],viewFocus||state==='origin'?1:state==='step'||state==='reset'?3:2);
+    assert.equal(v[37],cycle?5:viewFocus||state==='origin'?1:state==='step'||state==='reset'?3:2);
     assert.equal(v[45],step?1:0);
     if(step)assert.ok(v[38]>0&&v[39]>0&&v[48]<0);
     else assert.deepEqual(v.slice(38,40),[0,0]);
@@ -160,7 +165,7 @@ async function exercise(browser,mode,route){
 
   await park();
   if(resuming){
-   await require('./region-resume-web.cjs')({page,mode,tablet,read,write,route,press,focus,park,metrics,settle,save});
+   await require('./region-resume-web.cjs')({page,mode,tablet,read,write,route,press,focus,park,metrics,settle,save,reset,cycle});
    assert.deepEqual(errors,[]);
    return;
   }

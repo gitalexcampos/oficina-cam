@@ -122,15 +122,21 @@ impl Player {
     fn update(&mut self, ctx: &Context, request: Option<u16>) {
         let scene = &mut self.scene;
         let cursor = scene.cursor.as_mut().unwrap();
-        self.requested = request;
         if let Some(step) = request {
+            if self.transport.refusal.is_some() {
+                return;
+            }
             let target = f64::from(step) / 1000. * self.duration;
-            cursor
-                .seek(&mut scene.playback, target)
-                .expect("outside validated prefix");
+            if let Err(e) = cursor.seek(&mut scene.playback, target) {
+                return self.refuse(transport::Refusal::Seek(e));
+            }
         } else {
             cursor.reset(&mut scene.playback);
+            if self.transport.refusal.take().is_some() {
+                self.transport.clock = Default::default();
+            }
         }
+        self.requested = request;
         self.transport.drain = self.transport.clock.playing() && request.is_none();
         self.transport.clock.pause(cursor);
         self.describe();

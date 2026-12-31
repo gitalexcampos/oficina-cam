@@ -82,14 +82,23 @@ impl Player {
         .join("\t")
     }
     pub fn sample_ticks(&mut self, times: &[f64]) -> (Vec<f64>, String) {
-        assert!(self.transport.manual && self.playing());
+        if !self.transport.manual || !self.playing() {
+            self.refuse(super::transport::Refusal::InactiveClock);
+            return (Vec::new(), String::new());
+        }
         let mut out = Vec::new();
         let mut rows = String::new();
         let mut previous = self.heights().to_vec();
         let mut revision = self.scene.playback.material().revision();
         for &now in times {
-            assert!(self.playing(), "no frame may resume a collision");
+            if !self.playing() {
+                self.refuse(super::transport::Refusal::InactiveClock);
+                break;
+            }
             self.step(now);
+            if self.transport.refusal.is_some() {
+                break;
+            }
             out.extend(self.playback_metrics());
             rows.push_str(&self.play_labels());
             rows.push('\n');

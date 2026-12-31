@@ -1,5 +1,5 @@
 //! One explicit Continue in the fixed assembly simulation. Playback uses the
-//! two recorded host times only. No keyboard input after the first contact.
+//! two recorded host times only. On a stop, only Continue or Reset is sent.
 use super::*;
 
 fn numbers(dir: &Path, mode: &str, ext: &str, count: usize) -> Vec<f64> {
@@ -76,6 +76,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2) {
     focus(h, PROGRESS, false);
     key(h, Key::End);
 
+    let cycle = env::var("OFICINA_LIVE_RESUME").as_deref() == Ok("reset");
     let first = save(h, dir, mode, "stop");
     assert_eq!([first[36], first[41], first[44]], [4., 1., 1000.]);
     assert_eq!(first[84..90], [1., 0., 288., 288., 1., 0.]);
@@ -112,14 +113,51 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2) {
     assert_eq!(end[17..], stop[17..]);
     let target = base[0] + ((ticks[1] - ticks[0]) / 1000.).min(0.1);
     assert!(end[2] > base[2] && end[2] < target);
-    let expected = match mode {
-        "classic" => [7.498216651620215, 0.4685537826365902],
-        "landscape" => [7.498216651629837, 0.19666280753936238],
-        "portrait" => [7.498216651615, 0.4707703773784715],
+    let expected = match (cycle, mode) {
+        (true, "classic") => [7.498216651595206, 0.4674189627310916],
+        (true, "landscape") => [7.498216651620215, 0.4685537826366506],
+        (true, "portrait") => [7.4982166515930375, 0.46962622627455985],
+        (false, "classic") => [7.498216651620215, 0.4685537826365902],
+        (false, "landscape") => [7.498216651629837, 0.19666280753936238],
+        (false, "portrait") => [7.498216651615, 0.4707703773784715],
         _ => unreachable!(),
     };
     assert_eq!([end[2], end[14]], expected);
     assert_eq!(end[10], 4.);
     assert!(end[11] > stop[11]);
     assert!(h.state().as_ref().unwrap().heights() != stock);
+    assert!(h.state().as_ref().unwrap().playback_refusal().is_empty());
+    if !cycle {
+        return;
+    }
+
+    let touch = mode != "classic";
+    let [rx, ry, rw, rh]: [f64; 4] = second[12..16].try_into().unwrap();
+    let restart = pos2((rx + rw / 2.) as f32, (ry + rh / 2.) as f32);
+    view_focus::hit_at(h, restart, touch);
+    move_to(h, park);
+    let zero = save(h, dir, mode, "reset");
+    assert_eq!(zero[36..42], [3., 5., 0., 0., 0., 0.]);
+    assert_eq!(zero[44..46], [-1., 0.]);
+    assert_eq!(zero[88..90], [0., 0.]);
+    let clean = h.state().as_ref().unwrap().playback_metrics();
+    assert_eq!(clean[0..7], [0.; 7]);
+    assert_eq!(clean[13..17], [-1., -1., -1., 1.]);
+    for _ in 0..5 {
+        h.run_steps(1);
+        assert_eq!(metrics(h), zero);
+        let p = h.state().as_ref().unwrap();
+        assert_eq!(p.playback_metrics(), clean);
+        assert!(p.heights().iter().all(|z| *z == 0.));
+        assert!(p.playback_refusal().is_empty());
+    }
+
+    focus(h, PROGRESS, false);
+    key(h, Key::End);
+    let again = save(h, dir, mode, "again");
+    assert_eq!(again[37], 7.);
+    assert_eq!(again[..37], first[..37]);
+    assert_eq!(again[38..], first[38..]);
+    assert!(h.state().as_ref().unwrap().heights() == stock);
+    assert!(h.state().as_ref().unwrap().playback_refusal().is_empty());
 }

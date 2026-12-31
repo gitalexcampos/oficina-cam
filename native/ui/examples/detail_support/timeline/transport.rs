@@ -2,10 +2,37 @@
 //! consume one host time per frame, even when egui runs multiple layout passes.
 use super::{pause, DetailLayer, Kind, Overlays, Player, ReadoutState};
 use egui::{Context, Rect};
-use oficina_parity::editor::{detail_player::DetailPlayer, detail_readout::frame_readout};
+use oficina_parity::{
+    cam::detail_seek::SeekError,
+    editor::{
+        detail_player::{DetailPlayer, PlayError},
+        detail_readout::frame_readout,
+    },
+};
+
+// Scope limits of this experiment, never a substitute for a CAM contact.
+// A refusal is visible to the runner and latches until explicit reset.
+#[derive(Debug)]
+pub(super) enum Refusal {
+    UnverifiedContinuation,
+    InactiveClock,
+    Seek(SeekError),
+    Clock(PlayError),
+}
+impl Refusal {
+    fn message(&self) -> String {
+        match self {
+            Self::Seek(e) => format!("seek: {e:?}"),
+            Self::Clock(e) => format!("clock: {e:?}"),
+            Self::UnverifiedContinuation => "unverified continuation".into(),
+            Self::InactiveClock => "inactive clock".into(),
+        }
+    }
+}
 
 pub(super) struct Transport {
     pub clock: DetailPlayer,
+    pub refusal: Option<Refusal>,
     pub speed: u16,
     pub play_box: Rect,
     pub manual: bool,
@@ -19,6 +46,7 @@ impl Transport {
     pub fn new(ctx: &Context) -> Self {
         Self {
             clock: DetailPlayer::default(),
+            refusal: None,
             speed: 50,
             play_box: Rect::NOTHING,
             manual: false,
@@ -32,6 +60,23 @@ impl Transport {
 }
 
 impl Player {
+    pub fn playback_refusal(&self) -> String {
+        self.transport
+            .refusal
+            .as_ref()
+            .map(Refusal::message)
+            .unwrap_or_default()
+    }
+
+    pub(super) fn refuse(&mut self, reason: Refusal) {
+        let t = &mut self.transport;
+        t.refusal.get_or_insert(reason);
+        t.drain = false;
+        t.clock.pause(self.scene.cursor.as_ref().unwrap());
+        self.describe();
+        self.transport.context.request_repaint();
+    }
+
     // The other hosts carry only two motions. Never offer Continue on the
     // automatic clock or if the next capped tick could exceed the input.
     pub(super) fn can_resume(&self) -> bool {
@@ -44,20 +89,28 @@ impl Player {
     }
 
     pub(super) fn toggle(&mut self, ctx: &Context) {
+        if self.transport.refusal.is_some() {
+            return;
+        }
         let resume = self.can_resume();
         let clock = &mut self.transport.clock;
         let cursor = self.scene.cursor.as_mut().unwrap();
         self.transport.drain = clock.playing();
-        if clock.playing() {
+        let result = if clock.playing() {
             clock.pause(cursor);
-        } else if resume {
-            clock
-                .resume_contact(cursor)
-                .expect("checked contact command");
+            Ok(())
+        } else if cursor.paused() {
+            // Keep the second stop's appearance, but the captured scenario
+            // qualifies exactly one explicit acknowledgment per replay.
+            if !resume || cursor.resumed_since_reset() {
+                return self.refuse(Refusal::UnverifiedContinuation);
+            }
+            clock.resume_contact(cursor)
         } else {
-            clock
-                .start(cursor)
-                .expect("unavailable transition outside the live prefix");
+            clock.start(cursor)
+        };
+        if let Err(e) = result {
+            return self.refuse(Refusal::Clock(e));
         }
         self.transport.last_frame = Some(ctx.cumulative_frame_nr());
         self.describe();
@@ -66,15 +119,15 @@ impl Player {
 
     pub(super) fn step(&mut self, now_ms: f64) {
         let t = &mut self.transport;
-        t.clock
-            .frame(
-                self.scene.cursor.as_mut().unwrap(),
-                &mut self.scene.playback,
-                self.duration,
-                now_ms,
-                f64::from(t.speed),
-            )
-            .expect("invalid frame in the isolated playback case");
+        if let Err(e) = t.clock.frame(
+            self.scene.cursor.as_mut().unwrap(),
+            &mut self.scene.playback,
+            self.duration,
+            now_ms,
+            f64::from(t.speed),
+        ) {
+            return self.refuse(Refusal::Clock(e));
+        }
         self.describe();
     }
 

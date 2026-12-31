@@ -83,8 +83,11 @@ if(focus){
   assert.ok(r.states.every(s=>s.time===0&&s.revision===1&&!s.paused&&!s.playing));
  }
 }
-const resume=process.env.OFICINA_LIVE_RESUME?
- reference('region-resume','5f710957d2efac1c5d289fe38ded30d9b6673b2bd67f71bf07e5e0f33cc54773',3):null;
+const resetCycle=process.env.OFICINA_LIVE_RESUME==='reset';
+const resumeName=resetCycle?'region-resume-reset':'region-resume';
+const resumeHash=resetCycle?'233defd6600513ab41525947068b3293de901bfdcc8c0aa2bf9b77c1d7a47eca':
+ '5f710957d2efac1c5d289fe38ded30d9b6673b2bd67f71bf07e5e0f33cc54773';
+const resume=process.env.OFICINA_LIVE_RESUME?reference(resumeName,resumeHash,3):null;
 const resumeUI=require('./region-resume-ui.cjs');
 if(resume){
  assert.ok(!orbit&&!playing&&!drag&&!focus);
@@ -92,7 +95,14 @@ if(resume){
  for(const r of resume.runs){
   const old=stop.runs.find(t=>t.mode===r.mode&&t.op===r.op);
   assert.deepEqual({...r.setup,motion:r.setup.motion.slice(0,3)},old.setup);
-  assert.equal(r.states.map(s=>s.state).join(','),'stop,second-stop');
+  assert.equal(r.states.map(s=>s.state).join(','),resetCycle?'stop,second-stop,reset,again':'stop,second-stop');
+  if(resetCycle){
+   assert.deepEqual(r.states.map(s=>s.revision),[3,4,5,7]);
+   assert.equal(r.resetTrace.samples.length,5);
+   assert.ok([r.resetTrace.immediate,...r.resetTrace.samples].every(s=>s.heights===r.states[2].heights&&s.time===0&&!s.hit));
+   assert.deepEqual(r.states[0].heights,r.states[3].heights);
+   assert.deepEqual(r.states[0].shot.hash,r.states[3].shot.hash);
+  }
  }
 }
 function input(r){
@@ -145,9 +155,19 @@ function crop(bytes,r,s,main){
  PNG.bitblt(image,scene,main?x:0,main?y:0,width,height,0,0);
  return PNG.sync.write(scene);
 }
+const active=[
+ [resume,resumeName,resetCycle?'reset':'stop',resetCycle?'Reiniciar':'Continuar',resetCycle?'Reinicio':'Retomada',resetCycle?12:6],
+ [focus,'region-focus','tab-side','Teclado','Foco',21],
+ [drag,'region-drag','pan','Arraste','Giro-pan',15],
+ [playing,'region-playing','standard','Pausa-automatica','Em-movimento',12],
+ [orbit,'region-orbit','right','Vista','Cubo-integrado',21],
+].find(([ref])=>ref);
+const [scenario,folder,previewState,shortName,fullName,count]=active||[null,null,'detail','Comparacao','Simulacao',39];
+const focusCodes={view:6,'sim-play':5,'sim-progress':4,'sim-reset':3};
+const selectorCodes={'sim-region':1,'sim-quality':2};
 function compare(r,s,paused,route){
  if(preview&&process.env.OFICINA_ONLY&&r.mode!==process.env.OFICINA_ONLY)return;
- if(preview&&(resume?s.state!=='stop':focus?s.state!=='tab-side':drag?s.state!=='pan':playing?s.state!=='standard':orbit?s.state!=='right':(!paused||s.state!=='detail')))return;
+ if(preview&&(s.state!==previewState||(!scenario&&!paused)))return;
  const key=r.mode+'-'+(paused&&!resume?'stop-':'')+s.state+'.'+route;
  if(diagnose&&!fs.existsSync(join(dir,key+'.txt')))return;
  const [nums,words]=get(key+'.txt').toString().trimEnd().split(/\r?\n/);
@@ -166,7 +186,12 @@ function compare(r,s,paused,route){
  check('lock',[m[41],m[88],m[89],m[96],m[97]],[+!!s.contact,+s.paused,+s.playing,s.hit?.fraction??-1,s.hit?.gap??-1]);
  if(paused)check('request',m[44],resume?1000:s.requested);
  check('selector',m.slice(84,86),[['standard','detail','finish'].indexOf(s.quality),+!!s.selected]);
- check('focus',[m[36],m[83]],[s.focus==='view'?6:s.focus==='sim-play'?5:s.focus==='sim-progress'?4:s.focus==='sim-reset'?3:0,s.focus==='sim-region'?1:s.focus==='sim-quality'?2:0]);
+ check('focus',[m[36],m[83]],[focusCodes[s.focus]??0,selectorCodes[s.focus]??0]);
+ if(resetCycle){
+  if(s.state==='reset'){
+   check('cleared',[m[44],...labels.slice(5,7),labels[8]],[-1,s.alertTitle,s.alertHit,s.contact]);
+  }
+ }
  // The reference JSON converts -workAxisAngle() = -0 to 0.
  const angles=m.slice(49,55);
  check('camera',focus?angles.map(v=>v===0?0:v):angles,s.view);
@@ -180,7 +205,14 @@ function compare(r,s,paused,route){
  for(let i=0;i<9;i++)check('timeline-'+i,m.slice(i*4,i*4+4),s.timeline[i]);
  check('cube',m.slice(67,75),[s.cube,s.home].flatMap(box=>box||[-1,-1,-1,-1]));
  check('fields',m.slice(75,83),s.fields.flatMap(place));
- const allocation=alerts.runs.find(a=>a.mode===r.mode).states.find(t=>t.state===(paused?'stop':'origin'));
+ // Reset after a collision retains the inspector scroll. The region-live
+ // reset at 1.9% has never scrolled to an alert and still uses origin.
+ const alertState=paused?'stop':resetCycle&&s.state==='reset'?'reset':'origin';
+ const allocation=alerts.runs.find(a=>a.mode===r.mode).states.find(t=>t.state===alertState);
+ if(resetCycle){
+  const [left,top,width,height]=allocation.boxes['#sim-safety'].rect;
+  check('inspector-allocation',s.safetyBox,[left-x,top-y,width,height]);
+ }
  const box=allocation.boxes['.sim-alert-message'].rect;
  check('message',m.slice(98),[box[0]-Math.round(x),box[1]-Math.round(y),...box.slice(2)]);
  let controls;
@@ -201,17 +233,17 @@ function compare(r,s,paused,route){
  }
  if(playing&&s.trace)verifyExchange(get,key,s,check);
  const continuation=resume&&s.state==='second-stop'?resumeUI.verify(r,route,get,check):undefined;
- const shot=source(resume?'region-resume':focus?'region-focus':drag?'region-drag':playing?'region-playing':orbit?'region-orbit':paused?'region-stop':'region-live',s.shot.file);
+ const shot=source(folder||(paused?'region-stop':'region-live'),s.shot.file);
  assert.equal(hash(shot),s.shot.hash);
  const left=diagnose?null:crop(shot,r,s,true);
  const comparison=diagnose?{}:pair({ref:()=>left,get:file=>crop(get(file),r,s,false),put,hash,PNG},
-   resume?(preview?'Continuar':'Retomada'):focus?(preview?'Teclado':'Foco'):drag?(preview?'Arraste':'Giro-pan'):playing?(preview?'Pausa-automatica':'Em-movimento'):orbit?(preview?'Vista':'Cubo-integrado'):(preview?'Comparacao':'Simulacao'),key,{file:s.shot.file,hash:hash(left)});
+   preview?shortName:fullName,key,{file:s.shot.file,hash:hash(left)});
  rows.push({key,...comparison,heights,values:m,controls,continuation,labels,negativeZero,delta});
 }
 const shown=new Set();
-for(const route of targets)for(const data of resume?[resume]:focus?[focus]:drag?[drag]:playing?[playing]:orbit?[orbit]:[live,stop])for(const r of data.runs){
+for(const route of targets)for(const data of scenario?[scenario]:[live,stop])for(const r of data.runs){
  assert.equal(get(r.mode+'.input').toString(),input(r));
- for(const s of r.states)compare(r,s,data===stop||data===resume,route);
+ for(const s of r.states)compare(r,s,data===stop||(data===resume&&s.state!=='reset'),route);
 }
 for(const row of rows)for(const d of row.delta)if(!shown.has(d.group)){
  console.log(row.key,d.group,JSON.stringify([d.actual,d.expected]).slice(0,330));shown.add(d.group);
@@ -228,8 +260,9 @@ if(preview){
  console.log(rows.map(r=>[r.file,r.different]));
  return;
 }
-assert.equal(rows.length,targets.length*(resume?6:focus?21:drag?15:playing?12:orbit?21:39));
-put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,orbit:orbit?.script,playing:playing?.script,drag:drag?.script,focus:focus?.script,resume:resume?.script,rows},null,2)+'\n');
+assert.equal(rows.length,targets.length*count);
+const sources={sha,browser:live.browser,manifests,orbit:orbit?.script,playing:playing?.script,drag:drag?.script,focus:focus?.script};
+put('comparison.json',JSON.stringify({...sources,resume:resume?.script,rows},null,2)+'\n');
 assert.equal(shown.size,0,'different behavior or geometry');
 if(!measure)assert.ok(rows.every(r=>!r.different),'scene pixels differ');
 

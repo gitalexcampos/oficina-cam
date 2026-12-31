@@ -86,6 +86,9 @@ impl TimelineProbe {
             .unwrap()
             .finish_pause(now_ms);
     }
+    pub fn playback_refusal(&self) -> String {
+        self.state.borrow().as_ref().unwrap().playback_refusal()
+    }
     pub fn playing(&self) -> bool {
         self.state.borrow().as_ref().unwrap().playing()
     }

@@ -251,6 +251,52 @@ mod tests {
     }
 
     #[test]
+    fn reset_after_continuation_discards_ack_and_a_delayed_frame() {
+        let (mut player, mut c, mut s) = setup();
+        c.seek(&mut s, 60.).unwrap();
+        assert!(c.paused() && !c.resumed_since_reset());
+        let first = (c.time(), c.position(), s.material().heights().to_vec());
+        player.resume_contact(&mut c).unwrap();
+        assert!(c.acknowledged() && c.resumed_since_reset());
+        player.frame(&mut c, &mut s, 60., 100., 1.).unwrap();
+        player.frame(&mut c, &mut s, 60., 120., 1.).unwrap();
+        assert!(c.time() > first.0 && c.resumed_since_reset());
+        c.reset(&mut s);
+        player.pause(&c);
+        let clean = s.material().revision();
+        assert!(!c.resumed_since_reset() && !c.acknowledged() && c.contact().is_none());
+        assert_eq!(player.frame(&mut c, &mut s, 60., 170., 1.), Ok(true));
+        assert_eq!(
+            (player.target(), c.time(), s.material().revision()),
+            (0., 0., clean)
+        );
+        assert!(s.material().heights().iter().all(|z| *z == 0.));
+        assert_eq!(player.resume_contact(&mut c), Err(PlayError::NoContact));
+        c.seek(&mut s, 60.).unwrap();
+        assert!(c.paused() && !c.resumed_since_reset());
+        assert_eq!((c.time(), c.position()), (first.0, first.1));
+        assert!(s.material().heights() == first.2);
+    }
+
+    #[test]
+    fn overlong_tick_after_resume_cannot_publish_a_partial_sweep() {
+        let (mut p, mut c, mut s) = setup();
+        c.seek(&mut s, 60.).unwrap();
+        p.resume_contact(&mut c).unwrap();
+        p.frame(&mut c, &mut s, 60., 100., 1.).unwrap();
+        let stop = (c.time(), c.position(), s.material().revision());
+        let before = s.material().heights().to_vec();
+        assert_eq!(
+            p.frame(&mut c, &mut s, 60., 200., 200.),
+            Err(PlayError::Seek(SeekError::OutsidePrefix))
+        );
+        assert!(!p.playing() && c.resumed_since_reset());
+        assert_eq!(p.start(&c), Err(PlayError::Failed));
+        assert_eq!((c.time(), c.position(), s.material().revision()), stop);
+        assert!(s.material().heights() == before);
+    }
+
+    #[test]
     fn bad_frames_stop_before_mutating_and_latch_failure() {
         for (duration, now, speed, error) in [
             (60., 99., 1., PlayError::InvalidClock),

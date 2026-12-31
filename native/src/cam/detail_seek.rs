@@ -172,6 +172,12 @@ impl DetailSeek {
         self.monitor.paused()
     }
 
+    /// True until the stock is reset (including a backward seek). The
+    /// acknowledgment itself can already have expired at another contact.
+    pub fn resumed_since_reset(&self) -> bool {
+        self.resumed
+    }
+
     pub fn acknowledged(&self) -> bool {
         self.monitor.acknowledged().is_some()
     }
