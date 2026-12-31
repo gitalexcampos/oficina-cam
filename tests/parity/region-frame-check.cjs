@@ -48,7 +48,9 @@ module.exports=function frameTest({source,hash,observations,config,targets,encod
   return;
  }
  if(process.argv.includes('--web')){
-  require('./region-fields-web.cjs')({observations:ref,config:settings,get,put,targets,encode,sequence:flow})
+  const steps=process.env.OFICINA_REGION_COMMANDS?
+    {advanced:[],enlarged:-120,i1:sequence.i1,whole:sequence.whole,toggle:'toggle',restore:'toggle',top:'top',side:'side',iso:'iso',fit:'fit'}:flow;
+  require('./region-fields-web.cjs')({observations:ref,config:settings,get,put,targets,encode,sequence:steps})
    .catch(e=>{console.error(e);process.exitCode=1});
   return;
  }

@@ -37,6 +37,7 @@ impl RegionProbe {
         regular: Vec<u8>,
         tool: Vec<u8>,
         bold: Vec<u8>,
+        semibold: Vec<u8>,
     ) -> Result<(), JsValue> {
         let state = self.state.clone();
         let ready = self.ready.clone();
@@ -45,7 +46,7 @@ impl RegionProbe {
                 canvas,
                 eframe::WebOptions::default(),
                 Box::new(move |cc| {
-                    fonts(&cc.egui_ctx, regular, tool, bold);
+                    fonts(&cc.egui_ctx, regular, tool, bold, semibold);
                     let renderer = cc.wgpu_render_state.as_ref().ok_or("no renderer")?;
                     let backend = format!("{:?}", renderer.adapter.get_info().backend);
                     *state.borrow_mut() = Some(Inspector::new(&input, renderer));
@@ -63,6 +64,9 @@ impl RegionProbe {
     }
     pub fn metrics(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().metrics.clone()
+    }
+    pub fn controls(&self) -> Vec<f64> {
+        self.state.borrow().as_ref().unwrap().controls().to_vec()
     }
     pub fn pointer_snapshot(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().pointer_snapshot()

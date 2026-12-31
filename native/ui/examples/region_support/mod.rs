@@ -2,6 +2,7 @@
 //! initial dwell or first plunge. No simulated menu commands.
 #[path = "../fixture/ball_prefix.rs"]
 mod ball_prefix;
+mod controls;
 #[path = "../detail_support/overlays.rs"]
 #[allow(dead_code)]
 mod overlays;
@@ -22,7 +23,7 @@ use oficina_parity::{
 use oficina_ui::region_fields::{Choice, RegionFields};
 use oficina_ui::render::{annotations, detail::DetailView, sim_tool};
 
-pub fn fonts(ctx: &Context, regular: Vec<u8>, tool: Vec<u8>, bold: Vec<u8>) {
+pub fn fonts(ctx: &Context, regular: Vec<u8>, tool: Vec<u8>, bold: Vec<u8>, semibold: Vec<u8>) {
     let mut defs = FontDefinitions::default();
     let name = "Segoe UI";
     defs.font_data
@@ -30,7 +31,11 @@ pub fn fonts(ctx: &Context, regular: Vec<u8>, tool: Vec<u8>, bold: Vec<u8>) {
     for family in [FontFamily::Name(name.into()), FontFamily::Proportional] {
         defs.families.insert(family, vec![name.into()]);
     }
-    for (face, bytes) in [(sim_tool::FACE, tool), (annotations::FACE, bold)] {
+    for (face, bytes) in [
+        (sim_tool::FACE, tool),
+        (annotations::FACE, bold),
+        ("Segoe UI Semibold", semibold),
+    ] {
         if !bytes.is_empty() {
             defs.font_data
                 .insert(face.into(), FontData::from_owned(bytes).into());
@@ -114,6 +119,9 @@ impl Inspector {
             text: String::new(),
         }
     }
+    pub fn controls(&self) -> &[f64] {
+        self.preview.as_ref().map_or(&[], |v| v.controls())
+    }
     pub fn pointer_snapshot(&self) -> Vec<f64> {
         let mut state = self.metrics[24..33].to_vec();
         state.push(f64::from(self.ui.is_open()));
@@ -126,9 +134,6 @@ impl Inspector {
         let rect = ui.ctx().content_rect();
         ui.painter()
             .rect_filled(rect, 0., Color32::from_rgb(39, 50, 62));
-        if let Some(view) = &mut self.preview {
-            view.show(ui, &self.model);
-        }
         let sim = self
             .model
             .region()
@@ -146,6 +151,9 @@ impl Inspector {
             &selector,
             self.model.quality(),
         );
+        if let Some(view) = &mut self.preview {
+            view.show(ui, &self.model, self.tablet);
+        }
         if let Some(action) = response.action {
             let changed = match action {
                 Choice::Region(id) => self.model.select_region(&id),

@@ -11,7 +11,7 @@ module.exports=async({observations,config,get,put,targets,encode,sequence,pointe
   ['/detail_web_bg.wasm',[get('detail_web_bg.wasm'),'application/wasm']],
   ['/regular',[fs.readFileSync(join(process.env.WINDIR,'Fonts','segoeui.ttf')),'application/octet-stream']]
  ]);
- if(process.env.OFICINA_REGION_FRAME)for(const name of ['arial','arialbd']){
+ if(process.env.OFICINA_REGION_FRAME)for(const name of ['arial','arialbd','seguisb']){
   assets.set('/'+name,[fs.readFileSync(join(process.env.WINDIR,'Fonts',name+'.ttf')),'application/octet-stream']);
  }
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
@@ -40,7 +40,7 @@ module.exports=async({observations,config,get,put,targets,encode,sequence,pointe
      const p=window.regionProbe=new RegionProbe();
      const font=new Uint8Array(await(await fetch('/regular')).arrayBuffer());
      const face=async name=>input.length===77?new Uint8Array(await(await fetch('/'+name)).arrayBuffer()):new Uint8Array();
-     await p.start(document.querySelector('canvas'),new Float64Array(input),font,await face('arial'),await face('arialbd'));
+     await p.start(document.querySelector('canvas'),new Float64Array(input),font,await face('arial'),await face('arialbd'),await face('seguisb'));
     },{route,input:Array.from(new Float64Array(Uint8Array.from(input).buffer))});
     await page.waitForFunction(()=>!!window.regionProbe.backend());
     const backend=await page.evaluate(()=>window.regionProbe.backend());
@@ -51,7 +51,16 @@ module.exports=async({observations,config,get,put,targets,encode,sequence,pointe
     };
     const keys=async list=>{for(const cmd of list){await page.keyboard.press(cmd);await settle()}};
     for(const [stage,list] of Object.entries(sequence)){
-     if(typeof list==='number'){
+     if(typeof list==='string'){
+      const index=list==='toggle'?(r.hasTouch?0:3):['iso','top','side','fit'].indexOf(list)+4;
+      const offset=2+4*index;
+      const [x,y,w,h]=await page.evaluate(o=>Array.from(window.regionProbe.controls().slice(o,o+4)),offset);
+      assert.ok(w>0&&h>0);
+      if(r.hasTouch)await page.touchscreen.tap(x+w/2,y+h/2);
+      else await page.mouse.click(x+w/2,y+h/2);
+      await page.mouse.move(1,1);
+      await settle();
+     }else if(typeof list==='number'){
       await page.mouse.move(width/3,height/2);
       await page.mouse.wheel(0,list);
       await settle();
@@ -64,6 +73,10 @@ module.exports=async({observations,config,get,put,targets,encode,sequence,pointe
        heights:Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')};
      });
      const file=route+'-'+key+'-'+stage;
+     if(process.env.OFICINA_REGION_COMMANDS){
+      const v=await page.evaluate(()=>Array.from(window.regionProbe.controls()));
+      put(file+'.controls',encode(v));
+     }
      put(file+'.metrics',encode(m.values));
      put(file+'.labels',m.text);
      put(file+'.digest',m.heights);

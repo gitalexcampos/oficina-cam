@@ -1,5 +1,6 @@
 //! Fixed 72 mm assembly, parallel ball D4, step 1, at 18/1000 of the program.
 //! Only the stock, mounted tool and XYZ annotations share this preview.
+use super::controls::Controls;
 use super::{overlays::Overlays, rotation::host_trig, DetailView};
 use egui::{vec2, Event, Pos2, Rect, Ui};
 use egui_wgpu::RenderState;
@@ -18,7 +19,9 @@ pub(super) struct Preview {
     renderer: RenderState,
     viewport: [f64; 2],
     size: [f64; 3],
-    rotation: Rotation,
+    angles: [f64; 3],
+    controls: Controls,
+    next: Option<oficina_parity::editor::view_preset::Preset>,
     mounting: [f64; 17],
     upper: f64,
     camera: RegionView,
@@ -42,13 +45,14 @@ impl Preview {
         mounting: [f64; 17],
         upper: f64,
     ) -> Self {
-        let [yaw, pitch, roll] = angles;
         assert_eq!(mounting[16], 14., "expected the fixture holder radius");
         Self {
             renderer,
             viewport,
             size,
-            rotation: Rotation::from_angles(yaw, pitch, roll, host_trig),
+            angles,
+            controls: Controls::default(),
+            next: None,
             mounting,
             upper,
             camera: RegionView {
@@ -66,7 +70,11 @@ impl Preview {
         }
     }
 
-    pub fn show(&mut self, ui: &mut Ui, model: &RegionInspector) {
+    pub fn controls(&self) -> &[f64] {
+        &self.controls.snapshot
+    }
+
+    pub fn show(&mut self, ui: &mut Ui, model: &RegionInspector, tablet: bool) {
         let [w, h] = self.viewport;
         let rect = Rect::from_min_size(Pos2::ZERO, vec2(w.round() as f32, h.round() as f32));
         let previous = self.prepared.as_ref().and_then(|scene| scene.region);
@@ -90,8 +98,20 @@ impl Preview {
             });
         }
 
+        let mut rotated = false;
+        if let Some(action) = self.next.take() {
+            let selected = oficina_parity::editor::view_preset::Camera {
+                angles: self.angles,
+                projection: camera.active.projection,
+            }
+            .apply(action, 0.);
+            rotated = selected.angles != self.angles;
+            camera.active.projection = selected.projection;
+            self.angles = selected.angles;
+        }
         let quality = model.quality();
-        if previous.as_ref() != region
+        if rotated
+            || previous.as_ref() != region
             || camera != self.camera
             || self.prepared.as_ref().map(|s| s.quality) != Some(quality)
         {
@@ -114,7 +134,12 @@ impl Preview {
                 },
                 upper: self.upper,
                 viewport: self.viewport,
-                rotation: self.rotation,
+                rotation: Rotation::from_angles(
+                    self.angles[0],
+                    self.angles[1],
+                    self.angles[2],
+                    host_trig,
+                ),
                 pan: [projection.pan_x, projection.pan_y],
                 zoom: projection.zoom,
             };
@@ -138,7 +163,13 @@ impl Preview {
         let scene = self.prepared.as_ref().unwrap();
         let painter = ui.painter().with_clip_rect(rect);
         scene.layer.paint(&painter, rect);
-        scene.overlays.paint(&painter, rect.min, true);
+        let before = self.controls.show_planes();
+        scene.overlays.paint(&painter, rect.min, before);
+        let css = Rect::from_min_size(Pos2::ZERO, vec2(w as f32, h as f32));
+        self.next = self.controls.show(ui, css, tablet, self.size);
+        if self.next.is_some() || before != self.controls.show_planes() {
+            ui.ctx().request_repaint();
+        }
     }
 
     /// Current pan and zoom, then the six projected points in detail-camera.cjs order.

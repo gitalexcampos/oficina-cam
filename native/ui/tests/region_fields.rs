@@ -26,6 +26,8 @@ fn select_inspection_window_and_quality() {
         PathBuf::from(env::var_os("OFICINA_REGION_FIELDS").expect("isolated evidence directory"));
     let font = PathBuf::from(env::var_os("WINDIR").unwrap()).join("Fonts/segoeui.ttf");
     let preview = env::var_os("OFICINA_REGION_FRAME").is_some();
+    let commands = env::var_os("OFICINA_REGION_COMMANDS").is_some();
+    assert!(!commands || preview);
     let plunge = preview || env::var_os("OFICINA_REGION_PLUNGE").is_some();
     for mode in ["classic", "landscape", "portrait"] {
         for op in ["parallel", "face"] {
@@ -74,13 +76,20 @@ fn select_inspection_window_and_quality() {
             };
             let tool = local("arial.ttf");
             let bold = local("arialbd.ttf");
+            let semibold = local("seguisb.ttf");
             let model = region_support::Inspector::new(&input, &renderer);
             let mut h = Harness::builder()
                 .with_size(size)
                 .with_pixels_per_point(1.)
                 .with_render_cursor(false)
                 .with_context_setup(move |ctx| {
-                    region_support::fonts(ctx, face.clone(), tool.clone(), bold.clone())
+                    region_support::fonts(
+                        ctx,
+                        face.clone(),
+                        tool.clone(),
+                        bold.clone(),
+                        semibold.clone(),
+                    )
                 })
                 .renderer(WgpuTestRenderer::from_render_state(renderer))
                 .build_ui_state(
@@ -97,7 +106,47 @@ fn select_inspection_window_and_quality() {
                 ("standard", &[Key::Tab, Key::Home][..]),
                 ("finish", &[Key::End][..]),
                 ("detail", &[Key::ArrowUp][..]),
+                ("toggle", &[][..]),
+                ("restore", &[][..]),
+                ("top", &[][..]),
+                ("side", &[][..]),
+                ("iso", &[][..]),
+                ("fit", &[][..]),
             ] {
+                let click = match stage {
+                    "toggle" | "restore" => Some(if mode == "classic" { 3 } else { 0 }),
+                    "iso" => Some(4),
+                    "top" => Some(5),
+                    "side" => Some(6),
+                    "fit" => Some(7),
+                    _ => None,
+                };
+                if commands && matches!(stage, "reduced" | "standard" | "finish" | "detail") {
+                    continue;
+                }
+                if let Some(i) = click {
+                    if !commands {
+                        continue;
+                    }
+                    let offset = 2 + i * 4;
+                    let [x, y, w, hgt]: [f64; 4] =
+                        h.state().controls()[offset..offset + 4].try_into().unwrap();
+                    assert!(w > 0. && hgt > 0.);
+                    let pos = pos2((x + w / 2.) as f32, (y + hgt / 2.) as f32);
+                    h.input_mut().events.push(Event::PointerMoved(pos));
+                    h.run_steps(2);
+                    for pressed in [true, false] {
+                        h.input_mut().events.push(Event::PointerButton {
+                            pos,
+                            button: PointerButton::Primary,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        });
+                        h.run_steps(2);
+                    }
+                    h.input_mut().events.push(Event::PointerMoved(pos2(1., 1.)));
+                    h.run_steps(3);
+                }
                 if stage == "enlarged" || stage == "reduced" {
                     if !preview {
                         continue;
@@ -123,6 +172,9 @@ fn select_inspection_window_and_quality() {
                 h.run_steps(2);
                 let model = h.state();
                 let base = dir.join(format!("windows-{key}-{stage}"));
+                if commands {
+                    save(&base.with_extension("controls"), &encode(model.controls()));
+                }
                 let m = &model.metrics;
                 println!(
                     "{key} {stage} fields {:?} grid {:?}",
