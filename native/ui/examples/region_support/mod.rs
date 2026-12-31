@@ -1,5 +1,7 @@
 //! Embedded example only. Two existing controls during the confirmed
-//! initial dwell of the supplied fixed setup. No simulated menu commands.
+//! initial dwell or first plunge. No simulated menu commands.
+#[path = "../fixture/ball_prefix.rs"]
+mod ball_prefix;
 use egui::{pos2, Color32, Context, FontData, FontDefinitions, FontFamily, Ui};
 use oficina_parity::{
     cam::{
@@ -35,7 +37,8 @@ pub struct Inspector {
 }
 impl Inspector {
     pub fn new(values: &[f64]) -> Self {
-        let [w, d, h, diameter, step, resolution, duration, dwell_end, width, top, touch] = *values
+        let [w, d, h, diameter, step, resolution, duration, dwell_end, width, top, touch, ref extra @ ..] =
+            *values
         else {
             panic!("fixture length")
         };
@@ -46,8 +49,26 @@ impl Inspector {
             parallel_step: (step > 0.).then_some(step),
             band: Band::None,
         };
-        let model =
-            RegionInspector::new([w, d, h], stage, resolution, duration, dwell_end, 1).unwrap();
+        let model = match extra {
+            [] => RegionInspector::new([w, d, h], stage, resolution, duration, dwell_end, 1),
+            [step, prefix @ ..] => {
+                assert_eq!(*step, 18.);
+                let data = ball_prefix::decode(prefix);
+                assert_eq!(data.dwell, dwell_end);
+                RegionInspector::at_plunge(
+                    [w, d, h],
+                    stage,
+                    resolution,
+                    duration,
+                    *step / 1000. * duration,
+                    dwell_end,
+                    data.spans,
+                    data.shank,
+                    data.margin,
+                )
+            }
+        }
+        .expect("checked assembly/stock fixture");
         Self {
             model,
             ui: RegionFields::default(),
@@ -132,6 +153,10 @@ impl Inspector {
             grid.effective_spacing,
             f64::from(grid.sampling_limited),
         ]);
+        if let Some(position) = self.model.position() {
+            v.extend(position);
+            v.push(self.model.index().expect("plunge index") as f64);
+        }
         self.text = [
             selector.title,
             selector.options[0].1.as_str(),

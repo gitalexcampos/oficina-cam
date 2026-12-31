@@ -1,7 +1,8 @@
-//! Settled state of the initial stationary interval in rebuildSimulationQuality
+//! Settled state at the initial dwell or within the first verified plunge
 //! (app.js:2999-3017). The host verifies the single full-size i1 part, XYZ,
 //! G54, zero margins and plain flat/ball setup before supplying the stage.
-//! There is no cutting, contact restoration or replay past the first dwell.
+//! Every change rebuilds from the seed, never from previous heights or hits.
+mod plunge;
 use crate::cam::{
     assembly_region::{region, Part, Region},
     region_grid::{detail_grid, Band, DetailGrid, Stage},
@@ -10,6 +11,8 @@ use crate::cam::{
     whole_grid::{whole_grid, Quality},
 };
 
+use plunge::{Plunge, Pose};
+
 const PART: &str = "i1";
 const MARGINS: [f64; 2] = [0.; 2];
 
@@ -17,6 +20,10 @@ const MARGINS: [f64; 2] = [0.; 2];
 pub enum InspectorError {
     OutsideFixture,
     OutsideDwell,
+    OutsidePlunge,
+    InvalidPrefix,
+    SafetyAlert,
+    IncompleteSeek,
     UnknownRegion,
     HiddenQuality,
     SeparateDisplay,
@@ -28,20 +35,20 @@ struct Source {
     size: [f64; 3],
     stage: Stage,
     resolution: f64,
+    time: f64,
+    plunge: Option<Plunge>,
 }
 
 struct Selection {
     region: Option<Region<'static>>,
     quality: Quality,
     stock: DetailPlayback,
+    pose: Option<Pose>,
 }
 
 pub struct RegionInspector {
     source: Source,
     selection: Selection,
-    // Before motion starts, a fresh simulation reaches the same target with
-    // no sweep. Keep the original seconds, never round-trip via percent text.
-    time: f64,
 }
 
 impl Source {
@@ -91,11 +98,19 @@ impl Source {
         };
         let seed =
             seed_detail(&grid, self.size, params).map_err(|_| InspectorError::InvalidStock)?;
-        let stock = DetailPlayback::new(grid, seed).map_err(|_| InspectorError::InvalidStock)?;
+        let top = seed.max_initial_height;
+        let mut stock =
+            DetailPlayback::new(grid, seed).map_err(|_| InspectorError::InvalidStock)?;
+        let pose = self
+            .plunge
+            .as_ref()
+            .map(|p| p.replay(&mut stock, top, radius, self.time))
+            .transpose()?;
         Ok(Selection {
             region: window,
             quality,
             stock,
+            pose,
         })
     }
 }
@@ -109,6 +124,21 @@ impl RegionInspector {
         dwell_end: f64,
         progress: u16,
     ) -> Result<Self, InspectorError> {
+        Self::check_source(size, stage, resolution)?;
+        let time = f64::from(progress) / 1000. * duration;
+        if !duration.is_finite()
+            || !dwell_end.is_finite()
+            || dwell_end <= 0.
+            || dwell_end > duration
+            || progress > 1000
+            || time > dwell_end
+        {
+            return Err(InspectorError::OutsideDwell);
+        }
+        Self::prepare(size, stage, resolution, time, None)
+    }
+
+    fn check_source(size: [f64; 3], stage: Stage, resolution: f64) -> Result<(), InspectorError> {
         let positive = |n: f64| n.is_finite() && n > 0.;
         if !size.into_iter().all(positive)
             || !positive(resolution)
@@ -118,26 +148,25 @@ impl RegionInspector {
         {
             return Err(InspectorError::OutsideFixture);
         }
-        let time = f64::from(progress) / 1000. * duration;
-        if !positive(duration)
-            || !positive(dwell_end)
-            || dwell_end > duration
-            || progress > 1000
-            || time > dwell_end
-        {
-            return Err(InspectorError::OutsideDwell);
-        }
+        Ok(())
+    }
+
+    fn prepare(
+        size: [f64; 3],
+        stage: Stage,
+        resolution: f64,
+        time: f64,
+        plunge: Option<Plunge>,
+    ) -> Result<Self, InspectorError> {
         let source = Source {
             size,
             stage,
             resolution,
+            time,
+            plunge,
         };
         let selection = source.build("", Quality::Detail)?;
-        Ok(Self {
-            source,
-            selection,
-            time,
-        })
+        Ok(Self { source, selection })
     }
 
     fn switch(&mut self, id: &str, quality: Quality) -> Result<(), InspectorError> {
@@ -173,7 +202,7 @@ impl RegionInspector {
     }
 
     pub fn time(&self) -> f64 {
-        self.time
+        self.source.time
     }
 
     pub fn region(&self) -> Option<&Region<'static>> {

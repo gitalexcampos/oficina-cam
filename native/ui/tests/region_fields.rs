@@ -25,8 +25,12 @@ fn select_inspection_window_and_quality() {
     let dir =
         PathBuf::from(env::var_os("OFICINA_REGION_FIELDS").expect("isolated evidence directory"));
     let font = PathBuf::from(env::var_os("WINDIR").unwrap()).join("Fonts/segoeui.ttf");
+    let plunge = env::var_os("OFICINA_REGION_PLUNGE").is_some();
     for mode in ["classic", "landscape", "portrait"] {
         for op in ["parallel", "face"] {
+            if plunge && op == "face" {
+                continue;
+            }
             let renderer = create_render_state(
                 default_wgpu_setup(),
                 egui_wgpu::RendererOptions::PREDICTABLE,
@@ -34,7 +38,7 @@ fn select_inspection_window_and_quality() {
             assert_eq!(renderer.adapter.get_info().backend, wgpu::Backend::Dx12);
             let key = format!("{mode}-{op}");
             let bytes = fs::read(dir.join(format!("{key}.input"))).unwrap();
-            assert_eq!(bytes.len(), 11 * 8);
+            assert_eq!(bytes.len(), if plunge { 52 * 8 } else { 11 * 8 });
             let input: Vec<_> = bytes
                 .chunks_exact(8)
                 .map(|v| f64::from_le_bytes(v.try_into().unwrap()))
