@@ -132,3 +132,9 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [Recusa de saída rotativa](RECUSA-ROTATIVA-F0.md) nas três dimensões. Total acumulado de 969 estados, incluindo repetições, e 2.687 artefatos verificados. 613 IDs portáteis montados, 330 com caixa, 162 com hit e 43 acionados. Mais quatro seletores sem ID e três IDs na web de plugins. Os indicadores anteriores permanecem históricos. A presença de um controle não fecha o seu comportamento.
 - [x] [Entrada até a cena](INSPETOR-RUST.md) no subconjunto de Faceamento com 45 verificações em cinco rotas gráficas e três formatos. Teste visual bloqueado.
 - [ ] Completar os fluxos e estados ausentes na referência e na candidata. Não promover ou emitir NC.
+
+## Atualização da bancada após a primeira vista
+
+- [x] [Grade](GRADE-RUST.md), [planos](PLANOS-RUST.md), [documento](PROJETO-RUST.md), [persistência em Wasm](PROJETO-WASM.md), [inclusão](ADICIONAR-RUST.md) e [tempo](TEMPO-RUST.md) verificados nos recortes descritos em cada anexo. Conservar a ligação aos testes e fixtures de origem. Nenhum aceite por família inteira.
+- [x] [Referência real de Salvar projeto](SALVAR-F0.md) e [primeiro download sem vínculo](SALVAR-RUST.md) com cancelamento, título, recuperação relida após fechar a aba e admissão pendente pelo núcleo. Ajuste da área de desenho ao painel nos tablets verificado. Transporte Windows em memória.
+- [ ] Bloqueios de fidelidade, acessibilidade, atalhos, segunda edição e salvamento, seletor do sistema, retomada após reinício, outras operações, PWA real, dispositivos físicos e produção permanecem. [Lote dos controles restantes](RESTANTES-F0.md) separado do índice. Não tratar cobertura estática como aceite.

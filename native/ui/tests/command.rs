@@ -41,7 +41,7 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
         if cfg!(feature = "inspector-save") {
-            "save"
+            "save-fit"
         } else if cfg!(feature = "inspector-time") {
             "status"
         } else if cfg!(feature = "inspector-project") {
@@ -336,6 +336,7 @@ fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::P
         click_center(h, bounds("project"));
     }
     capture(h, "before");
+    assert_eq!(save.borrow().view, bounds("fitted"));
     assert_eq!(save.borrow().phase(), "idle");
     click_center(h, bounds("save"));
     assert_eq!(save.borrow().phase(), "prompt");
@@ -344,6 +345,7 @@ fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::P
         panic!("download on cancel")
     });
     capture(h, "cancelled");
+    assert_eq!(save.borrow().view, bounds("fitted"));
     assert_eq!(save.borrow().phase(), "cancelled");
     assert!(save.borrow().focused());
     assert!(save.borrow().bytes().unwrap() == h.state().added().unwrap().document);

@@ -164,6 +164,31 @@ impl CommandProbe {
             .is_some_and(operation::Operation::closed)
         {
             if let Some(c) = self.canvas.as_mut() {
+                #[cfg(feature = "inspector-save")]
+                {
+                    let mut save = self.save.borrow_mut();
+                    if self.touch && save.panel_open() {
+                        if let Some(path) = self
+                            .operation
+                            .as_ref()
+                            .and_then(|o| o.result.drawing.as_ref())
+                        {
+                            let left = oficina_ui::project_save::panel_width(
+                                ui.ctx().content_rect().width(),
+                            );
+                            if let Err(err) = c.project_panel(
+                                ui.ctx(),
+                                left,
+                                self.editor.diameter().number(),
+                                path,
+                            ) {
+                                self.outcome = Some(Err(err));
+                                return;
+                            }
+                        }
+                    }
+                    save.view = c.bounds();
+                }
                 c.show(ui)
             }
             #[cfg(feature = "inspector-save")]

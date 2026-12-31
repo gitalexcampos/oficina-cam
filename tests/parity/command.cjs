@@ -17,7 +17,7 @@ const guided=overlays||process.argv.includes('--guides');
 if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
-const folder=resolve('artifacts/131',saving?'save':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
+const folder=resolve('artifacts/131',saving?'save-fit':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -28,6 +28,10 @@ const origin='http://127.0.0.1:18435';
 
 function prepare(mode){
  if(saving){
+  const ref=read('artifacts/131/ref-'+mode+'/07-committed.json');
+  assert.equal(ref.sha,sha);
+  const fitted=ref.fields.find(f=>f.id==='view').box.map(Math.round);
+  fs.writeFileSync(out(mode+'-fitted.box'),Buffer.from(Float32Array.from(fitted).buffer));
   for(const {target,rect} of require('./save-diff.cjs').references().filter(f=>f.mode===mode)){
    fs.writeFileSync(out(mode+'-'+target+'.box'),Buffer.from(Float32Array.from(rect).buffer));
   }

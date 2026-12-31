@@ -16,7 +16,10 @@ async function checkSave({page,mode,click,folder,route,origin}){
  const run=runs.find(r=>r.variant===mode);
  assert.ok(run?.passed);
  const record=stage=>run.records.find(r=>r.stage===stage);
- const dialogs=[],downloads=[],frames={};
+ const dialogs=[],downloads=[],frames={},views={};
+ const expected=JSON.parse(fs.readFileSync(join(folder,'../ref-'+mode+'/07-committed.json')));
+ assert.equal(expected.sha,JSON.parse(manifest).sha);
+ const rect=expected.fields.find(f=>f.id==='view').box.map(Math.round);
  page.on('dialog',async d=>{
   const action=dialogs.length===0?'cancel':'save';
   dialogs.push({action,type:d.type(),message:d.message(),defaultValue:d.defaultValue()});
@@ -26,6 +29,8 @@ async function checkSave({page,mode,click,folder,route,origin}){
  const wait=async phase=>page.waitForFunction(p=>window.command131.savePhase()===p||window.saveFailure131,phase,{timeout:7000});
  const frame=async stage=>{
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+  views[stage]=await page.evaluate(()=>Array.from(window.command131.saveView()));
+  if(stage!=='added')assert.deepEqual(views[stage],rect);
   const name=route+'-'+mode+'-'+stage+'.png';
   frames[stage]=hash(await page.screenshot({path:join(folder,name)}));
  };
@@ -86,6 +91,6 @@ async function checkSave({page,mode,click,folder,route,origin}){
  },proof);
  assert.deepEqual(reopened,{id:1,bytes:actual.bytes,name:actual.suggested,hash:saved});
  await next.close();
- return {frames,dialogs,cancelled,after,download:actual,reopened};
+ return {frames,views,dialogs,cancelled,after,download:actual,reopened};
 }
 module.exports={checkSave};

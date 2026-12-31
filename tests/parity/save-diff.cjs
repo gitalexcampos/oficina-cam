@@ -8,7 +8,7 @@ const {createHash}=require('node:crypto');
 const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')),'lib/utilsBundle.js'));
 const {compare}=require('./add-check.cjs');
 const root=resolve(__dirname,'../../artifacts/131');
-const base=join(root,'save-copy/reference'),out=join(root,'save');
+const base=join(root,'save-copy/reference'),out=join(root,'save-fit');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const reportHash='34cdea15873218f8af756c6177910855d7349ebfea93773d0264750e5354ae3b';
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -72,9 +72,19 @@ function main(){
    const file=backend+'-'+name+'.png';
    const actual=fs.readFileSync(join(out,file));
    const diff=compare(image,actual,rect);
+   const view=JSON.parse(fs.readFileSync(join(root,'ref-'+mode,'07-committed.json')));
+   assert.equal(view.sha,sha);
+   const viewBox=view.fields.find(f=>f.id==='view').box;
+   const status=JSON.parse(verified(name+'.json',meta.digest)).nodes.autosave;
+   const area=box=>{
+    const {buttonPixels:pixels,buttonChanged:changed}=compare(image,actual,box);
+    return {pixels,changed};
+   };
+   const scene=stage==='added'?null:area(viewBox);
+   const footer=stage==='added'?null:area(status.box);
    assert.ok(diff.buttonPixels>0,file);
    const record={backend,mode,stage,target,rect,file,hash:hash(actual),
-    reference:name+'.png',referenceHash:meta.png,referenceJsonHash:meta.digest,
+    reference:name+'.png',referenceHash:meta.png,referenceJsonHash:meta.digest,scene,footer,
     diff,buttonMatch:diff.buttonChanged===0,match:diff.changed===0};
    report.runs.push(record);
    console.log(file,'screen',diff.changed,'/',diff.pixels,'button',diff.buttonChanged,'/',diff.buttonPixels);

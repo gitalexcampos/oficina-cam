@@ -75,10 +75,17 @@ pub fn project_tab(ui: &mut Ui, label: &str) -> Response {
     response
 }
 
+pub fn panel_width(screen: f32) -> f32 {
+    328_f32.min(0.46 * screen)
+}
+
 pub fn project_panel(ui: &mut Ui, label: &str) {
     let panel = Rect::from_min_max(
         pos2(0., 100.),
-        pos2(328., ui.ctx().content_rect().bottom() - 30.),
+        pos2(
+            panel_width(ui.ctx().content_rect().width()),
+            ui.ctx().content_rect().bottom() - 30.,
+        ),
     );
     let p = ui.painter_at(panel);
     p.rect_filled(panel, 0., RGB(48, 54, 64));
@@ -170,4 +177,63 @@ pub fn button(ui: &mut Ui, tablet: bool, label: &str) -> Response {
         );
     }
     response
+}
+
+/// workspace.css, .tree-footer. Only the first fileless state is qualified.
+pub fn fileless_status(ui: &mut Ui, tablet: bool, message: &str) {
+    let screen = ui.ctx().content_rect();
+    let width = if tablet {
+        panel_width(screen.width()) - 1.
+    } else {
+        259.
+    };
+    let bottom = screen.bottom() - if tablet { 30. } else { 29. };
+    let footer = Rect::from_min_size(pos2(0., bottom - 64.), vec2(width, 64.));
+    let p = ui.painter_at(footer);
+    p.rect_filled(footer, 0., RGB(44, 50, 59));
+    p.rect_filled(
+        Rect::from_min_size(footer.min, vec2(width, 1.)),
+        0.,
+        RGB(80, 89, 102),
+    );
+    let text = Rect::from_min_size(footer.min + vec2(10., 21.), vec2(width - 20., 33.));
+    let font = FontId::proportional(11.);
+    let color = RGB(158, 174, 190);
+    let mut row = String::new();
+    let mut center = text.top() + 8.25;
+    let line = |s: &str, y| {
+        p.with_clip_rect(text).text(
+            pos2(text.left(), y),
+            Align2::LEFT_CENTER,
+            s,
+            font.clone(),
+            color,
+        )
+    };
+    for word in message.split_whitespace() {
+        let candidate = if row.is_empty() {
+            word.to_owned()
+        } else {
+            format!("{row} {word}")
+        };
+        if !row.is_empty()
+            && p.layout_no_wrap(candidate.clone(), font.clone(), color)
+                .size()
+                .x
+                > text.width()
+        {
+            line(&row, center);
+            center += 16.5;
+            row = word.to_owned();
+        } else {
+            row = candidate;
+        }
+    }
+    line(&row, center);
+    ui.interact(
+        text,
+        ui.make_persistent_id("project-autosave-status"),
+        Sense::hover(),
+    )
+    .widget_info(|| WidgetInfo::labeled(Role::Label, true, message));
 }

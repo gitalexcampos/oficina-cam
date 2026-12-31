@@ -26,6 +26,7 @@ pub struct SaveFlow {
     ctx: Option<Context>,
     step: Step,
     focused: bool,
+    pub view: [f32; 4],
 }
 
 const FIRST: Revision = Revision {
@@ -34,6 +35,9 @@ const FIRST: Revision = Revision {
 };
 
 impl SaveFlow {
+    pub fn panel_open(&self) -> bool {
+        !matches!(self.step, Step::Hidden | Step::Closed)
+    }
     pub fn phase(&self) -> &'static str {
         match self.step {
             Step::Hidden => "hidden",
@@ -77,6 +81,13 @@ impl SaveFlow {
         if matches!(self.step, Step::Recovered(_) | Step::Failed) {
             self.focused = false;
             return;
+        }
+        if !matches!(self.step, Step::Requested(_)) {
+            project_save::fileless_status(
+                ui,
+                tablet,
+                "Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.",
+            );
         }
         let r = project_save::button(ui, tablet, "Salvar projeto");
         if r.clicked() && matches!(self.step, Step::Idle | Step::Cancelled) {

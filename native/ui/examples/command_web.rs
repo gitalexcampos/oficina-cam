@@ -222,6 +222,10 @@ extern "C" {
 #[cfg(feature = "inspector-save")]
 #[wasm_bindgen]
 impl BrowserCommand {
+    #[wasm_bindgen(js_name=saveView)]
+    pub fn save_view(&self) -> Vec<f32> {
+        self.save.borrow().view.to_vec()
+    }
     #[wasm_bindgen(js_name=savePhase)]
     pub fn save_phase(&self) -> String {
         self.save.borrow().phase().into()

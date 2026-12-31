@@ -191,6 +191,34 @@ impl Canvas {
         Ok(())
     }
 
+    #[cfg(feature = "inspector-save")]
+    pub fn bounds(&self) -> [f32; 4] {
+        [
+            self.rect.left(),
+            self.rect.top(),
+            self.rect.width(),
+            self.rect.height(),
+        ]
+    }
+
+    /// tablet.css uses a grid column for the tree. The editor, tree and
+    /// closed layouts have different extents even with the same camera.
+    #[cfg(feature = "inspector-save")]
+    pub fn project_panel(
+        &mut self,
+        ctx: &egui::Context,
+        left: f32,
+        d: f64,
+        preview: &Preview,
+    ) -> Result<(), String> {
+        if self.rect.left() == left {
+            return Ok(());
+        }
+        let right = self.rect.right();
+        self.rect.min.x = left;
+        self.expand(ctx, right, d, Some(preview))
+    }
+
     pub fn clear(&mut self) {
         if let Some(id) = self.paths.take() {
             self.state.renderer.write().free_texture(&id);
