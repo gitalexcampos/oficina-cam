@@ -45,7 +45,9 @@ async function exercise(browser,mode,route){
   page.on('dialog',d=>{errors.push('dialog');void d.dismiss()});
   page.on('download',d=>{errors.push('download');void d.cancel()});
   page.setDefaultTimeout(15000);
-  await page.goto(origin);
+  // Offline bootstrap of a fresh Edge context can stall before the first
+  // local document. Keep the interaction and selector deadlines unchanged.
+  await page.goto(origin,{timeout:60000});
   await page.evaluate(async({input,tablet,fonts,route})=>{
    if(route==='gl')Object.defineProperty(navigator,'gpu',{value:undefined});
    if(route==='absent')Object.defineProperty(navigator.gpu,'requestAdapter',{value:()=>Promise.resolve(null)});

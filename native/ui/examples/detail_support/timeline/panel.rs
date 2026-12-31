@@ -141,6 +141,8 @@ pub(super) fn mouse_hint(ui: &Ui, view: Rect, coarse: bool) -> Option<Rect> {
     let origin = view.left_bottom() + vec2(16., -26.);
     let rect = Rect::from_min_size(origin, vec2(217.515625, 14.));
     // Inline advances for Segoe UI, with both 8 px margins on each separator.
+    // With this font at 10px, egui's centered glyphs sit one pixel lower
+    // than the CSS line. Move the glyphs only, leaving the hit area unchanged.
     // Paint beneath the floating timeline, including the partially covered end.
     for (dx, text) in [
         (0., "Esquerdo: girar "),
@@ -150,7 +152,7 @@ pub(super) fn mouse_hint(ui: &Ui, view: Rect, coarse: bool) -> Option<Rect> {
         (162.484375, " Roda: zoom"),
     ] {
         ui.painter().text(
-            rect.left_center() + vec2(dx, 0.),
+            rect.left_center() + vec2(dx, -1.),
             Align2::LEFT_CENTER,
             text,
             font.clone(),
