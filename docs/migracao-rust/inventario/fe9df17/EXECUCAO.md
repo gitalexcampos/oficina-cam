@@ -164,7 +164,25 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   reinício e primeira pausa. 19 estados, 1.197 valores e 171 textos iguais, 0/8 imagens iguais.
 - [x] [REG-ZERO-17](VISTAS-ORIGEM-RUST.md). `bcf1b74` compara 18 centros sobrepostos por perfil em Lateral,
   um clique ou toque real por ensaio. 496/496 valores, 0/4 imagens iguais. A prova termina ao invalidar.
-- [ ] REG-ZERO-18. Continuar uma única vez na seleção, medir fluxo de quadros, alerta e estoque até a próxima
-  pausa. Distinguir atualização de material em andamento, publicação e reposicionamento visual estabilizado.
-  Depois, Escape com o painel ativo. Permanecem REG-ZERO-10v e o aceite visual, F0 global, dispositivos físicos,
-  continuidade offline e paridade do programa completo.
+- [x] [REG-ZERO-18](VISTAS-ORIGEM-RUST.md). `9051f54` liga Continuar ao mesmo estoque em seleção.
+  Oito pausas estáveis iguais nas quatro rotas medidas, inclusive hash das 82.944 alturas por pausa.
+  0/8 imagens idênticas. A bancada síncrona pode alcançar a segunda pausa um quadro antes.
+- [x] [REG-ZERO-19a–c](VISTAS-ORIGEM-RUST.md). `e5ac818` preserva alvo, estoque e alerta durante a
+  espera explícita. Cinco amostras DX12 e cinco WebGL2. O sinal da bancada foi injetado.
+- [ ] 19d. Falta integrar reconstrução por orçamento, descarte por geração e reposicionamento transitório da faixa.
+- [ ] REG-ZERO-20. Integrar em lote a superfície da escolha, dimensões, vista, sobreposições, saída pelo teclado
+  e restauração. Conferir prioritariamente a entrada no app e registrar separadamente o destino real do foco.
+  Permanecem REG-ZERO-10v, aceite visual, F0 global, dispositivos físicos, offline e paridade do programa completo.
+
+### Cadência a partir de REG-ZERO-20
+
+Seguir [AGENTS.md](../../../../AGENTS.md). Agrupar fluxos coesos de baixo risco, sem quota por controle.
+Reusar a referência selada, compilar e comparar uma vez por alvo do lote. Retestar o recorte de uma divergência.
+Validar risco crítico imediatamente e manter os marcos integrais. Registrar janelas pelos logs existentes,
+descontando sobreposição. Não executar provas só para medir tempo.
+
+Em 31/12, 16h05–17h05 (UTC−3), estimativa local pelos logs de Cargo, evidências e commits:
+cerca de 28 min de análise/edição, 6 min de compilação, 16 min de testes/comparações e 10 min de
+espera/registro. Compilar e comparar ocuparam juntos cerca de 37% da janela, sem contar duas vezes
+aproximadamente dois minutos paralelos. Separação entre desenvolvimento e espera incerta em vários minutos.
+Sem base para extrapolar à sessão toda.

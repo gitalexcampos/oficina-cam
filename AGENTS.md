@@ -49,7 +49,13 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
 
 ### Testes por incremento e por marco
 
-- Para cada pequeno incremento do porte, execute testes dirigidos à funcionalidade implementada ou alterada,
+- Agrupe controles e estados de baixo risco em lotes funcionais substanciais, mesmo com dezenas de controles.
+  Sem cota fixa, prefira conjuntos coesos que economizem trabalho e permitam isolar regressões.
+  Reutilize a referência congelada e compile e compare o conjunto uma vez por alvo pertinente, visual e funcionalmente.
+  Reteste apenas o bloco afetado pela correção e reduza o lote se a falha for estrutural.
+- Teste imediatamente riscos de geometria, percursos, colisões, estoque, simulação numérica, persistência, G-code ou segurança.
+  Preserve toda a cobertura e os critérios de paridade ao fechar cada lote e fase.
+- Para cada incremento do porte, execute testes dirigidos à funcionalidade implementada ou alterada,
   às dependências e aos riscos diretamente afetados. Inclua a entrada real do fluxo e os testes de segurança pertinentes.
   Não repita a suíte completa nem todas as combinações de plataformas a cada alteração pequena.
 - Execute a bateria integral e as comparações abrangentes nos marcos de integração, no fechamento de cada fase,
