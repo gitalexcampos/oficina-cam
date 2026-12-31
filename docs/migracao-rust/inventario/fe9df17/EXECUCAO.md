@@ -145,3 +145,15 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [Ø4 sem edição](DIAMETRO-INICIAL-F0.md) e [prova dirigida de cálculo e inclusão](DIAMETRO-INICIAL-RUST.md). Manter separados o cálculo intacto e a entrada explícita do mesmo número.
 - [x] [Fundos, divisórias e identificação da cena](ESTRUTURA-RUST.md) medidos. Validar a vista em preparação e estável separadamente. Registrar os dois instantes.
 - [ ] F0 e paridade visual abertas. Nenhum dos 27 quadros desta prova é idêntico. Continuar os comandos e estados reais da referência, sem aceitar uma função pela presença de um fundo, um título ou um controle montado.
+
+## Continuidade após 1ebc01c · simulação e origem XYZ
+
+- [x] [Linha do tempo e retomada](RETOMADA-REGIAO-RUST.md). Ver as provas de foco e arraste, contato,
+  retomada, reinício e troca de qualidade e região na pausa. Em `e9e6c83`, 48/48 estados de REG-ACK-09b
+  equivalentes nas medidas dirigidas, 0/48 imagens iguais. Não promover o ensaio com base no resultado numérico.
+- [x] [Origem do bloco](ORIGEM-REGIAO-RUST.md). `624c08b` projeção, `744ae79` G54, `542c51b` escolha no rascunho,
+  `ddd24f3` alças egui e saídas. Regressão da borda corrigida no componente. Faltam integração e qualificação visual.
+- [x] [Regras da experimental](../../../../AGENTS.md) em `922c49c` e `fdf3c35`. A política anterior do legado permanece.
+- [ ] Próximo teste REG-ZERO-10v. Enquadrar a partir da mesma simulação pausada, com a ferramenta oculta durante
+  a seleção e sem inverter a ordem das camadas. Medir desenho e alvo separadamente, depois testar saída e confirmação.
+  Continuam em aberto F0 global, validações físicas, transição offline e paridade do programa completo.
