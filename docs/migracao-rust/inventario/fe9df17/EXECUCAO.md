@@ -159,6 +159,12 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   prova no Edge em retrato, dois dedos e cancelamento não confirmam a origem. [Evidência](ORIGEM-REGIAO-RUST.md).
 - [x] [REG-ZERO-14](VISTAS-ORIGEM-RUST.md). `51912a5` mantém o mesmo rascunho, estoque e pausa nos quatro
   comandos de vista. DX12 nos três tamanhos e WebGL2 em retrato, 48 estados, 3.696 medidas iguais, 0/16 imagens iguais.
-- [ ] Próxima prova, cubo e Home sobrepostos pelo rodapé, confirmar alvos expostos e bloqueados. Depois verificar
-  clique com alças coincidentes, linha do tempo ativa na seleção e propagação de Escape. Permanecem em aberto
-  REG-ZERO-10v e o aceite visual, F0 global, dispositivos físicos, continuidade offline e paridade do programa completo.
+- [x] [REG-ZERO-15 e 16](VISTAS-ORIGEM-RUST.md). `614a6a9` valida cubo e Home com e sem cobertura.
+  `fb94324` integra a linha do tempo, impede o toque através da barra sem bloquear o teclado e reproduz
+  reinício e primeira pausa. 19 estados, 1.197 valores e 171 textos iguais, 0/8 imagens iguais.
+- [x] [REG-ZERO-17](VISTAS-ORIGEM-RUST.md). `bcf1b74` compara 18 centros sobrepostos por perfil em Lateral,
+  um clique ou toque real por ensaio. 496/496 valores, 0/4 imagens iguais. A prova termina ao invalidar.
+- [ ] REG-ZERO-18. Continuar uma única vez na seleção, medir fluxo de quadros, alerta e estoque até a próxima
+  pausa. Distinguir atualização de material em andamento, publicação e reposicionamento visual estabilizado.
+  Depois, Escape com o painel ativo. Permanecem REG-ZERO-10v e o aceite visual, F0 global, dispositivos físicos,
+  continuidade offline e paridade do programa completo.
