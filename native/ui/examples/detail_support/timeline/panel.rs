@@ -63,6 +63,35 @@ impl Panel {
     }
 }
 impl Player {
+    pub fn legend(&self) -> Vec<f64> {
+        let d = &self.legend_state;
+        let mut values = vec![];
+        for r in [d.panel, d.label, d.checkbox] {
+            values.extend(r.map_or([-1.; 4], |r| {
+                [r.left(), r.top(), r.width(), r.height()].map(f64::from)
+            }));
+        }
+        values.extend([
+            f64::from(self.legend.visible_planes()),
+            f64::from(d.focused),
+            f64::from(d.ring),
+        ]);
+        let overlay = self.scene.overlays.as_ref().unwrap();
+        let projection = overlay.view.camera().unwrap();
+        let material = self.scene.playback.material();
+        let cursor = self.scene.cursor.as_ref().unwrap();
+        values.extend(self.buttons.projection());
+        values.extend(projection.project(cursor.position()));
+        values.extend(projection.project([0.; 3]));
+        values.extend([
+            cursor.time(),
+            material.revision() as f64,
+            material.removed(),
+            f64::from(cursor.paused()),
+        ]);
+        values.extend(overlay.plane_boxes());
+        values
+    }
     pub fn measures(&self) -> &str {
         self.panel.readout.description()
     }

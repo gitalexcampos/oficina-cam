@@ -51,6 +51,7 @@ pub struct Overlays {
     planes: [f64; 3],
     pub(super) view: DetailView,
     labels: std::cell::OnceCell<Annotations>,
+    shown_planes: std::cell::Cell<usize>,
 }
 
 impl Overlays {
@@ -81,43 +82,62 @@ impl Overlays {
             planes: [top, bottom, safe],
             view,
             labels: std::cell::OnceCell::new(),
+            shown_planes: std::cell::Cell::default(),
         }
     }
 
-    pub fn paint(&self, p: &Painter, base: Pos2) {
+    pub fn paint(&self, p: &Painter, base: Pos2, show_planes: bool) {
         self.tool.paint(p, base, self.label);
-        self.labels
-            .get_or_init(|| {
-                // Only the verified pt-BR, mm, G54, X+ test case is in scope.
-                let names = ["Superior", "Inferior", "Segurança"];
-                let words: [String; 3] =
-                    std::array::from_fn(|i| format!("{} · G54 Z{:.3}", names[i], self.planes[i]));
-                let frame = self.view.camera().unwrap();
-                let labels = Labels {
-                    heights: words.each_ref().map(String::as_str),
-                    origin: "G54 · ZERO",
-                };
-                let setup = Playback {
-                    region: self.view.region,
-                    origin: [0.; 3],
-                    tool: Some(self.bounds),
-                };
-                Annotations::simulation(
-                    p,
-                    &frame,
-                    &self.view.block,
-                    self.view.viewport,
-                    self.planes,
-                    labels,
-                    setup,
-                )
-            })
-            .paint(p, base);
+        let annotations = self.labels.get_or_init(|| {
+            // Only the verified pt-BR, mm, G54, X+ test case is in scope.
+            let names = ["Superior", "Inferior", "Segurança"];
+            let words: [String; 3] =
+                std::array::from_fn(|i| format!("{} · G54 Z{:.3}", names[i], self.planes[i]));
+            let frame = self.view.camera().unwrap();
+            let labels = Labels {
+                heights: words.each_ref().map(String::as_str),
+                origin: "G54 · ZERO",
+            };
+            let setup = Playback {
+                region: self.view.region,
+                origin: [0.; 3],
+                tool: Some(self.bounds),
+            };
+            Annotations::simulation(
+                p,
+                &frame,
+                &self.view.block,
+                self.view.viewport,
+                self.planes,
+                labels,
+                setup,
+            )
+        });
+        if show_planes {
+            annotations.paint(p, base)
+        } else {
+            annotations.paint_axes(p, base)
+        }
+        self.shown_planes.set(if show_planes {
+            annotations.planes.len()
+        } else {
+            0
+        });
+    }
+    pub(super) fn plane_boxes(&self) -> Vec<f64> {
+        let n = self.shown_planes.get();
+        let mut values = vec![n as f64];
+        if let Some(a) = self.labels.get() {
+            for plane in a.planes.iter().take(n) {
+                values.extend(plane.label);
+            }
+        }
+        values
     }
     pub fn trace(&self) -> Vec<f64> {
         let mut values = self.tool.trace();
         let labels = self.labels.get().expect("no overlay frame");
-        for plane in &labels.planes {
+        for plane in labels.planes.iter().take(self.shown_planes.get()) {
             values.extend(plane.label);
         }
         for axis in &labels.axes {

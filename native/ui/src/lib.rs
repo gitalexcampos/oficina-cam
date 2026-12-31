@@ -12,6 +12,8 @@ pub use oficina_parity::editor::{
 };
 pub use tool_row::{tool_row, RowResponse};
 
+#[cfg(feature = "detail-scene")]
+pub mod legend;
 #[cfg(feature = "inspector-time")]
 pub mod operation_status;
 #[cfg(feature = "inspector-save")]

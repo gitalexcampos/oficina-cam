@@ -175,7 +175,9 @@ fn timeline_handle_keys_drag_restore_and_reset() {
                 None,
             );
         h.run();
-        if dir.parent().unwrap().ends_with("detail-panel") {
+        if dir.parent().unwrap().ends_with("detail-legend") {
+            legend::exercise_legend(&mut h, &dir, mode);
+        } else if dir.parent().unwrap().ends_with("detail-panel") {
             panel::exercise_panel(&mut h, &dir, mode);
         } else if dir.parent().unwrap().ends_with("detail-camera") {
             exercise_camera(&mut h, &dir, mode);
@@ -244,5 +246,7 @@ fn exercise_camera(h: &mut Timeline<'_>, dir: &Path, mode: &str) {
     }
 }
 
+#[path = "timeline/legend.rs"]
+mod legend;
 #[path = "timeline/panel.rs"]
 mod panel;

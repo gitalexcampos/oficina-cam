@@ -227,6 +227,12 @@ impl Annotations {
             );
             caption(p, start + vec2(6., 13.), &plane.name, 10., rgb(plane.color));
         }
+        self.paint_axes(p, base);
+    }
+
+    /// app.js draws the work origin independently of #showlimits.
+    pub fn paint_axes(&self, p: &Painter, base: Pos2) {
+        let at = |[x, y]: Point| pos2(base.x + x as f32, base.y + y as f32);
         for axis in &self.axes {
             let tip = at(axis.tip);
             let color = rgb(axis.color);

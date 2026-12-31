@@ -50,6 +50,8 @@ pub struct Player {
     scene: Scene,
     buttons: Buttons,
     panel: panel::Panel,
+    legend: oficina_ui::legend::Legend,
+    legend_state: oficina_ui::legend::Display,
     renderer: RenderState,
     timeline: Timeline,
     tablet: bool,
@@ -80,6 +82,8 @@ impl Player {
             scene,
             buttons: Buttons::new(input),
             panel: panel::Panel::single_instance(input),
+            legend: Default::default(),
+            legend_state: Default::default(),
             renderer: renderer.clone(),
             timeline: Timeline::default(),
             tablet,
@@ -140,9 +144,23 @@ impl Player {
         ctx.request_repaint();
     }
     pub fn ui(&mut self, ui: &mut Ui) {
-        self.scene.paint_geometry(ui.ctx());
+        let before = self.legend.visible_planes();
+        self.scene.paint_geometry(ui.ctx(), before);
         let view = ui.ctx().content_rect();
         self.panel.dimensions(ui, view, self.tablet);
+        let detail = &self.scene.overlays.as_ref().unwrap().view;
+        let [w, h] = detail.viewport;
+        let css = egui::Rect::from_min_size(view.min, egui::vec2(w as f32, h as f32));
+        self.legend_state = self.legend.show(ui, css, self.tablet);
+        if before != self.legend.visible_planes() {
+            // In this fixture the visible assembly bounds the frame at Z85.
+            // Hiding the clearance plane at Z10 cannot change its projection.
+            assert!(
+                detail.upper > self.mounting[14],
+                "recompute framing for a higher clearance"
+            );
+            ui.ctx().request_repaint();
+        }
         self.scene.paint_contact(ui.painter(), view);
         if self.buttons.show(
             ui,
