@@ -119,6 +119,12 @@ if(process.argv.includes('--grid')){
  for(const group of ['rejections','grid','keyboard'])console.log(group,cases.filter(c=>c.group===group).length);
  console.log('with grid',hash(JSON.stringify(cases)));
 }
+if(process.argv.includes('--whole')){
+ const {compareWhole}=await import('./whole-grid.mjs');
+ compareWhole({sha,hash,add});
+ for(const group of ['whole','region-switch','whole-scope'])console.log(group,cases.filter(c=>c.group===group).length);
+ console.log('with whole',hash(JSON.stringify(cases)));
+}
 const result=execFileSync('cargo',['run','--quiet','--locked','--offline','--manifest-path','native/Cargo.toml','--example','compare'],{
  input:cases.map(c=>c.line+'\n').join(''),encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024
 }).replaceAll('\r','').split('\n');
