@@ -171,6 +171,7 @@ impl Buttons {
         tablet: bool,
         occluders: [Option<Rect>; 4],
         toggle: Option<Rect>,
+        panels: Option<super::dock::Frame>,
         contacts: &mut super::touch::Contacts,
         s: &mut Scene,
         render: &RenderState,
@@ -191,6 +192,7 @@ impl Buttons {
         let covered = |p| {
             panel.is_some_and(|r| r.contains(p))
                 || toggle.is_some_and(|r| r.contains(p))
+                || panels.is_some_and(|frame| frame.edges().any(|r| r.contains(p)))
                 || occluders.iter().flatten().any(|r| r.contains(p))
         };
         // Fixed XYZ viewport without a machine (app.js:2708). The picker

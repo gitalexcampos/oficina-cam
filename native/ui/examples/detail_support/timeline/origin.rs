@@ -1,6 +1,7 @@
 //! Isolated component probe on the first whole-stock shank stop. The draft
 //! holds the original Player while picking. No copied stock or second clock.
 //! The clip only qualifies the origin layer; there is no NC or file action.
+mod dock;
 mod surface;
 use super::{super::host_trig, Player};
 use egui::{vec2, Pos2, Rect, Ui};
@@ -22,6 +23,9 @@ type Draft = DraftOrigin<'static, (), Player>;
 
 #[derive(Default)]
 pub struct Probe {
+    drawer: oficina_parity::editor::tablet_dock::Drawer,
+    panels: Option<super::dock::Frame>,
+    body_focus: bool,
     draft: Option<Draft>,
     saved: Option<SavedView>,
     restored: Option<surface::Returned>,
@@ -219,7 +223,7 @@ impl Probe {
         row
     }
 
-    pub fn ui(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
+    fn content(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
         if let Some(restored) = self.restored.as_mut() {
             restored.dimensions(ui);
             return;
@@ -235,7 +239,7 @@ impl Probe {
             });
             let before = player.buttons.edits();
             let moved = player.buttons.motion_edits;
-            player.ui_with_origin(ui, true);
+            player.ui_with_origin(ui, true, self.panels);
             // The exercise has a single fixed XYZ block, no region editor.
             if !player.scene.cursor.as_ref().is_some_and(|c| c.paused())
                 || !player.assembly.as_ref().is_some_and(|a| a.region.is_none())
@@ -255,7 +259,10 @@ impl Probe {
                 return;
             }
             let [w, h] = view.viewport;
-            let rect = Rect::from_min_size(Pos2::ZERO, vec2(w as f32, h as f32));
+            let rect = self.panels.map_or_else(
+                || Rect::from_min_size(Pos2::ZERO, vec2(w as f32, h as f32)),
+                |frame| frame.view,
+            );
             let button = toggle(ui, rect, player.tablet, false);
             self.toggle = Some(button.rect);
             self.focus = button.has_focus();
@@ -299,11 +306,20 @@ impl Probe {
         let draft = self.draft.as_mut().unwrap();
         let player = draft.preview.as_mut().unwrap();
         let outer = if player.tablet {
-            ui.ctx().content_rect()
+            self.panels
+                .map_or_else(|| ui.ctx().content_rect(), |frame| frame.view)
         } else {
             self.layer.as_ref().unwrap().canvas
         };
-        if player.present(ui.ctx()) {
+        let previous = self.layer.as_ref().unwrap().canvas;
+        let resize = previous.min != outer.min
+            || previous.width() != outer.width()
+            || (player.tablet && previous.height() != outer.height() - 84.);
+        let changed = player.present(ui.ctx());
+        // Reuse the inspector with the live state when restored during a pick.
+        let replaced = self.panels.is_some_and(|frame| frame.inspector.is_some())
+            && player.viewport(ui, self.panels).is_none();
+        if resize || changed || replaced {
             self.layer = Some(prepare(ui, draft, outer));
         }
         let player = draft.preview.as_mut().unwrap();
@@ -329,6 +345,9 @@ impl Probe {
             .timeline
             .panel_rect(outer, player.tablet, &player.readout);
         self.above.truncate(1);
+        if let Some(frame) = self.panels {
+            self.above.extend(frame.edges());
+        }
         if player.tablet {
             self.above.push(hint.panel);
         }

@@ -16,7 +16,10 @@ use egui::{
 use egui_wgpu::RenderState;
 use oficina_parity::{
     cam::region_playback::DetailPlayback,
-    render::{guides::Framing, stock_handles::Plane},
+    render::{
+        guides::{Frame, Framing},
+        stock_handles::Plane,
+    },
 };
 
 pub struct StockScene {
@@ -24,6 +27,7 @@ pub struct StockScene {
     pub canvas: Rect,
     material: DetailLayer,
     axes: Annotations,
+    frame: Frame,
 }
 
 impl StockScene {
@@ -70,7 +74,13 @@ impl StockScene {
             canvas,
             material: layer,
             axes,
+            frame,
         })
+    }
+
+    /// Coordinates in the actual picker projection, before viewport offsets.
+    pub fn project(&self, xyz: [f64; 3]) -> [f64; 3] {
+        self.frame.project(xyz)
     }
 
     /// app.js:2775–2784. Markers are a separate interactive layer above

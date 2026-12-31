@@ -177,7 +177,11 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [REG-ZERO-22a–c](TOQUE-PAUSA-RUST.md). Câmera da montagem sem máquina durante a pausa,
   72 estados e mais 48 de regressão no seletor. Alerta, relógio, ponta e alturas preservados.
 - [ ] 20v, 21v, 22v. Respectivamente 0/31, 0/16, 0/16 recortes idênticos nos novos cenários.
-  Conferir abas e gavetas na pausa e na escolha, redimensionamento, anel de foco e janela inteira.
+  Conferir anel de foco, realce após toque e janela inteira.
+- [x] [REG-ZERO-23a–d](GAVETAS-PAUSA-RUST.md). Transições de Projeto e Simulação, restauração,
+  escolha e cancelamento nos dois tablets. 40 estados, 6.120 valores e 200 textos exatos.
+- [ ] 23v. 0/40 pares idênticos. Integrar a navegação da árvore e conferir a rolagem,
+  os controles da simulação e a volta ao editor, sem ações simuladas.
   Permanecem REG-ZERO-10v, F0 global, dispositivos físicos, offline e paridade do programa completo.
 
 ### Cadência a partir de REG-ZERO-20

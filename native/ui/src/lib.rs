@@ -14,18 +14,20 @@ pub use tool_row::{tool_row, RowResponse};
 
 #[cfg(feature = "detail-scene")]
 pub mod legend;
-#[cfg(feature = "detail-scene")]
-pub mod region_fields;
-#[cfg(feature = "detail-scene")]
-pub mod safety_message;
-#[cfg(feature = "detail-scene")]
-pub mod stock_picker;
 #[cfg(feature = "inspector-time")]
 pub mod operation_status;
 #[cfg(feature = "inspector-save")]
 pub mod project_save;
+#[cfg(feature = "detail-scene")]
+pub mod region_fields;
 #[cfg(feature = "scene")]
 pub mod render;
+#[cfg(feature = "detail-scene")]
+pub mod safety_message;
+#[cfg(feature = "detail-scene")]
+pub mod stock_picker;
+#[cfg(any(feature = "detail-scene", feature = "inspector-save"))]
+pub mod tablet_dock;
 #[cfg(feature = "detail-scene")]
 pub mod timeline;
 #[cfg(feature = "detail-scene")]

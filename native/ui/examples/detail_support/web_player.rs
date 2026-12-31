@@ -165,6 +165,14 @@ impl TimelineProbe {
         v
     }
 
+    pub fn dock_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .dock_metrics(self.state.borrow().as_ref())
+    }
+
     pub fn paused_navigation(&self) -> Vec<f64> {
         self.picker
             .borrow()

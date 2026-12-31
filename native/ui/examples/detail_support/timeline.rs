@@ -3,6 +3,7 @@
 use super::{overlays::Overlays, pause, readouts, Scene};
 mod assembly;
 mod camera;
+mod dock;
 mod mouse_drag;
 pub mod origin;
 mod panel;
@@ -155,13 +156,13 @@ impl Player {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
-        self.ui_with_origin(ui, false);
+        self.ui_with_origin(ui, false, None);
     }
 
-    fn ui_with_origin(&mut self, ui: &mut Ui, origin: bool) {
+    fn ui_with_origin(&mut self, ui: &mut Ui, origin: bool, panels: Option<dock::Frame>) {
         self.present(ui.ctx());
         let before = self.legend.visible_planes();
-        let Some(view) = self.viewport(ui) else {
+        let Some(view) = self.viewport(ui, panels) else {
             return;
         };
         self.scene.paint_geometry_in(ui.ctx(), view, before);
@@ -198,6 +199,7 @@ impl Player {
             self.tablet,
             self.panel.occluders(self.legend_state.panel, hint),
             toggle,
+            panels,
             &mut self.contacts,
             &mut self.scene,
             &self.renderer,

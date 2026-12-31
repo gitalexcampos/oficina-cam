@@ -2,8 +2,8 @@
 //! supplies localized labels, tracks the document and owns platform effects.
 use crate::generate::BUTTON_FACE;
 use egui::{
-    pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Painter, Rect, Response, Role,
-    Sense, Shape, Stroke, StrokeKind, Ui, WidgetInfo,
+    pos2, vec2, Align2, Color32, FontFamily, FontId, Painter, Rect, Response, Role, Sense, Shape,
+    Stroke, StrokeKind, Ui, WidgetInfo,
 };
 
 pub const SAVE_FACE: &str = "Segoe UI Semibold";
@@ -54,25 +54,7 @@ pub fn project_tab(ui: &mut Ui, label: &str) -> Response {
         502.296875
     };
     let r = Rect::from_min_size(pos2(0., y), vec2(44., 59.390625));
-    let response = action(ui, r, "touch-project", label);
-    let p = ui.painter_at(r.expand(3.));
-    p.rect(
-        r,
-        CornerRadius {
-            nw: 0,
-            sw: 0,
-            ne: 8,
-            se: 8,
-        },
-        RGB(53, 71, 91),
-        Stroke::new(1., RGB(113, 138, 170)),
-        StrokeKind::Inside,
-    );
-    let ink = RGB(225, 229, 234);
-    let galley = p.layout_no_wrap(label.to_owned(), FontId::proportional(13.), ink);
-    let text = egui::epaint::TextShape::new(r.center() - galley.size() * 0.5, galley, ink);
-    p.add(text.with_angle_and_anchor(-std::f32::consts::FRAC_PI_2, Align2::CENTER_CENTER));
-    response
+    crate::tablet_dock::project_tab(ui, r, label)
 }
 
 pub fn panel_width(screen: f32) -> f32 {

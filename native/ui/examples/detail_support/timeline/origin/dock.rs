@@ -1,0 +1,129 @@
+//! Tablet navigation only. Keep drawer lifetime independent of the draft,
+//! the preview and the camera. Screen measurements come from the live widgets.
+use super::super::dock::Frame;
+use super::{Player, Probe};
+use egui::{Rect, Ui};
+use oficina_parity::editor::tablet_dock::{Drawer, Request};
+
+impl Probe {
+    pub fn ui(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
+        let active = self.player().or(slot.as_ref());
+        // This assembly exercise begins at the first whole-block stop.
+        // Narrow overlays require a separate reference and hit-test ordering.
+        let qualified = active.is_some_and(|p| {
+            p.tablet
+                && ui.ctx().content_rect().width() >= 600.
+                && (self.panels.is_some()
+                    || (p.scene.cursor.as_ref().is_some_and(|c| c.paused())
+                        && p.assembly.as_ref().is_some_and(|a| a.region.is_none())))
+        });
+        let picking = self.layer.is_some();
+        self.panels = qualified.then(|| Frame::layout(ui.ctx().content_rect(), self.drawer));
+        let panels = self.panels;
+        if let Some(frame) = panels {
+            frame.begin(ui);
+        }
+        self.content(ui, slot);
+        let Some(frame) = panels else {
+            return;
+        };
+        if self.restored.is_some() || self.confirmed.is_some() {
+            self.panels = None;
+            return;
+        }
+        let command = if picking != self.layer.is_some() {
+            Some(if picking {
+                Request::EndSelection
+            } else {
+                Request::BeginSelection
+            })
+        } else {
+            frame.show(ui)
+        };
+        if let Some(command) = command {
+            self.drawer = self.drawer.transition(command, true);
+            ui.ctx().request_repaint();
+        }
+        self.body_focus = ui.memory(|m| m.focused().is_none());
+    }
+
+    pub fn dock_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
+        let Some(frame) = self.panels else {
+            return vec![];
+        };
+        let Some(p) = self.player().or(slot) else {
+            return vec![];
+        };
+        let Some(draft) = self.draft.as_ref() else {
+            return vec![];
+        };
+        if p.values.len() < 44
+            || self.toggle.is_none()
+            || self.layer.is_some() != self.hint.is_some()
+        {
+            return vec![];
+        }
+        let mut row = vec![
+            match self.drawer {
+                Drawer::Folded => 0.,
+                Drawer::Project => 1.,
+                Drawer::Inspector => 2.,
+            },
+            f64::from(draft.picking),
+            f64::from(self.focus),
+            f64::from(p.values[36] == 4.),
+            f64::from(self.body_focus),
+        ];
+        let scene = self.layer.as_ref();
+        let canvas = scene.map_or(frame.view, |layer| layer.canvas);
+        let bounds = |r: Option<Rect>| {
+            r.map_or([-1.; 4], |r| {
+                [r.left(), r.top(), r.width(), r.height()].map(f64::from)
+            })
+        };
+        for r in [
+            Some(frame.view),
+            Some(canvas),
+            frame.tree,
+            frame.inspector,
+            frame.tabs.project,
+            frame.tabs.restore,
+            frame.tabs.collapse,
+            frame.tabs.fold,
+            self.toggle,
+            self.hint.map(|h| h.panel),
+            self.hint.and_then(|h| h.finish),
+        ] {
+            row.extend(bounds(r));
+        }
+        row.extend_from_slice(&p.values[..4]);
+        for i in 0..18 {
+            row.extend(bounds(scene.and_then(|layer| layer.targets.bounds(i))));
+        }
+        let cursor = p.scene.cursor.as_ref().unwrap();
+        let stock = p.scene.playback.material();
+        let hit = cursor.contact().expect("paused contact");
+        row.extend(p.buttons.projection());
+        let projection = p.scene.overlays.as_ref().unwrap().view.camera().unwrap();
+        for point in [cursor.position(), [0.; 3]] {
+            row.extend(
+                scene.map_or_else(|| projection.project(point), |layer| layer.project(point)),
+            );
+        }
+        row.extend([
+            draft.project.revision as f64,
+            (self.motion_edits + p.buttons.edits()) as f64,
+            f64::from(draft.project.dirty),
+            draft.calculation_version as f64,
+            cursor.time(),
+            stock.revision() as f64,
+            stock.removed(),
+            f64::from(cursor.paused()),
+            f64::from(cursor.acknowledged()),
+            cursor.index() as f64,
+        ]);
+        row.extend(cursor.position());
+        row.extend([hit.fraction, hit.gap, f64::from(hit.collision)]);
+        row
+    }
+}

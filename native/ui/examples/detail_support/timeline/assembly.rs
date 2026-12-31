@@ -174,13 +174,34 @@ impl Assembly {
 }
 
 impl Player {
-    pub(super) fn viewport(&mut self, ui: &mut Ui) -> Option<Rect> {
+    pub(super) fn viewport(
+        &mut self,
+        ui: &mut Ui,
+        panels: Option<super::dock::Frame>,
+    ) -> Option<Rect> {
         let rect = ui.ctx().content_rect();
         let Some(assembly) = &mut self.assembly else {
             return Some(rect);
         };
         let [w, h] = assembly.source.viewport;
-        let view = Rect::from_min_size(Pos2::ZERO, vec2(w.round() as f32, h.round() as f32));
+        let view = if let Some(frame) = panels {
+            let view = frame.view;
+            let size = [f64::from(view.width()), f64::from(view.height())];
+            if size != assembly.source.viewport {
+                // Refit the current publication. Do not seek or replace the
+                // material, pause, contact checkpoint or saved view.
+                assembly.source.viewport = size;
+                self.scene.overlays.as_mut().unwrap().view.viewport = size;
+                self.buttons
+                    .reframe(ui, &mut self.scene, &self.renderer, &self.mounting);
+            }
+            if frame.inspector.is_none() {
+                return Some(view);
+            }
+            view
+        } else {
+            Rect::from_min_size(Pos2::ZERO, vec2(w.round() as f32, h.round() as f32))
+        };
         let side = Rect::from_min_max(view.right_top(), rect.right_bottom());
         ui.painter()
             .rect_filled(side, 0., Color32::from_rgb(39, 50, 62));
