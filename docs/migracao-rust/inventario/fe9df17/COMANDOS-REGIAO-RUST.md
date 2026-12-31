@@ -20,3 +20,5 @@ F3 e F6. UI-7D2980227142, EVT-72C4176F258F e SIM-55417A44AF61. [Main fe9df17](ht
 ## Continuidade sem duplicar estado
 
 A cena unificada de seleção parte de um único alvo reproduzido a partir dos movimentos completos do portátil. [Linha do tempo](PAINEL-REGIAO-RUST.md), [progresso](PROGRESSO-REGIAO-RUST.md), [reprodução](REPRODUCAO-REGIAO-RUST.md), [pausa voluntária](PAUSA-VOLUNTARIA-REGIAO-RUST.md) e [cubo](CUBO-REGIAO-RUST.md) têm provas separadas. Para juntá-las, garantir uma única simulação ativa e uma única câmera. Não construir botões cenográficos. Conferir no mesmo percurso troca de região em movimento, cancelamento do quadro anterior, restauração da vista e recálculo de segurança antes de expor a continuação. A definição de zero, outros ambientes, pinça, caneta, aparelhos físicos, janela instalada, atualização offline da PWA e saída de máquina seguem sem esse aceite.
+
+A [bancada integrada](CENA-INTEGRADA-REGIAO-RUST.md) dá continuidade a este marco e registra separadamente quais transições já foram executadas.
