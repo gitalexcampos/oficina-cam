@@ -1,0 +1,92 @@
+// Replay a single acknowledged shank contact. Only the linear feeds and
+// the original rAF timestamps enter the player. Never click at the next stop.
+'use strict';
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {createHash}=require('node:crypto');
+
+module.exports=async({page,mode,tablet,read,write,route,press,focus,park,metrics,settle,save})=>{
+ const raw=readFileSync(join(__dirname,'../../artifacts/131/region-resume/reference/report.json'));
+ assert.equal(createHash('sha256').update(raw).digest('hex'),
+  '5f710957d2efac1c5d289fe38ded30d9b6673b2bd67f71bf07e5e0f33cc54773');
+ const run=JSON.parse(raw).runs.find(r=>r.mode===mode&&r.op==='parallel');
+ assert.ok(run.passed&&!run.errors.length&&run.hasTouch===tablet);
+ const {states,trace,setup}=run;
+ assert.deepEqual(states.map(s=>s.state),['stop','second-stop']);
+ assert.equal(trace.reason,'second-stop');
+ assert.equal(setup.motion.findIndex(s=>s.arc),31);
+ const numbers=ext=>read(mode+ext).toString('utf8').trim().split(/\s+/).map(Number);
+ const feeds=numbers('.feeds'),ticks=numbers('.ticks');
+ assert.ok(feeds.length===28*16&&feeds.every(Number.isFinite));
+ for(let i=0;i<28;i++){
+  const s=setup.motion[i+3],p=s.profile;
+  assert.ok(s.kind==='cut'&&!s.arc);
+  assert.deepEqual(feeds.slice(i*16,i*16+16),[...s.a,...s.b,s.start,s.end,p.length,p.entrySpeed,
+   p.exitSpeed,p.peakSpeed,p.acceleration,p.accelerationTime,p.cruiseTime,p.accelerationDistance]);
+ }
+ assert.deepEqual(ticks,trace.ticks);
+ assert.ok(ticks.length===2&&ticks[1]>ticks[0]&&ticks[0]>0);
+ await page.evaluate(feeds=>{
+  const p=window.detailProbe;
+  p.control_clock(true);
+  p.prepare_resume(new Float64Array(feeds));
+ },feeds);
+ await settle();
+
+ const speed=()=>page.evaluate(()=>window.detailProbe.panel()[14]);
+ for(let i=0;i<40&&await speed()!==3;i++)await press('Shift+Tab');
+ assert.equal(await speed(),3);
+ await press('Home');
+ assert.equal(await page.evaluate(()=>window.detailProbe.playback_metrics()[16]),1);
+ await focus('progress');
+ await press('End');
+ await save('stop',1,0);
+
+ const lines=[];
+ async function capture(s,tick){
+  const {v,box,words}=await page.evaluate(()=>{
+   const p=window.detailProbe;
+   return {v:Array.from(p.playback_metrics()),box:Array.from(p.play_boxes().slice(0,4)),words:p.play_labels()};
+  });
+  assert.equal(v.length,17);
+  assert.ok(box.length===4&&box.every(Number.isFinite)&&box[2]>0&&box[3]>0);
+  assert.ok(!/[\r\n]/.test(words)&&words.split('\t').length===9);
+  if(tick){
+   assert.deepEqual(v,tick.v,'redraw changed the sampled state');
+   assert.equal(tick.labels,words+'\n');
+  }
+  assert.deepEqual(v,[s.target,s.last,s.time,+s.playing,+s.paused,3,s.index,...s.position,
+   s.revision,s.volume,s.progress,+s.hit.collision,s.hit.fraction,s.hit.gap,s.speed]);
+  lines.push([...v,...box].join(' ')+'\t'+words);
+  return box;
+ }
+
+ const [x,y,w,h]=await capture(states[0]);
+ const {width,height}=page.viewportSize();
+ assert.ok(x>=0&&y>=0&&x+w<=width&&y+h<=height);
+ if(tablet)await page.touchscreen.tap(x+w/2,y+h/2);
+ else await page.mouse.click(x+w/2,y+h/2);
+ await park();
+ await settle();
+ await capture(trace.start);
+
+ for(const [i,t] of ticks.entries()){
+  const tick=await page.evaluate(t=>{
+   const p=window.detailProbe;
+   const before=p.playback_metrics();
+   if(before[3]!==1||before[4]!==0)throw Error('Cannot sample through a pause');
+   const [data,labels]=p.sample_ticks(new Float64Array([t]));
+   if(data.length!==18+2*data[17])throw Error('Expected one frame with sparse height updates');
+   return {v:Array.from(data.slice(0,17)),labels};
+  },t);
+  await settle();
+  await capture(trace.frames[i],tick);
+ }
+
+ const end=await metrics();
+ assert.deepEqual([end[37],end[41],end[88],end[89]],[4,1,1,0]);
+ await save('second-stop',1,0);
+ assert.equal(lines.length,4);
+ write(mode+'.'+route+'.resume',lines.join('\n')+'\n');
+};

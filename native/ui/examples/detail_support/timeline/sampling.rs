@@ -3,6 +3,16 @@
 //! all published states but only redraws the scene after its final tick.
 use super::{Kind, Player};
 impl Player {
+    /// Only the isolated assembly with a captured clock accepts a longer prefix.
+    /// Prepare before the first seek. No pause, pose or result is an input.
+    pub fn prepare_resume(&mut self, feeds: &[f64]) {
+        assert!(self.transport.manual && !self.playing() && self.assembly.is_some());
+        let c = self.scene.cursor.take().unwrap();
+        assert_eq!(c.time(), 0.);
+        assert_eq!(self.scene.playback.grid().cells, [288, 288]);
+        self.scene.cursor = Some(super::pause::extend(c, feeds));
+        self.transport.context.request_repaint();
+    }
     pub fn control_clock(&mut self, manual: bool) {
         assert!(!self.transport.clock.playing());
         self.transport.manual = manual;

@@ -32,12 +32,28 @@ impl Transport {
 }
 
 impl Player {
+    // The other hosts carry only two motions. Never offer Continue on the
+    // automatic clock or if the next capped tick could exceed the input.
+    pub(super) fn can_resume(&self) -> bool {
+        let c = self.scene.cursor.as_ref().unwrap();
+        self.transport.manual
+            && self.transport.speed == 1
+            && c.paused()
+            && c.coverage_end() >= c.time() + 0.1
+            && self.assembly.is_some()
+    }
+
     pub(super) fn toggle(&mut self, ctx: &Context) {
+        let resume = self.can_resume();
         let clock = &mut self.transport.clock;
-        let cursor = self.scene.cursor.as_ref().unwrap();
+        let cursor = self.scene.cursor.as_mut().unwrap();
         self.transport.drain = clock.playing();
         if clock.playing() {
             clock.pause(cursor);
+        } else if resume {
+            clock
+                .resume_contact(cursor)
+                .expect("checked contact command");
         } else {
             clock
                 .start(cursor)
@@ -107,6 +123,7 @@ impl Player {
             Kind::Plunge if pos[2] >= view.block.top => (ReadoutState::Travel, "Deslocamento"),
             Kind::Plunge => (ReadoutState::Entry, "G1 · entrada"),
             Kind::Cut if cursor.paused() => (ReadoutState::ShankPause, "G1 · corte"),
+            Kind::Cut if cursor.acknowledged() => (ReadoutState::ShankAcknowledged, "G1 · corte"),
             Kind::Cut => (ReadoutState::Feed, "G1 · corte"),
         };
         self.readout = frame_readout(

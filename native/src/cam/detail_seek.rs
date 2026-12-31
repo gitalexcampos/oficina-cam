@@ -142,6 +142,11 @@ impl DetailSeek {
         Ok(self)
     }
 
+    /// Elapsed simulation seconds covered by the verified linear input.
+    pub fn coverage_end(&self) -> f64 {
+        self.motions.last().unwrap().clock.end
+    }
+
     pub fn time(&self) -> f64 {
         self.time
     }
@@ -207,7 +212,7 @@ impl DetailSeek {
         // The original End request is allowed to reach the first stop.
         // After explicit continuation no tick may partially consume a
         // sequence with an unknown tail, even if the contact was cleared.
-        if self.resumed && !self.paused() && target > self.motions.last().unwrap().clock.end {
+        if self.resumed && !self.paused() && target > self.coverage_end() {
             return Err(SeekError::OutsidePrefix);
         }
         // Rewind precedes the pause check. Seeking forward is not resume.

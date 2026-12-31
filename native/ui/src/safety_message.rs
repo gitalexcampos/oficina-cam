@@ -43,7 +43,7 @@ impl Message {
     pub fn show(&mut self, ui: &Ui, x: f32, width: f32, text: &DetailReadout, paused: bool) -> f32 {
         let hit = !text.alert_hit.is_empty();
         let delta = self.layout(x, width, hit, paused);
-        let signal = if paused {
+        let signal = if text.collision {
             Color32::from_rgb(255, 130, 123)
         } else if hit {
             Color32::from_rgb(255, 183, 93)

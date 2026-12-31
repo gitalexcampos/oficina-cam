@@ -14,6 +14,10 @@ fn hit(h: &mut Live<'_>, index: usize, tablet: bool) {
     let [x, y, w, height]: [f64; 4] = camera[offset..offset + 4].try_into().unwrap();
     assert!(w > 0. && height > 0.);
     let pos = pos2((x + w / 2.) as f32, (y + height / 2.) as f32);
+    hit_at(h, pos, tablet);
+}
+
+pub(super) fn hit_at(h: &mut Live<'_>, pos: Pos2, tablet: bool) {
     if !tablet {
         move_to(h, pos);
     }

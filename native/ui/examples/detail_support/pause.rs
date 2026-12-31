@@ -23,6 +23,15 @@ pub fn paused(cursor: &DetailSeek) -> Option<[f64; 6]> {
     let [x, y, z] = cursor.position();
     Some([hit.fraction, hit.gap, cursor.time(), x, y, z])
 }
+/// The fixture manifest excludes every non-linear segment before this adapter.
+pub fn extend(cursor: DetailSeek, feeds: &[f64]) -> DetailSeek {
+    assert_eq!(feeds.len(), 28 * 16);
+    let spans: Vec<_> = feeds.chunks_exact(16).map(ball_prefix::span).collect();
+    cursor
+        .with_linear_feeds(&spans)
+        .expect("continuous XYZ feeds")
+}
+
 pub fn decode(top: f64, radius: f64, values: &[f64]) -> DetailSeek {
     let p = ball_prefix::decode(values);
     DetailSeek::new(p.dwell, p.spans, top, radius, p.shank, p.margin).unwrap()

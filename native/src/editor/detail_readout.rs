@@ -19,6 +19,8 @@ pub enum ReadoutState {
     /// Confirmed automatic pause, shank versus remaining material, display
     /// kind cut. Not for a near miss, entry, travel or conservative limit.
     ShankPause,
+    /// Confirmed collision still visible after the explicit Continue action.
+    ShankAcknowledged,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -30,6 +32,7 @@ pub struct DetailReadout {
     pub volume: String,
     pub state: String,
     pub play: &'static str,
+    pub collision: bool,
     pub alert_title: &'static str,
     pub alert_hit: String,
     /// The contact banner is visible only with the timeline.
@@ -100,7 +103,10 @@ pub fn detail_readout(
         || removed < 0.
         || removed / 1000. >= 1e21
         || state == ReadoutState::Ready && (time != 0. || removed != 0.)
-        || state == ReadoutState::ShankPause && time >= duration - 1e-9
+        || matches!(
+            state,
+            ReadoutState::ShankPause | ReadoutState::ShankAcknowledged
+        ) && time >= duration - 1e-9
     {
         return Err(InvalidReadout);
     }
@@ -136,12 +142,21 @@ pub fn detail_readout(
                 None,
             )
         }
-        ReadoutState::ShankPause => {
-            let title = "Pausa automática · Possível colisão";
+        ReadoutState::ShankPause | ReadoutState::ShankAcknowledged => {
+            let paused = state == ReadoutState::ShankPause;
+            let title = if paused {
+                "Pausa automática · Possível colisão"
+            } else {
+                "Possível colisão"
+            };
             let pair = "Haste / Material restante";
             (
                 "Corte em avanço",
-                "▶ Continuar simulação",
+                if paused {
+                    "▶ Continuar simulação"
+                } else {
+                    "▶ Simular"
+                },
                 title,
                 format!("{pair} · X{x} Y{y} Z{z}"),
                 Some(format!("{title} · {pair}")),
@@ -156,6 +171,10 @@ pub fn detail_readout(
         volume: volume_text(removed, true),
         state: format!("Pausada · {label}"),
         play,
+        collision: matches!(
+            state,
+            ReadoutState::ShankPause | ReadoutState::ShankAcknowledged
+        ),
         alert_title,
         alert_hit,
         contact,
@@ -213,6 +232,35 @@ fn approach_allows_playback_but_a_collision_must_stop() {
     );
     assert!(make(ReadoutState::ShankPause, true, false).is_err());
     assert!(make(ReadoutState::ShankPause, false, true).is_err());
+}
+
+#[test]
+fn explicit_continue_keeps_red_signal_and_coordinates() {
+    let make = |playing, near| {
+        frame_readout(
+            ReadoutState::ShankAcknowledged,
+            7.489671661366022,
+            288.29518944158207,
+            [69.42343671003458, 3., -12.252234367100346],
+            151.88275602121587,
+            playing,
+            near,
+        )
+    };
+    let active = make(true, false).unwrap();
+    assert!(active.collision);
+    assert_eq!(active.play, "Ⅱ Pausar");
+    assert_eq!(active.alert_title, "Possível colisão");
+    assert_eq!(
+        active.alert_hit,
+        "Haste / Material restante · X69.42 Y3.00 Z-12.25"
+    );
+    assert_eq!(
+        active.contact.as_deref(),
+        Some("Possível colisão · Haste / Material restante")
+    );
+    assert_eq!(make(false, false).unwrap().play, "▶ Simular");
+    assert!(make(true, true).is_err());
 }
 
 #[test]

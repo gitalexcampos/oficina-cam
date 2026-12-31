@@ -1,5 +1,5 @@
 //! Windows DX12 counterpart of region-live.cjs and region-stop.cjs.
-//! Drive the rendered controls. Never acknowledge or resume a collision.
+//! Only the bounded resume exercise can acknowledge the first collision.
 #![cfg(all(target_os = "windows", feature = "detail-scene"))]
 #[allow(dead_code, unused_imports)]
 #[path = "../examples/detail_support/mod.rs"]
@@ -10,6 +10,8 @@ mod drag;
 mod orbit;
 #[path = "live_assembly/playing.rs"]
 mod playing;
+#[path = "live_assembly/resume.rs"]
+mod resume;
 #[path = "live_assembly/focus.rs"]
 mod view_focus;
 
@@ -259,6 +261,8 @@ fn live_assembly_switch_and_first_stops() {
         "OFICINA_LIVE_ORBIT",
         "OFICINA_LIVE_DRAG",
         "OFICINA_LIVE_PLAYING",
+        "OFICINA_LIVE_FOCUS",
+        "OFICINA_LIVE_RESUME",
     ];
     assert!(
         scenarios
@@ -316,6 +320,10 @@ fn live_assembly_switch_and_first_stops() {
                 None,
             );
         h.run();
+        if env::var_os("OFICINA_LIVE_RESUME").is_some() {
+            resume::run(&mut h, &dir, mode, park);
+            continue;
+        }
         if env::var_os("OFICINA_LIVE_FOCUS").is_some() {
             view_focus::run(&mut h, &dir, mode, park);
             continue;

@@ -83,6 +83,18 @@ if(focus){
   assert.ok(r.states.every(s=>s.time===0&&s.revision===1&&!s.paused&&!s.playing));
  }
 }
+const resume=process.env.OFICINA_LIVE_RESUME?
+ reference('region-resume','5f710957d2efac1c5d289fe38ded30d9b6673b2bd67f71bf07e5e0f33cc54773',3):null;
+const resumeUI=require('./region-resume-ui.cjs');
+if(resume){
+ assert.ok(!orbit&&!playing&&!drag&&!focus);
+ for(const k of ['producer','bundle','browser'])assert.equal(resume[k],live[k]);
+ for(const r of resume.runs){
+  const old=stop.runs.find(t=>t.mode===r.mode&&t.op===r.op);
+  assert.deepEqual({...r.setup,motion:r.setup.motion.slice(0,3)},old.setup);
+  assert.equal(r.states.map(s=>s.state).join(','),'stop,second-stop');
+ }
+}
 function input(r){
  const same=m=>m.mode===r.mode&&m.op==='parallel';
  const p=plunge.runs.find(same),s=style.runs.find(same).states[0];
@@ -110,6 +122,7 @@ if(process.argv.includes('--prepare')){
  const inputs=live.runs.map(r=>[r.mode+'.input',input(r)]);
  fs.mkdirSync(dir);
  for(const [name,data] of inputs)put(name,data);
+ if(resume)for(const r of resume.runs)for(const [file,data] of resumeUI.inputs(r))put(file,data);
  if(playing)for(const r of playing.runs)for(const s of r.states)if(s.trace){
   assert.ok(s.trace.ticks.length>=2&&s.trace.ticks.every(t=>Number.isFinite(t)&&t>0));
   put(r.mode+'-'+s.state+'.ticks',s.trace.ticks.join(' ')+'\n');
@@ -134,8 +147,8 @@ function crop(bytes,r,s,main){
 }
 function compare(r,s,paused,route){
  if(preview&&process.env.OFICINA_ONLY&&r.mode!==process.env.OFICINA_ONLY)return;
- if(preview&&(focus?s.state!=='tab-side':drag?s.state!=='pan':playing?s.state!=='standard':orbit?s.state!=='right':(!paused||s.state!=='detail')))return;
- const key=r.mode+'-'+(paused?'stop-':'')+s.state+'.'+route;
+ if(preview&&(resume?s.state!=='stop':focus?s.state!=='tab-side':drag?s.state!=='pan':playing?s.state!=='standard':orbit?s.state!=='right':(!paused||s.state!=='detail')))return;
+ const key=r.mode+'-'+(paused&&!resume?'stop-':'')+s.state+'.'+route;
  if(diagnose&&!fs.existsSync(join(dir,key+'.txt')))return;
  const [nums,words]=get(key+'.txt').toString().trimEnd().split(/\r?\n/);
  const m=nums.split(' ').map(Number),labels=words.split('\t');
@@ -151,9 +164,9 @@ function compare(r,s,paused,route){
  check('material',[m[37],m[38],m[86],m[87],heights],[s.revision,s.volume,s.nx,s.ny,s.heights]);
  check('time',[m[39],m[40],m[45],...m.slice(46,49)],[s.time,s.progress,s.index,...s.position]);
  check('lock',[m[41],m[88],m[89],m[96],m[97]],[+!!s.contact,+s.paused,+s.playing,s.hit?.fraction??-1,s.hit?.gap??-1]);
- if(paused)check('request',m[44],s.requested);
+ if(paused)check('request',m[44],resume?1000:s.requested);
  check('selector',m.slice(84,86),[['standard','detail','finish'].indexOf(s.quality),+!!s.selected]);
- check('focus',[m[36],m[83]],[s.focus==='view'?6:s.focus==='sim-progress'?4:s.focus==='sim-reset'?3:0,s.focus==='sim-region'?1:s.focus==='sim-quality'?2:0]);
+ check('focus',[m[36],m[83]],[s.focus==='view'?6:s.focus==='sim-play'?5:s.focus==='sim-progress'?4:s.focus==='sim-reset'?3:0,s.focus==='sim-region'?1:s.focus==='sim-quality'?2:0]);
  // The reference JSON converts -workAxisAngle() = -0 to 0.
  const angles=m.slice(49,55);
  check('camera',focus?angles.map(v=>v===0?0:v):angles,s.view);
@@ -187,17 +200,18 @@ function compare(r,s,paused,route){
   if(face!==-1)check('cubeRing',ring,Number(s.ring));
  }
  if(playing&&s.trace)verifyExchange(get,key,s,check);
- const shot=source(focus?'region-focus':drag?'region-drag':playing?'region-playing':orbit?'region-orbit':paused?'region-stop':'region-live',s.shot.file);
+ const continuation=resume&&s.state==='second-stop'?resumeUI.verify(r,route,get,check):undefined;
+ const shot=source(resume?'region-resume':focus?'region-focus':drag?'region-drag':playing?'region-playing':orbit?'region-orbit':paused?'region-stop':'region-live',s.shot.file);
  assert.equal(hash(shot),s.shot.hash);
  const left=diagnose?null:crop(shot,r,s,true);
  const comparison=diagnose?{}:pair({ref:()=>left,get:file=>crop(get(file),r,s,false),put,hash,PNG},
-   focus?(preview?'Teclado':'Foco'):drag?(preview?'Arraste':'Giro-pan'):playing?(preview?'Pausa-automatica':'Em-movimento'):orbit?(preview?'Vista':'Cubo-integrado'):(preview?'Comparacao':'Simulacao'),key,{file:s.shot.file,hash:hash(left)});
- rows.push({key,...comparison,heights,values:m,controls,labels,negativeZero,delta});
+   resume?(preview?'Continuar':'Retomada'):focus?(preview?'Teclado':'Foco'):drag?(preview?'Arraste':'Giro-pan'):playing?(preview?'Pausa-automatica':'Em-movimento'):orbit?(preview?'Vista':'Cubo-integrado'):(preview?'Comparacao':'Simulacao'),key,{file:s.shot.file,hash:hash(left)});
+ rows.push({key,...comparison,heights,values:m,controls,continuation,labels,negativeZero,delta});
 }
 const shown=new Set();
-for(const route of targets)for(const data of focus?[focus]:drag?[drag]:playing?[playing]:orbit?[orbit]:[live,stop])for(const r of data.runs){
+for(const route of targets)for(const data of resume?[resume]:focus?[focus]:drag?[drag]:playing?[playing]:orbit?[orbit]:[live,stop])for(const r of data.runs){
  assert.equal(get(r.mode+'.input').toString(),input(r));
- for(const s of r.states)compare(r,s,data===stop,route);
+ for(const s of r.states)compare(r,s,data===stop||data===resume,route);
 }
 for(const row of rows)for(const d of row.delta)if(!shown.has(d.group)){
  console.log(row.key,d.group,JSON.stringify([d.actual,d.expected]).slice(0,330));shown.add(d.group);
@@ -214,8 +228,8 @@ if(preview){
  console.log(rows.map(r=>[r.file,r.different]));
  return;
 }
-assert.equal(rows.length,targets.length*(focus?21:drag?15:playing?12:orbit?21:39));
-put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,orbit:orbit?.script,playing:playing?.script,drag:drag?.script,focus:focus?.script,rows},null,2)+'\n');
+assert.equal(rows.length,targets.length*(resume?6:focus?21:drag?15:playing?12:orbit?21:39));
+put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,orbit:orbit?.script,playing:playing?.script,drag:drag?.script,focus:focus?.script,resume:resume?.script,rows},null,2)+'\n');
 assert.equal(shown.size,0,'different behavior or geometry');
 if(!measure)assert.ok(rows.every(r=>!r.different),'scene pixels differ');
 

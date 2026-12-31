@@ -65,6 +65,13 @@ impl TimelineProbe {
     pub fn backend(&self) -> String {
         self.ready.borrow().clone()
     }
+    pub fn prepare_resume(&self, feeds: Vec<f64>) {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .prepare_resume(&feeds);
+    }
     pub fn control_clock(&self, manual: bool) {
         self.state
             .borrow_mut()

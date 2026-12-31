@@ -21,7 +21,7 @@ fn playback(h: &Live<'_>, playing: bool) -> Vec<f64> {
 }
 
 // Unlike the stationary seek helper, this can cross Tab stops during playback.
-fn tab_to(h: &mut Live<'_>, reverse: bool, focused: impl Fn(&Player) -> bool) {
+pub(super) fn tab_to(h: &mut Live<'_>, reverse: bool, focused: impl Fn(&Player) -> bool) {
     let before = h.state().as_ref().unwrap().playback_metrics();
     for _ in 0..40 {
         let player = h.state().as_ref().unwrap();

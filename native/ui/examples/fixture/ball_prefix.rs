@@ -22,39 +22,40 @@ pub(super) fn decode(values: &[f64]) -> Prefix {
         reach,
         radius: r,
     };
-    let spans: [Span; 2] = std::array::from_fn(|n| {
-        let s = &motions[n * 16..(n + 1) * 16];
-        let [x, y, z, u, v, w, start, end, length, entry_speed, exit_speed, peak_speed, acceleration, acceleration_time, cruise_time, acceleration_distance] =
-            *s
-        else {
-            unreachable!()
-        };
-        assert!(length > 0. && end > start);
-        let clock = SegmentClock {
-            start,
-            end,
-            motion: Some(Motion {
-                length,
-                entry_speed,
-                exit_speed,
-                peak_speed,
-                acceleration,
-                acceleration_time,
-                cruise_time,
-                acceleration_distance,
-            }),
-        };
-        Span {
-            clock,
-            from: [x, y, z],
-            to: [u, v, w],
-        }
-    });
+    let spans = std::array::from_fn(|n| span(&motions[n * 16..(n + 1) * 16]));
     assert_eq!(spans[0].from, [x, y, z]);
     Prefix {
         dwell,
         spans,
         shank,
         margin,
+    }
+}
+
+pub(super) fn span(s: &[f64]) -> Span {
+    let [x, y, z, u, v, w, start, end, length, entry_speed, exit_speed, peak_speed, acceleration, acceleration_time, cruise_time, acceleration_distance] =
+        *s
+    else {
+        unreachable!()
+    };
+    assert!(length > 0. && end > start);
+    let clock = SegmentClock {
+        start,
+        end,
+        motion: Some(Motion {
+            length,
+            entry_speed,
+            exit_speed,
+            peak_speed,
+            acceleration,
+            acceleration_time,
+            cruise_time,
+            acceleration_distance,
+        }),
+    };
+    Span {
+        clock,
+        from: [x, y, z],
+        to: [u, v, w],
     }
 }

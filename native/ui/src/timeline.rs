@@ -1,4 +1,4 @@
-//! Simulation timeline. The first automatic collision has no resume action in this probe.
+//! Simulation timeline. Continue requires a host with a checked continuation.
 mod layout;
 mod paint;
 mod progress;
@@ -32,6 +32,7 @@ impl Timeline {
         view: Rect,
         tablet: bool,
         text: &DetailReadout,
+        can_resume: bool,
     ) -> TimelineResponse {
         let layout = layout::layout(view.size(), tablet, text);
         let dim = |r: Rect| [r.width() as f64, r.height() as f64];
@@ -68,9 +69,10 @@ impl Timeline {
             handle,
             Sense::click_and_drag(),
         );
-        // Leave the acknowledgement area empty until continuation is validated.
+        // Never synthesize a working button in a first-stop-only host.
         let play_rect = layout.play.translate(d);
-        let play = matches!(text.play, "▶ Simular" | "Ⅱ Pausar")
+        let play = (matches!(text.play, "▶ Simular" | "Ⅱ Pausar")
+            || (can_resume && text.play == "▶ Continuar simulação"))
             .then(|| button("sim-play", text.play, play_rect, Sense::click()));
         let restart = button("sim-reset", "↺ Reiniciar", reset, Sense::click());
         // Keep the native tab order (restart, speed, restore). Read the

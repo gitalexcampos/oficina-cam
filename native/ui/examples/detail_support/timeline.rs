@@ -1,5 +1,5 @@
 //! Interactive probe: the same stock, tool and camera drive the scene before
-//! and after reset. Only the first contact is supported. No acknowledgement.
+//! and after reset. Continuation requires an extended, clock-controlled fixture.
 use super::{overlays::Overlays, pause, readouts, Scene};
 mod assembly;
 mod camera;
@@ -177,7 +177,10 @@ impl Player {
             // Keep registering the timeline in this same egui pass.
             ui.ctx().request_repaint();
         }
-        let r = self.timeline.show(ui, view, self.tablet, &self.readout);
+        let resume = self.can_resume();
+        let r = self
+            .timeline
+            .show(ui, view, self.tablet, &self.readout, resume);
         self.panel.observe(&r);
         self.transport.speed = r.multiplier;
         self.transport.play_box = r.play;
