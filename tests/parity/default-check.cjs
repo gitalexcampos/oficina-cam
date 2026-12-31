@@ -162,4 +162,4 @@ async function checkDefault({page, mode, folder, click, route}) {
   return result;
 }
 
-module.exports = {prepare, checkDefault};
+module.exports = {prepare, checkDefault, references};
