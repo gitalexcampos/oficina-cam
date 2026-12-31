@@ -52,7 +52,7 @@ impl Buttons {
         ui: &mut Ui,
         view: Rect,
         tablet: bool,
-        occluders: [Option<Rect>; 3],
+        occluders: [Option<Rect>; 4],
         s: &mut Scene,
         render: &RenderState,
         mounting: &[f64; 17],
@@ -62,7 +62,13 @@ impl Buttons {
             ui.make_persistent_id("view"),
             egui::Sense::focusable_noninteractive(),
         );
-        canvas.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image,ui.is_enabled(),"Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse"));
+        canvas.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::Role::Image,
+                ui.is_enabled(),
+                "Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse",
+            )
+        });
         let buttons = oficina_ui::view_buttons::show(ui, view, tablet);
         self.rects = buttons.rects;
         self.focused = buttons.focused;
@@ -101,6 +107,7 @@ impl Buttons {
         let mut wheel = false;
         if let Some(pos) = ui.input(|i| i.pointer.hover_pos()) {
             let over_scene = view.contains(pos)
+                && !occluders.iter().flatten().any(|r| r.contains(pos))
                 && !panel.is_some_and(|r| r.contains(pos))
                 && !self.display_boxes().iter().any(|r| r.contains(pos))
                 && !self.rects.iter().any(|r| r.contains(pos));

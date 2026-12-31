@@ -87,6 +87,24 @@ require('./assembly-reference.cjs')({name:'region-drag',file:__filename,ops:['pa
   const canvas=by('#view'),b=await canvas.boundingBox();
   // Integer pixel in the rounded scene crop. Keep the fractional CSS origin
   // until dispatch and retain actual pointer coordinates relative to #view.
+  // Record the real initial hint and inline separator positions. The panel
+  // can overlap the hint in the final screenshot. Never hide the panel.
+  record.hints=await canvas.evaluate(view=>{
+   const origin=view.getBoundingClientRect();
+   const rect=r=>[r.x-origin.x,r.y-origin.y,r.width,r.height];
+   const describe=k=>{
+    const node=document.querySelector(k),s=getComputedStyle(node);
+    const visible=node.getClientRects().length>0&&s.visibility==='visible';
+    const ranges=visible?Array.from(node.childNodes,part=>{
+     const range=document.createRange();range.selectNodeContents(part);
+     return [part.textContent,...rect(range.getBoundingClientRect())];
+    }):[];
+    return {visible,text:node.textContent,font:s.fontFamily,size:s.fontSize,line:s.lineHeight,
+     color:s.color,pointer:s.pointerEvents,rect:visible?rect(node.getBoundingClientRect()):null,ranges};
+   };
+   return {coarse:matchMedia('(pointer:coarse)').matches,
+    mouse:describe('.canvas-hint.mouse-hint'),touch:describe('.canvas-hint.touch-hint')};
+  });
   const center=n=>Math.floor(Math.round(n)/2);
   const from=[center(b.width),center(b.height)];
   const move=([x,y])=>page.mouse.move(b.x+x,b.y+y,{steps:1});

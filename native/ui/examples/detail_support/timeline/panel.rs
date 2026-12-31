@@ -2,7 +2,7 @@
 //! src/assembly/assembly-ui.js sync reads the oriented instance and the
 //! assembly, never the shrinking material or the bounds of the selected tile.
 use super::Player;
-use egui::{Rect, Ui};
+use egui::{vec2, Align2, Color32, FontFamily, FontId, Rect, Ui};
 use oficina_project_probe::dimensions::Dimensions;
 use oficina_ui::{
     timeline::TimelineResponse,
@@ -42,8 +42,8 @@ impl Panel {
     pub fn dimensions(&mut self, ui: &Ui, view: Rect, tablet: bool) {
         self.display = self.readout.show(ui, view, tablet, self.dims);
     }
-    pub fn occluders(&self, legend: Option<Rect>) -> [Option<Rect>; 3] {
-        [self.display.group, self.display.button, legend]
+    pub fn occluders(&self, legend: Option<Rect>, hint: Option<Rect>) -> [Option<Rect>; 4] {
+        [self.display.group, self.display.button, legend, hint]
     }
 
     pub fn observe(&mut self, r: &TimelineResponse) {
@@ -128,4 +128,34 @@ impl Player {
         v.extend(self.buttons.projection());
         v
     }
+}
+
+/// Only the three pt-BR, 1x host profiles measured by region-drag.cjs:
+/// classic with a fine pointer and tablets with a coarse primary pointer.
+/// On these tablets the open player also hides the touch hint (tablet.css:447).
+pub(super) fn mouse_hint(ui: &Ui, view: Rect, coarse: bool) -> Option<Rect> {
+    if coarse {
+        return None;
+    }
+    let font = FontId::new(10., FontFamily::Name(oficina_ui::timeline::BODY.into()));
+    let origin = view.left_bottom() + vec2(16., -26.);
+    let rect = Rect::from_min_size(origin, vec2(217.515625, 14.));
+    // Inline advances for Segoe UI, with both 8 px margins on each separator.
+    // Paint beneath the floating timeline, including the partially covered end.
+    for (dx, text) in [
+        (0., "Esquerdo: girar "),
+        (77.3125, "·"),
+        (87.484375, " Direito: pan "),
+        (152.3125, "·"),
+        (162.484375, " Roda: zoom"),
+    ] {
+        ui.painter().text(
+            rect.left_center() + vec2(dx, 0.),
+            Align2::LEFT_CENTER,
+            text,
+            font.clone(),
+            Color32::from_rgb(165, 175, 187),
+        );
+    }
+    Some(rect)
 }

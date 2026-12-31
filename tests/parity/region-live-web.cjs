@@ -61,6 +61,8 @@ async function exercise(browser,mode,route){
 
   // Range is 0..48. 90..97 depths, fraction and gap, 98..101 inspector message box.
   const moving=!!process.env.OFICINA_LIVE_PLAYING;
+  const dragging=!!process.env.OFICINA_LIVE_DRAG;
+  assert.ok([moving,dragging,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
   const settle=async()=>{
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
    assert.deepEqual(errors,[]);
@@ -142,7 +144,7 @@ async function exercise(browser,mode,route){
    write(name+'txt',v.join(' ')+'\n'+labels+'\n');
    write(name+'sha256',digest);
    write(name+'png',png);
-   if(process.env.OFICINA_LIVE_ORBIT){
+   if(process.env.OFICINA_LIVE_ORBIT||dragging){
     const cube=await page.evaluate(()=>Array.from(window.detailProbe.cube().slice(8,10)));
     write(name+'cube',cube.join(' '));
    }
@@ -157,14 +159,19 @@ async function exercise(browser,mode,route){
    assert.deepEqual(errors,[]);
    return;
   }
-  const initial=process.env.OFICINA_LIVE_ORBIT?null:await save('origin',1,0,0);
+  const initial=process.env.OFICINA_LIVE_ORBIT||dragging?null:await save('origin',1,0,0);
   await focus('progress');
   for(let step=1;step<=18;step++){
    await press('ArrowRight');
    const v=await metrics();
    assert.deepEqual([v[36],v[40],v[88]],[4,step,0]);
   }
-  await save('advance',1,0,18);
+  const advance=await save('advance',1,0,18);
+  if(dragging){
+   await require('./region-drag-web.cjs')({page,sceneWidth,height,focus,press,settle,save,advance});
+   assert.deepEqual(errors,[]);
+   return;
+  }
   if(process.env.OFICINA_LIVE_ORBIT){
    await require('./region-orbit-web.cjs')({page,mode,tablet,focus,press,settle,park,metrics,save});
    assert.deepEqual(errors,[]);

@@ -157,12 +157,18 @@ impl Player {
             );
             ui.ctx().request_repaint();
         }
+        // The fixed assembly probe pairs classic/fine and tablet/coarse.
+        // The host profiles are checked before dispatch in region-live-check.
+        let hint = self
+            .assembly
+            .as_ref()
+            .and_then(|_| panel::mouse_hint(ui, view, self.tablet));
         self.scene.paint_contact(ui.painter(), view);
         if self.buttons.show(
             ui,
             view,
             self.tablet,
-            self.panel.occluders(self.legend_state.panel),
+            self.panel.occluders(self.legend_state.panel, hint),
             &mut self.scene,
             &self.renderer,
             &self.mounting,

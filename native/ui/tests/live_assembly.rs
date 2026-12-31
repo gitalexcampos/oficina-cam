@@ -4,6 +4,8 @@
 #[allow(dead_code, unused_imports)]
 #[path = "../examples/detail_support/mod.rs"]
 mod detail_support;
+#[path = "live_assembly/drag.rs"]
+mod drag;
 #[path = "live_assembly/orbit.rs"]
 mod orbit;
 #[path = "live_assembly/playing.rs"]
@@ -47,7 +49,7 @@ fn save(h: &mut Live<'_>, dir: &Path, mode: &str, state: &str) -> Vec<f64> {
     let player = h.state().as_ref().unwrap();
     let output =
         |ext: &str| File::create_new(dir.join(format!("{mode}-{state}.native.{ext}"))).unwrap();
-    if env::var_os("OFICINA_LIVE_ORBIT").is_some() {
+    if env::var_os("OFICINA_LIVE_ORBIT").is_some() || env::var_os("OFICINA_LIVE_DRAG").is_some() {
         let cube = player.cube();
         writeln!(output("cube"), "{} {}", cube[8], cube[9]).unwrap();
     }
@@ -141,7 +143,8 @@ fn key(h: &mut Live<'_>, k: Key) {
 fn live(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2) {
     move_to(h, park);
     let orbit = env::var_os("OFICINA_LIVE_ORBIT").is_some();
-    let origin = if orbit {
+    let drag = env::var_os("OFICINA_LIVE_DRAG").is_some();
+    let origin = if orbit || drag {
         metrics(h)
     } else {
         save(h, dir, mode, "origin")
@@ -158,6 +161,10 @@ fn live(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2) {
     let advance = save(h, dir, mode, "advance");
     assert_eq!(advance[37], 2.);
     assert!(advance[38] > 0. && advance[48] < 0.);
+    if drag {
+        drag::run(h, dir, mode, park);
+        return;
+    }
     if orbit {
         orbit::run(h, dir, mode, park);
         return;
@@ -239,6 +246,18 @@ fn stops(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2) {
 fn live_assembly_switch_and_first_stops() {
     let dir =
         PathBuf::from(env::var_os("OFICINA_REGION_FIELDS").expect("isolated evidence folder"));
+    let scenarios = [
+        "OFICINA_LIVE_ORBIT",
+        "OFICINA_LIVE_DRAG",
+        "OFICINA_LIVE_PLAYING",
+    ];
+    assert!(
+        scenarios
+            .iter()
+            .filter(|name| env::var_os(name).is_some())
+            .count()
+            <= 1
+    );
     let only = env::var("OFICINA_ONLY").ok();
     let mut ran = false;
     for mode in ["classic", "landscape", "portrait"] {
@@ -294,7 +313,8 @@ fn live_assembly_switch_and_first_stops() {
             continue;
         }
         live(&mut h, &dir, mode, park);
-        if env::var_os("OFICINA_LIVE_ORBIT").is_none() {
+        if env::var_os("OFICINA_LIVE_ORBIT").is_none() && env::var_os("OFICINA_LIVE_DRAG").is_none()
+        {
             stops(&mut h, &dir, mode, park);
         }
     }
