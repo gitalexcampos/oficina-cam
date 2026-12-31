@@ -1,6 +1,7 @@
 mod storage;
 mod manual;
 mod plugin_catalog;
+mod plugin_directory;
 mod plugin_object;
 mod updater;
 mod solidcraft;
@@ -310,6 +311,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![pick_open, pick_save, read_file, write_file,
             manual::prepare_manual, manual::read_manual,
             plugin_catalog::read_plugin_catalog, plugin_catalog::read_plugin_catalog_bytes, plugin_catalog::commit_plugin_catalog,
+            plugin_directory::get_official_plugin,
             plugin_object::plugin_object, plugin_object::cancel_plugin_object,
             gcode_batch::begin_gcode_batch, gcode_batch::write_gcode_chunk, gcode_batch::end_gcode_batch,
             read_app_data, write_app_data, write_recovery_chunk, open_external, desktop_ready, take_project_launches, confirm_close, close_window,

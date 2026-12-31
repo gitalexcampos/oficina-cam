@@ -204,6 +204,24 @@ test('Finishing · remapping and rotating revoke Z clearance and flag lost regio
  }
 });
 
+for(const [operation,tool] of [['zContour','ball'],['scallop','ball'],['parallel','barrel'],['parallel','form']]){
+ test('Region confirmation follows saved '+operation+' / '+tool+' even without optimized links',()=>{
+  const base=parameters(operation,{tool,zPrecleared:true,marginX:1,marginY:1,top:1,bottomMargin:0});
+  for(const leads of [undefined,base.leads]){
+   const p={...base,leads};
+   for(const patch of [{},{marginX:1},{originPoint:2},{originZValue:3}])
+    assert.equal(updateSetupParameters(p,patch).zPrecleared,true);
+   for(const patch of [{marginX:2},{marginY:2},{top:2},{bottomMargin:1}]){
+    assert.equal(updateSetupParameters(p,patch).zPrecleared,false,JSON.stringify(patch));
+   }
+   const rotated=rotateOperationRegions(model,rotateModel(model,[0,0,90]),p);
+   assert.equal(rotated.parameters.zPrecleared,false);
+   assert.equal(remapProjectRegions(model,structuredClone(model),p).parameters.zPrecleared,false);
+   assert.equal(p.zPrecleared,true);
+  }
+ });
+}
+
 test('Scallop · refinement without links requires renewed clearance after stock or geometry changes',()=>{
  const p=parameters('scallop',{scallopRefine:true,top:1,marginX:2,marginY:2});
  delete p.leads;

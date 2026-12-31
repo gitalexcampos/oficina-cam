@@ -673,7 +673,9 @@ export function mountRotary(kit,host){
   }
  }
  language();
- return {axes,envelope:kit.indexedEnvelope,viewPoint:kit.rotaryViewPoint,readSides,setSides,validateSides,refreshSides,beginIndexedDepth,configure,create,bind,fit,canOrient,reorient,exampleTool,stockAxis:kit.rotaryStockAxis,multi,calculateBatch,resetBatch,stopBatch,batchRows,applyStock,stockAccess:()=>{if(session&&!stockEdited)updateAccess();},demo:kit.rotaryDemoModel,refresh,language,program,simulated,render,detail,describe,progress,frame,
+ return {
+  setupTiming:rows=>kit.indexedTimingSummary(program(rows),host.state().machine,host.engine),
+  axes,envelope:kit.indexedEnvelope,viewPoint:kit.rotaryViewPoint,readSides,setSides,validateSides,refreshSides,beginIndexedDepth,configure,create,bind,fit,canOrient,reorient,exampleTool,stockAxis:kit.rotaryStockAxis,multi,calculateBatch,resetBatch,stopBatch,batchRows,applyStock,stockAccess:()=>{if(session&&!stockEdited)updateAccess();},demo:kit.rotaryDemoModel,refresh,language,program,simulated,render,detail,describe,progress,frame,
   hardware,changeMachine,resetCheck,verifyResult,protect,exclusionText,highlight,clearFrame:()=>renderer?.clear(),draw,tr,
   outputWarning,confirmOutput:(preview,seq)=>kit.confirmRotaryOutput(host.state().machine,preview,tr,document,seq?.ddcsIndex),
   pendingSetup:()=>!!session&&(stockEdited||get('angle').valueAsNumber!==session.view.angle),

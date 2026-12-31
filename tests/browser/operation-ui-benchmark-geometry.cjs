@@ -14,8 +14,14 @@ async function measure(browser,width,height,tablet){
  page.setDefaultTimeout(8000);
  const faults=[];
  page.on('pageerror',e=>faults.push(e.message));
+ const opening=Date.now();
  await page.goto(pathToFileURL(path.resolve(html)).href);
- const metrics={width,height,clicks:0,dialogs:0,errors:0};
+ await page.locator('#cam-boot').waitFor({state:'detached'});
+ const metrics={width,height,clicks:0,dialogs:0,errors:0,bootMs:Date.now()-opening};
+ const capture=async label=>{
+  const folder=process.env.OFICINA_UI_EVIDENCE;
+  if(folder)await page.screenshot({path:path.join(folder,width+'-'+label+'.png')});
+ };
  const click=async selector=>{
   const target=page.locator(selector).first();
   if(tablet)await target.tap();
@@ -53,13 +59,18 @@ async function measure(browser,width,height,tablet){
   await click('#z-pick-region');
   await page.waitForTimeout(250);
   for(const xy of [a,b]){
-   const pos=await page.evaluate(([x,y])=>faceProjection([x,y,0]).slice(0,2),xy);
+   const pos=await page.evaluate(async([x,y])=>{
+    // The tablet retracts its inspector when a pick starts. Project into the resized canvas.
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    return faceProjection([x,y,0]).slice(0,2);
+   },xy);
    const point={x:Math.round(pos[0]),y:Math.round(pos[1])};
    if(tablet)await page.locator('#view').tap({position:point});
    else await page.locator('#view').click({position:point});
    metrics.clicks++;
    if(xy===a){
     assert.ok(await page.evaluate(()=>!!zRegionFirst));
+    await capture('corner');
     if(tablet){
      metrics.firstCorner=await page.locator('.touch-picking').innerText();
      if(!baseline)assert.match(metrics.firstCorner,/canto oposto[\s\S]*Cancelar/);
@@ -73,6 +84,7 @@ async function measure(browser,width,height,tablet){
  await region([50,21],[74,35]);
  metrics.confirmedElsewhere=await page.isChecked('#zPrecleared');
  assert.equal(metrics.confirmedElsewhere,baseline);
+ await capture('region');
  if(!tablet){
   await click('#pick-curved-boundary');
   const hit=await page.evaluate(()=>{
@@ -93,6 +105,25 @@ async function measure(browser,width,height,tablet){
  }
  metrics.elapsedMs=Date.now()-started;
  console.log(JSON.stringify(metrics));
+ if(!baseline){
+  // Exercise saved operations, not just the transient selection in the editor.
+  if(!tablet)await click('#pick-curved-boundary');
+  await click('#zPrecleared');
+  const checks=await page.evaluate(()=>{
+   if(!saveOperation({allowPending:true}))throw Error($('status').textContent);
+   const first=entries[0];
+   const saved=first.parameters.zPrecleared;
+   editOperation(first.id,true);
+   const reopened=$('zPrecleared').checked;
+   $('marginX').value=String(Number($('marginX').value)+2);
+   setupChanged();
+   const invalidated=entries[0].parameters.zPrecleared;
+   editOperation(first.id,true);
+   return [saved,reopened,invalidated,$('zPrecleared').checked,$.needs.some(([,id])=>id==='zPrecleared')];
+  });
+  assert.deepEqual(checks,[true,true,false,false,true]);
+  console.log('Saved region and stock change OK',width);
+ }
  assert.deepEqual(faults,[]);
  await context.close();
 }

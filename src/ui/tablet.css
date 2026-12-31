@@ -188,6 +188,14 @@ body.cad-app.tablet {
 .tablet .app-inspector .program-controls{position:sticky;bottom:0;background:#2c3440;z-index:1}
 .tablet .tree-scroll{min-height:0;overflow-y:auto}
 .tablet .touch-files .ribbon-row {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px}
+/* File actions live in the tree on touch devices. Expose the existing split menu there. */
+.tablet .touch-files .plugin-split,.tablet .touch-more-panel .plugin-split {display:contents}
+.tablet :is(.touch-files,.touch-more-panel) .plugin-split>.ribbon-split-toggle {
+ display:flex!important;min-width:44px;min-height:44px;align-items:center;justify-content:center;
+}
+.tablet :is(.touch-files,.touch-more-panel) .plugin-menu:not([hidden]) {
+ display:grid;position:static;grid-column:1/-1;min-width:0;width:auto;translate:none!important;overflow:auto;
+}
 .tablet .touch-files button.ribbon-command:not([hidden]){
  flex-direction:column;gap:3px;padding:4px;font-size:11px;line-height:1.1;height:64px;width:100%;
 }

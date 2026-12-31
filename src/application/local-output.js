@@ -46,7 +46,7 @@ function setupRequest(row,doc,entries){
   model:identity(doc?.originalModel),triangles:identity(doc?.originalModel?.triangles),
   source:doc?.source?.key,step:identity(doc?.source?.step?.data),translation:doc?.source?.step?.translationMM,
   rotation:doc?.rotation,setup:doc?.setup,fixtures:doc?.fixtures,machine:doc?.machine,postProcessor:doc?.postProcessor,
-  editing:doc?.draft?.editingDirty,rotationPending:doc?.draft?.rotationPending,
+  editing:doc?.draft?.editingDirty||!!doc?.drafts?.some(d=>d.editingDirty),rotationPending:doc?.draft?.rotationPending,
   stamp:operationStockStamp(entries),operations:entries.map(({id,name,coolant,toolNumber,selected,result})=>({
    id,name,coolant,toolNumber,selected:selected!==false,operation:result?.p?.operation,origin:result?.origin,
    result:identity(result),schemaVersion:result?.schemaVersion,algorithmRevision:result?.algorithmRevision,stock:result?.setupStockStamp,

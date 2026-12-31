@@ -1,0 +1,81 @@
+{
+  "id": "io.github.gitalexcampos.plugins.preview.setup-sheet",
+  "publisher": "io.github.gitalexcampos.plugins.preview",
+  "author": "Oficina CAM",
+  "name": "Oficina Setup Sheet",
+  "version": "1.0.1",
+  "sdk": {
+    "min": 2,
+    "max": 2
+  },
+  "editions": [
+    "desktop",
+    "web"
+  ],
+  "dependencies": [],
+  "capabilities": [
+    "js",
+    "ribbon",
+    "setup.summary.read"
+  ],
+  "files": [
+    "main.js",
+    "en.json",
+    "pt.json",
+    "es.json",
+    "de.json",
+    "it.json",
+    "fr.json",
+    "ru.json",
+    "tr.json",
+    "pl.json",
+    "zh-tw.json"
+  ],
+  "actions": [
+    {
+      "id": "print-sheet",
+      "name": "Setup Sheet",
+      "version": 1,
+      "entry": "main.js",
+      "input": "setup-summary",
+      "output": "setup-report",
+      "scopes": [
+        "setup.summary.read"
+      ],
+      "requires": [
+        "js"
+      ],
+      "optional": false
+    }
+  ],
+  "contributions": {
+    "workbenches": [],
+    "ribbon": [
+      {
+        "id": "sheet-button",
+        "name": "Setup Sheet",
+        "placement": "button",
+        "target": "inspect",
+        "priority": 10,
+        "actions": [
+          "print-sheet"
+        ]
+      }
+    ],
+    "importers": [],
+    "operations": [],
+    "modules": []
+  },
+  "translations": {
+    "en": "en.json",
+    "pt": "pt.json",
+    "es": "es.json",
+    "de": "de.json",
+    "it": "it.json",
+    "fr": "fr.json",
+    "ru": "ru.json",
+    "tr": "tr.json",
+    "pl": "pl.json",
+    "zh-TW": "zh-tw.json"
+  }
+}

@@ -305,10 +305,10 @@ export const workflowChapters = [
 <li>Use <strong>Calcular percurso</strong> no próprio painel. O cálculo mostra andamento e permite cancelar; um resultado incompleto não fica disponível para exportação.</li>
 <li>Confira o percurso e clique em <strong>Adicionar operação</strong>. Ela aparece marcada na árvore.</li>
 </ol>
-<p>É possível sair de um rascunho ainda não calculado. A confirmação permite <strong>Adicionar</strong> com percurso pendente, <strong>Não adicionar</strong> ou <strong>Continuar editando</strong>. Isso evita perder parâmetros que você já preencheu, mas a operação pendente ainda precisa ser calculada.</p>
+<p>Trocar de operação guarda o rascunho na árvore sem abrir uma janela. Clique nele para retomar. No tablet use ••• para descartá-lo. Cada configuração tem seus rascunhos. Rascunhos novos ficam fora do programa e contam para o limite de 20. Arquivos .ofcam com rascunhos adicionais exigem um leitor compatível com a versão 54.</p>
 <h2 id="operacoes-editar">Editar uma operação salva</h2>
 <p>Abra o cartão para editar. O tipo de operação permanece fixo. No Desbaste 2D ou 3D, você pode mudar a estratégia em Passadas. Recalcule, confira e atualize a operação. Para passar do desbaste ao acabamento, crie outra operação.</p>
-<p>Alterar parâmetros invalida o resultado da edição. Calcule e use <strong>Atualizar operação</strong> para substituir a versão guardada. <strong>Descartar edição</strong> abandona as mudanças do painel e mantém a operação salva. Ao trocar de painel ou fechar, a confirmação oferece atualizar, descartar ou continuar. A fresa do projeto continua preenchida mesmo que não exista na biblioteca local.</p>
+<p>Uma operação alterada e marcada bloqueia a simulação e a exportação da sequência. Recalcule e atualize ou descarte a edição para manter a versão salva. A edição não ocupa outra vaga. Após trocar ou girar a peça, revise a região e confirme novamente o desbaste prévio quando solicitado.</p>
 <h2 id="operacoes-controles">Controles da sequência</h2><p>Em Geometria, escolha a região na linha de botões. No Contorno em Z e na Crista, a região XY também pode limitar faces ou uma cavidade.</p>{{screenshot:region-picker}}
 <table><thead><tr><th>Controle</th><th>Efeito</th></tr></thead><tbody>
 <tr><td>Caixa de seleção</td><td>Inclui a etapa na exibição dos percursos, na simulação e na exportação; não a remove do projeto.</td></tr>

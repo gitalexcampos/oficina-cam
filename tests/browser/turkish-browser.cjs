@@ -33,8 +33,7 @@ async function probe(page) {
  await contour.click();
  const number=by('tool-number');
  await number.fill((await number.inputValue())==='2'?'3':'2');
- await by('tree-setup').click();
- await by('operation-confirm-save').click();
+ await by('save-operation').click();
  await page.locator('.operation-node').first().waitFor();
  const row=page.locator('.operation-node').first();
  assert.match(await row.textContent(),/2B Kontur/);

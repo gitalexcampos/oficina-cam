@@ -95,7 +95,11 @@ export function showPluginAction(command,{getLanguage,pluginContext,pluginProjec
   }catch{finish(t('failed'),true);}
  }
  dialog.show();
- if(command.connector){
+ if(command.input==='setup-summary'){
+  void import('./plugin-setup-report.js').then(({showSetupReport})=>{
+   if(!disposed)transfer=showSetupReport({command,dialog,body,node,close,getLanguage,pluginContext,pluginProject});
+  }).catch(()=>finish(t('failed'),true));
+ }else if(command.connector){
   void import('./plugin-transfer-ui.js').then(({transferUI})=>{
    if(!disposed)transfer=transferUI({command,body,node,finish,close,getLanguage,pluginProject});
   }).catch(()=>finish(t('failed'),true));

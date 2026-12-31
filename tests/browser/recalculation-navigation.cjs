@@ -99,15 +99,16 @@ const {once}=require('node:events');
    await click('#close-inspector');
    // Add to a sequence with real results and machine-time estimates. Keep the
    // completed paths and leave the new row pending, with no new worker.
-   await click('.ribbon [data-cam-help="face"]');await click('#close-inspector');
+   await click('.ribbon [data-cam-help="face"]');
+   await page.locator('#operation-name').fill('Pending');
    await page.evaluate(()=>{
-    const button=document.getElementById('operation-confirm-save');
+    const button=document.getElementById('save-operation');
     button.addEventListener('click',()=>{
      const t=performance.now();
      window.mixed=new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now()-t)));
     },{capture:true,once:true});
    });
-   await click('#operation-confirm-save');
+   await click('#save-operation');
    const mixed=await inspect();assert.equal(mixed.results,9);assert.equal(mixed.ids.length,10);
    assert.ok(!mixed.run&&!mixed.worker);
    assert.ok(await page.locator('#export-program').isDisabled());
