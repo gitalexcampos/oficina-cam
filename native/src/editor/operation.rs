@@ -40,7 +40,10 @@ pub struct OperationFacts<'a> {
     pub calculation_failure: Option<&'a str>,
 }
 
-pub fn operation_state(facts: &OperationFacts<'_>, approved: impl FnOnce() -> bool) -> OperationState {
+pub fn operation_state(
+    facts: &OperationFacts<'_>,
+    approved: impl FnOnce() -> bool,
+) -> OperationState {
     use OperationState::*;
     if facts.running {
         return Calculating;
@@ -61,5 +64,9 @@ pub fn operation_state(facts: &OperationFacts<'_>, approved: impl FnOnce() -> bo
         }
         return if reason.is_some() { Stale } else { Pending };
     }
-    if approved() { Ready } else { Stale }
+    if approved() {
+        Ready
+    } else {
+        Stale
+    }
 }

@@ -24,7 +24,8 @@ pub enum CuttingEdit {
 }
 
 fn read(field: &str) -> f64 {
-    let value = field.trim_matches(|c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}'));
+    let value =
+        field.trim_matches(|c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}'));
     value.parse().unwrap_or(f64::NAN)
 }
 
@@ -124,6 +125,10 @@ pub fn sync_facing(fields: &mut CuttingFields, changed: CuttingEdit, tool: &str)
     let refresh = matches!(tool, "bull" | "tapered-flat" | "face-mill")
         && matches!(changed, CuttingEdit::Rpm | CuttingEdit::Flutes)
         && fields.tooth.is_empty();
-    let edit = if refresh { CuttingEdit::Refresh } else { changed };
+    let edit = if refresh {
+        CuttingEdit::Refresh
+    } else {
+        changed
+    };
     sync_cutting_parameters(fields, edit)
 }

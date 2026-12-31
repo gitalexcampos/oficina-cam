@@ -1,6 +1,8 @@
 //! Local differential test vocabulary shared by the two test adapters.
-use oficina_parity::layout::{move_tablet_shortcut, tablet_layout, tablet_shortcut_ids, Preference};
-use oficina_parity::operation::{operation_state, OperationFacts};
+use oficina_parity::editor::layout::{
+    move_tablet_shortcut, tablet_layout, tablet_shortcut_ids, Preference,
+};
+use oficina_parity::editor::operation::{operation_state, OperationFacts};
 
 fn list(raw: &str) -> Vec<&str> {
     raw.split(',').filter(|s| !s.is_empty()).collect()

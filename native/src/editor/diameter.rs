@@ -54,7 +54,8 @@ fn pt_br(number: &str) -> String {
 }
 
 fn expression_key(c: char) -> bool {
-    space(c) || matches!(c, '/' | ',' | '"' | '\u{2033}')
+    space(c)
+        || matches!(c, '/' | ',' | '"' | '\u{2033}')
         || (c.is_ascii_alphabetic() && !c.eq_ignore_ascii_case(&'e'))
 }
 
@@ -78,7 +79,11 @@ impl DiameterState {
     }
 
     pub fn input_type(&self) -> &'static str {
-        if self.expression { "text" } else { "number" }
+        if self.expression {
+            "text"
+        } else {
+            "number"
+        }
     }
 
     /// Editing buffer. Numeric control values have a dot even when displayed with a comma.
@@ -96,7 +101,11 @@ impl DiameterState {
     }
 
     pub fn presentation_pt_br(&self) -> String {
-        if self.expression { self.raw.clone() } else { pt_br(&self.raw) }
+        if self.expression {
+            self.raw.clone()
+        } else {
+            pt_br(&self.raw)
+        }
     }
 
     /// Full buffer after the edit, not a key or a localized rendering. Selection,
@@ -119,7 +128,9 @@ impl DiameterState {
 
     /// In the reference an expression paste selects and replaces the whole field.
     pub fn paste(&mut self, raw: &str) {
-        self.expression |= raw.bytes().any(|c| !matches!(c, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-'));
+        self.expression |= raw
+            .bytes()
+            .any(|c| !matches!(c, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-'));
         self.input(raw);
     }
 
@@ -150,10 +161,18 @@ impl DiameterState {
         } else {
             // Native spinner advances to a grid point in tenths of a millimetre.
             let tenths = current * 10.0;
-            let base = if direction > 0.0 { tenths.floor() } else { tenths.ceil() };
+            let base = if direction > 0.0 {
+                tenths.floor()
+            } else {
+                tenths.ceil()
+            };
             ((base + direction) / 10.0).max(MIN)
         };
-        self.canonical = if next.is_finite() { decimal(next) } else { String::new() };
+        self.canonical = if next.is_finite() {
+            decimal(next)
+        } else {
+            String::new()
+        };
         self.raw.clone_from(&self.canonical);
     }
 
@@ -162,7 +181,8 @@ impl DiameterState {
         let bad_input = !self.expression && !self.raw.is_empty() && !n.is_finite();
         let range_underflow = !self.expression && n < MIN;
         let step_mismatch = !self.expression && n.is_finite() && (n * 10.0).fract() != 0.0;
-        let custom_error = self.expression && !self.canonical.is_empty() && (!n.is_finite() || n < MIN);
+        let custom_error =
+            self.expression && !self.canonical.is_empty() && (!n.is_finite() || n < MIN);
         DiameterValidity {
             valid: !(bad_input || range_underflow || step_mismatch || custom_error),
             bad_input,
@@ -179,7 +199,11 @@ impl DiameterState {
         let validity = self.validity();
         let n = self.number();
         if validity.custom_error {
-            if n.is_finite() { "\u{2265} 0.1 mm".into() } else { "Medida inv\u{e1}lida".into() }
+            if n.is_finite() {
+                "\u{2265} 0.1 mm".into()
+            } else {
+                "Medida inv\u{e1}lida".into()
+            }
         } else if validity.range_underflow {
             "O valor deve ser maior ou igual a 0,1.".into()
         } else if validity.step_mismatch {

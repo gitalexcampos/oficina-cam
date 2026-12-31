@@ -101,3 +101,9 @@ Os cinco lotes principais do portátil totalizam 489 capturas que, com 30 de plu
 - [x] [Configuração e presets](FERRAMENTAS-F0.md). 87 estados, 17 IDs adicionais em relação ao primeiro lote e uma entrada de arquivo acionada indiretamente.
 - [x] [Comando real de Faceamento](COMANDO-F0.md). 15 estados, seis cálculos, três recusas e seis gravações em memória no aplicativo de referência. Não regenerar o modelo do controle quando a malha F0 arquivada estiver disponível.
 - [ ] Com esses lotes, 822 capturas de referência incluindo repetições. Não incluir diagnósticos nem screenshots da candidata. Deduplicar IDs por evidência e manter a F0 global em aberto.
+
+## Organização, ensaios e consolidação
+
+[Critérios obrigatórios de manutenção e porte de testes](ENGENHARIA.md) · [Dependências](DEPENDENCIAS.md) · [Cobertura cumulativa](COBERTURA-F0.md) · [Interrupção de download](OFFLINE-WASM.md) · [Segundo checkpoint](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8241677047)
+
+Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portátil mais 30 da web de plugins. O denominador de controles concretos deste recorte é 605 no portátil e três adicionais na web de plugins. Há 104 IDs sem montagem demonstrada no portátil e 277 montados sem evidência de caixa nem de ocultação deliberada. Não inferir cobertura das demais superfícies nem aprovação de uso pelos nomes encontrados.

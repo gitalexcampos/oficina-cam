@@ -31,7 +31,11 @@ pub struct View {
 }
 
 pub fn within_tap(start: [f64; 2], event: Pointer<'_>) -> bool {
-    let threshold = if event.pointer_type == "touch" { 9.0 } else { 5.0 };
+    let threshold = if event.pointer_type == "touch" {
+        9.0
+    } else {
+        5.0
+    };
     let x = (event.client_x - start[0]).abs();
     let y = (event.client_y - start[1]).abs();
     // Match the two-argument Math.hypot scaling at the strict boundary.

@@ -83,7 +83,7 @@ for(const run of report.runs){
  }
 }
 const summary={sha,bundle,browser:report.browser,runs:report.runs.length,stageCount,inputCount,
- sourceHashes:Object.fromEntries(['native/src/length.rs','native/src/diameter.rs',adapter,'tests/parity/diameter-state.mjs']
+ sourceHashes:Object.fromEntries(['native/src/length.rs','native/src/editor/diameter.rs',adapter,'tests/parity/diameter-state.mjs']
   .map(file=>[file,hash(fs.readFileSync(path.join(root,file)))]))};
 fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify({...summary,observations},null,2)+'\n');
 console.log(JSON.stringify(summary));

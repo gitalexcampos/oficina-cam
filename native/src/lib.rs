@@ -1,11 +1,7 @@
-//! Isolated native counterparts of the reference UI decisions.
+//! Reference-matched, platform-independent calculations and editor state.
 //! No project store, background work, machine connection or output authority.
 #![forbid(unsafe_code)]
-
-pub mod cutting;
-pub mod diameter;
-pub mod face;
-pub mod gestures;
-pub mod layout;
+pub mod cam;
+pub mod editor;
 pub mod length;
-pub mod operation;
+pub mod render;

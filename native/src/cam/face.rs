@@ -75,15 +75,22 @@ fn round_level(value: f64) -> f64 {
 
 pub fn resolve_face_passes(input: &FlatStockFace) -> Result<FacePasses, &'static str> {
     let z = input.origin_z;
-    let top = input.top.max(z + ((input.top - z) * 1000.0 - 1e-8).ceil() / 1000.0);
-    if !input.face_margin.iter().all(|v| (0.0..=10000.0).contains(v)) {
+    let top = input
+        .top
+        .max(z + ((input.top - z) * 1000.0 - 1e-8).ceil() / 1000.0);
+    if !input
+        .face_margin
+        .iter()
+        .all(|v| (0.0..=10000.0).contains(v))
+    {
         return Err("As margens externas X e Y do faceamento devem ficar entre 0 e 10000 mm.");
     }
     let (extra_passes, stepdown) = if let Some(extra) = input.extra {
         if !(1.0..=100000.0).contains(&extra.count) || extra.count.fract() != 0.0 {
             return Err("Passagens extras do faceamento: informe um número inteiro de 1 a 100000.");
         }
-        const DEPTH: &str = "A descida máxima por camada do faceamento deve ser pelo menos 0,001 mm.";
+        const DEPTH: &str =
+            "A descida máxima por camada do faceamento deve ser pelo menos 0,001 mm.";
         if !(0.001..=1000000.0).contains(&extra.depth) {
             return Err(DEPTH);
         }
@@ -98,10 +105,12 @@ pub fn resolve_face_passes(input: &FlatStockFace) -> Result<FacePasses, &'static
     } else {
         (0, 0.0)
     };
-    let at = |i: usize| {
-        z + round_level((top - z - i as f64 * stepdown) * 1000.0) / 1000.0
+    let at = |i: usize| z + round_level((top - z - i as f64 * stepdown) * 1000.0) / 1000.0;
+    let target = if extra_passes == 0 {
+        top
+    } else {
+        at(extra_passes)
     };
-    let target = if extra_passes == 0 { top } else { at(extra_passes) };
     if target < input.bottom_limit - 1e-9 {
         return Err(concat!(
             "As passagens extras do faceamento ultrapassam o limite inferior. ",
@@ -161,7 +170,13 @@ pub fn generate_flat_stock_face(input: &FlatStockFace) -> Result<FaceSweep, &'st
         let mut pass = Vec::new();
         for row in 0..=rows {
             let cross = -mc + span * row as f64 / rows as f64;
-            let point = |a| if along_x { [a, cross, height] } else { [cross, a, height] };
+            let point = |a| {
+                if along_x {
+                    [a, cross, height]
+                } else {
+                    [cross, a, height]
+                }
+            };
             match input.pattern {
                 Pattern::Oneway => paths.push(vec![point(lo), point(hi)]),
                 Pattern::Zigzag if row % 2 == 1 => pass.extend([point(hi), point(lo)]),
@@ -173,7 +188,11 @@ pub fn generate_flat_stock_face(input: &FlatStockFace) -> Result<FaceSweep, &'st
         }
     }
     Ok(FaceSweep {
-        offset: if passes.extra_passes == 0 { 0.0 } else { passes.target - input.top },
+        offset: if passes.extra_passes == 0 {
+            0.0
+        } else {
+            passes.target - input.top
+        },
         passes,
         extension: input.extension,
         lanes: rows + 1,

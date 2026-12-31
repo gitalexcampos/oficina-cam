@@ -1,8 +1,11 @@
 //! Standalone test adapter. rustc includes just the module under comparison.
-#[path = "../src/gestures.rs"]
+#[path = "../src/editor/gestures.rs"]
 mod gestures;
 
-use gestures::{anchored_view, move_view_drag, within_tap, Drag, DragMode, Gesture, Pointer, Projection, Rect, View};
+use gestures::{
+    anchored_view, move_view_drag, within_tap, Drag, DragMode, Gesture, Pointer, Projection, Rect,
+    View,
+};
 
 type Args = [f64; 17];
 type ResultFields = [f64; 8];
@@ -11,9 +14,24 @@ fn evaluate(kind: u32, a: Args) -> ResultFields {
     let mut out = [0.0; 8];
     if kind == 2 {
         let p = anchored_view(
-            Projection { zoom: a[0], pan_x: a[1], pan_y: a[2] },
-            Gesture { x: a[3], y: a[4], dx: a[5], dy: a[6], ratio: a[7] },
-            Rect { left: a[8], top: a[9], width: a[10], height: a[11] },
+            Projection {
+                zoom: a[0],
+                pan_x: a[1],
+                pan_y: a[2],
+            },
+            Gesture {
+                x: a[3],
+                y: a[4],
+                dx: a[5],
+                dy: a[6],
+                ratio: a[7],
+            },
+            Rect {
+                left: a[8],
+                top: a[9],
+                width: a[10],
+                height: a[11],
+            },
             [a[12], a[13]],
             [a[14], a[15]],
             a[16],
@@ -28,7 +46,11 @@ fn evaluate(kind: u32, a: Args) -> ResultFields {
         3 => "",
         _ => unreachable!(),
     };
-    let event = Pointer { pointer_type, client_x: a[1], client_y: a[2] };
+    let event = Pointer {
+        pointer_type,
+        client_x: a[1],
+        client_y: a[2],
+    };
     let start = [a[3], a[4]];
     let bit = |v: bool| if v { 1.0 } else { 0.0 };
     if kind == 0 {
@@ -37,13 +59,33 @@ fn evaluate(kind: u32, a: Args) -> ResultFields {
     }
     assert_eq!(kind, 1);
     let mut drag = Drag {
-        mode: if a[5] == 1.0 { DragMode::Pan } else { DragMode::Rotate },
-        x: a[6], y: a[7], moved: a[8] == 1.0,
+        mode: if a[5] == 1.0 {
+            DragMode::Pan
+        } else {
+            DragMode::Rotate
+        },
+        x: a[6],
+        y: a[7],
+        moved: a[8] == 1.0,
     };
-    let view = View { yaw: a[9], pitch: a[10], pan_x: a[11], pan_y: a[12] };
+    let view = View {
+        yaw: a[9],
+        pitch: a[10],
+        pan_x: a[11],
+        pan_y: a[12],
+    };
     let next = move_view_drag(&mut drag, start, event, view, a[13] == 1.0);
     let v = next.unwrap_or(view);
-    [bit(next.is_some()), drag.x, drag.y, bit(drag.moved), v.yaw, v.pitch, v.pan_x, v.pan_y]
+    [
+        bit(next.is_some()),
+        drag.x,
+        drag.y,
+        bit(drag.moved),
+        v.yaw,
+        v.pitch,
+        v.pan_x,
+        v.pan_y,
+    ]
 }
 
 #[cfg(not(target_arch = "wasm32"))]

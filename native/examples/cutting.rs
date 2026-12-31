@@ -1,5 +1,5 @@
 //! Test-only native and WebAssembly adapters for tests/parity/cutting.mjs.
-#[path = "../src/cutting.rs"]
+#[path = "../src/cam/cutting.rs"]
 mod cutting;
 
 use cutting::{sync_facing, CuttingEdit, CuttingFields};
@@ -28,7 +28,16 @@ fn compare(line: &str) -> String {
     };
     let valid = sync_facing(&mut fields, edit, tool);
     let f = fields;
-    [valid.to_string(), f.feed, f.rpm, f.flutes, f.tooth, f.diameter, f.vc].join("\t")
+    [
+        valid.to_string(),
+        f.feed,
+        f.rpm,
+        f.flutes,
+        f.tooth,
+        f.diameter,
+        f.vc,
+    ]
+    .join("\t")
 }
 
 #[cfg(not(target_arch = "wasm32"))]

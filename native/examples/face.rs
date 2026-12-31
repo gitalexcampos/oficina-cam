@@ -1,5 +1,5 @@
 //! Standalone differential adapter for tests/parity/face.mjs.
-#[path = "../src/face.rs"]
+#[path = "../src/cam/face.rs"]
 mod face;
 
 use face::{generate_flat_stock_face, Axis, ExtraPasses, FlatStockFace, Pattern};
@@ -25,7 +25,11 @@ fn compare(line: &str) -> String {
         diameter: number(),
         step: number(),
         extension: number(),
-        pattern: if number() == 0.0 { Pattern::Zigzag } else { Pattern::Oneway },
+        pattern: if number() == 0.0 {
+            Pattern::Zigzag
+        } else {
+            Pattern::Oneway
+        },
         extra: (number() == 1.0).then(|| ExtraPasses {
             count: number(),
             depth: number(),
@@ -41,9 +45,19 @@ fn compare(line: &str) -> String {
     let mut out = String::new();
     let mut append = |v: f64| write!(&mut out, "{:016x}", v.to_bits()).unwrap();
     for v in [
-        p.top, p.target, p.levels.len() as f64, p.extra_passes as f64, p.stepdown,
-        p.removed, p.margin[0], p.margin[1], p.rounding_lift, sweep.offset,
-        sweep.lanes as f64, sweep.cut_passes as f64, sweep.extension,
+        p.top,
+        p.target,
+        p.levels.len() as f64,
+        p.extra_passes as f64,
+        p.stepdown,
+        p.removed,
+        p.margin[0],
+        p.margin[1],
+        p.rounding_lift,
+        sweep.offset,
+        sweep.lanes as f64,
+        sweep.cut_passes as f64,
+        sweep.extension,
     ] {
         append(v);
     }

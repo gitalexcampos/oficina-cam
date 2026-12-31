@@ -16,7 +16,12 @@ pub struct TabletLayout {
     pub editor: u32,
 }
 
-pub fn tablet_layout(coarse: bool, width: u32, height: u32, preference: Preference) -> TabletLayout {
+pub fn tablet_layout(
+    coarse: bool,
+    width: u32,
+    height: u32,
+    preference: Preference,
+) -> TabletLayout {
     let active = match preference {
         Preference::Auto => coarse || width < 950 || height < 560,
         Preference::Classic => false,

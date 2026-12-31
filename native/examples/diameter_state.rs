@@ -1,8 +1,8 @@
 //! Test-only line adapter for the measured Faceamento field events.
+#[path = "../src/editor/diameter.rs"]
+pub mod diameter;
 #[path = "../src/length.rs"]
 pub mod length;
-#[path = "../src/diameter.rs"]
-pub mod diameter;
 
 use diameter::DiameterState;
 use std::io::{self, BufRead};
@@ -28,9 +28,19 @@ fn main() {
         let v = field.validity();
         println!(
             "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
-            field.focused(), field.input_type(), field.raw(), field.canonical(),
-            field.number(), v.valid, v.bad_input, v.range_underflow, v.range_overflow,
-            v.step_mismatch, v.value_missing, v.custom_error, field.message_pt_br(),
+            field.focused(),
+            field.input_type(),
+            field.raw(),
+            field.canonical(),
+            field.number(),
+            v.valid,
+            v.bad_input,
+            v.range_underflow,
+            v.range_overflow,
+            v.step_mismatch,
+            v.value_missing,
+            v.custom_error,
+            field.message_pt_br(),
             field.presentation_pt_br()
         );
     }
