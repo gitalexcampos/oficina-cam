@@ -51,6 +51,7 @@ impl BrowserCommand {
         touch: bool,
         gl_only: bool,
         view: Vec<u8>,
+        labels: Option<Vec<u8>>,
     ) -> Result<(), JsValue> {
         let trace = self.trace.clone();
         let output = self.output.clone();
@@ -69,7 +70,7 @@ impl BrowserCommand {
                 canvas,
                 options,
                 Box::new(move |cc| {
-                    fonts(&cc.egui_ctx, font, bold);
+                    fonts(&cc.egui_ctx, font, bold, labels);
                     let render = cc.wgpu_render_state.as_ref().ok_or("no render state")?;
                     let gpu = format!("{:?}", render.adapter.get_info().backend);
                     let probe = CommandProbe::new(touch, fixture);

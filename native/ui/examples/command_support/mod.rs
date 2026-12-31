@@ -15,7 +15,7 @@ use oficina_ui::{
     tablet_layout, FacingEditor, Preference,
 };
 
-pub fn fonts(ctx: &egui::Context, normal: Vec<u8>, bold: Vec<u8>) {
+pub fn fonts(ctx: &egui::Context, normal: Vec<u8>, bold: Vec<u8>, labels: Option<Vec<u8>>) {
     let mut f = FontDefinitions::empty();
     f.font_data
         .insert("Segoe UI".into(), FontData::from_owned(normal).into());
@@ -28,6 +28,13 @@ pub fn fonts(ctx: &egui::Context, normal: Vec<u8>, bold: Vec<u8>) {
         FontFamily::Name(BUTTON_FACE.into()),
         vec![BUTTON_FACE.into(), "Segoe UI".into()],
     );
+    if let Some(bytes) = labels {
+        let name = "Viewport bold";
+        f.font_data
+            .insert(name.into(), FontData::from_owned(bytes).into());
+        f.families
+            .insert(FontFamily::Name(name.into()), vec![name.into()]);
+    }
     ctx.set_fonts(f);
 }
 
@@ -143,7 +150,7 @@ impl CommandProbe {
             ));
         }
         #[cfg(feature = "inspector-scene")]
-        if let Some(canvas) = &self.canvas {
+        if let Some(canvas) = &mut self.canvas {
             canvas.show(ui);
         }
     }

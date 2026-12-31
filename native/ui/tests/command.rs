@@ -16,6 +16,8 @@ fn setup_fonts(ctx: &egui::Context) {
         ctx,
         fs::read(dir.join("segoeui.ttf")).expect("Segoe UI"),
         fs::read(dir.join("segoeuib.ttf")).expect("Segoe UI Bold"),
+        env::var_os("OFICINA_OVERLAYS")
+            .map(|_| fs::read(dir.join("arialbd.ttf")).expect("Arial Bold")),
     );
 }
 
@@ -37,7 +39,9 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
         if cfg!(feature = "inspector-scene") {
-            if env::var_os("OFICINA_GUIDES").is_some() {
+            if env::var_os("OFICINA_OVERLAYS").is_some() {
+                "overlays"
+            } else if env::var_os("OFICINA_GUIDES").is_some() {
                 "guides"
             } else {
                 "inspector"
@@ -164,7 +168,11 @@ fn edit_tab_and_calculate() {
             if guided {
                 let target = oracle.unwrap_or("invalid");
                 let trace = harness.state().guides();
-                assert_eq!(trace.len(), 54 * 38);
+                if env::var_os("OFICINA_OVERLAYS").is_some() {
+                    assert!(trace.len() > 54 * 38)
+                } else {
+                    assert_eq!(trace.len(), 54 * 38)
+                }
                 fs::write(dir.join(format!("windows-{mode}-{target}.lines")), trace).unwrap();
             }
             let bytes = harness.state().output();

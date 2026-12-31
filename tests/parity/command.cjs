@@ -8,11 +8,12 @@ const {command}=require('./preview-fixture.cjs');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const live=process.argv.includes('--scene');
-const guided=process.argv.includes('--guides');
+const overlays=process.argv.includes('--overlays');
+const guided=overlays||process.argv.includes('--guides');
 if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
-const folder=resolve('artifacts/131',guided?'guides':live?'inspector':'command');
+const folder=resolve('artifacts/131',overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -68,6 +69,7 @@ function prepare(mode){
    const setup=[w,h,p.yaw,p.pitch,p.roll,p.panX,p.panY,p.zoom,...modelSize,
     form.mx,form.my,form.top,form.bottomMargin,form.faceExtension,ref.safeZ,limits.bottom,limits.top];
    assert.ok(setup.length===19 && setup.every(Number.isFinite));
+   if(overlays)setup.push(...ref.origin.position);
    parts.push(Buffer.from(Float64Array.from(setup).buffer));
   }
   const view=Buffer.concat(parts);
@@ -105,7 +107,7 @@ async function run(browser,assets,mode,route){
  const wait=async suffix=>page.waitForFunction(v=>window.command131.state().endsWith(v),suffix,{timeout:5500});
  try {
   await page.goto(origin);
-  row.start=await page.evaluate(async ({touch,route,live})=>{
+  row.start=await page.evaluate(async ({touch,route,live,overlays})=>{
    if(route==='absent')Object.defineProperty(navigator,'gpu',{value:undefined});
    if(route==='null')Object.defineProperty(navigator,'gpu',{value:{requestAdapter:async()=>null}});
    let refused=false;
@@ -115,7 +117,8 @@ async function run(browser,assets,mode,route){
    let probe=window.command131=new BrowserCommand();
    const load=async path=>new Uint8Array(await (await fetch(path)).arrayBuffer());
    const [regular,bold,fixture,view]=await Promise.all([load('/normal'),load('/bold'),load('/request'),live?load('/view'):new Uint8Array()]);
-   const start=(canvas,gl)=>probe.start(canvas,regular,bold,fixture,touch,gl,view);
+   const labels=overlays?await load('/labels'):undefined;
+   const start=(canvas,gl)=>probe.start(canvas,regular,bold,fixture,touch,gl,view,labels);
    const original=document.querySelector('canvas');
    let retry=false;
    try{await start(original,false);}catch(error){
@@ -128,7 +131,7 @@ async function run(browser,assets,mode,route){
     await start(fresh,true);
    }
    return {refused,retry};
-  },{touch,route,live});
+  },{touch,route,live,overlays});
   assert.equal(row.start.refused,route==='device');
   assert.equal(row.start.retry,route==='device');
   await wait('4|2|None|idle');
@@ -157,7 +160,7 @@ async function run(browser,assets,mode,route){
    trace.after=await state();
    if(guided){
     const lines=Buffer.from(await page.evaluate(()=>Array.from(window.command131.guides())));
-    assert.equal(lines.length,54*38);
+    if(overlays)assert.ok(lines.length>54*38);else assert.equal(lines.length,54*38);
     trace.lines=hash(lines);
     fs.writeFileSync(out(route+'-'+mode+'-'+(expected||'invalid')+'.lines'),lines);
    }
@@ -188,6 +191,7 @@ async function main(){
  const assets={'/':['text/html',html],'/normal':font('segoeui'),'/bold':font('segoeuib'),
   '/command_web.js':['text/javascript',fs.readFileSync(out('command_web.js'))],
   '/command_web_bg.wasm':['application/wasm',fs.readFileSync(out('command_web_bg.wasm'))]};
+ if(overlays)assets['/labels']=font('arialbd');
  proof.assets=Object.fromEntries(Object.entries(assets).map(([path,[,body]])=>[path,hash(body)]));
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
  try{

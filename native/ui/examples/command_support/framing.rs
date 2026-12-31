@@ -27,8 +27,8 @@ pub struct Setup {
     zoom: f64,
     pan: [f64; 2],
     extension: f64,
-    safe: f64,
-    limits: [f64; 2],
+    pub safe: f64,
+    pub limits: [f64; 2],
 }
 
 impl Setup {
@@ -100,6 +100,9 @@ impl Setup {
 pub struct Projected {
     pub setup: Setup,
     pub lines: Guides,
+    pub frame: Frame,
+    pub annotate: bool,
+    pub annotations: Option<oficina_ui::render::annotations::Annotations>,
     pub model: Vec<u8>,
 }
 
@@ -114,6 +117,41 @@ impl Projected {
             bytes.extend(s.rgba);
             bytes.extend(s.dash.unwrap_or([0.; 2]).map(|n| n as u8));
         }
+        if let Some(scene) = &self.annotations {
+            for plane in &scene.planes {
+                for value in plane
+                    .vertices
+                    .into_iter()
+                    .flatten()
+                    .chain(plane.leader.into_iter().flatten())
+                    .chain(plane.label)
+                    .chain([plane.advance])
+                {
+                    bytes.extend(value.to_le_bytes());
+                }
+                bytes.extend(plane.color);
+                bytes.extend(plane.name.bytes());
+                bytes.push(0);
+            }
+            for axis in &scene.axes {
+                for value in axis.tip.into_iter().chain(
+                    axis.arrow
+                        .unwrap_or([[f64::NAN; 2]; 2])
+                        .into_iter()
+                        .flatten(),
+                ) {
+                    bytes.extend(value.to_le_bytes());
+                }
+                bytes.extend(axis.color);
+                bytes.extend(axis.name.bytes());
+                bytes.push(0);
+            }
+            for value in scene.origin {
+                bytes.extend(value.to_le_bytes())
+            }
+            bytes.extend(scene.name.bytes());
+            bytes.push(0);
+        }
         bytes
     }
 
@@ -123,6 +161,7 @@ impl Projected {
         draws: &mut [oficina_ui::render::paths::PathDraw],
     ) -> Result<(), String> {
         let frame = self.setup.frame(diameter)?;
+        self.frame = frame;
         let [x, y] = frame.rows();
         self.lines = Guides::xyz(&self.setup.stock, &frame);
         for d in draws {

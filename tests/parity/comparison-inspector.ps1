@@ -1,8 +1,8 @@
 # Present full application screenshots in the same coordinate space, unscaled.
-param([switch]$Guides)
+param([switch]$Guides,[switch]$Overlays)
 $ErrorActionPreference='Stop'
-$batch=if($Guides){'guides'}else{'inspector'}
-$caption=if($Guides){'Grade'}else{'Fluxo'}
+$batch=if($Overlays){'overlays'}elseif($Guides){'guides'}else{'inspector'}
+$caption=if($Overlays){'Planos'}elseif($Guides){'Grade'}else{'Fluxo'}
 Add-Type -AssemblyName System.Drawing
 $dir=Join-Path $env:OFICINA_UI_EVIDENCE $batch
 $ledger=Get-Content -Raw -Encoding utf8 (Join-Path $dir 'comparison.json')|ConvertFrom-Json
@@ -32,7 +32,7 @@ foreach($mode in 'classic','landscape','portrait'){
     $g.DrawString("Bancada Rust parcial    /    $hostName",$font,$ink,($w+30),43)
     $g.DrawImageUnscaled($a,16,71)
     $g.DrawImageUnscaled($b,($w+32),71)
-    $note=if($Guides){'Grade e bloco projetados em Rust. Ângulos da referência. Áreas vazias ainda sem porte. Paridade em aberto.'}else{'Edição, comando e desenho reais. Áreas vazias ainda não portadas. Câmera da referência, sem aceite de paridade.'}
+    $note=if($Overlays){'Planos, eixos e zero em Rust. Ângulos da referência. Áreas vazias ainda sem porte. Paridade em aberto.'}elseif($Guides){'Grade e bloco projetados em Rust. Ângulos da referência. Áreas vazias ainda sem porte. Paridade em aberto.'}else{'Edição, comando e desenho reais. Áreas vazias ainda não portadas. Câmera da referência, sem aceite de paridade.'}
     $g.DrawString($note,$font,$ink,14,($h+85))
     $g.Dispose()
     $out=Join-Path $dir "Oficina-CAM-131-$caption-$mode.png"

@@ -6,7 +6,8 @@ const {createHash}=require('node:crypto');
 const {join}=require('node:path');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const base='artifacts/131/grid-reference/reference';
-const out='artifacts/131/guides';
+const overlays=process.argv.includes('--overlays');
+const out=overlays?'artifacts/131/overlays':'artifacts/131/guides';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const json=(folder,f,hash)=>{
  const b=fs.readFileSync(join(folder,f));
@@ -39,9 +40,9 @@ for(const run of manifest.runs){
   if(target!=='windows')assert.ok(control?.passed);
   const lines=['draft','edit','invalid'].map((stage,i)=>{
    const b=fs.readFileSync(join(out,target+'-'+mode+'-'+stage+'.lines'));
-   assert.equal(b.length,54*38);
+   if(overlays)assert.ok(b.length>54*38);else assert.equal(b.length,54*38);
    if(control)assert.equal(digest(b),control.traces[i].lines);
-   return b;
+   return b.subarray(0,54*38);
   });
   const [draft,edit,invalid]=lines;
   assert.ok(!draft.equals(edit)&&!edit.equals(invalid)&&!invalid.equals(draft),'expected framing changes');

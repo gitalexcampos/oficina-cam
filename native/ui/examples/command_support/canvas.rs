@@ -7,8 +7,11 @@ use super::framing::{Projected, Setup};
 use egui::{pos2, vec2, Color32, ColorImage, Rect, TextureHandle, TextureId, Ui};
 use egui_wgpu::RenderState;
 use oficina_parity::render::path_preview::{pack, Preview};
-use oficina_ui::render::guides::Guides;
 use oficina_ui::render::paths::{draw_paths, PathDraw};
+use oficina_ui::render::{
+    annotations::{Annotations, Labels},
+    guides::Guides,
+};
 use wgpu::*;
 
 pub struct Canvas {
@@ -84,6 +87,14 @@ impl Canvas {
         let projection = if header.is_empty() {
             None
         } else {
+            let annotate = header.len() == 22 * 8;
+            if annotate {
+                let (args, origin) = header.split_at(19 * 8);
+                if origin.iter().any(|&b| b != 0) {
+                    return Err("only the XYZ origin is supported".into());
+                }
+                header = args;
+            }
             let setup = Setup::read(header)?;
             if setup.viewport.map(|v| v.round() as u32) != size || model_input.len() < 76 {
                 return Err("inconsistent guide frame".into());
@@ -93,6 +104,9 @@ impl Canvas {
             let mut p = Projected {
                 setup,
                 lines,
+                frame,
+                annotate,
+                annotations: None,
                 model: model_input.to_vec(),
             };
             p.update(4., &mut draws)?;
@@ -179,7 +193,7 @@ impl Canvas {
         Ok(())
     }
 
-    pub fn show(&self, ui: &Ui) {
+    pub fn show(&mut self, ui: &Ui) {
         let paint = ui.painter_at(self.rect);
         let normal = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
         let inverted = Rect::from_min_max(pos2(0., 1.), pos2(1., 0.));
@@ -197,6 +211,33 @@ impl Canvas {
         }
         if let Some(id) = self.paths {
             paint.image(id, self.rect, inverted, Color32::WHITE);
+        }
+        if let Some(p) = self.projection.as_mut().filter(|v| v.annotate) {
+            // Measured pt-BR, mm, G54 only. Host translation remains pending.
+            let [lower, upper] = p.setup.limits;
+            let heights = [upper, lower, p.setup.safe];
+            let names = std::array::from_fn::<_, 3, _>(|i| {
+                let z = if heights[i].abs() < 0.0005 {
+                    0.
+                } else {
+                    heights[i]
+                };
+                format!("{} · G54 Z{z:.3}", ["Superior", "Inferior", "Segurança"][i])
+            });
+            let labels = Labels {
+                heights: names.each_ref().map(String::as_str),
+                origin: "G54 · ZERO",
+            };
+            let layer = Annotations::xyz(
+                &paint,
+                &p.frame,
+                &p.setup.stock,
+                p.setup.viewport,
+                heights,
+                labels,
+            );
+            layer.paint(&paint, self.rect.min);
+            p.annotations = Some(layer);
         }
     }
 }
