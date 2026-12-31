@@ -120,7 +120,7 @@ SHA-256 da referência, dos relatórios DX12 e web e do módulo WASM usado em ru
   452075/457471 retrato WebGL2. Faltam abas, dados do bloco, tipografia, fundo e contorno de foco fiel.
   Neste ensaio sem extensão do percurso, o texto de estado de Continuar é medido, mas o botão não é
   desenhado na pausa. Conferir separadamente com movimentos e ticks reais. Sem validação de tablet físico.
-- [ ] Próximos, precedência de alças coincidentes na Lateral, retomada com seleção e Escape no aplicativo.
+- [ ] Próximos, retomada com seleção e Escape no aplicativo. Ver a precedência na Lateral em 17.
   Para isolar regressão retornar ao recorte `614a6a9` na experimental, sem trocar a versão de uso.
 
 Reprodução em pastas vazias. Executar `node tests/parity/region-origin-timeline.cjs` (sondagem sem gravação com
@@ -138,3 +138,32 @@ SHA-256 da referência, relatórios clássico, paisagem e retrato DX12, retrato 
 - `9e7de876810357f2725cee0b79659b2c89b227e289e5b27b97d62c205c26624a`
 - `3753c1b6a817ebca7ff23de1a13c6a6e28247050ac37dcf2ec1524aba0947cbb`
 - `2030c5434bb26a176d3016e4f923b9db3a17e4026f53b717624e8d434a448315`
+
+## REG-ZERO-17 · Precedência na Lateral
+
+- [x] 17a. `region-origin-side.cjs` mede no app em execução a pilha de botões, alvo no centro exato e arredondado,
+  novamente após hover no clássico, pointerdown e click confiáveis. Mesmo caso do item 14. Definir zero → Lateral
+  → centro coincidente. A orientação usa -workAxisAngle() em `src/app/app.js:3168`. Para X+ o sinal de -0
+  é preservado no WebRunner e representado por 0 no JSON. Campos de passes/pontos da referência exibem “—”.
+- [x] 17b. As 18 alças se projetam em seis centros. As de topo 6, 7 e 8 prevalecem sobre 0–5.
+  As três colunas de base estão cobertas no clássico e em paisagem. Em retrato apenas a central está coberta.
+  O clique no centro de topo 1 escolhe 7, G54 (36, 72, 0) no clássico e em paisagem. Em retrato o toque em
+  base 2 escolhe 8, G54 (72, 72, -14.53082010059234). Revisão do projeto 4 → 5 → 6 e cálculo 7 → 8.
+  Seleção encerrada, simulação anterior invalidada. O teste do legado confirma também foco, mensagens e comandos
+  bloqueados. A bancada termina com a invalidação. Não afirmar equivalência da tela seguinte.
+- [x] 17c. Run-42 DX12 e o mesmo WASM de run-40 sem recompilação em WebGL2 retrato. 496/496 valores
+  iguais, incluindo as caixas, alvos dos 18 centros por perfil e posição após o comando real.
+  Comparar a pilha obtida pelo DOM com o hit test do Rust no Windows e com movimento do ponteiro no navegador.
+  Em cada perfil um só ponto foi efetivamente aplicado. Nenhuma mudança de produção nem de regra G54.
+- [ ] 17v. 339842, 518707, 487351 e 487402 pixels diferentes na Lateral, respectivamente. Sem aceite.
+  Ainda faltam bordas, prioridade de teclado sobre alça encoberta, caneta física e painel após a escolha.
+
+Reproduzir em diretórios novos como em 16, usando `region-origin-side.cjs`, `OFICINA_LIVE_PICKER=side` e
+`region-origin-side-check.cjs`. Em 40 os nomes exclusivos `*-side.absent.*` preservam a prova de 16.
+Em caso de regressão, manter o bloqueio de 17 e isolar a mudança após `fb94324`, sem mexer no legado.
+
+SHA-256 de referência, DX12 e web
+
+- `e5d9639faf2a61ada5efcaf41829fd15ee244b2d022c52efdd01d83b63619f74`
+- `2f79002a6405a65158d4d6c4703eead78cceba2ac1b6512abdc9f72610006d18`
+- `646e31e443b7f15f606e6bc3d88551fc40923eda7fc1e726a6179aac4e5b108a`
