@@ -16,24 +16,28 @@ const camera=dirname(dir)===resolve('artifacts/131/detail-camera');
 const panel=dirname(dir)===resolve('artifacts/131/detail-panel');
 const legend=dirname(dir)===resolve('artifacts/131/detail-legend');
 const cube=dirname(dir)===resolve('artifacts/131/detail-cube');
-const timeline=cube||legend||panel||camera||range||dirname(dir)===resolve('artifacts/131/detail-timeline');
+const play=dirname(dir)===resolve('artifacts/131/detail-play');
+const timeline=play||cube||legend||panel||camera||range||dirname(dir)===resolve('artifacts/131/detail-timeline');
 const controls=timeline||dirname(dir)===resolve('artifacts/131/detail-controls');
 const overlays=controls||dirname(dir)===resolve('artifacts/131/detail-overlays');
 const gpu=overlays||dirname(dir)===resolve('artifacts/131/detail-gpu');
-const root=resolve('artifacts/131',cube?'detail-cube':legend?'detail-legend':panel?'detail-panel':camera?'detail-camera':range?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene');
+const root=resolve('artifacts/131',play?'detail-play':cube?'detail-cube':legend?'detail-legend':panel?'detail-panel':camera?'detail-camera':range?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene');
 assert.equal(dirname(dir),root);
 assert.match(dir.slice(root.length+1),/^run-[0-9]+$/);
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ref=name=>fs.readFileSync(join(root,'reference',name));
 const raw=ref('report.json');
-assert.equal(hash(raw),cube?'9e5f4550e6141a943aedad47eeae18d496032d1b3047d2a5cd5ed5323d7b1383':legend?'7fa2ad64f216e1fb1190d17ea344b77ade656bf992414133144195945daee56c':panel?'aae627c9e9e6263e9060c880ff707596ed45c15e03c71c4def80dd3a7b957bc8':camera?'8f3203065fef046a78037384834c00bca9ecec35032e80cfebd5f6d6aff08962':range?'d4ba20ef97f9e6a262eed088ce490834c21648ac7e0fe010378c275fd0513022':timeline?'b13a011c069fad0db87051ceb23ae22e6cc94d9942d80350af9787afa513b7e8':controls?'97522e4b0cdeb41f98caa70eb4145a180b1c5a29002afdbdc5efc46c1f43ea94':overlays?'b3059659436b0f3746133c6aec18e79e16f493b9c2f6275a46cb6c19e8865228':gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
+assert.equal(hash(raw),play?'53de8febb35f1fe4a9450193a6e000034bc8d15148e9a6bb9f85d6e75a72c363':cube?'9e5f4550e6141a943aedad47eeae18d496032d1b3047d2a5cd5ed5323d7b1383':legend?'7fa2ad64f216e1fb1190d17ea344b77ade656bf992414133144195945daee56c':panel?'aae627c9e9e6263e9060c880ff707596ed45c15e03c71c4def80dd3a7b957bc8':camera?'8f3203065fef046a78037384834c00bca9ecec35032e80cfebd5f6d6aff08962':range?'d4ba20ef97f9e6a262eed088ce490834c21648ac7e0fe010378c275fd0513022':timeline?'b13a011c069fad0db87051ceb23ae22e6cc94d9942d80350af9787afa513b7e8':controls?'97522e4b0cdeb41f98caa70eb4145a180b1c5a29002afdbdc5efc46c1f43ea94':overlays?'b3059659436b0f3746133c6aec18e79e16f493b9c2f6275a46cb6c19e8865228':gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
 const reference=JSON.parse(raw);
 assert.equal(reference.sha,sha);
 const producer=hash(fs.readFileSync(join(__dirname,'detail-scene.cjs'),'utf8').replaceAll('\r\n','\n'));
 // The compatibility capture was sealed in 016255a before the additional GPU probe.
 if(overlays){
- if(cube){
+ if(play){
   assert.equal(reference.script,producer);
+  assert.equal(hash(fs.readFileSync(join(__dirname,'detail-play.cjs'),'utf8').replaceAll('\r\n','\n')),reference.play);
+ }else if(cube){
+  assert.equal(reference.script,'7b37622b3f285b872f8fc2d40b5e6eb8cfdf2aef2cfcb62a3808b587c0df3118');
   assert.equal(hash(fs.readFileSync(join(__dirname,'detail-cube.cjs'),'utf8').replaceAll('\r\n','\n')),reference.cube);
  }else if(legend){
   assert.equal(reference.script,'5fadff16814f602f8167b4a17288097aa36cc13bc89141f2638c7589312f3378');
@@ -132,7 +136,17 @@ function prepare(){
   assert.deepEqual(r.errors,[]);
   for(const kind of ['full','view'])assert.equal(hash(ref(key+'-'+kind+'.png')),r[kind]);
   if(gpu)assert.equal(hash(ref(key+'-layer.png')),r.layer);
-  if(timeline)for(const s of r.states.filter(s=>s.shot)){
+  if(play)for(const series of r.series){
+   const {frames,id,speed}=series;
+   assert.equal(id,r.mode+'-'+speed);
+   assert.ok([1,10,50,200].includes(speed));
+   for(const k of ['reset','pause'])assert.equal(hash(ref(id+'-'+k+'.png')),series[k]);
+   // The only temporal stimulus is the DOM's actual rAF schedule.
+   const timestamps=frames.slice(2).map(f=>f.now);
+   assert.ok(timestamps.every((v,i)=>Number.isFinite(v)&&v>(timestamps[i-1]??0)));
+   put(id+'.clock',Buffer.from(new Float64Array(timestamps).buffer));
+  }
+  else if(timeline)for(const s of r.states.filter(s=>s.shot)){
    assert.equal(s.shot.file,r.mode+'-'+s.state+'.png');
    assert.equal(hash(ref(s.shot.file)),s.shot.hash);
   }
@@ -157,7 +171,7 @@ async function browserRun(browser,r,route){
   ['/detail_web.js',[get('detail_web.js'),'text/javascript']],
   ['/detail_web_bg.wasm',[get('detail_web_bg.wasm'),'application/wasm']]
  ]);
- if(overlays)for(const font of ['arial','arialbd',...(controls?['seguisb']:[]),...(timeline?['segoeui','seguisym','consola','consolab','segoeuib']:[])]){
+ if(overlays)for(const font of ['arial','arialbd',...(controls?['seguisb']:[]),...(timeline?['segoeui','seguisym','consola','consolab','segoeuib','timesbd']:[])]){
   assets.set('/'+font,[fs.readFileSync(join(process.env.WINDIR,'Fonts',font+'.ttf')),'application/octet-stream']);
  }
  const width=Math.ceil(r.data.camera.W);
@@ -184,14 +198,15 @@ async function browserRun(browser,r,route){
    const input=new Float64Array(await (await fetch('/view')).arrayBuffer());
    const font=async name=>input[0]>=2?new Uint8Array(await (await fetch('/'+name)).arrayBuffer()):new Uint8Array();
    if(timeline){
-    const names=['arial','arialbd','seguisb','segoeui','seguisym','consola','consolab','segoeuib'];
+    const names=['arial','arialbd','seguisb','segoeui','seguisym','consola','consolab','segoeuib','timesbd'];
     return await probe.start(document.querySelector('canvas'),input,tablet,await Promise.all(names.map(font)));
    }
    await probe.start(document.querySelector('canvas'),input,await font('arial'),await font('arialbd'),input[0]===3?await font('seguisb'):new Uint8Array());
   },{route,timeline,tablet:r.hasTouch});
   await page.waitForFunction(()=>!!window.detailProbe.backend());
   if(timeline){
-   if(cube)await require('./cube-check.cjs').exercise({page,r,route,put});
+   if(play)await require('./play-check.cjs').exercise({page,r,route,put});
+   else if(cube)await require('./cube-check.cjs').exercise({page,r,route,put});
    else if(legend)await require('./legend-check.cjs').exercise({page,r,route,put});
    else if(panel)await require('./panel-check.cjs').exercise({page,r,route,put});
    else if(camera)await require('./camera-check.cjs').exercise({page,r,route,put});
@@ -306,6 +321,7 @@ function compare(r,backend){
 }
 if(process.argv.includes('--prepare'))prepare();
 else if(process.argv.includes('--web'))web().catch(e=>{console.error(e);process.exitCode=1});
+else if(play)require('./play-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else if(cube)require('./cube-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else if(legend)require('./legend-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else if(panel)require('./panel-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});

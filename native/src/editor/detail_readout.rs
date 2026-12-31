@@ -14,6 +14,8 @@ pub enum ReadoutState {
     Travel,
     /// Linear plunge into the original stock envelope.
     Entry,
+    /// Linear feed before any automatic stop.
+    Feed,
     /// Confirmed automatic pause, shank versus remaining material, display
     /// kind cut. Not for a near miss, entry, travel or conservative limit.
     ShankPause,
@@ -97,13 +99,14 @@ pub fn detail_readout(
             String::new(),
             None,
         ),
-        ReadoutState::Dwell | ReadoutState::Travel | ReadoutState::Entry => {
+        ReadoutState::Dwell | ReadoutState::Travel | ReadoutState::Entry | ReadoutState::Feed => {
             if time <= 0. || time >= duration {
                 return Err(InvalidReadout);
             }
             let state = match state {
                 ReadoutState::Dwell => "Pausa programada",
                 ReadoutState::Travel => "Deslocamento / fora do bloco",
+                ReadoutState::Feed => "Corte em avanço",
                 _ => "Entrada em hélice / rampa / mergulho",
             };
             (
@@ -138,4 +141,57 @@ pub fn detail_readout(
         alert_hit,
         contact,
     })
+}
+
+/// The caller owns the playback clock and the current shank monitor event.
+/// For a published frame, warning changes the banner, not the run state.
+pub fn frame_readout(
+    state: ReadoutState,
+    time: f64,
+    duration: f64,
+    xyz: [f64; 3],
+    removed: f64,
+    playing: bool,
+    near: bool,
+) -> Result<DetailReadout, InvalidReadout> {
+    let mut text = detail_readout(state, time, duration, xyz, removed)?;
+    if (state == ReadoutState::ShankPause && (playing || near))
+        || (playing && time >= duration)
+        || (near && !matches!(state, ReadoutState::Entry | ReadoutState::Feed))
+    {
+        return Err(InvalidReadout);
+    }
+    if playing {
+        text.play = "Ⅱ Pausar";
+        text.state = text.state.replacen("Pausada · ", "Reproduzindo · ", 1);
+    }
+    if near {
+        text.alert_title = "Proximidade";
+        text.alert_hit = "Haste / Material restante".into();
+        text.contact = Some(format!("{} · {}", text.alert_title, text.alert_hit));
+    }
+    Ok(text)
+}
+
+#[test]
+fn approach_allows_playback_but_a_collision_must_stop() {
+    let make = |state, playing, near| {
+        frame_readout(state, 7.23, 288., [69.5, 3., -11.08], 132., playing, near)
+    };
+    let entry = make(ReadoutState::Entry, true, true).unwrap();
+    assert_eq!(
+        entry.state,
+        "Reproduzindo · Entrada em hélice / rampa / mergulho"
+    );
+    assert_eq!(entry.play, "Ⅱ Pausar");
+    assert_eq!(
+        entry.contact.as_deref(),
+        Some("Proximidade · Haste / Material restante")
+    );
+    assert_eq!(
+        make(ReadoutState::Feed, false, true).unwrap().state,
+        "Pausada · Corte em avanço"
+    );
+    assert!(make(ReadoutState::ShankPause, true, false).is_err());
+    assert!(make(ReadoutState::ShankPause, false, true).is_err());
 }

@@ -70,6 +70,13 @@ impl Buttons {
         m[9..12].copy_from_slice(&s.cursor.as_ref().unwrap().position());
         let mut overlays = Overlays::new(view, &m, s.contact, true);
         overlays.label = previous.label;
+        overlays.set_near(
+            s.cursor
+                .as_ref()
+                .unwrap()
+                .contact()
+                .is_some_and(|hit| !hit.collision),
+        );
         s.overlays = Some(overlays);
         true
     }

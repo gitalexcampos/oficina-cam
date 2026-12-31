@@ -3,14 +3,13 @@
 use super::{overlays::Overlays, pause, readouts, Scene};
 mod camera;
 mod panel;
+mod sampling;
+mod transport;
 use camera::Buttons;
 use egui::{Context, FontData, FontDefinitions, FontFamily, Ui};
 use egui_wgpu::RenderState;
 use oficina_parity::editor::{detail_readout::DetailReadout, timeline_position::Save};
-use oficina_parity::{
-    cam::detail_seek::Kind,
-    editor::detail_readout::{detail_readout, ReadoutState},
-};
+use oficina_parity::{cam::detail_seek::Kind, editor::detail_readout::ReadoutState};
 use oficina_ui::{
     render::{annotations, contact, detail::DetailLayer, sim_tool},
     timeline::{Timeline, BODY, MONO, MONO_BOLD},
@@ -26,6 +25,7 @@ pub fn fonts(ctx: &Context, fonts: Vec<Vec<u8>>) {
         MONO,
         MONO_BOLD,
         "Segoe UI Bold",
+        "Times New Roman Bold",
     ];
     assert_eq!(fonts.len(), names.len());
     let mut defs = FontDefinitions::default();
@@ -35,6 +35,10 @@ pub fn fonts(ctx: &Context, fonts: Vec<Vec<u8>>) {
         let mut family = vec![name.to_owned()];
         if name == contact::FACE || name == BODY {
             family.push("symbols".to_owned())
+        }
+        if name == contact::FACE {
+            // Edge resolves U+2161 (the Pause glyph) to this system fallback.
+            family.push("Times New Roman Bold".to_owned());
         }
         defs.families.insert(FontFamily::Name(name.into()), family);
     }
@@ -49,6 +53,7 @@ pub fn fonts(ctx: &Context, fonts: Vec<Vec<u8>>) {
 
 pub struct Player {
     scene: Scene,
+    transport: transport::Transport,
     buttons: Buttons,
     panel: panel::Panel,
     legend: oficina_ui::legend::Legend,
@@ -81,6 +86,7 @@ impl Player {
         scene.report.message = readout.contact.clone();
         Self {
             scene,
+            transport: transport::Transport::new(ctx),
             buttons: Buttons::new(input),
             panel: panel::Panel::single_instance(input),
             legend: Default::default(),
@@ -108,43 +114,12 @@ impl Player {
         } else {
             cursor.reset(&mut scene.playback);
         }
-        scene.contact = pause::paused(cursor);
-        let view = scene.overlays.take().unwrap().view;
-        let pos = cursor.position();
-        // Only fixed i1, G54 zero, vertical plunge within the XY envelope.
-        // Motion labels follow path-display.js and currentDisplayKind().
-        let (state, tip) = match cursor.kind() {
-            Kind::Ready => (ReadoutState::Ready, "Ponta da fresa"),
-            Kind::Dwell => (ReadoutState::Dwell, "G1 · corte"),
-            Kind::Plunge if pos[2] >= view.block.top => (ReadoutState::Travel, "Deslocamento"),
-            Kind::Plunge => (ReadoutState::Entry, "G1 · entrada"),
-            Kind::Cut if cursor.paused() => (ReadoutState::ShankPause, "G1 · corte"),
-            Kind::Cut => panic!("outside discrete range probe"),
-        };
-        assert!(
-            cursor.contact().is_none() || cursor.paused(),
-            "approach warnings are not supported by this probe"
-        );
-        self.readout = detail_readout(
-            state,
-            cursor.time(),
-            self.duration,
-            pos,
-            scene.playback.material().removed(),
-        )
-        .unwrap();
-        scene.report.message = self.readout.contact.clone();
-        scene.report.rect.set(None);
-        scene.layer =
-            DetailLayer::prepare(ctx, &view, &scene.playback, Some(&self.renderer)).unwrap();
-        let mut mounting = self.mounting;
-        mounting[9..12].copy_from_slice(&pos);
-        let mut overlay = Overlays::new(view, &mounting, scene.contact, true);
-        overlay.label = tip;
-        scene.overlays = Some(overlay);
+        self.transport.clock.pause(cursor);
+        self.describe();
         ctx.request_repaint();
     }
     pub fn ui(&mut self, ui: &mut Ui) {
+        self.animate(ui.ctx());
         let before = self.legend.visible_planes();
         self.scene.paint_geometry(ui.ctx(), before);
         let view = ui.ctx().content_rect();
@@ -176,6 +151,12 @@ impl Player {
         }
         let r = self.timeline.show(ui, view, self.tablet, &self.readout);
         self.panel.observe(&r);
+        self.transport.speed = r.multiplier;
+        self.transport.play_box = r.play;
+        if r.toggle {
+            self.toggle(ui.ctx());
+            return;
+        }
         if let Some(action) = self.timeline.position.take_save() {
             self.saved = match action {
                 Save::Store(f) => Some(f),
@@ -196,6 +177,7 @@ impl Player {
             Some("sim-timeline-reset") => 2.,
             Some("sim-reset") => 3.,
             Some("sim-progress") => 4.,
+            Some("sim-play") => 5.,
             _ => 0.,
         };
         let s = self.scene.playback.material();

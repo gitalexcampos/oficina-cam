@@ -115,3 +115,15 @@ pub fn panel(ui: &Ui, boxes: &[Rect; 9], text: &DetailReadout, tablet: bool) {
         );
     }
 }
+
+pub(super) fn play(ui: &Ui, rect: Rect, label: &str) {
+    ui.painter()
+        .rect_filled(rect, 3., C::from_rgb(148, 207, 250));
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        label,
+        face(10., FACE),
+        C::from_rgb(20, 45, 64),
+    );
+}

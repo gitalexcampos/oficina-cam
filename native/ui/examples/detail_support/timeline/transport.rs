@@ -1,0 +1,121 @@
+//! The desktop harness and the WebRunner share one playhead. In live mode
+//! consume one host time per frame, even when egui runs multiple layout passes.
+use super::{pause, DetailLayer, Kind, Overlays, Player, ReadoutState};
+use egui::{Context, Rect};
+use oficina_parity::editor::{detail_player::DetailPlayer, detail_readout::frame_readout};
+
+pub(super) struct Transport {
+    pub clock: DetailPlayer,
+    pub speed: u16,
+    pub play_box: Rect,
+    pub manual: bool,
+    pub context: Context,
+    last_frame: Option<u64>,
+    dirty: bool,
+    label: &'static str,
+}
+impl Transport {
+    pub fn new(ctx: &Context) -> Self {
+        Self {
+            clock: DetailPlayer::default(),
+            speed: 50,
+            play_box: Rect::NOTHING,
+            manual: false,
+            context: ctx.clone(),
+            last_frame: None,
+            dirty: false,
+            label: "G1 · corte",
+        }
+    }
+}
+
+impl Player {
+    pub(super) fn toggle(&mut self, ctx: &Context) {
+        let clock = &mut self.transport.clock;
+        let cursor = self.scene.cursor.as_ref().unwrap();
+        if clock.playing() {
+            clock.pause(cursor);
+        } else {
+            clock
+                .start(cursor)
+                .expect("unavailable transition outside the live prefix");
+        }
+        self.transport.last_frame = Some(ctx.cumulative_frame_nr());
+        self.describe();
+        ctx.request_repaint();
+    }
+
+    pub(super) fn step(&mut self, now_ms: f64) {
+        let t = &mut self.transport;
+        t.clock
+            .frame(
+                self.scene.cursor.as_mut().unwrap(),
+                &mut self.scene.playback,
+                self.duration,
+                now_ms,
+                f64::from(t.speed),
+            )
+            .expect("invalid frame in the isolated playback case");
+        self.describe();
+    }
+
+    pub(super) fn animate(&mut self, ctx: &Context) {
+        let frame = ctx.cumulative_frame_nr();
+        if !self.transport.manual && self.transport.clock.playing() {
+            if self.transport.last_frame != Some(frame) {
+                self.transport.last_frame = Some(frame);
+                self.step(ctx.input(|i| i.time) * 1000.);
+            }
+            ctx.request_repaint();
+        }
+        if self.transport.dirty {
+            self.refresh(ctx);
+        }
+    }
+
+    pub(super) fn describe(&mut self) {
+        let scene = &mut self.scene;
+        let cursor = scene.cursor.as_ref().unwrap();
+        scene.contact = pause::paused(cursor);
+        let view = &scene.overlays.as_ref().unwrap().view;
+        let pos = cursor.position();
+        // Fixed i1, G54 zero, linear plunge inside the XY envelope.
+        let (state, label) = match cursor.kind() {
+            Kind::Ready => (ReadoutState::Ready, "Ponta da fresa"),
+            Kind::Dwell => (ReadoutState::Dwell, "G1 · corte"),
+            Kind::Plunge if pos[2] >= view.block.top => (ReadoutState::Travel, "Deslocamento"),
+            Kind::Plunge => (ReadoutState::Entry, "G1 · entrada"),
+            Kind::Cut if cursor.paused() => (ReadoutState::ShankPause, "G1 · corte"),
+            Kind::Cut => (ReadoutState::Feed, "G1 · corte"),
+        };
+        self.readout = frame_readout(
+            state,
+            cursor.time(),
+            self.duration,
+            pos,
+            scene.playback.material().removed(),
+            self.transport.clock.playing(),
+            cursor.contact().is_some_and(|hit| !hit.collision),
+        )
+        .unwrap();
+        self.transport.label = label;
+        self.transport.dirty = true;
+        scene.report.message = self.readout.contact.clone();
+        scene.report.rect.set(None);
+    }
+
+    fn refresh(&mut self, ctx: &Context) {
+        let scene = &mut self.scene;
+        let view = scene.overlays.take().unwrap().view;
+        let cursor = scene.cursor.as_ref().unwrap();
+        scene.layer =
+            DetailLayer::prepare(ctx, &view, &scene.playback, Some(&self.renderer)).unwrap();
+        let mut mounting = self.mounting;
+        mounting[9..12].copy_from_slice(&cursor.position());
+        let mut overlay = Overlays::new(view, &mounting, scene.contact, true);
+        overlay.label = self.transport.label;
+        overlay.set_near(cursor.contact().is_some_and(|e| !e.collision));
+        scene.overlays = Some(overlay);
+        self.transport.dirty = false;
+    }
+}

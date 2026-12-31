@@ -30,6 +30,7 @@ fn setup_fonts(ctx: &egui::Context) {
     let dir = PathBuf::from(env::var_os("WINDIR").unwrap()).join("Fonts");
     let names = [
         "arial", "arialbd", "seguisb", "segoeui", "seguisym", "consola", "consolab", "segoeuib",
+        "timesbd",
     ];
     let files = names.map(|name| fs::read(dir.join(format!("{name}.ttf"))).expect("timeline font"));
     fonts(ctx, Vec::from(files));
@@ -175,7 +176,9 @@ fn timeline_handle_keys_drag_restore_and_reset() {
                 None,
             );
         h.run();
-        if dir.parent().unwrap().ends_with("detail-cube") {
+        if dir.parent().unwrap().ends_with("detail-play") {
+            play::exercise_play(&mut h, &dir, mode);
+        } else if dir.parent().unwrap().ends_with("detail-cube") {
             cube::exercise_cube(&mut h, &dir, mode);
         } else if dir.parent().unwrap().ends_with("detail-legend") {
             legend::exercise_legend(&mut h, &dir, mode);
@@ -254,3 +257,5 @@ mod cube;
 mod legend;
 #[path = "timeline/panel.rs"]
 mod panel;
+#[path = "timeline/play.rs"]
+mod play;

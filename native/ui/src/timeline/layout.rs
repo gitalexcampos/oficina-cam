@@ -14,6 +14,7 @@ pub struct Layout {
     pub restore: Rect,
     /// Reset the simulation.
     pub reset: Rect,
+    pub play: Rect,
     pub time: Rect,
     pub position: Rect,
     pub volume: Rect,
@@ -130,7 +131,11 @@ pub fn layout(view: Vec2, tablet: bool, text: &DetailReadout) -> Layout {
     // "Velocidade" (10px) 48.234375 px, "↧" (600 17px) 9 px.
     let gap = 6.;
     let button_box = 2. * (7. + 1.);
-    let play_w = (button_box + advance(text.play.chars().map(semibold).sum(), 10.)).max(85.);
+    // Both short labels have the same minimum width in the real timeline.
+    let play_w = match text.play {
+        "Ⅱ Pausar" | "▶ Simular" => 85.,
+        label => (button_box + advance(label.chars().map(semibold).sum(), 10.)).max(85.),
+    };
     let reset_w = button_box + 49.34375;
     let speed_w = 48.234375 + 5. + 65.;
     // tablet.css:13-15. The grip's more specific min-width:0 still applies.
@@ -169,6 +174,7 @@ pub fn layout(view: Vec2, tablet: bool, text: &DetailReadout) -> Layout {
         handle,
         restore,
         reset,
+        play: center(handle.right() + gap, play_w, button_h),
         time,
         position,
         volume,

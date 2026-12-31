@@ -1,4 +1,4 @@
-//! Visible collision signal inside the simulation viewport. Decision and text
+//! Visible proximity or collision signal inside the simulation viewport. Decision and text
 //! belong to the playback state. This overlay never handles input or resumes it.
 use egui::{vec2, Color32, FontFamily, FontId, Painter, Rect, Stroke, StrokeKind};
 
@@ -6,7 +6,36 @@ pub const FACE: &str = "Segoe UI Semibold";
 
 /// src/ui/workspace.css:477-478. Return the actual box for layout verification.
 pub fn paint(p: &Painter, view: Rect, message: &str) -> Rect {
-    let color = Color32::from_rgb(255, 220, 224);
+    banner(
+        p,
+        view,
+        message,
+        Color32::from_rgb(255, 220, 224),
+        Color32::from_rgba_unmultiplied(57, 29, 35, 245),
+        Color32::from_rgb(250, 116, 128),
+    )
+}
+
+/// Default #sim-contact style for a proximity event without collision.
+pub fn paint_near(p: &Painter, view: Rect, message: &str) -> Rect {
+    banner(
+        p,
+        view,
+        message,
+        Color32::from_rgb(255, 211, 151),
+        Color32::from_rgba_unmultiplied(40, 30, 18, 242),
+        Color32::from_rgb(197, 139, 72),
+    )
+}
+
+fn banner(
+    p: &Painter,
+    view: Rect,
+    message: &str,
+    color: Color32,
+    background: Color32,
+    border: Color32,
+) -> Rect {
     let mut job = egui::text::LayoutJob::simple_singleline(
         message.to_owned(),
         FontId::new(12., FontFamily::Name(FACE.into())),
@@ -40,8 +69,8 @@ pub fn paint(p: &Painter, view: Rect, message: &str) -> Rect {
     p.rect(
         rect,
         5,
-        Color32::from_rgba_unmultiplied(57, 29, 35, 245),
-        Stroke::new(1., Color32::from_rgb(250, 116, 128)),
+        background,
+        Stroke::new(1., border),
         StrokeKind::Inside,
     );
     p.galley(rect.center_top() + vec2(0., 7.), text, color);

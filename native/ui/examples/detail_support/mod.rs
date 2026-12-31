@@ -162,8 +162,17 @@ impl Scene {
     }
     fn paint_contact(&self, paint: &egui::Painter, rect: Rect) {
         if let Some(text) = &self.report.message {
-            let bounds =
-                oficina_ui::render::contact::paint(&paint.with_clip_rect(rect), rect, text);
+            use oficina_ui::render::contact::{paint as collision, paint_near};
+            let banner = if self
+                .cursor
+                .as_ref()
+                .is_some_and(|c| c.contact().is_some_and(|e| !e.collision))
+            {
+                paint_near
+            } else {
+                collision
+            };
+            let bounds = banner(&paint.with_clip_rect(rect), rect, text);
             self.report.rect.set(Some(bounds));
         }
     }

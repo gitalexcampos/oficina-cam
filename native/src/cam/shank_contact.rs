@@ -6,6 +6,19 @@ use super::region_playback::{Cut, DetailPlayback, Profile};
 
 const EPS: f64 = 1e-7;
 
+// The reference uses two-argument Math.hypot for the prior cutter and
+// clearance. Normalize first, as in Edge. f64::hypot can differ by an ulp
+// on the approach to the first shank contact.
+fn planar_length(x: f64, y: f64) -> f64 {
+    let scale = x.abs().max(y.abs());
+    if scale == 0. || !scale.is_finite() {
+        return scale;
+    }
+    let a = x / scale;
+    let b = y / scale;
+    (a * a + b * b).sqrt() * scale
+}
+
 /// Already resolved by the host as in fixtures.js:83-133. Distances in mm.
 #[derive(Clone, Copy, Debug)]
 pub struct Shank {
@@ -202,7 +215,7 @@ impl Column {
                         Profile::Ball if z < r => (2. * r * z - z * z).max(0.).sqrt(),
                         _ => r,
                     };
-                    if (u + t * du).hypot(v + t * dv) < prior - EPS {
+                    if planar_length(u + t * du, v + t * dv) < prior - EPS {
                         return best;
                     }
                 }
@@ -247,7 +260,7 @@ impl Column {
         let gap;
         let endpoint = if (dh > 0.) == (h < low) { 1. } else { 0. };
         if dh == 0. {
-            gap = radial.hypot(axial);
+            gap = planar_length(radial, axial);
         } else if speed2 == 0. {
             at = if dh > 0. {
                 (low - h) / dh
@@ -255,7 +268,7 @@ impl Column {
                 (high - bottom) / dh
             }
             .clamp(0., 1.);
-            gap = radial.hypot(axial);
+            gap = planar_length(radial, axial);
         } else if axial > 0. && distance2(endpoint) <= radius * radius {
             at = endpoint;
             gap = axial;

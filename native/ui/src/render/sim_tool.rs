@@ -16,6 +16,7 @@ type Palette = [u32; 3];
 const CUTTER: Palette = [0x126141, 0x66e7a1, 0xbdfadc];
 const SHANK: Palette = [0x314d52, 0x96bdb9, 0xe4f8f6];
 const HOLDER: Palette = [0x165450, 0x54be9d, 0xc6f5e6];
+const NEAR: Palette = [0x8d400b, 0xffab36, 0xffe3a6];
 const COLLISION: Palette = [0x8e1723, 0xff4856, 0xffc0be];
 
 #[derive(Clone, Copy, Debug)]
@@ -23,7 +24,7 @@ pub struct MountedTool {
     pub ball: bool,
     /// Cutter, shank, holder. Each row is [low Z, high Z, radius] from tip in mm.
     pub components: [[f64; 3]; 3],
-    /// Only normal or a confirmed shank collision are represented by this view.
+    /// A confirmed collision takes precedence over a proximity warning.
     pub shank_collision: bool,
 }
 
@@ -37,6 +38,27 @@ struct Coat {
     gradient: Gradient,
     stroke: Stroke,
     cap: bool,
+    shank: bool,
+}
+
+fn metal_stops([shade, base, light]: Palette) -> Vec<(f64, u32)> {
+    vec![
+        (0., shade),
+        (0.16, base),
+        (0.32, light),
+        (0.51, base),
+        (0.91, shade),
+        (1., base),
+    ]
+}
+
+fn cap_finish([shade, base, light]: Palette, above: bool) -> (Vec<(f64, u32)>, Stroke) {
+    let first = if above { light } else { base };
+    let middle = if above { base } else { shade };
+    (
+        vec![(0., first), (0.58, middle), (1., shade)],
+        Stroke::new(0.85, paint::color(first)),
+    )
 }
 
 pub struct ToolLayer {
@@ -44,6 +66,8 @@ pub struct ToolLayer {
     angle: f64,
     coats: Vec<Coat>,
     ink: u32,
+    above: bool,
+    shank_collision: bool,
 }
 
 // Mirrors the scale and compensated summation of Math.hypot for the six
@@ -116,36 +140,30 @@ impl ToolLayer {
             let index = if projection.above { i } else { 2 - i };
             let dimensions = tool.components[index];
             let ball = tool.ball && index == 0;
-            let [shade, base, light] = [CUTTER, shank, HOLDER][index];
+            let palette = [CUTTER, shank, HOLDER][index];
             let r = dimensions[2] * s;
             coats.push(Coat {
                 outline: projection.outline(dimensions, ball, asin),
                 gradient: Gradient {
                     ends: [-r, 0., r, 0.],
-                    stops: vec![
-                        (0., shade),
-                        (0.16, base),
-                        (0.32, light),
-                        (0.51, base),
-                        (0.91, shade),
-                        (1., base),
-                    ],
+                    stops: metal_stops(palette),
                 },
                 stroke: Stroke::new(1., egui::Color32::from_rgba_unmultiplied(16, 35, 45, 201)),
                 cap: false,
+                shank: index == 1,
             });
             if let Some(cap @ Segment::Ellipse { y, rx, ry, .. }) = projection.cap(dimensions, ball)
             {
-                let first = if projection.above { light } else { base };
-                let middle = if projection.above { base } else { shade };
+                let (stops, stroke) = cap_finish(palette, projection.above);
                 coats.push(Coat {
                     outline: vec![cap],
                     gradient: Gradient {
                         ends: [-rx, y - ry, rx, y + ry],
-                        stops: vec![(0., first), (0.58, middle), (1., shade)],
+                        stops,
                     },
-                    stroke: Stroke::new(0.85, paint::color(first)),
+                    stroke,
                     cap: true,
+                    shank: index == 1,
                 });
             }
         }
@@ -153,12 +171,33 @@ impl ToolLayer {
             tip: [tx, ty],
             angle,
             coats,
+            above: projection.above,
+            shank_collision: tool.shank_collision,
             ink: if tool.shank_collision {
                 COLLISION[1]
             } else {
                 CUTTER[1]
             },
         })
+    }
+
+    /// Update the shank finish and tip caption without changing the projection.
+    /// A confirmed collision keeps its original red finish and caption.
+    pub fn set_near(&mut self, near: bool) {
+        if self.shank_collision {
+            return;
+        }
+        let palette = if near { NEAR } else { SHANK };
+        for coat in self.coats.iter_mut().filter(|coat| coat.shank) {
+            if coat.cap {
+                let (stops, stroke) = cap_finish(palette, self.above);
+                coat.gradient.stops = stops;
+                coat.stroke = stroke;
+            } else {
+                coat.gradient.stops = metal_stops(palette);
+            }
+        }
+        self.ink = if near { NEAR[1] } else { CUTTER[1] };
     }
 
     /// Commands in Canvas order before tessellation. Header: tip X/Y, rotation.

@@ -1,4 +1,4 @@
-//! Simulation timeline. Play remains disconnected until the safety flow is covered.
+//! Simulation timeline. The first automatic collision has no resume action in this probe.
 mod layout;
 mod paint;
 mod progress;
@@ -16,6 +16,8 @@ pub struct Timeline {
 }
 pub struct TimelineResponse {
     pub restart: bool,
+    pub toggle: bool,
+    pub play: Rect,
     pub requested: Option<u16>,
     pub boxes: [Rect; 9],
     pub focus: Option<&'static str>,
@@ -66,6 +68,10 @@ impl Timeline {
             handle,
             Sense::click_and_drag(),
         );
+        // Leave the acknowledgement area empty until continuation is validated.
+        let play_rect = layout.play.translate(d);
+        let play = matches!(text.play, "▶ Simular" | "Ⅱ Pausar")
+            .then(|| button("sim-play", text.play, play_rect, Sense::click()));
         let restart = button("sim-reset", "↺ Reiniciar", reset, Sense::click());
         // Keep the native tab order (restart, speed, restore). Read the
         // modality before the speed menu consumes the keyboard events.
@@ -79,6 +85,17 @@ impl Timeline {
             self.keyboard_focus = false;
         }
         paint::panel(ui, &boxes, text, tablet);
+        if let Some(response) = &play {
+            paint::play(ui, play_rect, text.play);
+            if response.clicked()
+                || (response.contains_pointer() && ui.input(|i| i.pointer.primary_pressed()))
+            {
+                response.request_focus();
+            }
+            response
+                .clone()
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+        }
         let speed = self.speed.show(ui, reset, restore, self.keyboard_focus);
         let home = button(
             "sim-timeline-reset",
@@ -183,6 +200,7 @@ impl Timeline {
             ("sim-reset", &restart),
         ]
         .into_iter()
+        .chain(play.as_ref().map(|r| ("sim-play", r)))
         .find(|(_, r)| r.has_focus());
         if let Some((_, r)) = focus.filter(|_| self.keyboard_focus) {
             ui.painter().rect_stroke(
@@ -212,6 +230,8 @@ impl Timeline {
         });
         let result = TimelineResponse {
             restart: restart.clicked(),
+            toggle: play.as_ref().is_some_and(|r| r.clicked()),
+            play: play_rect,
             requested,
             boxes,
             focus,

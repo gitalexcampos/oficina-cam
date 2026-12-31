@@ -65,6 +65,37 @@ impl TimelineProbe {
     pub fn backend(&self) -> String {
         self.ready.borrow().clone()
     }
+    pub fn control_clock(&self, manual: bool) {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .control_clock(manual);
+    }
+    pub fn playing(&self) -> bool {
+        self.state.borrow().as_ref().unwrap().playing()
+    }
+    pub fn play_boxes(&self) -> Vec<f64> {
+        self.state.borrow().as_ref().unwrap().play_boxes()
+    }
+    pub fn playback_metrics(&self) -> Vec<f64> {
+        self.state.borrow().as_ref().unwrap().playback_metrics()
+    }
+    pub fn play_labels(&self) -> String {
+        self.state.borrow().as_ref().unwrap().play_labels()
+    }
+    pub fn sample_ticks(&self, times: Vec<f64>) -> web_sys::js_sys::Array {
+        let (data, labels) = self
+            .state
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .sample_ticks(&times);
+        let result = web_sys::js_sys::Array::new();
+        result.push(&web_sys::js_sys::Float64Array::from(data.as_slice()));
+        result.push(&JsValue::from_str(&labels));
+        result
+    }
     pub fn cube(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().cube()
     }

@@ -86,6 +86,11 @@ impl Overlays {
         }
     }
 
+    /// A proximity warning uses the current position, not a paused contact.
+    pub fn set_near(&mut self, near: bool) {
+        self.tool.set_near(near);
+    }
+
     pub fn paint(&self, p: &Painter, base: Pos2, show_planes: bool) {
         self.tool.paint(p, base, self.label);
         let annotations = self.labels.get_or_init(|| {
