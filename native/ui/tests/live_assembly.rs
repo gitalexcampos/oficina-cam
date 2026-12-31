@@ -12,6 +12,8 @@ mod orbit;
 mod playing;
 #[path = "live_assembly/resume.rs"]
 mod resume;
+#[path = "live_assembly/stop_quality.rs"]
+mod stop_quality;
 #[path = "live_assembly/focus.rs"]
 mod view_focus;
 
@@ -263,6 +265,7 @@ fn live_assembly_switch_and_first_stops() {
         "OFICINA_LIVE_PLAYING",
         "OFICINA_LIVE_FOCUS",
         "OFICINA_LIVE_RESUME",
+        "OFICINA_LIVE_STOP_QUALITY",
     ];
     assert!(
         scenarios
@@ -320,6 +323,10 @@ fn live_assembly_switch_and_first_stops() {
                 None,
             );
         h.run();
+        if env::var_os("OFICINA_LIVE_STOP_QUALITY").is_some() {
+            stop_quality::run(&mut h, &dir, mode, park);
+            continue;
+        }
         if env::var_os("OFICINA_LIVE_RESUME").is_some() {
             resume::run(&mut h, &dir, mode, park);
             continue;

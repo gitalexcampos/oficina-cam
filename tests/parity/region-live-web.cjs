@@ -67,7 +67,8 @@ async function exercise(browser,mode,route){
   const viewFocus=!!process.env.OFICINA_LIVE_FOCUS;
   const resuming=!!process.env.OFICINA_LIVE_RESUME;
   const cycle=process.env.OFICINA_LIVE_RESUME==='reset';
-  assert.ok([moving,dragging,viewFocus,resuming,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
+  const switchQuality=!!process.env.OFICINA_LIVE_STOP_QUALITY;
+  assert.ok([moving,dragging,viewFocus,resuming,switchQuality,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
   const settle=async()=>{
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
    assert.deepEqual(errors,[]);
@@ -122,22 +123,29 @@ async function exercise(browser,mode,route){
     assert.equal(await page.evaluate(()=>window.detailProbe.playback_refusal()),'');
    }
    assert.deepEqual(v.slice(84,86),[q,region]);
-   assert.equal(v[88],Number(stop));
-   assert.equal(v[41],Number(stop));
    const side=region?576:[100,288,576][q];
    assert.deepEqual(v.slice(86,88),[side,side]);
-   if(stop){
-    const second=resuming&&state==='second-stop';
-    const revision=second?4:cycle&&state==='again'?7:3;
-    assert.deepEqual([v[36],v[37],v[44],v[45]],[second?5:4,revision,1000,2]);
-    assert.ok(v[38]>0&&v[39]>0&&v[40]>0&&v[40]<1000);
-    assert.ok(v[96]>0&&v[96]<1&&v[97]===0);
+   if(switchQuality){
+    assert.equal(await page.evaluate(()=>window.detailProbe.playback_refusal()),'');
+    const clean=state==='reset',near=state==='standard';
+    assert.deepEqual([v[37],v[41],v[44],v[45],v[88]],[clean?4:3,+!clean,state==='stop'?1000:-1,clean?0:2,+!(clean||near)]);
+    if(clean)assert.deepEqual(v.slice(38,41),[0,0,0]);
    }else{
-    assert.equal(v[40],step);
-    assert.equal(v[37],cycle?5:viewFocus||state==='origin'?1:state==='step'||state==='reset'?3:2);
-    assert.equal(v[45],step?1:0);
-    if(step)assert.ok(v[38]>0&&v[39]>0&&v[48]<0);
-    else assert.deepEqual(v.slice(38,40),[0,0]);
+    assert.equal(v[88],Number(stop));
+    assert.equal(v[41],Number(stop));
+    if(stop){
+     const second=resuming&&state==='second-stop';
+     const revision=second?4:cycle&&state==='again'?7:3;
+     assert.deepEqual([v[36],v[37],v[44],v[45]],[second?5:4,revision,1000,2]);
+     assert.ok(v[38]>0&&v[39]>0&&v[40]>0&&v[40]<1000);
+     assert.ok(v[96]>0&&v[96]<1&&v[97]===0);
+    }else{
+     assert.equal(v[40],step);
+     assert.equal(v[37],cycle?5:viewFocus||state==='origin'?1:state==='step'||state==='reset'?3:2);
+     assert.equal(v[45],step?1:0);
+     if(step)assert.ok(v[38]>0&&v[39]>0&&v[48]<0);
+     else assert.deepEqual(v.slice(38,40),[0,0]);
+    }
    }
    const {digest,labels,count}=await page.evaluate(async()=>{
     const p=window.detailProbe,heights=p.heights();
@@ -164,6 +172,10 @@ async function exercise(browser,mode,route){
   }
 
   await park();
+  if(switchQuality){
+   await require('./region-stop-quality-web.cjs')({page,metrics,focus,press,settle,save,reset});
+   return;
+  }
   if(resuming){
    await require('./region-resume-web.cjs')({page,mode,tablet,read,write,route,press,focus,park,metrics,settle,save,reset,cycle});
    assert.deepEqual(errors,[]);
