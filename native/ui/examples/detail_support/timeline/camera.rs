@@ -1,19 +1,23 @@
 //! Fixed G54 X+, XYZ, no fixtures or machine. Keep the timeline and
 //! simulation cursor alive. A view command is not a stock rebuild.
 use super::super::{host_trig, Rotation};
+use super::mouse_drag::MouseDrag;
 use super::{DetailLayer, Overlays, RenderState, Scene};
 use egui::{Rect, Ui};
 use oficina_parity::editor::{gestures::Projection, view_preset::Camera};
 pub(super) struct Buttons {
+    drag: MouseDrag,
     camera: Camera,
     cube: oficina_ui::view_cube::Orientation,
     display: Option<oficina_ui::view_cube::Display>,
     rects: [Rect; 4],
     focused: usize,
+    canvas_focus: bool,
 }
 impl Buttons {
     pub fn new(v: &[f64]) -> Self {
         Self {
+            drag: Default::default(),
             cube: Default::default(),
             display: None,
             camera: Camera {
@@ -26,7 +30,11 @@ impl Buttons {
             },
             rects: [Rect::NOTHING; 4],
             focused: 0,
+            canvas_focus: false,
         }
+    }
+    pub fn view_focused(&self) -> bool {
+        self.canvas_focus
     }
     pub fn camera(&self) -> Camera {
         self.camera
@@ -44,10 +52,17 @@ impl Buttons {
         ui: &mut Ui,
         view: Rect,
         tablet: bool,
+        occluders: [Option<Rect>; 3],
         s: &mut Scene,
         render: &RenderState,
         mounting: &[f64; 17],
     ) -> bool {
+        let canvas = ui.interact(
+            view,
+            ui.make_persistent_id("view"),
+            egui::Sense::focusable_noninteractive(),
+        );
+        canvas.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image,ui.is_enabled(),"Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse"));
         let buttons = oficina_ui::view_buttons::show(ui, view, tablet);
         self.rects = buttons.rects;
         self.focused = buttons.focused;
@@ -60,6 +75,26 @@ impl Buttons {
             .map(|r| r.rect);
         let display = self.cube.show(ui, css, tablet, detail.rotation, panel);
         let selected = display.selected;
+        let (focus, dragged) = ui.input(|i| {
+            self.drag.update(
+                &i.events,
+                |p| {
+                    view.contains(p)
+                        && !panel.is_some_and(|r| r.contains(p))
+                        && !display.captures(p)
+                        && !occluders.iter().flatten().any(|r| r.contains(p))
+                        && !buttons.rects.iter().any(|r| r.contains(p))
+                },
+                &mut self.camera,
+            )
+        });
+        if focus {
+            canvas.request_focus();
+        }
+        self.canvas_focus = canvas.has_focus();
+        if let Some(icon) = self.drag.cursor() {
+            ui.ctx().set_cursor_icon(icon);
+        }
         self.display = Some(display);
         // The centered wheel gesture belongs to the scene only. The cube,
         // transport and side selectors are separate hit surfaces.
@@ -88,7 +123,7 @@ impl Buttons {
         } else if let Some([yaw, pitch]) = selected {
             // The fixture's active G54 X direction has an angle of zero.
             self.camera.angles = [yaw, pitch, 0.];
-        } else if !wheel {
+        } else if !wheel && !dragged {
             return false;
         }
         let [yaw, pitch, roll] = self.camera.angles;

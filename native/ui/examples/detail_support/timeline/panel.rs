@@ -42,6 +42,10 @@ impl Panel {
     pub fn dimensions(&mut self, ui: &Ui, view: Rect, tablet: bool) {
         self.display = self.readout.show(ui, view, tablet, self.dims);
     }
+    pub fn occluders(&self, legend: Option<Rect>) -> [Option<Rect>; 3] {
+        [self.display.group, self.display.button, legend]
+    }
+
     pub fn observe(&mut self, r: &TimelineResponse) {
         self.speed = r.speed;
         self.multiplier = r.multiplier;

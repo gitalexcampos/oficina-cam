@@ -72,6 +72,12 @@ fn hit(cube: &Cube, rect: Rect, home: Rect, covered: Option<Rect>, p: Pos2) -> O
             .is_some_and(|f| view_cube::contains(&f.vertices, point))
     })
 }
+impl Display {
+    pub fn captures(&self, point: Pos2) -> bool {
+        hit(&self.cube, self.rect, self.home, None, point).is_some()
+    }
+}
+
 impl Orientation {
     pub fn show(
         &mut self,

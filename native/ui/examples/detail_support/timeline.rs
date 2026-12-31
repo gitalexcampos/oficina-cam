@@ -3,6 +3,7 @@
 use super::{overlays::Overlays, pause, readouts, Scene};
 mod assembly;
 mod camera;
+mod mouse_drag;
 mod panel;
 mod sampling;
 mod transport;
@@ -161,6 +162,7 @@ impl Player {
             ui,
             view,
             self.tablet,
+            self.panel.occluders(self.legend_state.panel),
             &mut self.scene,
             &self.renderer,
             &self.mounting,
@@ -198,6 +200,7 @@ impl Player {
             Some("sim-reset") => 3.,
             Some("sim-progress") => 4.,
             Some("sim-play") => 5.,
+            None if self.buttons.view_focused() => 6.,
             _ => 0.,
         };
         let s = self.scene.playback.material();
