@@ -76,6 +76,14 @@ impl Rotation {
     }
 }
 
+/// The stock-origin picker reserves more vertical space and lifts the
+/// drawing. This choice is independent of the work origin and stock.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Framing {
+    Standard,
+    StockOrigin,
+}
+
 #[derive(Clone, Copy)]
 pub struct Frame {
     rotation: Rotation,
@@ -84,10 +92,11 @@ pub struct Frame {
     scale: f64,
     viewport: [f64; 2],
     pan: [f64; 2],
+    framing: Framing,
 }
 
 impl Frame {
-    /// src/app/app.js:2693–2713. XYZ, no assembly, picking or simulation.
+    /// src/app/app.js:2693–2713. Standard XYZ allocation.
     /// The caller supplies the observed bounds, including visible limits.
     /// Keep CSS fractions even when the device allocation is rounded.
     pub fn fit(
@@ -98,7 +107,33 @@ impl Frame {
         zoom: f64,
         bounds: impl IntoIterator<Item = Point>,
     ) -> Result<Self, &'static str> {
+        Self::fit_for(
+            size,
+            viewport,
+            rotation,
+            pan,
+            zoom,
+            bounds,
+            Framing::Standard,
+        )
+    }
+
+    /// Caller supplies the viewport after responding to layout changes.
+    /// The fixed-assembly picker has no machine/cylinder view.
+    pub fn fit_for(
+        size: Point,
+        viewport: [f64; 2],
+        rotation: Rotation,
+        pan: [f64; 2],
+        zoom: f64,
+        bounds: impl IntoIterator<Item = Point>,
+        framing: Framing,
+    ) -> Result<Self, &'static str> {
         let [width, height] = viewport;
+        let padding_y = match framing {
+            Framing::Standard => 65.,
+            Framing::StockOrigin => 125.,
+        };
         let center = [size[0] / 2., size[1] / 2.];
         let mut lo = [f64::INFINITY; 2];
         let mut hi = [f64::NEG_INFINITY; 2];
@@ -113,7 +148,7 @@ impl Frame {
             }
         }
         let span = |i: usize| if hi[i] == lo[i] { 1. } else { hi[i] - lo[i] };
-        let scale = ((width - 80.) / span(0)).min((height - 65.) / span(1)) * zoom;
+        let scale = ((width - 80.) / span(0)).min((height - padding_y) / span(1)) * zoom;
         let mid = std::array::from_fn(|i| (lo[i] + hi[i]) / 2.);
         if !scale.is_finite() || scale <= 0. || !mid.into_iter().chain(pan).all(f64::is_finite) {
             return Err("invalid XYZ camera");
@@ -125,6 +160,7 @@ impl Frame {
             scale,
             viewport,
             pan,
+            framing,
         })
     }
 
@@ -132,9 +168,14 @@ impl Frame {
         let [a, b, c] = self
             .rotation
             .direction([x - self.center[0], y - self.center[1], z]);
+        let y = self.viewport[1] / 2. + self.pan[1];
+        let y = match self.framing {
+            Framing::Standard => y,
+            Framing::StockOrigin => y - 10.,
+        };
         [
             self.viewport[0] / 2. + self.pan[0] + (a - self.mid[0]) * self.scale,
-            self.viewport[1] / 2. + self.pan[1] + (b - self.mid[1]) * self.scale,
+            y + (b - self.mid[1]) * self.scale,
             c,
         ]
     }
