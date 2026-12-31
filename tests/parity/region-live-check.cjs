@@ -73,6 +73,16 @@ if(drag){
  }
  assert.ok(drag.runs.every(r=>r.states.map(s=>s.state).join(',')==='advance,rotate,pan,i1,whole'));
 }
+const focus=process.env.OFICINA_LIVE_FOCUS?
+ reference('region-focus','341060aae8d0c8b83ebc005fbe73743f84ec5ae1d9a24b35239f1ff86cceea00',3):null;
+if(focus){
+ assert.ok(!orbit&&!playing&&!drag);
+ for(const k of ['producer','bundle','browser'])assert.equal(focus[k],live[k]);
+ for(const r of focus.runs){
+  assert.equal(r.states.map(s=>s.state).join(','),'iso,tab-top,top,tab-side,side,back,fit');
+  assert.ok(r.states.every(s=>s.time===0&&s.revision===1&&!s.paused&&!s.playing));
+ }
+}
 function input(r){
  const same=m=>m.mode===r.mode&&m.op==='parallel';
  const p=plunge.runs.find(same),s=style.runs.find(same).states[0];
@@ -124,7 +134,7 @@ function crop(bytes,r,s,main){
 }
 function compare(r,s,paused,route){
  if(preview&&process.env.OFICINA_ONLY&&r.mode!==process.env.OFICINA_ONLY)return;
- if(preview&&(drag?s.state!=='pan':playing?s.state!=='standard':orbit?s.state!=='right':(!paused||s.state!=='detail')))return;
+ if(preview&&(focus?s.state!=='tab-side':drag?s.state!=='pan':playing?s.state!=='standard':orbit?s.state!=='right':(!paused||s.state!=='detail')))return;
  const key=r.mode+'-'+(paused?'stop-':'')+s.state+'.'+route;
  if(diagnose&&!fs.existsSync(join(dir,key+'.txt')))return;
  const [nums,words]=get(key+'.txt').toString().trimEnd().split(/\r?\n/);
@@ -144,7 +154,9 @@ function compare(r,s,paused,route){
  if(paused)check('request',m[44],s.requested);
  check('selector',m.slice(84,86),[['standard','detail','finish'].indexOf(s.quality),+!!s.selected]);
  check('focus',[m[36],m[83]],[s.focus==='view'?6:s.focus==='sim-progress'?4:s.focus==='sim-reset'?3:0,s.focus==='sim-region'?1:s.focus==='sim-quality'?2:0]);
- check('camera',m.slice(49,55),s.view);
+ // The reference JSON converts -workAxisAngle() = -0 to 0.
+ const angles=m.slice(49,55);
+ check('camera',focus?angles.map(v=>v===0?0:v):angles,s.view);
  // Reference reports serialize numbers with JSON.stringify, so the sign
  // of projected zero cannot be recovered. Retain it in the diagnostic.
  const points=[...m.slice(55,67),...m.slice(90,96)];
@@ -158,21 +170,32 @@ function compare(r,s,paused,route){
  const allocation=alerts.runs.find(a=>a.mode===r.mode).states.find(t=>t.state===(paused?'stop':'origin'));
  const box=allocation.boxes['.sim-alert-message'].rect;
  check('message',m.slice(98),[box[0]-Math.round(x),box[1]-Math.round(y),...box.slice(2)]);
- if(orbit||drag){
+ let controls;
+ if(focus){
+  controls=get(key+'.view').toString().trim().split(' ').map(Number);
+  assert.ok(controls.length===19&&controls.every(Number.isFinite));
+  const index=s.tools.findIndex(t=>t.id===s.focus)+1;
+  assert.ok(index);
+  const clicks=r.states.slice(0,r.states.indexOf(s)+1).flatMap(t=>t.clicks);
+  assert.ok(clicks.every(t=>t.trusted));
+  check('viewButtons',controls.slice(0,16),s.tools.flatMap(t=>t.box));
+  check('viewFocus',controls.slice(16),[index,s.ring?index:0,clicks.length]);
+ }
+ if(orbit||drag||focus){
   const [face,ring]=get(key+'.cube').toString().trim().split(' ').map(Number);
   check('cubeFocus',face,s.cubeFocus);
   if(face!==-1)check('cubeRing',ring,Number(s.ring));
  }
  if(playing&&s.trace)verifyExchange(get,key,s,check);
- const shot=source(drag?'region-drag':playing?'region-playing':orbit?'region-orbit':paused?'region-stop':'region-live',s.shot.file);
+ const shot=source(focus?'region-focus':drag?'region-drag':playing?'region-playing':orbit?'region-orbit':paused?'region-stop':'region-live',s.shot.file);
  assert.equal(hash(shot),s.shot.hash);
  const left=diagnose?null:crop(shot,r,s,true);
  const comparison=diagnose?{}:pair({ref:()=>left,get:file=>crop(get(file),r,s,false),put,hash,PNG},
-   drag?(preview?'Arraste':'Giro-pan'):playing?(preview?'Pausa-automatica':'Em-movimento'):orbit?(preview?'Vista':'Cubo-integrado'):(preview?'Comparacao':'Simulacao'),key,{file:s.shot.file,hash:hash(left)});
- rows.push({key,...comparison,heights,values:m,labels,negativeZero,delta});
+   focus?(preview?'Teclado':'Foco'):drag?(preview?'Arraste':'Giro-pan'):playing?(preview?'Pausa-automatica':'Em-movimento'):orbit?(preview?'Vista':'Cubo-integrado'):(preview?'Comparacao':'Simulacao'),key,{file:s.shot.file,hash:hash(left)});
+ rows.push({key,...comparison,heights,values:m,controls,labels,negativeZero,delta});
 }
 const shown=new Set();
-for(const route of targets)for(const data of drag?[drag]:playing?[playing]:orbit?[orbit]:[live,stop])for(const r of data.runs){
+for(const route of targets)for(const data of focus?[focus]:drag?[drag]:playing?[playing]:orbit?[orbit]:[live,stop])for(const r of data.runs){
  assert.equal(get(r.mode+'.input').toString(),input(r));
  for(const s of r.states)compare(r,s,data===stop,route);
 }
@@ -191,8 +214,8 @@ if(preview){
  console.log(rows.map(r=>[r.file,r.different]));
  return;
 }
-assert.equal(rows.length,targets.length*(drag?15:playing?12:orbit?21:39));
-put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,orbit:orbit?.script,playing:playing?.script,drag:drag?.script,rows},null,2)+'\n');
+assert.equal(rows.length,targets.length*(focus?21:drag?15:playing?12:orbit?21:39));
+put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,orbit:orbit?.script,playing:playing?.script,drag:drag?.script,focus:focus?.script,rows},null,2)+'\n');
 assert.equal(shown.size,0,'different behavior or geometry');
 if(!measure)assert.ok(rows.every(r=>!r.different),'scene pixels differ');
 

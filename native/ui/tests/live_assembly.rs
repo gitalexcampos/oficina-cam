@@ -10,6 +10,8 @@ mod drag;
 mod orbit;
 #[path = "live_assembly/playing.rs"]
 mod playing;
+#[path = "live_assembly/focus.rs"]
+mod view_focus;
 
 use detail_support::timeline::{fonts, Player};
 use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton, Pos2};
@@ -49,7 +51,14 @@ fn save(h: &mut Live<'_>, dir: &Path, mode: &str, state: &str) -> Vec<f64> {
     let player = h.state().as_ref().unwrap();
     let output =
         |ext: &str| File::create_new(dir.join(format!("{mode}-{state}.native.{ext}"))).unwrap();
-    if env::var_os("OFICINA_LIVE_ORBIT").is_some() || env::var_os("OFICINA_LIVE_DRAG").is_some() {
+    if [
+        "OFICINA_LIVE_ORBIT",
+        "OFICINA_LIVE_DRAG",
+        "OFICINA_LIVE_FOCUS",
+    ]
+    .iter()
+    .any(|name| env::var_os(name).is_some())
+    {
         let cube = player.cube();
         writeln!(output("cube"), "{} {}", cube[8], cube[9]).unwrap();
     }
@@ -307,6 +316,10 @@ fn live_assembly_switch_and_first_stops() {
                 None,
             );
         h.run();
+        if env::var_os("OFICINA_LIVE_FOCUS").is_some() {
+            view_focus::run(&mut h, &dir, mode, park);
+            continue;
+        }
         if env::var_os("OFICINA_LIVE_PLAYING").is_some() {
             assert!(env::var_os("OFICINA_LIVE_ORBIT").is_none());
             playing::run(&mut h, &dir, mode, park);

@@ -115,6 +115,9 @@ impl TimelineProbe {
     pub fn measures(&self) -> String {
         self.state.borrow().as_ref().unwrap().measures().to_owned()
     }
+    pub fn view_focus(&self) -> Vec<f64> {
+        self.state.borrow().as_ref().unwrap().view_focus().to_vec()
+    }
     pub fn camera(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().camera()
     }

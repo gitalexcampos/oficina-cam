@@ -12,6 +12,8 @@ pub(super) struct Buttons {
     display: Option<oficina_ui::view_cube::Display>,
     rects: [Rect; 4],
     focused: usize,
+    ring: usize,
+    activations: u32,
     canvas_focus: bool,
 }
 impl Buttons {
@@ -30,8 +32,17 @@ impl Buttons {
             },
             rects: [Rect::NOTHING; 4],
             focused: 0,
+            ring: 0,
+            activations: 0,
             canvas_focus: false,
         }
+    }
+    pub fn view_focus(&self) -> [f64; 3] {
+        [
+            self.focused as f64,
+            self.ring as f64,
+            self.activations.into(),
+        ]
     }
     pub fn view_focused(&self) -> bool {
         self.canvas_focus
@@ -72,6 +83,7 @@ impl Buttons {
         let buttons = oficina_ui::view_buttons::show(ui, view, tablet);
         self.rects = buttons.rects;
         self.focused = buttons.focused;
+        self.ring = buttons.ring;
         let detail = &s.overlays.as_ref().unwrap().view;
         let [w, h] = detail.viewport;
         let css = Rect::from_min_size(view.min, egui::vec2(w as f32, h as f32));
@@ -126,6 +138,7 @@ impl Buttons {
             }
         }
         if let Some(action) = buttons.action {
+            self.activations += 1;
             self.camera = self.camera.apply(action, 0.);
         } else if let Some([yaw, pitch]) = selected {
             // The fixture's active G54 X direction has an angle of zero.

@@ -226,6 +226,9 @@ impl Player {
     pub fn cube(&self) -> Vec<f64> {
         self.buttons.cube(&self.scene, &self.values)
     }
+    pub fn view_focus(&self) -> [f64; 3] {
+        self.buttons.view_focus()
+    }
     pub fn camera(&self) -> Vec<f64> {
         self.buttons.snapshot(&self.scene)
     }

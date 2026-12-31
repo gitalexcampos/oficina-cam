@@ -64,7 +64,8 @@ async function exercise(browser,mode,route){
   // Range is 0..48. 90..97 depths, fraction and gap, 98..101 inspector message box.
   const moving=!!process.env.OFICINA_LIVE_PLAYING;
   const dragging=!!process.env.OFICINA_LIVE_DRAG;
-  assert.ok([moving,dragging,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
+  const viewFocus=!!process.env.OFICINA_LIVE_FOCUS;
+  assert.ok([moving,dragging,viewFocus,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
   const settle=async()=>{
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
    assert.deepEqual(errors,[]);
@@ -125,7 +126,7 @@ async function exercise(browser,mode,route){
     assert.ok(v[96]>0&&v[96]<1&&v[97]===0);
    }else{
     assert.equal(v[40],step);
-    assert.equal(v[37],state==='origin'?1:state==='step'||state==='reset'?3:2);
+    assert.equal(v[37],viewFocus||state==='origin'?1:state==='step'||state==='reset'?3:2);
     assert.equal(v[45],step?1:0);
     if(step)assert.ok(v[38]>0&&v[39]>0&&v[48]<0);
     else assert.deepEqual(v.slice(38,40),[0,0]);
@@ -146,7 +147,7 @@ async function exercise(browser,mode,route){
    write(name+'txt',v.join(' ')+'\n'+labels+'\n');
    write(name+'sha256',digest);
    write(name+'png',png);
-   if(process.env.OFICINA_LIVE_ORBIT||dragging){
+   if(process.env.OFICINA_LIVE_ORBIT||dragging||viewFocus){
     const cube=await page.evaluate(()=>Array.from(window.detailProbe.cube().slice(8,10)));
     write(name+'cube',cube.join(' '));
    }
@@ -155,6 +156,11 @@ async function exercise(browser,mode,route){
   }
 
   await park();
+  if(viewFocus){
+   await require('./region-focus-web.cjs')({page,mode,tablet,write,route,press,park,settle,save});
+   assert.deepEqual(errors,[]);
+   return;
+  }
   if(moving){
    assert.ok(!process.env.OFICINA_LIVE_ORBIT);
    await require('./region-playing-web.cjs')({page,mode,tablet,read,write,route,press,focus,park,metrics,settle,save});

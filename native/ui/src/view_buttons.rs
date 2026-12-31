@@ -10,6 +10,7 @@ pub struct Buttons {
     pub rects: [Rect; 4],
     pub action: Option<Preset>,
     pub focused: usize,
+    pub ring: usize,
 }
 const KEYS: [(&str, &str, &str, Preset); 4] = [
     ("iso", "3D", "Vista isométrica", Preset::Isometric),
@@ -53,7 +54,28 @@ pub fn show(ui: &mut Ui, view: Rect, tablet: bool) -> Buttons {
         rects,
         action: None,
         focused: 0,
+        ring: 0,
     };
+    // A pointer move alone must not clear the keyboard outline. Remember
+    // modality for this group across frames, including a held Tab stop.
+    let key = ui.make_persistent_id("view-tools-keyboard");
+    let last = ui.input(|input| {
+        input.events.iter().rev().find_map(|event| match event {
+            egui::Event::Key { pressed: true, .. } => Some(true),
+            egui::Event::PointerButton { pressed: true, .. }
+            | egui::Event::Touch {
+                phase: egui::TouchPhase::Start,
+                ..
+            } => Some(false),
+            _ => None,
+        })
+    });
+    let keyboard = ui.data_mut(|data| {
+        if let Some(value) = last {
+            data.insert_temp(key, value);
+        }
+        data.get_temp::<bool>(key).unwrap_or(false)
+    });
     let font = FontId::new(
         if tablet { 11. } else { 10. },
         FontFamily::Name(BODY.into()),
@@ -83,6 +105,16 @@ pub fn show(ui: &mut Ui, view: Rect, tablet: bool) -> Buttons {
         );
         if r.has_focus() {
             result.focused = i + 1;
+            if keyboard {
+                // workspace.css :focus-visible, 2px outline and 1px offset.
+                p.rect_stroke(
+                    rect.expand(3.),
+                    6.,
+                    Stroke::new(2., Color32::from_rgb(155, 211, 255)),
+                    StrokeKind::Inside,
+                );
+                result.ring = i + 1;
+            }
         }
         r.on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(title);
