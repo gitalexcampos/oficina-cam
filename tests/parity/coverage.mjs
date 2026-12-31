@@ -103,8 +103,8 @@ for(const r of rows){
  assert.equal(ids.filter(id=>group.get(id)?.some(e=>e.box)).length,r.v,r.id);
 }
 assert.equal(group.size,437);
-const lots=['DOM','STARTUP','IMPORTS','VALIDADE','COMANDO','FERRAMENTAS','PLUGINS','EXTRA','SELETORES','RECUSA'];
-const dirs=['','startup-machine/reference','imports','validity/measured','face-command/reference','tools/measured','plugins','extra-controls/reference','selectors/measured','rotary-refusal/reference'];
+const lots=['DOM','STARTUP','IMPORTS','VALIDADE','COMANDO','FERRAMENTAS','PLUGINS','EXTRA','SELETORES','RECUSA','CAMPOS'];
+const dirs=['','startup-machine/reference','imports','validity/measured','face-command/reference','tools/measured','plugins','extra-controls/reference','selectors/measured','rotary-refusal/reference','fields-extra/reference'];
 for(const [idx,lot] of lots.entries()){
  if(!idx)continue;
  const dir=dirs[idx]+'/';
@@ -213,6 +213,12 @@ for(const [idx,lot] of lots.entries()){
    }
   }
  }
+ if(lot==='CAMPOS'){
+  assert.equal(report.runs.length,21);
+  assert.equal(hash(fs.readFileSync('tests/parity/fields-extra.cjs')),report.script);
+  assert.equal(report.runs.reduce((n,r)=>n+r.steps.length,0),117);
+  for(const r of report.runs)assert.equal(r.blocked,0);
+ }
  if(lot==='EXTRA'){
   assert.equal(hash(fs.readFileSync('tests/parity/extra-controls.cjs')),report.script);
   assert.equal(report.runs.length,24);
@@ -225,7 +231,7 @@ for(const [idx,lot] of lots.entries()){
   assert.equal(hash(fs.readFileSync('tests/parity/rotary-refusal.cjs')),report.script);
   for(const run of report.runs){assert.equal(run.downloads,0);assert.equal(run.blocked,0);}
  }
- if(['FERRAMENTAS','EXTRA','RECUSA'].includes(lot))for(const run of report.runs){
+ if(['FERRAMENTAS','EXTRA','RECUSA','CAMPOS'].includes(lot))for(const run of report.runs){
   assert.deepEqual(run.errors,[]);assert.equal(run.status,'observed');
   if(run.sample)verify(dir+run.mode+'-demo.ofcam',run.sample.hash);
   for(const s of run.steps){
@@ -296,7 +302,7 @@ const portable=summary.filter(r=>r.lots!=='PLUGINS');
 const extra=summary.filter(r=>!names.has(r.id));
 const mm=['high','low','pivot','zero'].flatMap(k=>['X','Y','Z'].map(axis=>'mm-'+k+'-'+axis));
 assert.deepEqual(extra.map(r=>r.id),[...mm,'photo-coolant','plugin-file','plugin-key-file','plugin-safe']);
-assert.equal(Object.keys(frames).length,969);
+assert.equal(Object.keys(frames).length,1086);
 assert.deepEqual(totals(all.map(id=>get(id,e=>e.lot==='DOM'))).slice(0,2),[437,150]);
 const evidence={sha,bundle,inputs,frames,duplicates,byId:{}};
 for(const r of summary){
@@ -419,6 +425,7 @@ const sections=[
  '- [VALIDADE](VALIDADE-F0.md) contribui com eventos e centro do diâmetro. Valores laterais, colagem simulada e foco isolado não comprovam ação nos outros campos.',
  '- [COMANDO](COMANDO-F0.md) inclui 15 estados. Apenas draft, invalid e edit leem o input de diâmetro em cada perfil. Os estágios de gravação e parâmetros internos não acrescentam campos. O clique confiável é no botão Calcular. A edição de diâmetro está no roteiro e não há medição de hit neste lote.',
  '- [FERRAMENTAS](FERRAMENTAS-F0.md) traz os estados de presets e configurações, inclusive o seletor oculto. Os dois checkboxes sem ID no diálogo de importação não viraram campos com ID artificial.',
+ '- [CAMPOS](CAMPOS-EXTRA-F0.md) cobre 117 estados de sete cenários. Atingir o centro não comprova que todos os efeitos e variantes foram testados.',
  '- [RECUSA](RECUSA-ROTATIVA-F0.md) confirma duas caixas desmarcadas e cancelamento por Escape. Sem autorização de saída ou teste de aceite.',
  '- [SELETORES](SELETORES-F0.md) cobre 42 estados pelo seletor e não cria IDs. Hit no centro do Rolamento apenas no clássico. O acionamento por teclado não fecha a prova de toque.',
  '- [EXTRA](EXTRA-F0.md) traz 90 estados do aplicativo e três entradas sintéticas. As 12 entradas numéricas da máquina criadas dinamicamente integram a união. Eventos confiáveis e seleções injetadas estão discriminados na coluna metodos.',

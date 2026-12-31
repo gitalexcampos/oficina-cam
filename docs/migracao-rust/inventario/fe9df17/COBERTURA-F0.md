@@ -10,17 +10,17 @@ O mapa tinha 669 linhas, com 471 declarações, 178 filhos de moldes e 20 ocorr�
 
 | Universo | Chaves | Montados | Caixa | Hit | Acionados | Indiretos | Ocultos deliberados |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Portátil com aliases | 617 | 617 | 334 | 166 | 47 | 1 | 19 |
-| Apenas IDs portáteis | 613 | 613 | 330 | 162 | 43 | 1 | 19 |
-| Dentre os 437 montados na origem | 437 | 437 | 198 | 55 | 17 | 1 | 17 |
+| Portátil com aliases | 617 | 617 | 449 | 302 | 65 | 1 | 19 |
+| Apenas IDs portáteis | 613 | 613 | 445 | 298 | 61 | 1 | 19 |
+| Dentre os 437 montados na origem | 437 | 437 | 313 | 191 | 35 | 1 | 17 |
 | Web de plugins | 3 | 3 | 1 | 1 | 1 | 2 | 2 |
-| Portátil C | 613 | 613 | 330 | 153 | 43 | 1 | 19 |
-| Portátil H | 613 | 613 | 328 | 122 | 43 | 1 | 19 |
-| Portátil V | 613 | 613 | 328 | 158 | 43 | 1 | 19 |
+| Portátil C | 613 | 613 | 445 | 287 | 61 | 1 | 19 |
+| Portátil H | 613 | 613 | 443 | 241 | 61 | 1 | 19 |
+| Portátil V | 613 | 613 | 443 | 285 | 61 | 1 | 19 |
 
-O portátil acrescentou 176 montagens e 180 caixas frente aos 489 estados originais. Dessas caixas, 48 pertencem aos 437 IDs que já estavam montados e 132 pertencem a novas montagens. A união tem 198 caixas dentre os 437 iniciais. Há 498 IDs portáteis vistos em mais de um lote. Foram detectadas 0 colisões de ID no mesmo estado entre os campos identificáveis capturados. Uma colisão exclui a ocorrência da qualificação. Repetições entre estados não criam novo ID.
+O portátil acrescentou 176 montagens e 295 caixas frente aos 489 estados originais. Dessas caixas, 163 pertencem aos 437 IDs que já estavam montados e 132 pertencem a novas montagens. A união tem 313 caixas dentre os 437 iniciais. Há 527 IDs portáteis vistos em mais de um lote. Foram detectadas 0 colisões de ID no mesmo estado entre os campos identificáveis capturados. Uma colisão exclui a ocorrência da qualificação. Repetições entre estados não criam novo ID.
 
-C identifica o perfil clássico, H o perfil tablet horizontal e V o vertical. São famílias de execução, não uma inferência de layout pelo nome do campo. No lote de fronteiras C e H incluem redimensionamentos. Os JSON de cada captura conservam o tamanho correspondente. Os testes de toque são emulados. Nos três perfis em comum houve 328 IDs com caixa, 122 com hit e 43 acionados. As ações e os hits podem ocorrer em estados diferentes.
+C identifica o perfil clássico, H o perfil tablet horizontal e V o vertical. São famílias de execução, não uma inferência de layout pelo nome do campo. No lote de fronteiras C e H incluem redimensionamentos. Os JSON de cada captura conservam o tamanho correspondente. Os testes de toque são emulados. Nos três perfis em comum houve 443 IDs com caixa, 237 com hit e 61 acionados. As ações e os hits podem ocorrer em estados diferentes.
 
 ## Lotes e contribuição incremental
 
@@ -38,6 +38,7 @@ Cada coluna de contribuição indica IDs ainda não observados naquela dimensão
 | EXTRA | 90 | 546 | 133 | 98 | 21 | 110 / 114 / 95 / 20 |
 | SELETORES | 42 | 4 | 4 | 4 | 4 | 4 / 4 / 4 / 4 |
 | RECUSA | 15 | 499 | 26 | 12 | 1 | 2 / 9 / 5 / 1 |
+| CAMPOS | 117 | 464 | 206 | 153 | 18 | 0 / 115 / 136 / 18 |
 
 - [DOM](CAPTURAS-F0.md) recompõe todos os totais de montagem e caixa de cada linha do original. Os 489 estados incluem repetições e fronteiras. Não há teste de centro nesse lote. A seleção de roughing2dStrategy foi ancorada no valor observado, o clique no diâmetro no foco e o seletor de projeto ficou como indireto.
 - [STARTUP](STARTUP-F0.md) documenta o seletor OBJ, as unidades, a importação GLB e a busca na máquina. Campos sem teste de centro permanecem sem hit mesmo quando foram operados.
@@ -45,6 +46,7 @@ Cada coluna de contribuição indica IDs ainda não observados naquela dimensão
 - [VALIDADE](VALIDADE-F0.md) contribui com eventos e centro do diâmetro. Valores laterais, colagem simulada e foco isolado não comprovam ação nos outros campos.
 - [COMANDO](COMANDO-F0.md) inclui 15 estados. Apenas draft, invalid e edit leem o input de diâmetro em cada perfil. Os estágios de gravação e parâmetros internos não acrescentam campos. O clique confiável é no botão Calcular. A edição de diâmetro está no roteiro e não há medição de hit neste lote.
 - [FERRAMENTAS](FERRAMENTAS-F0.md) traz os estados de presets e configurações, inclusive o seletor oculto. Os dois checkboxes sem ID no diálogo de importação não viraram campos com ID artificial.
+- [CAMPOS](CAMPOS-EXTRA-F0.md) cobre 117 estados de sete cenários. Atingir o centro não comprova que todos os efeitos e variantes foram testados.
 - [RECUSA](RECUSA-ROTATIVA-F0.md) confirma duas caixas desmarcadas e cancelamento por Escape. Sem autorização de saída ou teste de aceite.
 - [SELETORES](SELETORES-F0.md) cobre 42 estados pelo seletor e não cria IDs. Hit no centro do Rolamento apenas no clássico. O acionamento por teclado não fecha a prova de toque.
 - [EXTRA](EXTRA-F0.md) traz 90 estados do aplicativo e três entradas sintéticas. As 12 entradas numéricas da máquina criadas dinamicamente integram a união. Eventos confiáveis e seleções injetadas estão discriminados na coluna metodos.
@@ -59,11 +61,11 @@ Cada coluna de contribuição indica IDs ainda não observados naquela dimensão
 
 ## Lacunas e variantes
 
-Ainda sem montagem no portátil há 0 IDs. Entre os montados, 264 não têm caixa nem ocultação deliberada demonstrada, 168 têm caixa sem hit registrado e 126 têm hit sem ação registrada. Essas lacunas devem orientar nova coleta por rota e estado. A ausência de evidência não caracteriza defeito.
+Ainda sem montagem no portátil há 0 IDs. Entre os montados, 149 não têm caixa nem ocultação deliberada demonstrada, 147 têm caixa sem hit registrado e 244 têm hit sem ação registrada. Essas lacunas devem orientar nova coleta por rota e estado. A ausência de evidência não caracteriza defeito.
 
-Das 164 entradas AUD-MAP da triagem original, 56 têm ao menos uma caixa. As associações são cruzadas com CONTROLES-F0 e Mapa-campos. Esses registros não constituem novos IDs. Os três falsos positivos de marcação continuam no CSV para rastreabilidade.
+Das 164 entradas AUD-MAP da triagem original, 96 têm ao menos uma caixa. As associações são cruzadas com CONTROLES-F0 e Mapa-campos. Esses registros não constituem novos IDs. Os três falsos positivos de marcação continuam no CSV para rastreabilidade.
 
-Somente 235 das 471 declarações têm ao menos uma caixa identificada. Moldes parcialmente visíveis incluem UI-F76601232B9C (15/16), UI-E2410026ED98 (12/14), UI-E2410026ED98-2 (2/6), UI-98A469D9E0D9 (12/14), UI-5754AC422BBF (1/2), UI-5754AC422BBF-2 (7/10), UI-187E63F7531A (10/11), UI-0BDCCA4070A8 (4/8). Mesmo cobertura de todos os IDs de um molde não valida as variantes. O diâmetro alterna number e text durante a edição e foi contado uma vez. A ocorrência adicional photo-coolant é criada em src/images/heightmap-ui.js:49 e lida na linha 179. Os 12 campos mm-{low,high,pivot,zero}-{X,Y,Z} vêm de src/machines/machine-editor.js:85–91. Três extras vêm de src/plugins/plugin-settings.js:257–258 e 317–320.
+Somente 307 das 471 declarações têm ao menos uma caixa identificada. Moldes parcialmente visíveis incluem UI-F76601232B9C (15/16), UI-E2410026ED98 (12/14), UI-E2410026ED98-2 (2/6), UI-98A469D9E0D9 (12/14), UI-187E63F7531A (10/11). Mesmo cobertura de todos os IDs de um molde não valida as variantes. O diâmetro alterna number e text durante a edição e foi contado uma vez. A ocorrência adicional photo-coolant é criada em src/images/heightmap-ui.js:49 e lida na linha 179. Os 12 campos mm-{low,high,pivot,zero}-{X,Y,Z} vêm de src/machines/machine-editor.js:85–91. Três extras vêm de src/plugins/plugin-settings.js:257–258 e 317–320.
 
 [Quatro seletores sem ID](SELETORES-F0.md) foram comprovados por nome ou atributo. O campo ID_concreto fica vazio nesses registros. A referência usa name=reverse, seek e paths em src/cam/rotary/rotary-external-nc-view.js:101,106–107. Rolamento é aria-label de select[data-f=bearing] em src/ui/form-assembly.js:20. Os dois IDs de confirmação de saída rotativa foram observados desmarcados. Não foram acionados.
 
@@ -72,4 +74,4 @@ Somente 235 das 471 declarações têm ao menos uma caixa identificada. Moldes p
 
 Executar node tests/parity/coverage.mjs na raiz da worktree com os lotes já presentes. O modo padrão confere o CSV, o Markdown e o registro local sem gravação. A opção --write gera os documentos e o registro em artifacts/131/coverage. Não são necessários navegador, rede, perfil ou dependências de terceiros.
 
-A reconciliação lê 969 estados em dez lotes. O registro local contém hashes de 2687 arquivos dos artefatos. As imagens foram comparadas aos digests dos respectivos relatórios. Para JSON e ARIA sem digest independente o hash é um registro local, sem atestação anterior. O site foi confrontado com os hashes do manifesto de plugins. Lotes exploratórios e provas da candidata Rust foram excluídos. Não usar essa contagem como aceite visual, funcional, de segurança ou de plataforma.
+A reconciliação lê 1086 estados em dez lotes. O registro local contém hashes de 3039 arquivos dos artefatos. As imagens foram comparadas aos digests dos respectivos relatórios. Para JSON e ARIA sem digest independente o hash é um registro local, sem atestação anterior. O site foi confrontado com os hashes do manifesto de plugins. Lotes exploratórios e provas da candidata Rust foram excluídos. Não usar essa contagem como aceite visual, funcional, de segurança ou de plataforma.
