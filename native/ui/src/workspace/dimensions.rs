@@ -1,0 +1,196 @@
+//! Readout for the single STL example. Both hosts render this after the
+//! scene. Only tablet mode has a disclosure button. No CAM mutation.
+use super::{label, medium, TEXT};
+use egui::{
+    vec2, Align2, Color32, FontId, Key, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo,
+};
+use oficina_project_probe::dimensions::Dimensions;
+
+const ARIA: &str = "Dimensões em milímetros, na ordem X, Y e Z";
+const RING: Color32 = Color32::from_rgb(155, 211, 255);
+
+#[derive(Default)]
+pub struct Readout {
+    expanded: Option<bool>,
+    by_keyboard: bool,
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct Display {
+    pub button: Option<Rect>,
+    pub group: Option<Rect>,
+    pub expanded: Option<bool>,
+    pub button_focus: bool,
+    pub group_focus: bool,
+    pub keyboard_ring: bool,
+}
+
+fn millimetres([x, y, z]: [f64; 3]) -> String {
+    // Only the measured example and resolved test cases are admitted.
+    format!("{x:.2} × {y:.2} × {z:.2}")
+}
+
+impl Readout {
+    pub fn show(&mut self, ui: &Ui, view: Rect, tablet: bool, dims: Dimensions) -> Display {
+        let mut state = Display::default();
+        // The tablet CSS container query has a different layout below this point.
+        if tablet && view.width() <= 400. {
+            return state;
+        }
+        let painter = ui.painter_at(view);
+        if let Some(mode) = ui.input(|i| {
+            i.events.iter().rev().find_map(|event| match event {
+                egui::Event::Key {
+                    key: Key::Space | Key::Enter | Key::Tab,
+                    pressed: true,
+                    ..
+                } => Some(true),
+                egui::Event::PointerButton { .. } | egui::Event::Touch { .. } => Some(false),
+                _ => None,
+            })
+        }) {
+            self.by_keyboard = mode;
+        }
+        if tablet {
+            let rect = Rect::from_min_size(view.min + vec2(9., 10.), vec2(44., 44.));
+            let id = ui.make_persistent_id("touch-size");
+            let r = ui.interact(rect, id, Sense::click());
+            if r.clicked() {
+                r.request_focus();
+                self.expanded = Some(!self.expanded.unwrap_or(false));
+            }
+            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Bloco"));
+            if let Some(open) = self.expanded {
+                ui.ctx()
+                    .accesskit_node_builder(id, |n| n.set_expanded(open));
+            }
+            let last = crate::spinner::touch_hover(ui, id, rect);
+            let border = if r.hovered() || last {
+                Color32::from_rgb(114, 189, 240)
+            } else {
+                Color32::from_rgb(53, 67, 71)
+            };
+            painter.rect(
+                rect,
+                6.,
+                Color32::from_rgba_unmultiplied(42, 53, 67, 232),
+                Stroke::new(1., border),
+                StrokeKind::Inside,
+            );
+            painter.text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                "Bloco",
+                FontId::proportional(12.),
+                TEXT,
+            );
+            state.button = Some(rect);
+            state.expanded = self.expanded;
+            state.button_focus = r.has_focus();
+            if state.button_focus && self.by_keyboard {
+                state.keyboard_ring = true;
+                painter.rect_stroke(
+                    rect.expand(5.),
+                    11.,
+                    Stroke::new(2., RING),
+                    StrokeKind::Middle,
+                );
+            }
+            if self.expanded != Some(true) {
+                return state;
+            }
+        }
+        let rect = if tablet {
+            Rect::from_min_size(view.min + vec2(9., 60.), vec2(394.703125, 32.5))
+        } else {
+            // The texture starts on a physical pixel. Match the CSS scene origin.
+            Rect::from_min_size(view.min + vec2(15., 12.296875), vec2(175.359375, 68.5))
+        };
+        let id = ui.make_persistent_id("viewport-dimensions");
+        let group = ui.interact(rect, id, Sense::click());
+        if group.clicked() {
+            group.request_focus()
+        }
+        group.widget_info(|| WidgetInfo::labeled(Role::Group, true, ARIA));
+        state.group = Some(rect);
+        state.group_focus = group.has_focus();
+        if state.group_focus && self.by_keyboard {
+            state.keyboard_ring = true;
+            painter.rect_stroke(
+                rect.expand(2.),
+                5.,
+                Stroke::new(2., RING),
+                StrokeKind::Middle,
+            );
+        }
+        painter.rect(
+            rect,
+            3.,
+            Color32::from_rgba_unmultiplied(40, 46, 54, 232),
+            Stroke::new(1., Color32::from_rgb(67, 75, 86)),
+            StrokeKind::Inside,
+        );
+        let p = rect.min + vec2(11., 8.);
+        let title = p + vec2(0., 6.75);
+        label(
+            ui,
+            title,
+            "X × Y × Z",
+            FontId::proportional(9.),
+            Color32::from_rgb(178, 194, 209),
+            0.,
+        );
+        label(
+            ui,
+            title + vec2(40.0625, 0.),
+            "· mm",
+            FontId::proportional(9.),
+            Color32::from_rgb(142, 162, 183),
+            0.,
+        );
+        let mut text = String::new();
+        for (row, (name, dimensions)) in [("STL", dims.model), ("Bloco", dims.stock)]
+            .into_iter()
+            .enumerate()
+        {
+            let at = if tablet {
+                p + vec2(62.984375 + row as f32 * 156.359375, 8.25)
+            } else {
+                p + vec2(0., 24.75 + row as f32 * 19.5)
+            };
+            label(
+                ui,
+                at,
+                name,
+                medium(11.),
+                Color32::from_rgb(155, 182, 205),
+                0.,
+            );
+            let value = millimetres(dimensions);
+            label(
+                ui,
+                at + vec2(42., 0.),
+                &value,
+                medium(11.),
+                Color32::from_rgb(220, 229, 239),
+                0.15,
+            );
+            text.push_str(&format!("{name} {value} "));
+        }
+        ui.ctx()
+            .accesskit_node_builder(id, |n| n.set_description(text.trim_end()));
+        state
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn setup_session_measurements() {
+        assert_eq!(millimetres([12., 10., 4.]), "12.00 × 10.00 × 4.00");
+        assert_eq!(millimetres([18., 18., 7.]), "18.00 × 18.00 × 7.00");
+        assert_eq!(millimetres([10., 12., 4.]), "10.00 × 12.00 × 4.00");
+        assert_eq!(millimetres([12., 16., 4.]), "12.00 × 16.00 × 4.00");
+    }
+}

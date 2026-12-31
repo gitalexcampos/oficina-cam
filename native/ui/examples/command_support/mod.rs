@@ -218,7 +218,10 @@ impl CommandProbe {
                     }
                     save.view = c.bounds();
                 }
-                c.show(ui)
+                c.show(ui);
+                if let Some(op) = &mut self.operation {
+                    op.show_dimensions(ui, self.touch, c.bounds());
+                }
             }
             #[cfg(feature = "inspector-save")]
             {
@@ -328,6 +331,10 @@ impl CommandProbe {
         #[cfg(feature = "inspector-scene")]
         if let Some(canvas) = &mut self.canvas {
             canvas.show(ui);
+            #[cfg(feature = "inspector-project")]
+            if let Some(op) = &mut self.operation {
+                op.show_dimensions(ui, self.touch, canvas.bounds());
+            }
         }
     }
 
@@ -341,6 +348,33 @@ impl CommandProbe {
             changes.revision.try_into().expect("short probe"),
             changes.dirty.into(),
             op.can_add().into(),
+        ]
+    }
+
+    /// Read the egui result for the same evidence on both hosts.
+    #[cfg(feature = "inspector-project")]
+    pub fn measures(&self) -> [f32; 12] {
+        let Some(op) = &self.operation else {
+            return [0.; 12];
+        };
+        let d = op.display;
+        let coords =
+            |r: Option<Rect>| r.map_or([0.; 4], |r| [r.left(), r.top(), r.width(), r.height()]);
+        let [x, y, w, h] = coords(d.group);
+        let [a, b, c, e] = coords(d.button);
+        [
+            x,
+            y,
+            w,
+            h,
+            a,
+            b,
+            c,
+            e,
+            d.button_focus as u8 as f32,
+            d.group_focus as u8 as f32,
+            d.expanded.map_or(-1., |value| value as u8 as f32),
+            d.keyboard_ring as u8 as f32,
         ]
     }
 

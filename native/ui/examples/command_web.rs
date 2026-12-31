@@ -13,6 +13,8 @@ pub struct BrowserCommand {
     trace: Rc<RefCell<String>>,
     #[cfg(feature = "inspector-project")]
     draft: Rc<std::cell::Cell<[u32; 3]>>,
+    #[cfg(feature = "inspector-project")]
+    measures: Rc<std::cell::Cell<[f32; 12]>>,
     output: Rc<RefCell<Vec<u8>>>,
     guides: Rc<RefCell<Vec<u8>>>,
     session: Rc<RefCell<(Vec<u32>, Vec<u8>)>>,
@@ -26,6 +28,8 @@ struct Inspector {
     trace: Rc<RefCell<String>>,
     #[cfg(feature = "inspector-project")]
     draft: Rc<std::cell::Cell<[u32; 3]>>,
+    #[cfg(feature = "inspector-project")]
+    measures: Rc<std::cell::Cell<[f32; 12]>>,
     output: Rc<RefCell<Vec<u8>>>,
     guides: Rc<RefCell<Vec<u8>>>,
     session: Rc<RefCell<(Vec<u32>, Vec<u8>)>>,
@@ -39,6 +43,8 @@ impl eframe::App for Inspector {
         self.probe.ui(ui);
         #[cfg(feature = "inspector-project")]
         self.draft.set(self.probe.draft_state());
+        #[cfg(feature = "inspector-project")]
+        self.measures.set(self.probe.measures());
         let state = format!("{}|{}", self.gpu, self.probe.state());
         if *self.trace.borrow() != state {
             *self.trace.borrow_mut() = state;
@@ -85,6 +91,8 @@ impl BrowserCommand {
             trace: Rc::default(),
             #[cfg(feature = "inspector-project")]
             draft: Rc::default(),
+            #[cfg(feature = "inspector-project")]
+            measures: Rc::default(),
             output: Rc::default(),
             guides: Rc::default(),
             added: Rc::default(),
@@ -117,6 +125,8 @@ impl BrowserCommand {
         let trace = self.trace.clone();
         #[cfg(feature = "inspector-project")]
         let draft = self.draft.clone();
+        #[cfg(feature = "inspector-project")]
+        let measures = self.measures.clone();
         let output = self.output.clone();
         let guides = self.guides.clone();
         let mut options = eframe::WebOptions::default();
@@ -158,6 +168,8 @@ impl BrowserCommand {
                         trace,
                         #[cfg(feature = "inspector-project")]
                         draft,
+                        #[cfg(feature = "inspector-project")]
+                        measures,
                         output,
                         guides,
                         added,
@@ -177,6 +189,10 @@ impl BrowserCommand {
     #[wasm_bindgen(js_name=draftState)]
     pub fn draft_state(&self) -> Vec<u32> {
         self.draft.get().to_vec()
+    }
+    #[cfg(feature = "inspector-project")]
+    pub fn measures(&self) -> Vec<f32> {
+        self.measures.get().to_vec()
     }
     pub fn output(&self) -> Vec<u8> {
         self.output.borrow().clone()

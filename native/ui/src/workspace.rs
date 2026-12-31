@@ -1,5 +1,6 @@
 //! Passive surfaces from the portable XYZ workspace, pt-BR. There are no
 //! placeholder actions. The scene, form controls and status are separate layers.
+pub mod dimensions;
 use crate::generate::BUTTON_FACE;
 use egui::{
     pos2, vec2, Align2, Color32, FontFamily, FontId, Pos2, Rect, Role, Sense, Shape, Stroke,

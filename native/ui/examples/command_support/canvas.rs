@@ -191,7 +191,7 @@ impl Canvas {
         Ok(())
     }
 
-    #[cfg(feature = "inspector-save")]
+    #[cfg(feature = "inspector-project")]
     pub fn bounds(&self) -> [f32; 4] {
         [
             self.rect.left(),

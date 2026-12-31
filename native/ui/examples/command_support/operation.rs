@@ -8,6 +8,7 @@ use oficina_project_probe::{
     face_host::{Calculation, Failure},
     Example,
 };
+use oficina_ui::workspace::dimensions::{Display, Readout};
 use oficina_ui::FacingEditor;
 
 #[derive(Default)]
@@ -28,6 +29,9 @@ pub struct Operation {
     #[cfg(feature = "inspector-save")]
     pub confirmed: Option<oficina_project_probe::Confirmed>,
     pub identity: oficina_ui::workspace::Identity,
+    pub display: Display,
+    dimensions: oficina_project_probe::dimensions::Dimensions,
+    readout: Readout,
     source: Example,
     computed: Option<Calculation>,
     pub result: ResultState,
@@ -56,7 +60,11 @@ impl Operation {
             units: metadata.units.to_owned(),
             processor: "Mach3".to_owned(),
         };
+        let dimensions = source.xyz_dimensions().map_err(|e| format!("{e:?}"))?;
         Ok(Self {
+            dimensions,
+            display: Display::default(),
+            readout: Readout::default(),
             source,
             identity,
             #[cfg(feature = "inspector-save")]
@@ -67,6 +75,11 @@ impl Operation {
             draft: DraftChanges::default(),
             project: ProjectChanges::default(),
         })
+    }
+
+    pub fn show_dimensions(&mut self, ui: &egui::Ui, tablet: bool, [x, y, w, h]: [f32; 4]) {
+        let view = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(w, h));
+        self.display = self.readout.show(ui, view, tablet, self.dimensions);
     }
 
     pub fn closed(&self) -> bool {

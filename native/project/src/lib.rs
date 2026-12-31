@@ -4,6 +4,7 @@
 
 #[cfg(feature = "host")]
 pub mod face_host;
+pub mod dimensions;
 mod fixture;
 pub mod portable;
 
