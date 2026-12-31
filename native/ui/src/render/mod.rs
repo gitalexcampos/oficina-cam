@@ -7,3 +7,5 @@ pub mod guides;
 pub mod model;
 pub mod paths;
 mod planes;
+#[cfg(feature = "detail-scene")]
+pub mod stock_gpu;

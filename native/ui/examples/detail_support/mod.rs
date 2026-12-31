@@ -1,6 +1,8 @@
 //! Real region states from the portable app. No images, heights, colors,
 //! polygon coordinates or safety decisions are supplied to the Rust renderer.
+mod pause;
 use egui::{Color32, Context, LayerId, Rect};
+use egui_wgpu::RenderState;
 use oficina_parity::cam::{
     assembly_region::Region,
     region_grid::{detail_grid, Band, Stage},
@@ -17,11 +19,12 @@ use rotation::host_trig;
 pub struct Scene {
     pub layer: DetailLayer,
     pub playback: DetailPlayback,
+    contact: Option<[f64; 6]>,
 }
 
 impl Scene {
-    pub fn prepare(ctx: &Context, input: &[f64]) -> Self {
-        let [w, d, z, mx, my, top, bottom_margin, upper, x0, x1, y0, y1, width, height, yaw, pitch, roll, pan_x, pan_y, zoom, diameter, parallel_step, ref spans @ ..] =
+    pub fn prepare(ctx: &Context, renderer: &RenderState, input: &[f64]) -> Self {
+        let [route, w, d, z, mx, my, top, bottom_margin, upper, x0, x1, y0, y1, width, height, yaw, pitch, roll, pan_x, pan_y, zoom, diameter, parallel_step, ref spans @ ..] =
             *input
         else {
             panic!("incomplete region fixture")
@@ -55,21 +58,41 @@ impl Scene {
             },
         )
         .unwrap();
+        let top_bound = seed.max_initial_height;
         let mut playback = DetailPlayback::new(grid, seed).unwrap();
-        assert_eq!(spans.len() % 6, 0);
-        for s in spans.chunks_exact(6) {
-            playback
-                .cut(Cut {
-                    from: [s[0], s[1], s[2]],
-                    to: [s[3], s[4], s[5]],
-                    profile: if parallel_step > 0. {
-                        Profile::Ball
-                    } else {
-                        Profile::Flat
-                    },
-                    radius: diameter / 2.,
-                })
-                .unwrap();
+        let gpu = match route {
+            0. => false,
+            1. => true,
+            _ => panic!("invalid renderer"),
+        };
+        let mut contact = None;
+        if gpu {
+            if parallel_step > 0. {
+                contact = Some(pause::until_hit(
+                    &mut playback,
+                    top_bound,
+                    diameter / 2.,
+                    spans,
+                ));
+            } else {
+                assert!(spans.is_empty());
+            }
+        } else {
+            assert_eq!(spans.len() % 6, 0);
+            for s in spans.chunks_exact(6) {
+                playback
+                    .cut(Cut {
+                        from: [s[0], s[1], s[2]],
+                        to: [s[3], s[4], s[5]],
+                        profile: if parallel_step > 0. {
+                            Profile::Ball
+                        } else {
+                            Profile::Flat
+                        },
+                        radius: diameter / 2.,
+                    })
+                    .unwrap();
+            }
         }
         let view = DetailView {
             block,
@@ -80,8 +103,12 @@ impl Scene {
             zoom,
             rotation: Rotation::from_angles(yaw, pitch, roll, host_trig),
         };
-        let layer = DetailLayer::prepare(ctx, &view, &playback).unwrap();
-        Self { layer, playback }
+        let layer = DetailLayer::prepare(ctx, &view, &playback, gpu.then_some(renderer)).unwrap();
+        Self {
+            layer,
+            playback,
+            contact,
+        }
     }
 
     pub fn paint(&self, ctx: &Context) {
@@ -92,6 +119,9 @@ impl Scene {
     }
 
     pub fn trace(&self) -> Vec<f64> {
+        if let Some(contact) = self.contact {
+            return contact.to_vec();
+        }
         let mut words = Vec::new();
         for fill in self.layer.fills() {
             for p in fill.points() {
@@ -103,12 +133,16 @@ impl Scene {
         words
     }
 
-    pub fn metrics(&self) -> [f64; 3] {
+    pub fn metrics(&self) -> Vec<f64> {
         let s = self.playback.material();
-        [
+        let mut metrics = vec![
             s.removed(),
             s.revision() as f64,
             self.layer.fills().len() as f64,
-        ]
+        ];
+        if let Some(a) = self.layer.stats() {
+            metrics.extend([a.tiles, a.vertices, a.triangles, a.gpu_bytes].map(|n| n as f64));
+        }
+        metrics
     }
 }

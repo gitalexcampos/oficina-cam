@@ -1,5 +1,5 @@
-// UI-7D2980227142 · Real portable app with browser WebGL disabled.
-// Observe the Canvas compatibility path, retaining full screens and viewport frames.
+// UI-7D2980227142 · Default compatibility route, --gpu for normal stock rendering.
+// Retain the original interruption. No UI state injected and no NC or user input.
 'use strict';
 const fs=require('node:fs');
 const {join,resolve}=require('node:path');
@@ -17,7 +17,8 @@ execFileSync('git',['diff','--quiet',sha,'--','src','scripts/build','package.jso
 const script=fs.readFileSync(__filename,'utf8').replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 assert.equal(script,script.trimEnd()+'\n');
 const stages={classic:[1440,900],landscape:[1024,768],portrait:[768,1024]};
-const root=resolve('artifacts/131'),out=join(root,'detail-scene'),dir=join(out,'reference');
+const gpu=process.argv.includes("--gpu");
+const root=resolve('artifacts/131'),out=join(root,gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
 
 const probe=process.argv.includes('--probe');
 
@@ -60,6 +61,7 @@ async function run(browser,mode,mill){
   if(!await by(button).isVisible())await hit('button[aria-controls="ribbon-actions-menu"]');
   await hit(button);
   await by('#sim-speed').waitFor();
+  const before=await page.evaluate(()=>stockRenderer.getStats().draws);
   const region=by('#sim-region');
   await region.scrollIntoViewIfNeeded();
   await region.press('ArrowDown');
@@ -69,7 +71,7 @@ async function run(browser,mode,mill){
    await page.waitForFunction(()=>sim.safety.paused||sim.time>=sim.plan.duration-1e-7,null,{timeout:45000});
   }
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
-  const data=await page.evaluate(async()=>{
+  const data=await page.evaluate(async gpu=>{
    const s=sim.displayStock??sim.stock;
    const rect=document.getElementById('view').getBoundingClientRect();
    const color=e=>getComputedStyle(e).backgroundColor;
@@ -96,7 +98,35 @@ async function run(browser,mode,mill){
    paintStockFallback(ctx131,s,faceProjection,W,H,stockAppearance());
    const commands=await digest(new Float64Array(trace));
    const warning=document.getElementById('sim-safety').textContent.trim().replace(/\s+/g,' ').slice(0,220);
-   return {warning,segments,spans,index:sim.index,kind:sim.kind,target,commands,traceLength:trace.length,
+   const extra={};
+   if(gpu){
+    const monitor=sim.safety,tool=monitor.tool(sim.currentParameters);
+    const motion=[];
+    for(const seg of simulationMotionSegments(sim.result,sim.timingProfile)){
+     const {a,b,kind,start,end,motion:profile,arc}=seg;
+     motion.push({a,b,kind,start,end,profile,arc:!!arc});
+     if(motion.length>sim.index)break;
+    }
+    const event=monitor.event;
+    extra.contact={motion,components:tool.components.map(({name,low,high,radius})=>({name,low,high,radius})),
+     margin:monitor.margin,missing:tool.missing,fixtures:fixtureManager?.getFixtures()?.length??0,
+     hit:event?{component:event.component,obstacle:event.obstacle,collision:event.collision,
+      fraction:event.fraction,gap:event.gap}:null};
+    extra.appearance=stockAppearance();
+    extra.display=!!sim.displayStock;
+    extra.complex=!!(s.undercut||s.voids||sim.indexed||sim.cylindrical||s.barrelBands);
+    const layer=document.createElement('canvas');
+    layer.width=canvas.width;layer.height=canvas.height;
+    const renderer=createStockRenderer();
+    try{
+     const c=layer.getContext('2d');
+     c.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+     extra.drawn=renderer.draw(c,s,faceProjection,W,H,stockAppearance());
+     extra.layerStats=renderer.getStats();
+     extra.layerImage=layer.toDataURL('image/png').split(',')[1];
+    }finally{renderer.dispose()}
+   }
+   return {...extra,warning,segments,spans,index:sim.index,kind:sim.kind,target,commands,traceLength:trace.length,
     heights:await digest(bytes),size:model.size,dpr:devicePixelRatio,webgl,opts,rect:[rect.x,rect.y,rect.width,rect.height],
     backgrounds:[color(canvas),color(canvas.parentElement),color(canvas.parentElement.parentElement)],
     camera:{W,H,yaw,pitch,roll,panX,panY,zoom,frame:cameraFrame},
@@ -105,11 +135,36 @@ async function run(browser,mode,mill){
     grid:{x0:s.x0,y0:s.y0,dx:s.dx,dy:s.dy,nx:s.nx,ny:s.ny,top:s.top,bottom:s.bottom,region:s.region,
      quality:s.quality,revision:s.revision,removed:s.removed,spacing:s.requestedSpacing},
     center:faceProjection([36,36,0]),painter:typeof paintStockFallback,stats:stockRenderer.getStats?.()};
-  });
+  },gpu);
   console.log(mode,route,data.rect,data.grid.removed,data.time,data.paused,data.commands);
   assert.equal(data.opts[4][1],'default');
   assert.equal(data.opts[0][1],'stock');
-  assert.equal(data.stats.draws,0);
+  if(gpu){
+   const layer=Buffer.from(data.layerImage,'base64');delete data.layerImage;
+   if(probe)console.log(JSON.stringify({before,stats:data.stats,layer:data.layerStats,visual:data.appearance,contact:data.contact,display:data.display}));
+   assert.ok(data.stats.draws>before);
+   assert.equal(data.stats.reason,null);
+   assert.ok(data.stats.triangles>0);
+   assert.equal(data.drawn,true);
+   assert.equal(data.display,false);
+   assert.equal(data.complex,false);
+   assert.equal(data.contact.fixtures,0);
+   assert.deepEqual(data.contact.missing,[]);
+   assert.deepEqual(data.contact.motion.map(m=>m.kind),mill?['dwell','plunge','cut']:['dwell']);
+   if(mill){
+    assert.deepEqual(data.contact.motion.at(-1).b,[69,3,-12.248]);
+    assert.deepEqual(data.contact.hit,{component:'shank',obstacle:'stock',collision:true,fraction:0.03646207521665357,gap:0});
+   }
+   assert.equal(data.layerStats.triangles,data.stats.triangles);
+   assert.equal(data.layerStats.vertices,data.stats.vertices);
+   assert.equal(data.layerStats.reason,null);
+   assert.deepEqual(data.appearance,{material:'default',contrast:0.6,lightAngle:315*Math.PI/180,lighting:'studio'});
+   if(!probe)fs.writeFileSync(join(dir,mode+'-'+route+'-layer.png'),layer,{flag:'wx'});
+   record.layer=hash(layer);
+   // Exclude timings from the trace. No performance comparison here.
+   delete data.layerStats.buildMs;
+   delete data.stats.buildMs;
+  }else assert.equal(data.stats.draws,0);
   assert.deepEqual(data.grid.region,{id:'i1',x0:0,x1:72,y0:0,y1:72});
   if(mill){
    assert.equal(data.paused,true);
@@ -128,7 +183,7 @@ async function run(browser,mode,mill){
   }
   record.data=data;
   assert.deepEqual(record.errors,[]);
-  assert.equal(data.webgl,false);
+  assert.equal(data.webgl,gpu);
   assert.equal(data.dpr,1);
   if(!mill)assert.deepEqual([data.grid.nx,data.grid.ny,data.grid.quality],[450,450,'finish']);
   assert.equal(data.painter,'function');
@@ -142,11 +197,11 @@ async function run(browser,mode,mill){
  }finally{await ctx.close()}
 }
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--disable-webgl']});
+ const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:gpu?[]:['--disable-webgl']});
  try{
   report.browser=browser.version();
   for(const mode of Object.keys(stages)){
-   if(probe&&process.argv[3]&&mode!==process.argv[3])continue;
+   if(probe&&process.argv[3]&&!process.argv[3].startsWith("--")&&mode!==process.argv[3])continue;
    for(const mill of [false,true])await run(browser,mode,mill);
   }
  }finally{await browser.close()}

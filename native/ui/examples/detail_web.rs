@@ -49,7 +49,7 @@ impl DetailProbe {
                 Box::new(move |cc| {
                     let render = cc.wgpu_render_state.as_ref().ok_or("no renderer")?;
                     let backend = format!("{:?}", render.adapter.get_info().backend);
-                    let scene = Rc::new(Scene::prepare(&cc.egui_ctx, &input));
+                    let scene = Rc::new(Scene::prepare(&cc.egui_ctx, render, &input));
                     *saved.borrow_mut() = Some(scene.clone());
                     Ok(Box::new(Display {
                         scene,
@@ -77,6 +77,6 @@ impl DetailProbe {
             .to_vec()
     }
     pub fn metrics(&self) -> Vec<f64> {
-        self.scene.borrow().as_ref().unwrap().metrics().to_vec()
+        self.scene.borrow().as_ref().unwrap().metrics()
     }
 }

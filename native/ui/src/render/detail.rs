@@ -1,10 +1,14 @@
 //! egui view of the existing untextured Canvas stock path for an XYZ detail.
 //! The caller selects this path only for a single-valued field with no voids.
+mod texture;
+use super::stock_gpu::StockStats;
 use super::{background::gradient, guides::Guides};
 use egui::{pos2, Color32, Context, Painter, Rect, TextureHandle};
+use egui_wgpu::RenderState;
 use oficina_parity::cam::region_playback::DetailPlayback;
 use oficina_parity::render::guides::{Frame, Rotation, Stock};
 use oficina_parity::render::stock_surface::{project_default, Polygon, Surface};
+use texture::StockTexture;
 
 pub struct DetailView {
     pub block: Stock,
@@ -43,13 +47,17 @@ pub struct DetailLayer {
     backdrop: TextureHandle,
     guides: Guides,
     fills: Vec<Polygon>,
+    gpu: Option<StockTexture>,
 }
 
 impl DetailLayer {
+    /// Some selects the untextured studio path at DPR 1. None selects Canvas.
+    /// Both require a plain height field with no fixtures or machine scene.
     pub fn prepare(
         ctx: &Context,
         view: &DetailView,
         detail: &DetailPlayback,
+        renderer: Option<&RenderState>,
     ) -> Result<Self, &'static str> {
         let frame = view.camera()?;
         let grid = detail.grid();
@@ -60,18 +68,30 @@ impl DetailLayer {
             bottom: detail.bottom(),
             heights: detail.material().heights(),
         };
-        let fills = project_default(&surface, &frame)?;
+
         let guides = Guides::region(&view.block, &frame, Some(view.region));
         let size = view.viewport.map(|v| v.round() as u32);
         if !size.into_iter().all(|v| (1..=4096).contains(&v)) {
             return Err("unsupported detail view dimensions");
         }
+        let (fills, gpu) = match renderer {
+            Some(state) => (
+                vec![],
+                Some(StockTexture::draw(state, view.viewport, &surface, &frame)?),
+            ),
+            None => (project_default(&surface, &frame)?, None),
+        };
         let backdrop = ctx.load_texture("viewport", gradient(size), egui::TextureOptions::NEAREST);
         Ok(Self {
             backdrop,
             guides,
             fills,
+            gpu,
         })
+    }
+
+    pub fn stats(&self) -> Option<StockStats> {
+        self.gpu.as_ref().map(|tex| tex.stats)
     }
 
     pub fn fills(&self) -> &[Polygon] {
@@ -84,6 +104,9 @@ impl DetailLayer {
         paint.image(self.backdrop.id(), rect, uv, Color32::WHITE);
         for line in &self.guides.grid {
             line.paint(&paint, rect.min);
+        }
+        if let Some(layer) = &self.gpu {
+            layer.paint(&paint, rect);
         }
         for poly in &self.fills {
             let [r, g, b] = poly.color;

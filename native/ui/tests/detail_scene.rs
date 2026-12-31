@@ -28,13 +28,13 @@ fn measured_viewports() {
                 .chunks_exact(8)
                 .map(|x| f64::from_le_bytes(x.try_into().unwrap()))
                 .collect();
-            let size = vec2(v[12].ceil() as f32, v[13].ceil() as f32);
+            let size = vec2(v[13].ceil() as f32, v[14].ceil() as f32);
             let state = create_render_state(
                 default_wgpu_setup(),
                 egui_wgpu::RendererOptions::PREDICTABLE,
             );
             println!("wgpu {:?}", state.adapter.get_info().backend);
-            let renderer = WgpuTestRenderer::from_render_state(state);
+            let renderer = WgpuTestRenderer::from_render_state(state.clone());
             let mut harness = Harness::builder()
                 .with_size(size)
                 .with_pixels_per_point(1.)
@@ -43,7 +43,7 @@ fn measured_viewports() {
                 .build_ui_state(
                     move |ui, layer: &mut Option<Scene>| {
                         layer
-                            .get_or_insert_with(|| Scene::prepare(ui.ctx(), &v))
+                            .get_or_insert_with(|| Scene::prepare(ui.ctx(), &state, &v))
                             .paint(ui.ctx());
                     },
                     None,

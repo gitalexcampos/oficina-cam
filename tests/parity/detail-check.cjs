@@ -10,21 +10,52 @@ const {chromium}=require('playwright-core');
 const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')),'lib/utilsBundle.js'));
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 execFileSync('git',['diff','--quiet',sha,'--','src','tests/auto'],{windowsHide:true});
-const root=resolve('artifacts/131/detail-scene');
 const dir=resolve(process.env.OFICINA_DETAIL_SCENE||'');
+const gpu=dirname(dir)===resolve('artifacts/131/detail-gpu');
+const root=resolve('artifacts/131',gpu?'detail-gpu':'detail-scene');
 assert.equal(dirname(dir),root);
 assert.match(dir.slice(root.length+1),/^run-[0-9]+$/);
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ref=name=>fs.readFileSync(join(root,'reference',name));
 const raw=ref('report.json');
-assert.equal(hash(raw),'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
+assert.equal(hash(raw),gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
 const reference=JSON.parse(raw);
 assert.equal(reference.sha,sha);
-assert.equal(hash(fs.readFileSync(join(__dirname,'detail-scene.cjs'),'utf8').replaceAll('\r\n','\n')),reference.script);
+const producer=hash(fs.readFileSync(join(__dirname,'detail-scene.cjs'),'utf8').replaceAll('\r\n','\n'));
+// The compatibility capture was sealed in 016255a before the additional GPU probe.
+if(gpu)assert.equal(producer,reference.script);
+else assert.equal(reference.script,'dcec54a9379cca15a579537c99be73bcc51ebc6a638577e2563adc1835089d93');
 assert.equal(reference.runs.length,6);
 const nameOf=r=>r.mode+'-'+r.route;
 const put=(name,b)=>fs.writeFileSync(join(dir,name),b,{flag:'wx'});
 const get=name=>fs.readFileSync(join(dir,name));
+function proposed(r){
+ const {motion,components,margin,fixtures,missing}=r.data.contact;
+ assert.equal(r.data.complex,false);
+ assert.equal(r.data.display,false);
+ assert.equal(fixtures,0);
+ assert.deepEqual(missing,[]);
+ assert.deepEqual(r.data.appearance,{material:'default',contrast:.6,lightAngle:315*Math.PI/180,lighting:'studio'});
+ if(r.route==='face')return [];
+ assert.deepEqual(components.map(c=>c.name),['cutter','shank','holder']);
+ assert.deepEqual(motion.map(s=>s.kind),['dwell','plunge','cut']);
+ const [dwell,...moves]=motion;
+ assert.deepEqual(dwell.a,dwell.b);
+ assert.equal(dwell.start,0);
+ const [cutter,shank,holder]=components;
+ assert.equal(cutter.high,shank.low);
+ assert.equal(cutter.radius,r.data.cutter[2]/2);
+ assert.equal(shank.high,holder.low);
+ const data=[shank.low,shank.high,shank.radius,margin,dwell.end,...dwell.b];
+ for(const s of moves){
+  assert.equal(s.arc,false);
+  assert.ok(Math.min(s.a[2],s.b[2])+holder.low>r.data.grid.top+margin);
+  const m=s.profile;
+  data.push(...s.a,...s.b,s.start,s.end,m.length,m.entrySpeed,m.exitSpeed,m.peakSpeed,
+   m.acceleration,m.accelerationTime,m.cruiseTime,m.accelerationDistance);
+ }
+ return data;
+}
 function input(r){
  const d=r.data;
  const {x0,x1,y0,y1}=d.grid.region;
@@ -35,8 +66,8 @@ function input(r){
  assert.equal(d.paused,r.route==='parallel');
  assert.equal(d.camera.frame.anchorY,0);
  const upper=Math.max(d.boundsTool??0,top,d.view.showLimits?d.safe:-Infinity);
- const words=[...d.size,mx,my,top,bottom,upper,x0,x1,y0,y1,W,H,yaw,pitch,roll,panX,panY,zoom,diameter,
-   operation==='parallel'?step:0,...d.spans.flat()];
+ const words=[Number(gpu),...d.size,mx,my,top,bottom,upper,x0,x1,y0,y1,W,H,yaw,pitch,roll,panX,panY,zoom,diameter,
+   operation==='parallel'?step:0,...(gpu?proposed(r):d.spans.flat())];
  assert.ok(words.every(Number.isFinite));
  return Buffer.from(new Float64Array(words).buffer);
 }
@@ -47,6 +78,7 @@ function prepare(){
   assert.ok(r.passed);
   assert.deepEqual(r.errors,[]);
   for(const kind of ['full','view'])assert.equal(hash(ref(key+'-'+kind+'.png')),r[kind]);
+  if(gpu)assert.equal(hash(ref(key+'-layer.png')),r.layer);
   put(key+'.input',input(r));
  }
  console.log('Inputs prepared',reference.runs.length);
@@ -81,6 +113,7 @@ async function browserRun(browser,r,route){
   await page.goto(url);
   await page.evaluate(async route=>{
    if(route==='gl')Object.defineProperty(navigator,'gpu',{value:undefined});
+   if(route==='absent')Object.defineProperty(navigator.gpu,'requestAdapter',{value:()=>Promise.resolve(null)});
    const {default:init,DetailProbe}=await import('/detail_web.js');
    await init();
    const probe=window.detailProbe=new DetailProbe();
@@ -98,19 +131,20 @@ async function browserRun(browser,r,route){
    return {backend:p.backend(),trace:await hex(trace),length:trace.length,
     heights:await hex(p.heights()),metrics:Array.from(p.metrics())};
   });
-  assert.equal(data.backend,route==='gl'?'Gl':'BrowserWebGpu');
+  assert.equal(data.backend,route==='gpu'?'BrowserWebGpu':'Gl');
   assert.deepEqual(errors,[]);
   put(name+'.json',JSON.stringify(data));
   put(name+'.png',await page.screenshot());
-  console.log(name,data.backend,data.metrics,data.trace===r.data.commands);
+  console.log(name,data.backend,data.metrics);
  }finally{await context.close()}
 }
+const backends=gpu?['gpu','gl','absent']:['gpu','gl'];
 async function web(){
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
  try{
   assert.equal(browser.version(),reference.browser);
   for(const r of reference.runs){
-   for(const route of ['gpu','gl'])await browserRun(browser,r,route);
+   for(const route of backends)await browserRun(browser,r,route);
   }
  }finally{await browser.close()}
 }
@@ -136,20 +170,29 @@ function compare(r,backend){
  const pair=new PNG({width:width*2,height});
  PNG.bitblt(left,pair,0,0,width,height,0,0);
  PNG.bitblt(right,pair,0,0,width,height,width,0);
- const file='Oficina-CAM-131-'+name+'.png';
+ const file='Oficina-CAM-131-'+(gpu?'3D-':'')+name+'.png';
  put(file,PNG.sync.write(pair));
  const d=r.data;
- const trace=meta.trace===d.commands&&meta.length===d.traceLength;
+ let trace;
+ if(gpu){
+  const a=d.layerStats;
+  assert.deepEqual(meta.metrics.slice(2),[0,a.tileBuilds,a.vertices,a.triangles,a.gpuBytes],name);
+  const hit=d.contact.hit;
+  const expected=hit?[hit.fraction,hit.gap,d.time,...d.target]:[];
+  trace=meta.trace===hash(new Float64Array(expected))&&meta.length===expected.length;
+ }else{
+  trace=meta.trace===d.commands&&meta.length===d.traceLength;
+  assert.equal(meta.metrics[2],r.route==='face'?25990:27376);
+ }
  assert.equal(meta.heights,d.heights,name);
  assert.deepEqual(meta.metrics.slice(0,2),[d.grid.removed,d.grid.revision]);
- assert.equal(meta.metrics[2],r.route==='face'?25990:27376);
  console.log(name,trace,meta.metrics,different,width*height);
  return {name,file,width,height,different,trace,meta,source:r.view,candidate:hash(image)};
 }
 if(process.argv.includes('--prepare'))prepare();
 else if(process.argv.includes('--web'))web().catch(e=>{console.error(e);process.exitCode=1});
 else {
- const rows=reference.runs.flatMap(r=>['windows','gpu','gl'].map(b=>compare(r,b)));
+ const rows=reference.runs.flatMap(r=>['windows',...backends].map(b=>compare(r,b)));
  put('comparison.json',JSON.stringify({sha,reference:hash(raw),rows},null,2)+'\n');
  if(!rows.every(r=>r.trace))throw Error('different command sequence');
  if(!process.argv.includes('--measure'))assert.ok(rows.every(r=>r.different===0),'visual differences');
