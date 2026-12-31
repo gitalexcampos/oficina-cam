@@ -25,6 +25,7 @@ pub fn fonts(ctx: &Context, fonts: Vec<Vec<u8>>) {
         "symbols",
         MONO,
         MONO_BOLD,
+        "Segoe UI Bold",
     ];
     assert_eq!(fonts.len(), names.len());
     let mut defs = FontDefinitions::default();
@@ -207,6 +208,9 @@ impl Player {
             f64::from(self.scene.report.rect.get().is_some()),
         ]);
         words.extend(self.saved.unwrap_or([-1., -1.]));
+    }
+    pub fn cube(&self) -> Vec<f64> {
+        self.buttons.cube(&self.scene, &self.values)
     }
     pub fn camera(&self) -> Vec<f64> {
         self.buttons.snapshot(&self.scene)

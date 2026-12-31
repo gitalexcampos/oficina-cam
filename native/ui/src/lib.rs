@@ -24,3 +24,5 @@ pub mod render;
 pub mod timeline;
 #[cfg(feature = "detail-scene")]
 pub mod view_buttons;
+#[cfg(feature = "detail-scene")]
+pub mod view_cube;

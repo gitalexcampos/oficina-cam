@@ -6,12 +6,16 @@ use egui::{Rect, Ui};
 use oficina_parity::editor::{gestures::Projection, view_preset::Camera};
 pub(super) struct Buttons {
     camera: Camera,
+    cube: oficina_ui::view_cube::Orientation,
+    display: Option<oficina_ui::view_cube::Display>,
     rects: [Rect; 4],
     focused: usize,
 }
 impl Buttons {
     pub fn new(v: &[f64]) -> Self {
         Self {
+            cube: Default::default(),
+            display: None,
             camera: Camera {
                 angles: [v[15], v[16], v[17]],
                 projection: Projection {
@@ -36,10 +40,24 @@ impl Buttons {
         let buttons = oficina_ui::view_buttons::show(ui, view, tablet);
         self.rects = buttons.rects;
         self.focused = buttons.focused;
-        let Some(action) = buttons.action else {
+        let detail = &s.overlays.as_ref().unwrap().view;
+        let [w, h] = detail.viewport;
+        let css = Rect::from_min_size(view.min, egui::vec2(w as f32, h as f32));
+        let panel = ui
+            .ctx()
+            .read_response(ui.make_persistent_id("sim-timeline"))
+            .map(|r| r.rect);
+        let display = self.cube.show(ui, css, tablet, detail.rotation, panel);
+        let selected = display.selected;
+        self.display = Some(display);
+        if let Some(action) = buttons.action {
+            self.camera = self.camera.apply(action, 0.);
+        } else if let Some([yaw, pitch]) = selected {
+            // The fixture's active G54 X direction has an angle of zero.
+            self.camera.angles = [yaw, pitch, 0.];
+        } else {
             return false;
-        };
-        self.camera = self.camera.apply(action, 0.);
+        }
         let [yaw, pitch, roll] = self.camera.angles;
         let previous = s.overlays.take().unwrap();
         let mut view = previous.view;
@@ -54,6 +72,43 @@ impl Buttons {
         overlays.label = previous.label;
         s.overlays = Some(overlays);
         true
+    }
+    pub fn cube(&self, s: &Scene, timeline: &[f64]) -> Vec<f64> {
+        let d = self.display.as_ref().unwrap();
+        let mut v = vec![];
+        for b in [d.rect, d.home] {
+            v.extend([b.left(), b.top(), b.width(), b.height()].map(f64::from));
+        }
+        v.extend([d.focus.map_or(-1., |i| i as f64), f64::from(d.ring)]);
+        v.extend_from_slice(&timeline[..4]);
+        v.extend(self.projection());
+        let cursor = s.cursor.as_ref().unwrap();
+        let projection = s.overlays.as_ref().unwrap().view.camera().unwrap();
+        v.extend(projection.project(cursor.position()));
+        v.extend(projection.project([0.; 3]));
+        let m = s.playback.material();
+        v.extend([
+            cursor.time(),
+            m.revision() as f64,
+            m.removed(),
+            f64::from(cursor.paused()),
+        ]);
+        for face in d.cube.faces {
+            if let Some(f) = face {
+                v.push(f64::from(f.pressed));
+                v.extend(f.vertices.into_iter().flatten());
+                v.extend(f.grid.into_iter().flatten().flatten());
+                v.extend(f.matrix);
+            } else {
+                v.push(-1.)
+            }
+        }
+        for a in d.cube.axes {
+            v.extend(a.line.into_iter().flatten());
+            v.extend(a.label);
+            v.push(f64::from(a.visible));
+        }
+        v
     }
     pub fn projection(&self) -> [f64; 6] {
         let [yaw, pitch, roll] = self.camera.angles;

@@ -21,17 +21,19 @@ const seek=process.argv.includes('--seek');
 const camera=process.argv.includes('--camera');
 const panel=process.argv.includes('--panel');
 const legend=process.argv.includes('--legend');
-const timeline=legend||panel||camera||seek||process.argv.includes('--timeline');
+const cube=process.argv.includes('--cube');
+const timeline=cube||legend||panel||camera||seek||process.argv.includes('--timeline');
 const controls=timeline||process.argv.includes('--controls');
 const overlays=controls||process.argv.includes('--overlays');
 const gpu=overlays||process.argv.includes("--gpu");
-const root=resolve('artifacts/131'),out=join(root,legend?'detail-legend':panel?'detail-panel':camera?'detail-camera':seek?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
+const root=resolve('artifacts/131'),out=join(root,cube?'detail-cube':legend?'detail-legend':panel?'detail-panel':camera?'detail-camera':seek?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
 
 const probe=process.argv.includes('--probe');
 
 if(!probe){fs.mkdirSync(out,{recursive:true});fs.mkdirSync(dir);}
 const report={sha,bundle,script:hash(script),runs:[]};
-if(legend)report.legend=hash(fs.readFileSync(join(__dirname,'detail-legend.cjs'),'utf8').replaceAll('\r\n','\n'));
+if(cube)report.cube=hash(fs.readFileSync(join(__dirname,'detail-cube.cjs'),'utf8').replaceAll('\r\n','\n'));
+else if(legend)report.legend=hash(fs.readFileSync(join(__dirname,'detail-legend.cjs'),'utf8').replaceAll('\r\n','\n'));
 else if(panel)report.panel=hash(fs.readFileSync(join(__dirname,'detail-panel.cjs'),'utf8').replaceAll('\r\n','\n'));
 else if(camera)report.camera=hash(fs.readFileSync(join(__dirname,'detail-camera.cjs'),'utf8').replaceAll('\r\n','\n'));
 else if(seek)report.seek=hash(fs.readFileSync(join(__dirname,'detail-seek.cjs'),'utf8').replaceAll('\r\n','\n'));
@@ -221,7 +223,8 @@ async function run(browser,mode,mill){
    const view=await by('#view').screenshot({path:join(dir,mode+'-'+route+'-view.png')});
    record.view=hash(view);
   }
-  if(legend)record.states=await require('./detail-legend.cjs')({page,record,hit,probe,dir});
+  if(cube)record.states=await require('./detail-cube.cjs')({page,record,hit,probe,dir});
+  else if(legend)record.states=await require('./detail-legend.cjs')({page,record,hit,probe,dir});
   else if(panel)record.states=await require('./detail-panel.cjs')({page,record,hit,probe,dir});
   else if(camera)record.states=await require('./detail-camera.cjs')({page,record,hit,probe,dir});
   else if(seek)record.states=await require('./detail-seek.cjs')({page,record,hit,probe,dir});
