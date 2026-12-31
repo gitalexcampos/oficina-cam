@@ -26,6 +26,7 @@ pub struct Probe {
     drawer: oficina_parity::editor::tablet_dock::Drawer,
     panels: Option<super::dock::Frame>,
     body_focus: bool,
+    tree: oficina_ui::tablet_tree::Tree,
     draft: Option<Draft>,
     saved: Option<SavedView>,
     restored: Option<surface::Returned>,

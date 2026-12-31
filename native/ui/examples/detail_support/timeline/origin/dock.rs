@@ -31,6 +31,25 @@ impl Probe {
             self.panels = None;
             return;
         }
+        // Metadata for the same fixed assembly as the motion input.
+        // Only the open project has a visible, interactive tree.
+        self.tree.show(
+            ui,
+            frame.tree.unwrap_or(frame.view),
+            frame.tree.is_some(),
+            &oficina_ui::tablet_tree::Contents {
+                project: "Projeto CAM",
+                unit: "mm",
+                configuration: "Configuração 1",
+                offset: "G54",
+                post: "Mach3",
+                model: "Superfície de exemplo",
+                operations: 0,
+                draft: Some(("Paralelo 3D", "Rascunho · T2")),
+                file_status:
+                    "Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.",
+            },
+        );
         let command = if picking != self.layer.is_some() {
             Some(if picking {
                 Request::EndSelection
@@ -45,6 +64,24 @@ impl Probe {
             ui.ctx().request_repaint();
         }
         self.body_focus = ui.memory(|m| m.focused().is_none());
+    }
+
+    pub fn tree_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
+        let mut row = self.dock_metrics(slot);
+        if row.is_empty() {
+            return row;
+        }
+        let (focus, ring) = self.tree.focus();
+        row.extend(self.tree.disclosures().map(f64::from));
+        row.push(focus.map_or(0., |section| (section as usize + 1) as f64));
+        row.push(f64::from(ring));
+        row.extend(self.tree.scroll().map(f64::from));
+        for r in self.tree.bounds() {
+            row.extend(r.map_or([-1.; 4], |rect| {
+                [rect.left(), rect.top(), rect.width(), rect.height()].map(f64::from)
+            }));
+        }
+        row
     }
 
     pub fn dock_metrics(&self, slot: Option<&Player>) -> Vec<f64> {

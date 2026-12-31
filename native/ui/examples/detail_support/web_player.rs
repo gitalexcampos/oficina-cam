@@ -165,6 +165,14 @@ impl TimelineProbe {
         v
     }
 
+    pub fn tree_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .tree_metrics(self.state.borrow().as_ref())
+    }
+
     pub fn dock_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

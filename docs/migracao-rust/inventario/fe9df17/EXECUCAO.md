@@ -180,8 +180,11 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   Conferir anel de foco, realce após toque e janela inteira.
 - [x] [REG-ZERO-23a–d](GAVETAS-PAUSA-RUST.md). Transições de Projeto e Simulação, restauração,
   escolha e cancelamento nos dois tablets. 40 estados, 6.120 valores e 200 textos exatos.
-- [ ] 23v. 0/40 pares idênticos. Integrar a navegação da árvore e conferir a rolagem,
-  os controles da simulação e a volta ao editor, sem ações simuladas.
+- [ ] 23v. 0/40 pares idênticos. Faltam janela inteira, ações da árvore e volta ao editor.
+- [x] [REG-ZERO-24a–c](ARVORE-PAUSA-RUST.md). Expansão, foco, roda e restauração da árvore
+  nos dois tablets. 54 estados, 9.828 valores e 270 textos exatos no fluxo restrito.
+- [ ] 24v. 0/54 pares idênticos. Arquivos, menus, ações de modelo, configuração, unidades,
+  rascunho e acesso físico ainda pendentes. Próximo lote no inspetor da simulação.
   Permanecem REG-ZERO-10v, F0 global, dispositivos físicos, offline e paridade do programa completo.
 
 ### Cadência a partir de REG-ZERO-20

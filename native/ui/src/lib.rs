@@ -16,6 +16,8 @@ pub use tool_row::{tool_row, RowResponse};
 pub mod legend;
 #[cfg(feature = "inspector-time")]
 pub mod operation_status;
+#[cfg(feature = "detail-scene")]
+mod panel_scroll;
 #[cfg(feature = "inspector-save")]
 pub mod project_save;
 #[cfg(feature = "detail-scene")]
@@ -28,6 +30,8 @@ pub mod safety_message;
 pub mod stock_picker;
 #[cfg(any(feature = "detail-scene", feature = "inspector-save"))]
 pub mod tablet_dock;
+#[cfg(feature = "detail-scene")]
+pub mod tablet_tree;
 #[cfg(feature = "detail-scene")]
 pub mod timeline;
 #[cfg(feature = "detail-scene")]

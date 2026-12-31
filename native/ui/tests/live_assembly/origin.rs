@@ -6,6 +6,8 @@ use super::*;
 mod cube;
 #[path = "origin/dock.rs"]
 mod dock;
+#[path = "origin/panel.rs"]
+mod panel;
 #[path = "origin/resume.rs"]
 mod resume;
 #[path = "origin/side.rs"]
@@ -27,7 +29,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     let continuation = selection.as_deref() == Ok("resume");
     let surface = matches!(
         selection.as_deref(),
-        Ok("surface" | "motion" | "dismiss" | "touch" | "paused-touch" | "dock")
+        Ok("surface" | "motion" | "dismiss" | "touch" | "paused-touch" | "dock" | "tree")
     );
     if continuation || surface {
         // The short seek fixture cannot offer Continue. Supply the same
@@ -44,6 +46,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     assert_eq!(h.state().as_ref().unwrap().play_boxes()[13], 1.);
     if continuation {
         return resume::run(h, dir, mode, &probe);
+    }
+    if selection.as_deref() == Ok("tree") {
+        return panel::run(h, dir, mode, &probe);
     }
     if selection.as_deref() == Ok("dock") {
         return dock::run(h, dir, mode, &probe);
