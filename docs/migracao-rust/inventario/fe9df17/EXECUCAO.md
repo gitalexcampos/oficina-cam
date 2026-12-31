@@ -120,3 +120,9 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [Comando até os fragmentos](PREVIA-RUST.md) nos seis casos. Imagem ainda bloqueada. Não emitir NC.
 - [x] [Transição WASM](TRANSICAO-WASM.md) apenas na bancada de cache.
 - [ ] Entrada única pelo editor, cálculo, visualização, salvar, reabrir, desfazer e recalcular. Manter o produto atual até aceite.
+
+## Clique real e seletores sem ID
+
+- [x] [Quatro seletores](SELETORES-F0.md) observados nos três formatos. [Matriz acumulada](COBERTURA-F0.md) em 954 estados e 2.641 hashes de referência. Mantidos os 613 IDs de portátil com duas confirmações rotativas sem montagem comprovada. B10 no backlog. Lotes de GPU e de botão não integram o denominador dos campos.
+- [x] [Controle do botão](GERAR-F0.md) medido duas vezes na referência. [27 casos](CLIQUE-RUST.md) de entrada e cálculo na bancada compartilhada, com teste de recusa.
+- [ ] Igualdade visual e integração na mesma janela. [Último registro da issue antes da ligação do botão](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8242301638).

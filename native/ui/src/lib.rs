@@ -1,5 +1,6 @@
 //! Shared egui components for desktop and Wasm. No file or machine access.
 #![forbid(unsafe_code)]
+pub mod generate;
 mod spinner;
 mod tool_row;
 pub use oficina_parity::editor::{

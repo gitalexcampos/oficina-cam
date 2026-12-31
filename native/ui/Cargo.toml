@@ -41,3 +41,7 @@ required-features = ["scene"]
 name = "scene_web"
 required-features = ["scene"]
 crate-type = ["cdylib"]
+
+[[example]]
+name = "command_web"
+crate-type = ["cdylib"]

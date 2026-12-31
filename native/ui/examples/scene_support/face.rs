@@ -6,7 +6,14 @@ use oficina_parity::render::{
     path_preview::{pack, Preview},
 };
 
+use oficina_parity::cam::face_validation::FaceValidationError;
+use oficina_ui::FacingEditor;
+
 pub fn generate(data: &[u8]) -> Result<Preview, String> {
+    resolve(data, None)
+}
+
+pub fn resolve(data: &[u8], editor: Option<&FacingEditor>) -> Result<Preview, String> {
     let number = |s: &str| {
         u64::from_str_radix(s, 16)
             .map(f64::from_bits)
@@ -38,6 +45,20 @@ pub fn generate(data: &[u8]) -> Result<Preview, String> {
             },
         ));
     }
+    if let Some(editor) = editor {
+        let fields = editor.values();
+        let num = |s: &str| s.parse::<f64>().unwrap_or(f64::NAN);
+        for (key, v) in &mut parameters {
+            let n = match *key {
+                "diameter" => editor.diameter().number(),
+                "feed" => num(&fields.feed),
+                "rpm" => num(&fields.rpm),
+                "flutes" => num(&fields.flutes),
+                _ => continue,
+            };
+            *v = FaceValue::Number(n);
+        }
+    }
     let request = FaceRequest {
         mode: "xyz",
         single_mesh: true,
@@ -45,13 +66,21 @@ pub fn generate(data: &[u8]) -> Result<Preview, String> {
         size,
         parameters: &parameters,
     };
-    flat_face_preview(&request).map_err(|e| format!("{e:?}"))
+    flat_face_preview(&request).map_err(|e| match e {
+        FaceValidationError::Unsupported => "outside fixture".into(),
+        FaceValidationError::Rejected(why) => {
+            format!("Não foi possível calcular: Faceamento · {why}")
+        }
+    })
 }
 
 /// Test-only transfer for exact differential checks of both f64 fragments
 /// with original motion ordinals and f32 draw data.
 pub fn inspect(data: &[u8]) -> Result<Vec<u8>, String> {
-    let preview = generate(data)?;
+    transfer(&generate(data)?)
+}
+
+pub fn transfer(preview: &Preview) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     for v in [preview.count, preview.motion_count, preview.segments.len()] {
         out.extend((v as u32).to_le_bytes());
@@ -63,6 +92,6 @@ pub fn inspect(data: &[u8]) -> Result<Vec<u8>, String> {
             out.extend(v.to_le_bytes());
         }
     }
-    out.extend(pack(&preview)?);
+    out.extend(pack(preview)?);
     Ok(out)
 }
