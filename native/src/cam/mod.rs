@@ -1,5 +1,6 @@
 //! Machining calculations independent of graphics, UI and host I/O.
 pub mod assembly_region;
+pub mod contact_acknowledgment;
 pub mod cutting;
 #[cfg(feature = "region-playback")]
 pub mod detail_seek;
