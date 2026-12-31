@@ -41,7 +41,7 @@ export function copyConfigurationSource(value){
 
 export function copyConfigurationDocument(state,empty=false){
  const {originalModel,source,assembly,...inputs}=state;
- const copy=structuredClone(empty?{...inputs,operations:[]}:inputs);
+ const copy=structuredClone(empty?{...inputs,drafts:[],operations:[]}:inputs);
  copy.originalModel=shareConfigurationModel(originalModel);
  if(source!==undefined)copy.source=copyConfigurationSource(source);
  if(assembly){

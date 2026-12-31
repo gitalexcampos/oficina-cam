@@ -32,6 +32,15 @@ function setup(){
   operations:[{id:1,name:'Back side',parameters,toolNumber:2,result:{paths:[[[0,0,0]]]}}],tools:[]};
 }
 const roundtrip=state=>parseProject(serializeProject(state));
+test('A parked STEP selection always requires review after changing the source, even if the circle still matches',()=>{
+ const state=setup();
+ state.drafts=[{...structuredClone(state.draft),editingId:null,editingDirty:false,pending:true}];
+ const next=updateConfigurationCAD(state,null,revised.model,revised.source);
+ const saved=roundtrip(next);
+ assert.equal(saved.drafts[0].needsAreaReview,true);
+ assert.equal(saved.drafts[0].parameters.feed,1100);
+ assert.equal(state.drafts[0].needsAreaReview,undefined);
+});
 test('A changed STEP circle follows the local rotation, draft and tool settings without reusing paths',()=>{
  const state=setup(),snapshot=structuredClone(state);
  const next=updateConfigurationCAD(state,null,revised.model,revised.source);

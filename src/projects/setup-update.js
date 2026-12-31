@@ -16,7 +16,7 @@ export function updateSetupParameters(parameters,setup){
  for(const key of setupUpdateKeys)if(Object.hasOwn(setup,key))copy[key]=structuredClone(setup[key]);
  // A new work zero does not change the stock, but additional material
  // invalidates the operator's confirmation about the cleared surface.
- if(copy.leads?.precleared||copy.zPrecleared&&(copy.leads?.enabled||copy.scallopRefine)){
+ if(copy.leads?.precleared||copy.zPrecleared){
   const before=stockMargins(parameters),after=stockMargins(copy);
   if(before.some((v,i)=>v!==after[i])||(copy.top??0)!==(parameters.top??0)||(copy.bottomMargin??0)!==(parameters.bottomMargin??0))
    revokeFinishingClearance(copy);
@@ -73,8 +73,8 @@ function setupRotationCavity(selection,transform){
 export function rotateOperationRegions(previousModel,nextModel,parameters){
  const region=reviewChamferRimSides(nextModel,rotateSelectedGeometry(previousModel,nextModel,parameters),previousModel,parameters);
  const copy=region.parameters;
+ if(previousModel!==nextModel||copy.leads?.enabled)revokeFinishingClearance(copy);
  if(!copy.leads?.enabled)return region;
- revokeFinishingClearance(copy);
  const refs=leadPositionRefs(copy.leads);
  if(!refs.length)return region;
  const transform=setupRotationTransform(previousModel,nextModel);

@@ -1,5 +1,5 @@
 // @ts-check
-// Only editor state. No change to .ofcam or to the work held by another tab.
+// Only the baseline for the active editor. Additional drafts belong to the current setup.
 export function createOperationDraft({read,get,revision,dirty,setDirty}){
  /** @type {string|null} */
  let initial=null;

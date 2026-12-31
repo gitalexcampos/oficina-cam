@@ -762,3 +762,10 @@ dialog.mm-editor[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto a
 .geometry-selection-actions.region-picker button{padding:8px 2px;min-width:0;overflow-wrap:anywhere}
 .geometry-selection-actions.region-picker button.current-region{border-color:#94d4ff;color:#fff;background:#285675;box-shadow:inset 0 -3px #8ecffa}
 .geometry-selection-actions.region-picker :is(label,p){grid-column:1/-1}
+#draft-list{list-style:none;padding:0;margin:4px 0}
+.draft-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;margin:3px 0}
+.draft-row .draft-open{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:transparent;border-style:dashed}
+.draft-row small{display:block;opacity:.85}
+.draft-row button:last-child{grid-column:1/-1}
+.tablet .draft-row button{min-height:44px;min-width:44px}
+#draft-excluded{margin:6px 0}

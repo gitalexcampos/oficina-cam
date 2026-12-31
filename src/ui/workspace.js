@@ -178,7 +178,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,webActivity,ge
   <details open id="operations-folder"><summary>≋ &nbsp; Operações <span id="tree-count">0</span></summary><div id="tree-operations"></div></details>
   </div></div></li></ul></details></div><div class="tree-footer"><p>Use Salvar projeto na barra superior para continuar depois ou em outro computador.</p></div>`);
  if(fixtures){const item=make('button','tree-link','▣  Fixadores');item.id='tree-fixtures';item.type='button';item.onclick=()=>open('setup','fixtures');tree.querySelector('#tree-origin').after(item);}
- main.prepend(tree);tree.querySelector('#tree-operations').append($('program-empty'),$('program-list'));
+ main.prepend(tree);tree.querySelector('#tree-operations').append($('program-empty'),$('program-list'),$('draft-list'));
  const recalc=make('div','tree-recalculation');recalc.id='tree-recalculation';recalc.append($('program-recalculate'));
  const recalcProgress=make('div','recalc-progress','<progress id="recalc-progress-bar" max="100" value="0" aria-labelledby="recalc-progress-label"></progress><p id="recalc-progress-label" role="status" aria-live="polite">Nenhum recálculo em andamento.</p>');recalcProgress.id='recalc-progress';recalcProgress.hidden=true;tree.querySelector('#tree-operations').append(recalc);
  const recalcDialog=make('dialog','recalc-dialog','<h2 id="recalc-dialog-title">Recalculando percursos</h2><p id="recalc-dialog-count" class="recalc-dialog-count"></p><div class="recalc-dialog-actions"><button id="recalc-dialog-close" type="button">Fechar</button></div>');recalcDialog.id='recalc-dialog';recalcDialog.setAttribute('aria-labelledby','recalc-dialog-title');recalcDialog.setAttribute('aria-describedby','recalc-progress-label');recalcDialog.setAttribute('aria-modal','true');document.body.append(recalcDialog);
@@ -262,7 +262,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,webActivity,ge
    choices[index].focus({preventScroll:true});}});
  document.addEventListener('pointerdown',event=>{if(!treeMenu.contains(event.target))closeContextMenu();});document.addEventListener('scroll',()=>closeContextMenu(),true);window.addEventListener('resize',()=>closeContextMenu());window.addEventListener('blur',()=>closeContextMenu());
  const autosaveStatus=tree.querySelector('.tree-footer p');autosaveStatus.id='project-autosave-status';autosaveStatus.setAttribute('role','status');autosaveStatus.setAttribute('aria-live','polite');autosaveStatus.textContent='Salve o projeto para ativar a proteção automática.';
- const programSummary=$('program-summary');pages.output.node.append(programSummary,$('export-program'),$('clear-program'));
+ const programSummary=$('program-summary');pages.output.node.append(programSummary,$('draft-excluded'),$('export-program'),$('clear-program'));
  const manualNote=q('.program-panel>.hint:last-child');if(manualNote)pages.output.node.append(manualNote);
  const simulation=q('.simulation-panel');page('simulation','Simulação',simulation);simulation.querySelector('.sim-controls').prepend($('simulate-program'));
  // The empty old containers can now be removed without dropping any inputs.
@@ -572,7 +572,7 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,webActivity,ge
   if(id!=='pick-zero-from-panel'||!document.body?.classList?.contains('tablet'))close({force:true,reason:'pick'});
  });
  $('pick-zero').addEventListener('click',()=>{if(window.innerWidth<1000&&!document.body?.classList?.contains('tablet'))close({force:true,reason:'pick'});});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!$('modal').open&&!$('operation-confirm').open&&!$('asm-pack-dialog')?.open&&!inspector.hidden)close();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!$('modal').open&&!$('asm-pack-dialog')?.open&&!inspector.hidden)close();});
  function sync(){syncWorkbench();syncStrategyPresentation();syncModelSource();const name=$('filename').textContent,projectName=$('project-name').value.trim()||translateText('Projeto CAM');title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();

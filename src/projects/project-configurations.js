@@ -3,6 +3,7 @@ import {copyConfigurationDocument,configurationCADSources} from './configuration
 import {externalDependency,validatedExternalOperation} from './plugin-recipe.js';
 import {checkSetupOrder} from './configuration-work.js';
 import {importConfigurationItems} from './configuration-import.js';
+import {reviewParkedRegion} from './project-regions.js';
 import {updateAssemblyParameters} from '../assembly/assembly-cam.js';
 import {propagateConfigurationCAD,dropConfigurationSources} from './configuration-cad.js';
 import {linkConfigurationCopy,detachConfiguration,trimConfigurationLinks} from './configuration-cad.js';
@@ -42,7 +43,7 @@ export function configurationDocument(book,current){
 export function stageExternalOperation(book,expected,recipe,current,defaultName,serialize){
  const row=book.items.find(item=>item.id===book.activeId);
  if(!row||book.assisted||row.externalOperation!==expected||row.stockFrom||row.workOffset&&row.workOffset!=='G54'||
-    current.operations.length||current.draft.pending||current.draft.editingDirty||current.draft.rotationPending)throw Error('stale');
+    current.operations.length||current.drafts?.length||current.draft.pending||current.draft.editingDirty||current.draft.rotationPending)throw Error('stale');
  const next={...book,items:book.items.map(item=>item===row?
   {...item,name:item.name??defaultName,externalOperation:validatedExternalOperation(recipe)}:item)};
  serialize(configurationDocument(next,current));
@@ -59,7 +60,7 @@ function revisedModel(current,after,update){
   needsAreaReview:!!current.draft.needsAreaReview||draftRegion.needsAreaReview};
  const operations=current.operations.map((entry,i)=>({...entry,parameters:updated[i].parameters,
   needsAreaReview:updated[i].needsAreaReview}));
- return {...proposed,draft,operations};
+ return {...proposed,draft,operations,...(update.drafts?{drafts:update.drafts}:{})};
 }
 function revisedAssembly(current,assembly,update){
  const root=assembly.sources[0];
@@ -71,7 +72,7 @@ function revisedAssembly(current,assembly,update){
   const {param,review}=updateAssemblyParameters(entry.parameters,assembly,update);
   return {...entry,parameters:param,needsAreaReview:!!entry.needsAreaReview||review};
  }
- return {...proposed,draft:remap(current.draft),operations:current.operations.map(remap)};
+ return {...proposed,draft:remap(current.draft),...(current.drafts?{drafts:current.drafts.map(d=>reviewParkedRegion(d,remap(d).parameters))}:{}),operations:current.operations.map(remap)};
 }
 
 // Validate the proposed document before any peer or live source changes.
@@ -129,7 +130,7 @@ export function configurationRows(book,entries,defaultName,current){
   const sharedWith=Array.from(peers).filter(row=>row.id!==id).map(row=>row.name??defaultName);
   const chosen=operations.filter(e=>e.selected!==false);
   const rotary=!!data?.rotary||['indexed','continuous'].includes(data?.workbench);
-  const ready=!blocked&&!rotary&&!data?.draft?.editingDirty&&!data?.draft?.rotationPending&&!!chosen.length&&chosen.every(e=>!e.needsAreaReview&&e.result?.paths?.length);
+  const ready=!blocked&&!rotary&&!data?.drafts?.some(d=>d.editingDirty)&&!data?.draft?.editingDirty&&!data?.draft?.rotationPending&&!!chosen.length&&chosen.every(e=>!e.needsAreaReview&&e.result?.paths?.length);
   return {id,name:name??defaultName,workOffset:workOffset??'G54',stockFrom:stockFrom??null,rotary,ready,canLink,sharedWith,linked:!!cadLinks?.length,...(externalOperation?{externalOperation}:{}),count:operations.length+(externalOperation?1:0),stale:!!blocked||operations.some(e=>e.needsAreaReview||!e.result?.paths?.length)};
  });
 }
@@ -137,6 +138,7 @@ export function configurationRows(book,entries,defaultName,current){
 function copyInputs(state,empty,linked){
  // No worker results, simulation buffers, file handles or live CAD sessions.
  const copy=copyConfigurationDocument(loadConfigurationState(state),empty);
+ delete copy.drafts;
  // The duplicate keeps its embedded geometry and source identity, but a
  // future external edit must not update two setups without user intent.
  for(const source of [copy.source,...(copy.assembly?.sources??[]).map(part=>part.source)]){

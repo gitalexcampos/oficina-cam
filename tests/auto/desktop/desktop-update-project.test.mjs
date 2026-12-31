@@ -39,6 +39,7 @@ async function harness(overrides={}){
  const bridge=createDesktopBridge(host);await bridge.initialize();bridge.setCloseHandler(async()=>true);
  const context={getDesktop:()=>bridge,projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,startupBusy:false,
   editingId:null,editingDirty:false,draftPending:false,toolDirty:false,presetDirty:false,pendingImport:false,
+  $:{shelf:{get length(){return context.parkedCount;}}},parkedCount:0,
   projectAutosaveEnabled:false,projectDirty:false,
   startupUI:{isBusy:()=>context.startupBusy},toolLibrary:{hasUnsavedChanges:()=>context.toolDirty},presetLibraryUI:{hasUnsavedChanges:()=>context.presetDirty},settingsBackupUI:{hasPendingImport:()=>context.pendingImport},
   projectAutosave:{flush:async()=>{calls.push({command:'project-autosave'});}},
@@ -51,7 +52,8 @@ async function harness(overrides={}){
 
 // Busy computations/imports and incomplete setup/drafts cannot be restarted.
 // These cases execute app.js, so removing any application guard breaks the test.
-for(const [key,value] of [['projectIOBusy',true],['worker',{}],['cavityWorker',{}],['recalculationRun',{}],['rotationPending',true],['startupBusy',true],['editingDirty',true],['draftPending',true],['toolDirty',true],['presetDirty',true],['pendingImport',true]]){
+for(const [key,value] of [
+ ['parkedCount',1],['projectIOBusy',true],['worker',{}],['cavityWorker',{}],['recalculationRun',{}],['rotationPending',true],['startupBusy',true],['editingDirty',true],['draftPending',true],['toolDirty',true],['presetDirty',true],['pendingImport',true]]){
  const h=await harness({[key]:value});await h.controller.start();assert.equal(await h.controller.activate(),false,key);assert.equal(h.controller.getState().mode,'blocked',key);
  assert.equal(h.names().includes('project-save'),false,key);assert.equal(h.names().includes('install_desktop_update'),false,key);assert.equal(h.names().includes('restart_desktop_after_update'),false,key);
  await h.events.get('desktop-close-requested')();assert.equal(h.names().includes('confirm_close'),true,key+' does not leave the close guard stuck');h.dispose();
