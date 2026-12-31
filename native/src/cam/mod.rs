@@ -16,3 +16,4 @@ pub mod segment_clock;
 #[cfg(feature = "region-playback")]
 pub mod shank_contact;
 pub mod whole_grid;
+pub mod work_origin;

@@ -28,3 +28,7 @@ wasm-bindgen = "=0.2.131"
 [[example]]
 name = "project_web"
 crate-type = ["cdylib"]
+
+[[example]]
+name = "work_origin_web"
+crate-type = ["cdylib"]

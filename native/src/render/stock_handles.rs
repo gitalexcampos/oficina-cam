@@ -30,8 +30,6 @@ pub fn handles(
     viewport: [f64; 2],
     selected: Option<(Plane, u8)>,
 ) -> [Handle; 18] {
-    let [w, d, _] = stock.size;
-    let [mx, my] = stock.margin;
     let [width, height] = viewport;
     std::array::from_fn(|i| {
         let point = (i % 9) as u8;
@@ -40,8 +38,7 @@ pub fn handles(
         } else {
             (Plane::Bottom, stock.bottom, stock.top, 19.)
         };
-        let x = -mx + (w + 2. * mx) * f64::from(point % 3) / 2.;
-        let y = -my + (d + 2. * my) * f64::from(point / 3) / 2.;
+        let [x, y] = crate::cam::work_origin::grid_xy(stock.size, stock.margin, point);
         let xyz = [x, y, z];
         let projection = frame.project(xyz);
         let [mut sx, sy, _] = projection;
