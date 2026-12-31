@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cutting;
+pub mod diameter;
 pub mod face;
 pub mod gestures;
 pub mod layout;
