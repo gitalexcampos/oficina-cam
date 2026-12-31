@@ -306,6 +306,41 @@ relate('tests/browser/unit-fields.cjs','tests/parity/diameter-state.mjs','VALIDA
 for(const key of ['tests/auto/ui/tablet-web.test.mjs:161','tests/browser/tablet-offline.cjs']){
  relate(key,'tests/parity/wasm-offline.mjs','OFFLINE-WASM.md · WEB-O01','Somente descarte da revisão incompleta e preservação da anterior em loopback com o SW original. Não cobre a PWA final.','prova relacionada');
 }
+// Match the geometry assertions only. A GRP does not qualify its enclosing script.
+{
+ const file='native/tests/guides.rs';
+ const actual=read(path.join(root,file));
+ assert.ok(fs.existsSync(path.join(root,'tests/parity/guides.cjs')));
+ assert.ok(actual.includes('fn empty_or_nonfinite_bounds_are_not_a_view('));
+ function guide(key,source,line,anchors,name,scope,gap){
+  const row=rows.find(r=>r.id===key);
+  assert.equal(row.file,source);
+  assert.equal(row.line,line);
+  assert.ok(actual.includes(key)&&actual.includes('fn '+name+'('),key);
+  for(const anchor of anchors)assert.ok(row.ast.includes(anchor),anchor);
+  row.newTest=file+'::'+name;
+  row.proof='GRADE-RUST.md · Windows · '+scope;
+  row.status='parcial';
+  row.gap+=' '+gap;
+ }
+ guide('GRP-42F7F29CD106','tests/auto/core/zero-axes.test.mjs',26,
+  ['AST-FAD2AC4E36FD@26'],'right_cross_up_faces_the_camera',
+  'L26, orientação da câmera em 15 pares de yaw e pitch',
+  'Só a orientação da câmera com roll zero. Sem aceite do script pai, G54, geração de trajetórias, simulação ou G-code.');
+ guide('TST-740364FA016C','tests/auto/ui/viewport-layers.test.mjs',30,
+  ['AST-06F13E36ED21@34','AST-5AA6B81943C0@35','AST-49B8F59CADA1@36','AST-490C500D6492@37','AST-36B58AAB05C4@42'],
+  'grid_and_stock_coordinates','L34–37 e coordenadas da aresta de L42, JS filtrado por grid, stock',
+  'Somente geometria da grade e do bloco. Faltam cor da aresta, identidade e invalidação do cache, limites da origem, eixos e fixadores.');
+}
+// A JS-only reference oracle is still a gap for the Rust project reader/writer.
+{
+ const source='tests/auto/projects/face-project.test.mjs';
+ const row=byFile.get(source);
+ assert.equal(row.id,'ARQ-EBEB0D233A69');
+ for(const anchor of ['AST-3425B00288B6@9','AST-B6DB020781DD@10','AST-D0B607321CCB@29'])assert.ok(row.ast.includes(anchor),anchor);
+ relate(source,'tests/parity/project-oracle.cjs','PROJETO-F0.md · apenas referência JS de versão 2 e ida e volta, L9–10 e L29',
+  row.gap+' Outra amostra XYZ. Sem teste de leitura ou gravação Rust, migração legada, múltiplas passadas ou recuperação dos rascunhos da origem.','lacuna');
+}
 assert.equal(orphans.length,0,'Revisar âncoras antes da publicação');
 for(const r of rows){
  if(r.parent)assert.ok(seen.has(r.parent),r.parent);
@@ -374,6 +409,8 @@ const body=[
  '- [Editor](ENGENHARIA.md). Quatro casos JS filtrados e seus equivalentes em native/tests/editor.rs foram executados no Windows. Apenas estado e limiar de gesto têm correspondência da regra pura. Atalhos e layout continuam parciais por conversões de entradas na fronteira. Isso não valida widgets, interação física ou a PWA.',
  '- [Faceamento](TESTES-FACE.md). Os onze casos Rust exercitam partes de quatro scripts sem test() nominal. Filtrar pelos IDs ARQ do anexo e seus filhos. Conferir separadamente validação completa, fixture, entrada via aplicativo, caminhos, movimentos, simulação e NC. Nenhum GRP herda sucesso do pai.',
  '- [Prévia de trajetórias](PREVIA-RUST.md). Dois vínculos específicos nesta fatia. ARQ-3D7C49FC54F2 é parcial. Os cinco testes em native/tests/path_preview.rs usam movimentos arredondados e categorias fornecidas, com vetores de recorte, fronteiras e limites de amostragem. GRP-EB634D8CA613 tem prova relacionada em vetores isolados. Os 16 IDs AST citados indicam origem ou analogia. Não atestam equivalência de todas as asserções. GRP-E23675AEE053 (NC) e GRP-9E1E7D989DBF (rampa do adaptive3d) continuam como lacunas. As 30 comparações exatas de dados do Faceamento não aprovam o desenho. A comparação visual estrita continua bloqueada por 212 diferenças acumuladas.',
+ '- [Grade, bloco e câmera](GRADE-RUST.md). Os três testes Rust em native/tests/guides.rs passaram no Windows. Dois têm vínculos parciais. GRP-42F7F29CD106 cobre somente a orientação da câmera de L26, sem atribuir execução do script zero-axes nem equivalência de G54 ou G-code. Em TST-740364FA016C o caso JS filtrado por grid, stock passou. O recorte Rust compara L34–37 e as coordenadas da aresta de L42. Cor, identidade e invalidação do cache e limites da origem e de fixadores continuam pendentes. O teste de limites vazios ou não finitos é adicional. O comparador tests/parity/guides.cjs não amplia esses vínculos.',
+ '- [Projeto de Faceamento](PROJETO-F0.md). ARQ-EBEB0D233A69 permanece como lacuna. O oráculo JS usa outra amostra para conferir a versão 2 e a estabilidade de leitura e regravação relacionadas a L9–10 e L29. Não há novo teste Rust associado nem comprovação dos demais casos de face-project.test.mjs.',
  '- [Unidades e parâmetros](NATIVO.md), [estado do diâmetro](VALIDADE-F0.md) e [falha de instalação](OFFLINE-WASM.md) têm provas relacionadas. A interrupção usou o worker de origem na bancada, com hashes do par JS/Wasm daquele corte. Nova compilação requer repetição. Esses vínculos não substituem os scripts originais.',
  '- Para cada ID registrar o vetor real, pré-condições, entradas, saída esperada, fixture e variante de alvo. Na primeira execução elegível do recorte comparar nomes TAP e subtestes, Cargo por alvo e cfg, assertivas por script, chamadas CLI e skips com os casos registrados. Desdobrar combinações com ID filho e conservar o ID pai. Registrar indisponibilidade e motivo, sem contar o skip como sucesso. Manter evidências por SHA, versão do executável, SO, hardware e resultado de retorno.',
  '- Preservar as suítes antigas. Validar só casos alterados e dependências diretamente afetadas por entrega. Reservar baterias completas para marcos de integração e aceite final. Não fechar um pai sem todos os filhos e variantes aplicáveis. Se houver perda de cobertura ou regressão, bloquear a entrega afetada e manter o caminho anterior. Defeitos históricos permanecem no [backlog separado](BACKLOG.md).',

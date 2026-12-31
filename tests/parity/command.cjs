@@ -8,9 +8,11 @@ const {command}=require('./preview-fixture.cjs');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const live=process.argv.includes('--scene');
+const guided=process.argv.includes('--guides');
+if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
-const folder=resolve('artifacts/131',live?'inspector':'command');
+const folder=resolve('artifacts/131',guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -51,7 +53,24 @@ function prepare(mode){
   const headers=path.subarray(0,4+18*4*path.readFloatLE(0));
   assert.deepEqual(path.subarray(headers.length),line);
   const pos=data.view.box.slice(0,2).map(Math.round);
-  const view=Buffer.concat([Buffer.from(Float32Array.from([...pos,...data.model.size,model.length]).buffer),model,headers]);
+  const parts=[Buffer.from(Float32Array.from([...pos,...data.model.size,model.length]).buffer),model,headers];
+  if(guided) {
+   const ref=read('artifacts/131/grid-reference/reference/'+mode+'-preview.json');
+   assert.equal(ref.sha,sha);
+   assert.deepEqual(ref.view.box,data.view.box);
+   assert.deepEqual(ref.origin.position,[0,0,0]);
+   const {form,projection:p,modelSize,limits}=ref;
+   assert.ok(form.showlimits && form.safe===ref.safeZ && limits.enabled);
+   const [,,w,h]=ref.view.box;
+   // No expected lines, edited diameter or XY projection supplied to the UI.
+   model.fill(0,0,32);
+   for(let i=0;i<headers.readFloatLE(0);i++)headers.fill(0,4+72*i,36+72*i);
+   const setup=[w,h,p.yaw,p.pitch,p.roll,p.panX,p.panY,p.zoom,...modelSize,
+    form.mx,form.my,form.top,form.bottomMargin,form.faceExtension,ref.safeZ,limits.bottom,limits.top];
+   assert.ok(setup.length===19 && setup.every(Number.isFinite));
+   parts.push(Buffer.from(Float64Array.from(setup).buffer));
+  }
+  const view=Buffer.concat(parts);
   fs.writeFileSync(out(mode+'.view'),view);
  }
  const base=read('artifacts/131/ref-'+mode+'/05-tab-3.json');
@@ -129,9 +148,19 @@ async function run(browser,assets,mode,route){
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
     trace.image=hash(await page.screenshot({path:out(route+'-'+mode+'.png')}));
    }
+   if(guided){
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    trace.preClick=hash(await page.screenshot({path:out(route+'-'+mode+'-'+(expected||'invalid')+'-before.png')}));
+   }
    await click(f.button);
    await wait(expected?'|ok':'|'+refusal);
    trace.after=await state();
+   if(guided){
+    const lines=Buffer.from(await page.evaluate(()=>Array.from(window.command131.guides())));
+    assert.equal(lines.length,54*38);
+    trace.lines=hash(lines);
+    fs.writeFileSync(out(route+'-'+mode+'-'+(expected||'invalid')+'.lines'),lines);
+   }
    if(live){
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
     trace.afterImage=hash(await page.screenshot({path:out(route+'-'+mode+'-'+(expected||'invalid')+'.png')}));

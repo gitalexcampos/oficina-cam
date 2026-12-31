@@ -3,9 +3,11 @@
 //! unmodified original triangles, selection and pass styles. No reference PNG.
 #[path = "../scene_support/layers.rs"]
 mod layers;
+use super::framing::{Projected, Setup};
 use egui::{pos2, vec2, Color32, ColorImage, Rect, TextureHandle, TextureId, Ui};
 use egui_wgpu::RenderState;
 use oficina_parity::render::path_preview::{pack, Preview};
+use oficina_ui::render::guides::Guides;
 use oficina_ui::render::paths::{draw_paths, PathDraw};
 use wgpu::*;
 
@@ -17,6 +19,7 @@ pub struct Canvas {
     model: TextureId,
     paths: Option<TextureId>,
     draws: Vec<PathDraw>,
+    projection: Option<Projected>,
 }
 
 fn surface(state: &RenderState, [width, height]: [u32; 2]) -> TextureView {
@@ -77,10 +80,27 @@ impl Canvas {
         }
         let size = [w as u32, h as u32];
         let (model_input, mut header) = data.split_at(len as usize);
-        let draws = layers::path_headers(&mut header)?;
-        if !header.is_empty() {
-            return Err("expected only style and projection parameters".into());
-        }
+        let mut draws = layers::path_headers(&mut header)?;
+        let projection = if header.is_empty() {
+            None
+        } else {
+            let setup = Setup::read(header)?;
+            if setup.viewport.map(|v| v.round() as u32) != size || model_input.len() < 76 {
+                return Err("inconsistent guide frame".into());
+            }
+            let frame = setup.frame(4.)?;
+            let lines = Guides::xyz(&setup.stock, &frame);
+            let mut p = Projected {
+                setup,
+                lines,
+                model: model_input.to_vec(),
+            };
+            p.update(4., &mut draws)?;
+            Some(p)
+        };
+        let model_input = projection
+            .as_ref()
+            .map_or(model_input, |p| p.model.as_slice());
         let view = surface(&state, size);
         let mut encoder = state.device.create_command_encoder(&Default::default());
         layers::model(&state.device, &mut encoder, &view, size, model_input)?;
@@ -96,7 +116,32 @@ impl Canvas {
             model,
             paths: None,
             draws,
+            projection,
         })
+    }
+
+    pub fn trace(&self) -> Vec<u8> {
+        self.projection
+            .as_ref()
+            .map(Projected::trace)
+            .unwrap_or_default()
+    }
+
+    pub fn reframe(&mut self, diameter: f64) -> Result<(), String> {
+        let Some(p) = &mut self.projection else {
+            return Ok(());
+        };
+        p.update(diameter, &mut self.draws)?;
+        let view = surface(&self.state, self.size);
+        let mut encoder = self
+            .state
+            .device
+            .create_command_encoder(&Default::default());
+        layers::model(&self.state.device, &mut encoder, &view, self.size, &p.model)?;
+        self.state.queue.submit([encoder.finish()]);
+        self.state.renderer.write().free_texture(&self.model);
+        self.model = register(&self.state, &view);
+        Ok(())
     }
 
     pub fn clear(&mut self) {
@@ -139,7 +184,17 @@ impl Canvas {
         let normal = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
         let inverted = Rect::from_min_max(pos2(0., 1.), pos2(1., 0.));
         paint.image(self.background.id(), self.rect, normal, Color32::WHITE);
+        if let Some(p) = &self.projection {
+            for line in &p.lines.grid {
+                line.paint(&paint, self.rect.min)
+            }
+        }
         paint.image(self.model, self.rect, inverted, Color32::WHITE);
+        if let Some(p) = &self.projection {
+            for line in &p.lines.edges {
+                line.paint(&paint, self.rect.min)
+            }
+        }
         if let Some(id) = self.paths {
             paint.image(id, self.rect, inverted, Color32::WHITE);
         }

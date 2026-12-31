@@ -10,12 +10,14 @@ pub struct BrowserCommand {
     runner: eframe::WebRunner,
     trace: Rc<RefCell<String>>,
     output: Rc<RefCell<Vec<u8>>>,
+    guides: Rc<RefCell<Vec<u8>>>,
 }
 
 struct Inspector {
     probe: CommandProbe,
     trace: Rc<RefCell<String>>,
     output: Rc<RefCell<Vec<u8>>>,
+    guides: Rc<RefCell<Vec<u8>>>,
     gpu: String,
 }
 impl eframe::App for Inspector {
@@ -24,6 +26,7 @@ impl eframe::App for Inspector {
         let state = format!("{}|{}", self.gpu, self.probe.state());
         if *self.trace.borrow() != state {
             *self.trace.borrow_mut() = state;
+            *self.guides.borrow_mut() = self.probe.guides();
             *self.output.borrow_mut() = self.probe.output().to_vec();
         }
     }
@@ -36,6 +39,7 @@ impl BrowserCommand {
             runner: eframe::WebRunner::new(),
             trace: Rc::default(),
             output: Rc::default(),
+            guides: Rc::default(),
         }
     }
     pub async fn start(
@@ -50,6 +54,7 @@ impl BrowserCommand {
     ) -> Result<(), JsValue> {
         let trace = self.trace.clone();
         let output = self.output.clone();
+        let guides = self.guides.clone();
         let mut options = eframe::WebOptions::default();
         if gl_only {
             let eframe::egui_wgpu::WgpuSetup::CreateNew(config) =
@@ -80,6 +85,7 @@ impl BrowserCommand {
                         probe,
                         trace,
                         output,
+                        guides,
                         gpu,
                     }))
                 }),
@@ -91,6 +97,9 @@ impl BrowserCommand {
     }
     pub fn output(&self) -> Vec<u8> {
         self.output.borrow().clone()
+    }
+    pub fn guides(&self) -> Vec<u8> {
+        self.guides.borrow().clone()
     }
     pub fn stop(&self) {
         self.runner.destroy();

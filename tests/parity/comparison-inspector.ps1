@@ -1,7 +1,10 @@
 # Present full application screenshots in the same coordinate space, unscaled.
+param([switch]$Guides)
 $ErrorActionPreference='Stop'
+$batch=if($Guides){'guides'}else{'inspector'}
+$caption=if($Guides){'Grade'}else{'Fluxo'}
 Add-Type -AssemblyName System.Drawing
-$dir=Join-Path $env:OFICINA_UI_EVIDENCE 'inspector'
+$dir=Join-Path $env:OFICINA_UI_EVIDENCE $batch
 $ledger=Get-Content -Raw -Encoding utf8 (Join-Path $dir 'comparison.json')|ConvertFrom-Json
 if($ledger.rows.Count -ne 9){throw 'Missing comparisons'}
 $font=[Drawing.Font]::new('Segoe UI',11)
@@ -12,7 +15,7 @@ foreach($mode in 'classic','landscape','portrait'){
     $hostId=@{classic='windows';landscape='auto';portrait='absent'}[$mode]
     $hostName=@{windows='Windows nativo · egui / wgpu fora da tela';auto='Wasm · egui / Edge WebGPU';absent='Wasm · egui / Edge WebGL2'}[$hostId]
     $src="artifacts/131/generate-control/measured/$mode-after.png"
-    $dst="artifacts/131/inspector/$hostId-$mode-draft.png"
+    $dst="artifacts/131/$batch/$hostId-$mode-draft.png"
     foreach($p in $src,$dst){
         if((Get-FileHash $p).Hash -ne $ledger.files.$p){throw 'Invalid capture'}
     }
@@ -29,9 +32,10 @@ foreach($mode in 'classic','landscape','portrait'){
     $g.DrawString("Bancada Rust parcial    /    $hostName",$font,$ink,($w+30),43)
     $g.DrawImageUnscaled($a,16,71)
     $g.DrawImageUnscaled($b,($w+32),71)
-    $g.DrawString('Edição, comando e desenho reais. Áreas vazias ainda não portadas. Câmera da referência, sem aceite de paridade.',$font,$ink,14,($h+85))
+    $note=if($Guides){'Grade e bloco projetados em Rust. Ângulos da referência. Áreas vazias ainda sem porte. Paridade em aberto.'}else{'Edição, comando e desenho reais. Áreas vazias ainda não portadas. Câmera da referência, sem aceite de paridade.'}
+    $g.DrawString($note,$font,$ink,14,($h+85))
     $g.Dispose()
-    $out=Join-Path $dir "Oficina-CAM-131-Fluxo-$mode.png"
+    $out=Join-Path $dir "Oficina-CAM-131-$caption-$mode.png"
     $sheet.Save($out,[Drawing.Imaging.ImageFormat]::Png)
     $sheet.Dispose()
     $a.Dispose()

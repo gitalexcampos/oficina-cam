@@ -6,6 +6,8 @@ mod canvas;
 #[path = "../scene_support/face.rs"]
 #[allow(dead_code)]
 mod face;
+#[cfg(feature = "inspector-scene")]
+mod framing;
 use egui::{pos2, vec2, FontData, FontDefinitions, FontFamily, Rect};
 use oficina_parity::cam::cutting::CuttingFields;
 use oficina_ui::{
@@ -98,7 +100,16 @@ impl CommandProbe {
             self.outcome = None;
             #[cfg(feature = "inspector-scene")]
             if let Some(canvas) = self.canvas.as_mut() {
-                canvas.clear()
+                canvas.clear();
+            }
+        }
+        #[cfg(feature = "inspector-scene")]
+        if response.changed[0] {
+            if let Some(canvas) = self.canvas.as_mut() {
+                if let Err(msg) = canvas.reframe(self.editor.diameter().number()) {
+                    self.outcome = Some(Err(msg));
+                    return;
+                }
             }
         }
         // Observed CTA in the measured before/after states only.
@@ -124,6 +135,7 @@ impl CommandProbe {
                 |preview| {
                     #[cfg(feature = "inspector-scene")]
                     if let Some(canvas) = self.canvas.as_mut() {
+                        canvas.reframe(self.editor.diameter().number())?;
                         canvas.set(&preview)?
                     }
                     face::transfer(&preview)
@@ -134,6 +146,14 @@ impl CommandProbe {
         if let Some(canvas) = &self.canvas {
             canvas.show(ui);
         }
+    }
+
+    pub fn guides(&self) -> Vec<u8> {
+        #[cfg(feature = "inspector-scene")]
+        if let Some(c) = &self.canvas {
+            return c.trace();
+        }
+        Vec::new()
     }
 
     pub fn output(&self) -> &[u8] {

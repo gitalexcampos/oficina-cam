@@ -6,7 +6,8 @@ const {join,dirname}=require('node:path');
 const {createHash}=require('node:crypto');
 const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')),'lib/utilsBundle.js'));
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
-const dir='artifacts/131/inspector';
+const guided=process.argv.includes('--guides');
+const dir=guided?'artifacts/131/guides':'artifacts/131/inspector';
 const ref='artifacts/131/generate-control/measured';
 const camera='artifacts/131/scene-reference/reference';
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -56,13 +57,16 @@ for(const mode of ['classic','landscape','portrait']){
   const valid=grab('-draft',capture?.traces[0].afterImage);
   const edit=grab('-edit',capture?.traces[1].afterImage);
   const invalid=grab('-invalid',capture?.traces[2].afterImage);
+  // When framing follows input, compare each click with its own pre-click state.
+  const clear=guided?grab('-invalid-before',capture?.traces[2].preClick):before;
+  const next=guided?grab('-edit-before',capture?.traces[1].preClick):before;
   const row={mode,target,view,screenDelta:comparison(control,valid,screen),
    viewDelta:comparison(control,valid,view),painted:comparison(before,valid,view),
-   changed:comparison(valid,edit,view),residue:comparison(before,invalid,view)};
+   changed:comparison(valid,edit,view),editPainted:comparison(next,edit,view),residue:comparison(clear,invalid,view)};
   rows.push(row);
  }
 }
 console.table(rows.map(({view,...row})=>row));
 fs.writeFileSync(join(dir,recovery?'recovery-comparison.json':'comparison.json'),JSON.stringify({sha,files,rows},null,2)+'\n');
-assert.ok(rows.every(r=>r.painted>0&&r.changed>0&&r.residue===0),'trajectory activation, invalidation or replacement');
+assert.ok(rows.every(r=>r.painted>0&&r.editPainted>0&&r.changed>0&&r.residue===0),'trajectory activation, invalidation or replacement');
 if(!process.argv.includes('--measure'))assert.ok(rows.every(r=>r.screenDelta===0),'strict screen comparison failed');

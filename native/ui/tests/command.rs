@@ -37,7 +37,11 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
         if cfg!(feature = "inspector-scene") {
-            "inspector"
+            if env::var_os("OFICINA_GUIDES").is_some() {
+                "guides"
+            } else {
+                "inspector"
+            }
         } else {
             "command"
         },
@@ -130,7 +134,16 @@ fn edit_tab_and_calculate() {
                 "{mode} {raw} before click"
             );
 
-            // The full 6.5 mm viewport is the sole capture for each layout.
+            let guided =
+                env::var_os("OFICINA_GUIDES").is_some() && cfg!(feature = "inspector-scene");
+            if guided {
+                let target = oracle.unwrap_or("invalid");
+                harness
+                    .render()
+                    .unwrap()
+                    .save(dir.join(format!("windows-{mode}-{target}-before.png")))
+                    .unwrap();
+            }
             if oracle == Some("draft") {
                 let image = harness.render().expect("render the Windows command probe");
                 assert_eq!(image.dimensions(), (width, height));
@@ -147,6 +160,12 @@ fn edit_tab_and_calculate() {
                     .unwrap()
                     .save(dir.join(format!("windows-{mode}-{label}.png")))
                     .unwrap();
+            }
+            if guided {
+                let target = oracle.unwrap_or("invalid");
+                let trace = harness.state().guides();
+                assert_eq!(trace.len(), 54 * 38);
+                fs::write(dir.join(format!("windows-{mode}-{target}.lines")), trace).unwrap();
             }
             let bytes = harness.state().output();
             if let Some(label) = oracle {
