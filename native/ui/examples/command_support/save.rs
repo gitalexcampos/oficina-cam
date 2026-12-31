@@ -1,0 +1,152 @@
+//! Inspector of one frozen fileless session. No mutable editor exists after
+//! addition here. The real port must use the revision and session of the tab.
+use egui::{Context, Ui};
+use oficina_project_probe::{
+    portable::{Recovered, Requested, Revision},
+    Confirmed,
+};
+use oficina_ui::project_save;
+
+#[derive(Default)]
+enum Step {
+    #[default]
+    Hidden,
+    Closed,
+    Idle,
+    Prompt,
+    Cancelled,
+    Requested(Requested),
+    Recovered(Recovered),
+    Failed,
+}
+
+#[derive(Default)]
+pub struct SaveFlow {
+    document: Option<Confirmed>,
+    ctx: Option<Context>,
+    step: Step,
+    focused: bool,
+}
+
+const FIRST: Revision = Revision {
+    session: 1,
+    version: 1,
+};
+
+impl SaveFlow {
+    pub fn phase(&self) -> &'static str {
+        match self.step {
+            Step::Hidden => "hidden",
+            Step::Closed => "closed",
+            Step::Idle => "idle",
+            Step::Prompt => "prompt",
+            Step::Cancelled => "cancelled",
+            Step::Requested(_) => "requested",
+            Step::Recovered(_) => "recovered",
+            Step::Failed => "failed",
+        }
+    }
+    fn set(&mut self, step: Step) {
+        self.step = step;
+        if let Some(ctx) = &self.ctx {
+            ctx.request_repaint();
+        }
+    }
+    pub fn ui(&mut self, ui: &mut Ui, tablet: bool, confirmed: Option<Confirmed>) {
+        if let Some(record) = confirmed {
+            self.document = Some(record);
+            self.ctx = Some(ui.ctx().clone());
+            self.set(if tablet { Step::Closed } else { Step::Idle });
+        }
+        if matches!(self.step, Step::Hidden) {
+            return;
+        }
+        if matches!(self.step, Step::Closed) {
+            let r = project_save::project_tab(ui, "Projeto");
+            if r.clicked() {
+                r.surrender_focus();
+                self.set(Step::Idle);
+            }
+            return;
+        }
+        if tablet {
+            project_save::project_panel(ui, "Projeto");
+        }
+        // Stop at the first receipt. The second save, status of the timer and
+        // permissioned destinations have a different contract and are not exposed.
+        if matches!(self.step, Step::Recovered(_) | Step::Failed) {
+            self.focused = false;
+            return;
+        }
+        let r = project_save::button(ui, tablet, "Salvar projeto");
+        if r.clicked() && matches!(self.step, Step::Idle | Step::Cancelled) {
+            self.set(Step::Prompt);
+        }
+        if matches!(self.step, Step::Requested(_)) {
+            r.surrender_focus();
+        }
+        self.focused = r.has_focus();
+    }
+    pub fn focused(&self) -> bool {
+        self.focused
+    }
+    pub fn suggested(&self) -> Option<&str> {
+        self.document.as_ref().map(Confirmed::prompt_default)
+    }
+    pub fn answer<E>(
+        &mut self,
+        entered: Option<&str>,
+        request: impl FnOnce(&str, &[u8]) -> Result<(), E>,
+    ) {
+        if !matches!(self.step, Step::Prompt) {
+            return;
+        }
+        let Some(doc) = self.document.as_ref() else {
+            return;
+        };
+        let next = match doc.prepare_copy(FIRST, entered) {
+            Ok(None) => Step::Cancelled,
+            Ok(Some(copy)) => match copy.request(FIRST.session, request) {
+                Ok(req) => Step::Requested(req),
+                Err(_) => Step::Failed,
+            },
+            Err(_) => Step::Failed,
+        };
+        self.set(next);
+    }
+    pub fn record(&self) -> Option<(&str, &[u8])> {
+        if let Step::Requested(ref req) = self.step {
+            req.recovery_record(FIRST.session)
+        } else {
+            None
+        }
+    }
+    pub fn recovered(&mut self, success: bool) {
+        if !matches!(self.step, Step::Requested(_)) {
+            return;
+        }
+        let Step::Requested(req) = std::mem::replace(&mut self.step, Step::Failed) else {
+            return;
+        };
+        let next = match req.finish(FIRST, success.then_some(()).ok_or(())) {
+            Ok(receipt) => Step::Recovered(receipt),
+            Err(_) => Step::Failed,
+        };
+        self.set(next);
+    }
+    pub fn receipt(&self) -> Option<&Recovered> {
+        if let Step::Recovered(ref receipt) = self.step {
+            Some(receipt)
+        } else {
+            None
+        }
+    }
+    pub fn bytes(&self) -> Option<Vec<u8>> {
+        let doc = self.document.as_ref()?;
+        if let Some(done) = self.receipt() {
+            doc.named_copy(&done.title).ok()
+        } else {
+            doc.bytes().ok()
+        }
+    }
+}

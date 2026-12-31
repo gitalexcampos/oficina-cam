@@ -7,6 +7,8 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub struct BrowserCommand {
+    #[cfg(feature = "inspector-save")]
+    save: Rc<RefCell<command_support::save::SaveFlow>>,
     runner: eframe::WebRunner,
     trace: Rc<RefCell<String>>,
     output: Rc<RefCell<Vec<u8>>>,
@@ -72,6 +74,8 @@ impl BrowserCommand {
     pub fn new() -> Self {
         Self {
             runner: eframe::WebRunner::new(),
+            #[cfg(feature = "inspector-save")]
+            save: Rc::default(),
             trace: Rc::default(),
             output: Rc::default(),
             guides: Rc::default(),
@@ -92,9 +96,12 @@ impl BrowserCommand {
         view: Vec<u8>,
         labels: Option<Vec<u8>>,
         project: Option<Vec<u8>>,
+        semibold: Option<Vec<u8>>,
     ) -> Result<(), JsValue> {
         #[cfg(not(feature = "inspector-project"))]
         let _ = project;
+        #[cfg(feature = "inspector-save")]
+        let save = self.save.clone();
         let added = self.added.clone();
         let session = self.session.clone();
         #[cfg(feature = "inspector-time")]
@@ -116,13 +123,17 @@ impl BrowserCommand {
                 canvas,
                 options,
                 Box::new(move |cc| {
-                    fonts(&cc.egui_ctx, font, bold, labels);
+                    fonts(&cc.egui_ctx, font, bold, labels, semibold);
                     let render = cc.wgpu_render_state.as_ref().ok_or("no render state")?;
                     let gpu = format!("{:?}", render.adapter.get_info().backend);
                     let probe = CommandProbe::new(touch, fixture);
                     #[cfg(feature = "inspector-scene")]
                     let probe = {
                         let mut p = probe;
+                        #[cfg(feature = "inspector-save")]
+                        {
+                            p.save = save;
+                        }
                         p.attach(&cc.egui_ctx, render.clone(), &view)?;
                         #[cfg(feature = "inspector-project")]
                         if let Some(input) = project {
@@ -166,6 +177,10 @@ impl BrowserCommand {
     }
     #[wasm_bindgen(js_name=documentBytes)]
     pub fn document_bytes(&self) -> Vec<u8> {
+        #[cfg(feature = "inspector-save")]
+        if let Some(bytes) = self.save.borrow().bytes() {
+            return bytes;
+        }
         self.added.borrow().2.clone()
     }
     #[wasm_bindgen(js_name=operationSelection)]
@@ -195,4 +210,62 @@ impl BrowserCommand {
     pub fn stop(&self) {
         self.runner.destroy();
     }
+}
+
+#[cfg(feature = "inspector-save")]
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(catch,js_namespace=window,js_name=requestCopy131)]
+    fn download(name: &str, bytes: &[u8]) -> Result<(), JsValue>;
+}
+
+#[cfg(feature = "inspector-save")]
+#[wasm_bindgen]
+impl BrowserCommand {
+    #[wasm_bindgen(js_name=savePhase)]
+    pub fn save_phase(&self) -> String {
+        self.save.borrow().phase().into()
+    }
+    #[wasm_bindgen(js_name=saveFocused)]
+    pub fn save_focused(&self) -> bool {
+        self.save.borrow().focused()
+    }
+    #[wasm_bindgen(js_name=saveDefault)]
+    pub fn save_default(&self) -> Option<String> {
+        self.save.borrow().suggested().map(str::to_owned)
+    }
+    pub fn answer(&self, entered: Option<String>) {
+        self.save.borrow_mut().answer(entered.as_deref(), download);
+    }
+    #[wasm_bindgen(js_name=saveName)]
+    pub fn save_name(&self) -> Option<String> {
+        self.save.borrow().record().map(|(name, _)| name.to_owned())
+    }
+    #[wasm_bindgen(js_name=saveBytes)]
+    pub fn save_bytes(&self) -> Option<Vec<u8>> {
+        self.save.borrow().record().map(|(_, bytes)| bytes.to_vec())
+    }
+    pub fn recovered(&self, success: bool) {
+        self.save.borrow_mut().recovered(success);
+    }
+    #[wasm_bindgen(js_name=saveTitle)]
+    pub fn save_title(&self) -> Option<String> {
+        self.save.borrow().receipt().map(|r| r.title.clone())
+    }
+    #[wasm_bindgen(js_name=saveDirty)]
+    pub fn save_dirty(&self) -> bool {
+        self.save.borrow().receipt().is_none_or(|r| r.dirty)
+    }
+}
+
+/// No execution, preview or restored path. Only admit the unchanged fixture.
+#[cfg(feature = "inspector-save")]
+#[wasm_bindgen(js_name=checkRecovery)]
+pub fn check_recovery(before: &[u8], candidate: &[u8]) -> Result<u32, JsValue> {
+    let input = oficina_project_probe::Example::from_before(before)
+        .map_err(|e| JsValue::from_str(&format!("{e:?}")))?;
+    let pending = input
+        .reopen(candidate)
+        .map_err(|e| JsValue::from_str(&format!("{e:?}")))?;
+    Ok(pending.operation_id() as u32)
 }

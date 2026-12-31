@@ -24,6 +24,8 @@ pub struct ResultState {
 }
 
 pub struct Operation {
+    #[cfg(feature = "inspector-save")]
+    pub confirmed: Option<oficina_project_probe::Confirmed>,
     source: Example,
     computed: Option<Calculation>,
     pub result: ResultState,
@@ -43,6 +45,8 @@ impl Operation {
         let source = Example::from_before(bytes).map_err(|e| format!("{e:?}"))?;
         Ok(Self {
             source,
+            #[cfg(feature = "inspector-save")]
+            confirmed: None,
             computed: None,
             result: ResultState::default(),
             #[cfg(feature = "inspector-time")]
@@ -174,6 +178,10 @@ impl Operation {
             message,
             document,
         };
+        #[cfg(feature = "inspector-save")]
+        if state == "ready" {
+            self.confirmed = Some(record);
+        }
         Ok(())
     }
 }

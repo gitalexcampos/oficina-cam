@@ -18,6 +18,8 @@ fn setup_fonts(ctx: &egui::Context) {
         fs::read(dir.join("segoeuib.ttf")).expect("Segoe UI Bold"),
         env::var_os("OFICINA_OVERLAYS")
             .map(|_| fs::read(dir.join("arialbd.ttf")).expect("Arial Bold")),
+        cfg!(feature = "inspector-save")
+            .then(|| fs::read(dir.join("seguisb.ttf")).expect("Segoe UI Semibold")),
     );
 }
 
@@ -38,7 +40,9 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 #[test]
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
-        if cfg!(feature = "inspector-time") {
+        if cfg!(feature = "inspector-save") {
+            "save"
+        } else if cfg!(feature = "inspector-time") {
             "status"
         } else if cfg!(feature = "inspector-project") {
             "add-checkpoint"
@@ -90,6 +94,9 @@ fn edit_tab_and_calculate() {
             cases[1] = ("6,5", "6.5", Some("pending"));
         }
         for (raw, canonical, oracle) in cases {
+            if cfg!(feature = "inspector-save") && oracle != Some("draft") {
+                continue;
+            }
             let builder = Harness::builder()
                 .with_size(vec2(width as f32, height as f32))
                 .with_pixels_per_point(1.)
@@ -156,6 +163,8 @@ fn edit_tab_and_calculate() {
             if cfg!(feature = "inspector-project") {
                 #[cfg(feature = "inspector-project")]
                 verify_add(&mut harness, mode, &dir, button, oracle);
+                #[cfg(feature = "inspector-save")]
+                verify_save(&mut harness, mode, &dir);
                 continue;
             }
             let guided =
@@ -305,4 +314,70 @@ fn record_bar(probe: &CommandProbe, dir: &std::path::Path, stem: &str, stage: &s
         ),
     )
     .unwrap();
+}
+#[cfg(feature = "inspector-save")]
+fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::Path) {
+    let save = h.state().save.clone();
+    let capture = |h: &mut Harness<'_, CommandProbe>, stage: &str| {
+        h.run_steps(4);
+        h.render()
+            .unwrap()
+            .save(dir.join(format!("windows-{mode}-{stage}.png")))
+            .unwrap();
+    };
+    let bounds = |name: &str| {
+        let b = fs::read(dir.join(format!("{mode}-{name}.box"))).unwrap();
+        assert_eq!(b.len(), 16);
+        std::array::from_fn(|i| f32::from_le_bytes(b[4 * i..4 * i + 4].try_into().unwrap()))
+    };
+    if mode != "classic" {
+        assert_eq!(save.borrow().phase(), "closed");
+        capture(h, "added");
+        click_center(h, bounds("project"));
+    }
+    capture(h, "before");
+    assert_eq!(save.borrow().phase(), "idle");
+    click_center(h, bounds("save"));
+    assert_eq!(save.borrow().phase(), "prompt");
+    assert_eq!(save.borrow().suggested(), Some("Projeto CAM"));
+    save.borrow_mut().answer(None, |_, _| -> Result<(), ()> {
+        panic!("download on cancel")
+    });
+    capture(h, "cancelled");
+    assert_eq!(save.borrow().phase(), "cancelled");
+    assert!(save.borrow().focused());
+    assert!(save.borrow().bytes().unwrap() == h.state().added().unwrap().document);
+    click_center(h, bounds("save"));
+    assert_eq!(save.borrow().phase(), "prompt");
+    // Test port only. No Windows picker or file permission is implied.
+    let expected = fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "../../artifacts/131/project-oracle/sample/{mode}-opened.ofcam"
+    )))
+    .unwrap();
+    let mut issued = false;
+    save.borrow_mut()
+        .answer(Some("Controle131"), |name, bytes| {
+            assert_eq!(name, "Controle131.ofcam");
+            assert!(bytes == expected);
+            issued = true;
+            Ok::<(), ()>(())
+        });
+    assert!(issued);
+    assert_eq!(save.borrow().phase(), "requested");
+    assert!(save.borrow().receipt().is_none());
+    assert!(save.borrow().record().unwrap().1 == expected);
+    save.borrow_mut()
+        .answer(Some("Duplicado"), |_, _| -> Result<(), ()> {
+            panic!("duplicate")
+        });
+    save.borrow_mut().recovered(true);
+    h.run_steps(3);
+    assert_eq!(save.borrow().phase(), "recovered");
+    assert!(!save.borrow().focused());
+    assert!(!save.borrow().receipt().unwrap().dirty);
+    assert!(save.borrow().bytes().unwrap() == expected);
+    println!(
+        "save-windows-{mode}: cancel, simulated transport, receipt, {} bytes",
+        expected.len()
+    );
 }

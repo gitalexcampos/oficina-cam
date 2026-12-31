@@ -24,3 +24,28 @@ node tests/auto/projects/project-writer.test.mjs
 ```
 
 Resultado local de referência · 4 testes Rust aprovados, persistência JS aprovada, 5 casos do gravador JS aprovados. Mantidos os arquivos de teste JS de origem. A equivalência gráfica e o fluxo completo de arquivos continuam sem aceite. O módulo é experimental e não altera a inicialização, o armazenamento nem o formato da edição pública.
+
+## Primeiro lote · egui + transporte
+
+`inspector-save` estende [Tempo](TEMPO-RUST.md) só para o primeiro Salvar do Faceamento calculado 6,5 no portátil sem vínculo. `native/ui/src/project_save.rs` desenha botões com papel acessível. `examples/command_support/save.rs` recebe o documento confirmado, emite o pedido e valida o recibo. Os identificadores locais de sessão e revisão são sentinelas da bancada de uma sessão imutável após inclusão. Não reproduzem a numeração interna do JS. `examples/command_web.rs` transporta o pedido para `tests/parity/save-host.js`. Ele usa o prompt e o download do navegador, reaproveita temporariamente o gravador e o adaptador IndexedDB de origem. Nenhum seletor de produção, permissão persistente ou arquivo externo. Mesmas dependências já fixadas, Segoe UI Semibold do sistema sem redistribuição.
+
+- [x] SAVE-01 a 03, parcialmente. Clique de mouse no egui Windows sem janela e toque emulado no Edge. O perfil clássico usa mouse nas duas plataformas. O botão Salvar atua depois de calcular e adicionar. A abertura de Projeto nas duas dimensões de tablet conclui por clique ou toque. Pendente a matriz completa de teclado, foco, leitores e toque real.
+- [x] SAVE-04. Cancelar e conservar o foco, o conteúdo e a indicação de alteração. O navegador iniciou sem recuperação do exemplo e não recebeu download no cancelamento. Não houve inspeção visual do diálogo do sistema nem sequência Shift+Tab até Abrir.
+- [x] SAVE-05 a 06, parcialmente. Windows verificou 3 sequências com adaptador de teste em memória. No Edge 159.0.4402.78, 6 sequências com WebGPU e WebGL2 sem API WebGPU nos mesmos três formatos. O documento ativo, o fluxo de download do navegador e a recuperação de 114182 bytes coincidiram com o SHA-256 `09bb77e1db5e9f105d70400233dad1e91a6ee7d1ec097e0e4c354d9d2d317dee`. Uma nova aba na mesma origem, aberta depois de fechar a anterior, leu o índice e o slot. Uma nova instância Rust só admitiu a operação 1 em estado pendente de recálculo. Esse controle não exercitou a tela de reabertura. A prova termina no primeiro recibo, sem ativar autosave ou anunciar sua disponibilidade. Botão após sucesso, título visível e barra final continuam pendentes.
+- [ ] 24 de 24 comparações de tela e de botão falharam no RGBA estrito. No instantâneo antes do clique, 662–666 pixels divergentes em 3186 no botão clássico, 724–728 em 6336 nos tablets. Depois de cancelar no tablet, os 6336 pixels diferiram. O primeiro lote revelou **regressão do porte** no enquadramento ao abrir Projeto. A cena continuou sob o painel lateral. Deve ser reprojetada no espaço restante de 696 × 638 ou 440 × 894. Não aceitar como mudança de desenho.
+
+Lote histórico em `artifacts/131/save`. Relatório funcional `b03a2ba3922cd346c7f8c4088d5d29d637b10aa887e742ae642a2c1b9929e0cd`, visual `284ad3561d287647d67f3a019061df65d497fb9ab9117be1b37231dab067fd99`, WASM `987dc18eecbae6256a2aef19b622256cd8001ad089d3b3892a5509f05f353902`. Pares sem máscara [Windows](evidencia/Oficina-CAM-131-Salvar-classic.png), [WebGPU](evidencia/Oficina-CAM-131-Salvar-landscape.png), [WebGL2](evidencia/Oficina-CAM-131-Salvar-portrait.png). A esquerda é a main em execução. À direita, áreas vazias identificam trabalho de interface que ainda falta.
+
+Com o ambiente de [Tempo](TEMPO-RUST.md) e entradas da F0, usar uma cópia experimental limpa por lote. A opção `--measure` registra deslocamentos. A última execução deve reprovar enquanto restarem diferenças.
+
+```powershell
+node tests/parity/command.cjs --scene --status --save --prepare
+cargo test --offline --locked --manifest-path native/ui/Cargo.toml --features inspector-save --test command --jobs 2 -- --nocapture
+cargo build --offline --locked --manifest-path native/ui/Cargo.toml --features inspector-save --example command_web --target wasm32-unknown-unknown --jobs 2
+wasm-bindgen --target web --out-dir artifacts/131/save --no-typescript native/ui/target/wasm32-unknown-unknown/debug/examples/command_web.wasm
+node tests/parity/command.cjs --scene --status --save --measure
+node tests/parity/save-diff.cjs --measure --compare
+node tests/parity/save-diff.cjs
+```
+
+Retorno local pelo recurso anterior `inspector-time`. O portátil, a PWA e o desktop distribuídos não foram tocados.

@@ -8,14 +8,16 @@ const {command}=require('./preview-fixture.cjs');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const live=process.argv.includes('--scene');
+const saving=process.argv.includes('--save');
 const timing=process.argv.includes('--status');
+if(saving)assert.ok(timing&&live);
 const adding=timing||process.argv.includes('--add');
 const overlays=adding||process.argv.includes('--overlays');
 const guided=overlays||process.argv.includes('--guides');
 if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
-const folder=resolve('artifacts/131',timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
+const folder=resolve('artifacts/131',saving?'save':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -25,6 +27,11 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="
 const origin='http://127.0.0.1:18435';
 
 function prepare(mode){
+ if(saving){
+  for(const {target,rect} of require('./save-diff.cjs').references().filter(f=>f.mode===mode)){
+   fs.writeFileSync(out(mode+'-'+target+'.box'),Buffer.from(Float32Array.from(rect).buffer));
+  }
+ }
  if(adding){
   const input=fs.readFileSync('artifacts/131/project-oracle/sample/'+mode+'-before.ofcam');
   assert.equal(hash(input),'8019e9e329b7cd9b9e2f812f5446b579f692a78296b86984c749b10a4e469c08');
@@ -105,6 +112,7 @@ async function run(browser,assets,mode,route,scenario){
   hasTouch:touch,serviceWorkers:'block'});
  const row={mode,route,scenario,errors:[],traces:[],passed:false};
  proof.runs.push(row);
+ if(saving)await context.addInitScript(()=>{Object.defineProperty(window,'showSaveFilePicker',{value:undefined})});
  const page=await context.newPage();
  page.on('pageerror',e=>row.errors.push(String(e).slice(0,180)));
  await context.route('**/*',req=>{
@@ -118,7 +126,7 @@ async function run(browser,assets,mode,route,scenario){
  const wait=async suffix=>page.waitForFunction(v=>window.command131.state().endsWith(v),suffix,{timeout:5500});
  try {
   await page.goto(origin);
-  row.start=await page.evaluate(async ({touch,route,live,overlays,adding})=>{
+  row.start=await page.evaluate(async ({touch,route,live,overlays,adding,saving})=>{
    if(route==='absent')Object.defineProperty(navigator,'gpu',{value:undefined});
    if(route==='null')Object.defineProperty(navigator,'gpu',{value:{requestAdapter:async()=>null}});
    let refused=false;
@@ -130,7 +138,8 @@ async function run(browser,assets,mode,route,scenario){
    const [regular,bold,fixture,view]=await Promise.all([load('/normal'),load('/bold'),load('/request'),live?load('/view'):new Uint8Array()]);
    const labels=overlays?await load('/labels'):undefined;
    const project=adding?await load('/project'):undefined;
-   const start=(canvas,gl)=>probe.start(canvas,regular,bold,fixture,touch,gl,view,labels,project);
+   const semibold=saving?await load('/semibold'):undefined;
+   const start=(canvas,gl)=>probe.start(canvas,regular,bold,fixture,touch,gl,view,labels,project,semibold);
    const original=document.querySelector('canvas');
    let retry=false;
    try{await start(original,false);}catch(error){
@@ -142,8 +151,9 @@ async function run(browser,assets,mode,route,scenario){
     retry=true;
     await start(fresh,true);
    }
+   if(saving)(await import('/save-host.js')).startSaveHost(probe);
    return {refused,retry};
-  },{touch,route,live,overlays,adding});
+  },{touch,route,live,overlays,adding,saving});
   assert.equal(row.start.refused,route==='device');
   assert.equal(row.start.retry,route==='device');
   await wait('4|2|None|idle');
@@ -189,6 +199,7 @@ async function run(browser,assets,mode,route,scenario){
    trace.output=hash(bytes);
    if(expected)assert.equal(trace.output,f[expected]);else assert.equal(bytes.length,0);
    if(adding)row.added=await checkAdd();
+   if(saving)row.saved=await require('./save-check.cjs').checkSave({page,mode,click,folder,route,origin});
   }
   assert.deepEqual(row.errors,[]);
   row.passed=true;
@@ -209,17 +220,26 @@ async function main(){
   '/command_web.js':['text/javascript',fs.readFileSync(out('command_web.js'))],
   '/command_web_bg.wasm':['application/wasm',fs.readFileSync(out('command_web_bg.wasm'))]};
  if(overlays)assets['/labels']=font('arialbd');
+ if(saving){
+  assets['/semibold']=font('seguisb');
+  assets['/save-host.js']=['text/javascript',fs.readFileSync('tests/parity/save-host.js')];
+  for(const path of ['projects/project-writer','projects/project-persistence','projects/recovery-index',
+     'projects/project-compression','desktop/desktop','i18n/browser-language']){
+    const url='/src/'+path+'.js';
+    assets[url]=['text/javascript',fs.readFileSync(url.slice(1))];
+  }
+ }
  proof.assets=Object.fromEntries(Object.entries(assets).map(([path,[,body]])=>[path,hash(body)]));
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
  try{
   proof.browser=browser.version();
   for(const route of recovery?['null','device']:['auto','absent'])for(const mode of modes){
-   for(const scenario of adding?['ready','pending','invalid']:[undefined]){
+   for(const scenario of saving?['ready']:adding?['ready','pending','invalid']:[undefined]){
     await run(browser,assets,mode,route,scenario);
    }
    if(!proof.runs.at(-1).passed)break;
   }
  }finally{await browser.close(); fs.writeFileSync(out(recovery?'recovery.json':'report.json'),JSON.stringify(proof,null,2)+'\n');}
- assert.ok(proof.runs.length===(adding?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
+ assert.ok(proof.runs.length===(adding&&!saving?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

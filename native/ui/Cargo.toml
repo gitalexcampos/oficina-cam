@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [features]
+inspector-save = ["inspector-time"]
 inspector-time = ["inspector-project", "oficina-project-probe/timing"]
 scene = ["dep:wgpu"]
 inspector-scene = ["scene", "dep:egui-wgpu"]

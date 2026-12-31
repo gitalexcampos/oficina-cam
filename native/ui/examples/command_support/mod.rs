@@ -10,6 +10,8 @@ pub(crate) mod face;
 mod framing;
 #[cfg(feature = "inspector-project")]
 mod operation;
+#[cfg(feature = "inspector-save")]
+pub mod save;
 use egui::{pos2, vec2, FontData, FontDefinitions, FontFamily, Rect};
 use oficina_parity::cam::cutting::CuttingFields;
 use oficina_ui::{
@@ -17,7 +19,13 @@ use oficina_ui::{
     tablet_layout, FacingEditor, Preference,
 };
 
-pub fn fonts(ctx: &egui::Context, normal: Vec<u8>, bold: Vec<u8>, labels: Option<Vec<u8>>) {
+pub fn fonts(
+    ctx: &egui::Context,
+    normal: Vec<u8>,
+    bold: Vec<u8>,
+    labels: Option<Vec<u8>>,
+    semibold: Option<Vec<u8>>,
+) {
     let mut f = FontDefinitions::empty();
     f.font_data
         .insert("Segoe UI".into(), FontData::from_owned(normal).into());
@@ -37,10 +45,19 @@ pub fn fonts(ctx: &egui::Context, normal: Vec<u8>, bold: Vec<u8>, labels: Option
         f.families
             .insert(FontFamily::Name(name.into()), vec![name.into()]);
     }
+    if let Some(bytes) = semibold {
+        let name = "Segoe UI Semibold";
+        f.font_data
+            .insert(name.into(), FontData::from_owned(bytes).into());
+        f.families
+            .insert(FontFamily::Name(name.into()), vec![name.into()]);
+    }
     ctx.set_fonts(f);
 }
 
 pub struct CommandProbe {
+    #[cfg(feature = "inspector-save")]
+    pub save: std::rc::Rc<std::cell::RefCell<save::SaveFlow>>,
     #[cfg(feature = "inspector-project")]
     operation: Option<operation::Operation>,
     #[cfg(feature = "inspector-scene")]
@@ -55,6 +72,8 @@ pub struct CommandProbe {
 impl CommandProbe {
     pub fn new(touch: bool, fixture: Vec<u8>) -> Self {
         Self {
+            #[cfg(feature = "inspector-save")]
+            save: Default::default(),
             #[cfg(feature = "inspector-scene")]
             canvas: None,
             #[cfg(feature = "inspector-project")]
@@ -146,6 +165,11 @@ impl CommandProbe {
         {
             if let Some(c) = self.canvas.as_mut() {
                 c.show(ui)
+            }
+            #[cfg(feature = "inspector-save")]
+            {
+                let confirmed = self.operation.as_mut().and_then(|op| op.confirmed.take());
+                self.save.borrow_mut().ui(ui, self.touch, confirmed);
             }
             return;
         }
