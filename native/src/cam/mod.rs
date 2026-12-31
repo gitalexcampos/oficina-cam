@@ -9,3 +9,6 @@ pub mod region_grid;
 pub mod region_seed;
 #[cfg(feature = "region-playback")]
 pub mod region_playback;
+pub mod segment_clock;
+#[cfg(feature = "region-playback")]
+pub mod shank_contact;
