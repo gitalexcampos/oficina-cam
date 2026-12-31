@@ -57,6 +57,9 @@ async function checkSave({page,mode,click,folder,route,origin}){
  assert.deepEqual(cancelled,{sha256:committed,dirty:true,title:null,focus:true,phase:'cancelled',error:null});
  assert.equal(downloads.length,0);
  assert.deepEqual(await page.evaluate(async()=>await (await import('/src/projects/project-persistence.js')).listProjectRecoveries()),[]);
+ if(process.argv.includes('--abort-save')){
+  return require('./abort-check.cjs').checkAbort({page,run,click,folder,record,downloads,dialogs,state,frames,cancelled});
+ }
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:7000}),click(record('cancelled').save)]);
  await wait('recovered');
  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));

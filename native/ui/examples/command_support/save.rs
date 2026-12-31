@@ -17,6 +17,7 @@ enum Step {
     Cancelled,
     Requested(Requested),
     Recovered(Recovered),
+    Aborted,
     Failed,
 }
 
@@ -47,7 +48,22 @@ impl SaveFlow {
             Step::Cancelled => "cancelled",
             Step::Requested(_) => "requested",
             Step::Recovered(_) => "recovered",
+            Step::Aborted => "aborted",
             Step::Failed => "failed",
+        }
+    }
+    pub fn enabled(&self) -> bool {
+        matches!(self.step, Step::Idle | Step::Cancelled | Step::Aborted)
+    }
+    pub fn busy(&self) -> bool {
+        matches!(self.step, Step::Requested(_))
+    }
+    pub fn notice(&self) -> &'static str {
+        match self.step {
+            // B13: on AbortError main leaves this message unchanged even
+            // after the writer is idle. No receipt or retry is inferred.
+            Step::Requested(_) | Step::Aborted => "Salvando projeto…",
+            _ => "Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.",
         }
     }
     fn set(&mut self, step: Step) {
@@ -91,18 +107,12 @@ impl SaveFlow {
             self.focused = false;
             return;
         }
-        if !matches!(self.step, Step::Requested(_)) {
-            project_save::fileless_status(
-                ui,
-                tablet,
-                "Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.",
-            );
-        }
+        project_save::fileless_status(ui, tablet, self.notice());
         let r = project_save::button(ui, tablet, "Salvar projeto");
-        if r.clicked() && matches!(self.step, Step::Idle | Step::Cancelled) {
+        if r.clicked() && self.enabled() {
             self.set(Step::Prompt);
         }
-        if matches!(self.step, Step::Requested(_)) {
+        if self.busy() || matches!(self.step, Step::Aborted) {
             r.surrender_focus();
         }
         self.focused = r.has_focus();
@@ -141,7 +151,14 @@ impl SaveFlow {
             None
         }
     }
+    #[cfg(target_arch = "wasm32")]
+    pub fn aborted(&mut self) {
+        self.finish(false, Step::Aborted);
+    }
     pub fn recovered(&mut self, success: bool) {
+        self.finish(success, Step::Failed);
+    }
+    fn finish(&mut self, success: bool, failure: Step) {
         if !matches!(self.step, Step::Requested(_)) {
             return;
         }
@@ -150,7 +167,7 @@ impl SaveFlow {
         };
         let next = match req.finish(FIRST, success.then_some(()).ok_or(())) {
             Ok(receipt) => Step::Recovered(receipt),
-            Err(_) => Step::Failed,
+            Err(_) => failure,
         };
         self.set(next);
     }

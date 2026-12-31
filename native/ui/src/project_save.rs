@@ -179,7 +179,7 @@ pub fn button(ui: &mut Ui, tablet: bool, label: &str) -> Response {
     response
 }
 
-/// workspace.css, .tree-footer. Only the first fileless state is qualified.
+/// workspace.css, .tree-footer. Single-line save progress and two-line initial notice.
 pub fn fileless_status(ui: &mut Ui, tablet: bool, message: &str) {
     let screen = ui.ctx().content_rect();
     let width = if tablet {
@@ -188,7 +188,16 @@ pub fn fileless_status(ui: &mut Ui, tablet: bool, message: &str) {
         259.
     };
     let bottom = screen.bottom() - if tablet { 30. } else { 29. };
-    let footer = Rect::from_min_size(pos2(0., bottom - 64.), vec2(width, 64.));
+    let font = FontId::proportional(11.);
+    let color = RGB(158, 174, 190);
+    let single = ui
+        .painter()
+        .layout_no_wrap(message.to_owned(), font.clone(), color)
+        .size()
+        .x
+        <= width - 20.;
+    let height = if single { 47. } else { 64. };
+    let footer = Rect::from_min_size(pos2(0., bottom - height), vec2(width, height));
     let p = ui.painter_at(footer);
     p.rect_filled(footer, 0., RGB(44, 50, 59));
     p.rect_filled(
@@ -196,9 +205,10 @@ pub fn fileless_status(ui: &mut Ui, tablet: bool, message: &str) {
         0.,
         RGB(80, 89, 102),
     );
-    let text = Rect::from_min_size(footer.min + vec2(10., 21.), vec2(width - 20., 33.));
-    let font = FontId::proportional(11.);
-    let color = RGB(158, 174, 190);
+    let text = Rect::from_min_size(
+        footer.min + vec2(10., 21.),
+        vec2(width - 20., if single { 16.5 } else { 33. }),
+    );
     let mut row = String::new();
     let mut center = text.top() + 8.25;
     let line = |s: &str, y| {

@@ -249,6 +249,21 @@ impl BrowserCommand {
     pub fn save_bytes(&self) -> Option<Vec<u8>> {
         self.save.borrow().record().map(|(_, bytes)| bytes.to_vec())
     }
+    pub fn aborted(&self) {
+        self.save.borrow_mut().aborted();
+    }
+    #[wasm_bindgen(js_name=saveNotice)]
+    pub fn save_notice(&self) -> String {
+        self.save.borrow().notice().to_owned()
+    }
+    #[wasm_bindgen(js_name=saveBusy)]
+    pub fn save_busy(&self) -> bool {
+        self.save.borrow().busy()
+    }
+    #[wasm_bindgen(js_name=saveEnabled)]
+    pub fn save_enabled(&self) -> bool {
+        self.save.borrow().enabled()
+    }
     pub fn recovered(&self, success: bool) {
         self.save.borrow_mut().recovered(success);
     }

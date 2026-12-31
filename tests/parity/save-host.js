@@ -43,8 +43,9 @@ export function startSaveHost(probe) {
       window.saveProof131 = {slotId, savedAt: request.savedAt, fileSaved, recoverySaved, notified: request.notified};
     } catch (error) {
       if (!isCurrent()) return;
-      window.saveFailure131 = String(error);
-      probe.recovered(false);
+      window.saveFailure131 = error?.name ?? 'Error';
+      if (error?.name === 'AbortError') probe.aborted();
+      else probe.recovered(false);
       return;
     }
     probe.recovered(true);

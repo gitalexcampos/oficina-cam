@@ -19,9 +19,13 @@ const guided=overlays||process.argv.includes('--guides');
 if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
-const folder=resolve('artifacts/131',initial?'initial-check':saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
+const abortSave=process.argv.includes("--abort-save");
+const control=process.argv.includes("--save-control");
+const singleSave=abortSave||control;
+if(singleSave)assert.ok(saving&&!recovery&&!(control&&abortSave));
+const folder=resolve('artifacts/131',abortSave?'save-abort':control?'save-control':initial?'initial-check':saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
-const modes=['classic','landscape','portrait'];
+const modes=singleSave?['classic']:['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const proof={sha,fixtures:{},runs:[]};
@@ -266,13 +270,13 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
  try{
   proof.browser=browser.version();
-  for(const route of recovery?['null','device']:['auto','absent'])for(const mode of modes){
+  for(const route of singleSave?['auto']:recovery?['null','device']:['auto','absent'])for(const mode of modes){
    for(const scenario of saving||initial?['ready']:adding?['ready','pending','invalid']:[undefined]){
     await run(browser,assets,mode,route,scenario);
    }
    if(!proof.runs.at(-1).passed)break;
   }
  }finally{await browser.close(); fs.writeFileSync(out(recovery?'recovery.json':'report.json'),JSON.stringify(proof,null,2)+'\n');}
- assert.ok(proof.runs.length===(adding&&!saving&&!initial?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
+ assert.ok(proof.runs.length===(singleSave?1:adding&&!saving&&!initial?18:6)&&proof.runs.every(r=>r.passed),'incomplete command evidence');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
