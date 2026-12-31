@@ -90,8 +90,9 @@ impl Readout {
             if state.button_focus && self.by_keyboard {
                 state.keyboard_ring = true;
                 painter.rect_stroke(
-                    rect.expand(5.),
-                    11.,
+                    // CSS outline 2 px, offset 1 px. egui strokes on the centerline.
+                    rect.expand(2.),
+                    8.,
                     Stroke::new(2., RING),
                     StrokeKind::Middle,
                 );
