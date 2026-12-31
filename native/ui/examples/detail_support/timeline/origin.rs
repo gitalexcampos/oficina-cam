@@ -2,9 +2,11 @@
 //! holds the original Player while picking. No copied stock or second clock.
 //! The clip only qualifies the origin layer; there is no NC or file action.
 mod surface;
+mod touch;
 use super::{super::host_trig, Player};
 use egui::{vec2, Pos2, Rect, Ui};
 use oficina_parity::editor::simulation_exit::SavedView;
+use oficina_parity::editor::touch_navigation::Target;
 use oficina_parity::{
     cam::work_origin::{resolve_origin, Parameters},
     editor::{
@@ -25,6 +27,7 @@ pub struct Probe {
     saved: Option<SavedView>,
     restored: Option<surface::Returned>,
     motion_edits: u32,
+    contacts: touch::Contacts,
     mouse: Option<Rect>,
     tab_out: bool,
     pub layer: Option<StockScene>,
@@ -83,6 +86,18 @@ fn prepare(ui: &Ui, draft: &Draft, outer: Rect) -> StockScene {
 }
 
 impl Probe {
+    #[cfg(target_arch = "wasm32")]
+    pub fn browser_contacts(
+        &mut self,
+        input: Vec<oficina_parity::editor::touch_navigation::Input>,
+    ) {
+        self.contacts.browser = Some(input);
+    }
+
+    pub fn touch_rotating(&self) -> bool {
+        self.contacts.rotating
+    }
+
     /// Projection and draft telemetry only. No fixture truth is read from the comparison.
     pub fn view_row(&self, slot: Option<&Player>) -> Vec<f64> {
         let Some(p) = self.player().or(slot) else {
@@ -303,6 +318,34 @@ impl Probe {
             .buttons
             .picker_cube(ui, outer, player.tablet, rotation, &self.above);
         self.over = hits.hovered;
+        let mut touch_camera = player.buttons.camera();
+        let change = self.contacts.update(
+            ui,
+            layer.canvas,
+            &mut touch_camera,
+            player.buttons.view_focused(),
+            |pos| {
+                if layer
+                    .targets
+                    .hit(pos, outer, &self.above, hits.focus)
+                    .is_some()
+                {
+                    Target::Handle
+                } else if !layer.canvas.contains(pos)
+                    || self.above.iter().any(|r| r.contains(pos))
+                    || button.rect.contains(pos)
+                    || player.buttons.covers(pos)
+                {
+                    Target::Covered
+                } else {
+                    Target::Scene
+                }
+            },
+        );
+        if change.focus {
+            canvas.request_focus();
+        }
+        player.buttons.set_camera(touch_camera);
         let covered = |pos| {
             button.rect.contains(pos)
                 || self.above.iter().any(|r| r.contains(pos))
@@ -314,6 +357,8 @@ impl Probe {
         let (navigated, edits) = player
             .buttons
             .navigate(ui, &canvas, layer.canvas, true, covered);
+        let navigated = navigated || change.edits > 0;
+        let edits = edits + change.edits;
         self.motion_edits += edits;
         for _ in 0..edits {
             draft.project.mark();
@@ -340,7 +385,7 @@ impl Probe {
             self.escape(ui, slot);
             return;
         }
-        if button.clicked() || footer {
+        if !change.suppress && (button.clicked() || footer) {
             let source = if footer {
                 Cancel::TabletFooter
             } else {
@@ -351,6 +396,7 @@ impl Probe {
                 button.surrender_focus();
             }
             self.hint = None;
+            self.contacts = Default::default();
             *slot = draft.preview.take();
             self.layer = None;
             ui.ctx().request_repaint();
@@ -378,7 +424,7 @@ impl Probe {
             ui.ctx().request_repaint();
             return;
         }
-        if let Some((plane, point)) = hits.chosen {
+        if let Some((plane, point)) = hits.chosen.filter(|_| !change.suppress) {
             let revision = draft.project.revision;
             self.hint = None;
             self.confirmed = Some(draft.choose(point, plane, false, false).unwrap());

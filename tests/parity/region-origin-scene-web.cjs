@@ -35,7 +35,7 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
   }
  };
  const flow=process.env.OFICINA_LIVE_PICKER;
- const surface=['surface','motion','dismiss'].includes(flow);
+ const surface=['surface','motion','dismiss','touch'].includes(flow);
  const continuation=flow==='resume'||surface
   ?await require('./region-origin-resume-web.cjs')({page,mode,tablet,hash,settle,write,route}):null;
  const speed=()=>page.evaluate(()=>window.detailProbe.panel()[14]);
@@ -54,6 +54,7 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
  }
  if(surface){
   await click((await read()).slice(2),2);
+  if(flow==='touch')return require('./region-origin-touch-web.cjs')({page,read,hash,settle,write,route,mode,tablet,initial});
   return require('./region-origin-surface-web.cjs')({page,read,hash,settle,write,route,mode,tablet,initial,flow});
  }
  if(process.env.OFICINA_LIVE_PICKER==='side'){

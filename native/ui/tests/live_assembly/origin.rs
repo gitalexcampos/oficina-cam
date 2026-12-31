@@ -12,6 +12,8 @@ mod side;
 mod surface;
 #[path = "origin/timeline.rs"]
 mod timeline;
+#[path = "origin/touch.rs"]
+mod touch;
 #[path = "origin/views.rs"]
 mod views;
 use detail_support::timeline::origin::Probe;
@@ -21,7 +23,10 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     let tablet = mode != "classic";
     let selection = env::var("OFICINA_LIVE_PICKER");
     let continuation = selection.as_deref() == Ok("resume");
-    let surface = matches!(selection.as_deref(), Ok("surface" | "motion" | "dismiss"));
+    let surface = matches!(
+        selection.as_deref(),
+        Ok("surface" | "motion" | "dismiss" | "touch")
+    );
     if continuation || surface {
         // The short seek fixture cannot offer Continue. Supply the same
         // qualified prefix and manual clock as the explicit resume test.

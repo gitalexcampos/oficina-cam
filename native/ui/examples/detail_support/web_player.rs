@@ -2,10 +2,13 @@
 use crate::detail_support::timeline::{fonts, origin::Probe, Player};
 use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::prelude::*;
+#[path = "web_touch.rs"]
+mod web_touch;
 type Shared = Rc<RefCell<Option<Player>>>;
 type Origin = Rc<RefCell<Option<Probe>>>;
 
 struct App {
+    contacts: Option<web_touch::Capture>,
     state: Shared,
     picker: Origin,
     adapter: String,
@@ -15,6 +18,9 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
         let mut state = self.state.borrow_mut();
         if let Some(probe) = self.picker.borrow_mut().as_mut() {
+            if let Some(c) = &self.contacts {
+                probe.browser_contacts(c.take());
+            }
             probe.ui(ui, &mut state);
         } else {
             state.as_mut().unwrap().ui(ui);
@@ -82,6 +88,7 @@ impl TimelineProbe {
         let state = self.state.clone();
         let picker = self.picker.clone();
         let ready = self.ready.clone();
+        let surface = canvas.clone();
         self.runner
             .start(
                 canvas,
@@ -91,7 +98,16 @@ impl TimelineProbe {
                     let renderer = cc.wgpu_render_state.as_ref().ok_or("no renderer")?;
                     let adapter = format!("{:?}", renderer.adapter.get_info().backend);
                     *state.borrow_mut() = Some(Player::new(&cc.egui_ctx, renderer, &input, tablet));
+                    let contacts = if picker.borrow().is_some() {
+                        Some(
+                            web_touch::Capture::bind(surface, cc.egui_ctx.clone())
+                                .map_err(|_| "cannot observe stock-picker touch events")?,
+                        )
+                    } else {
+                        None
+                    };
                     Ok(Box::new(App {
+                        contacts,
                         state,
                         picker,
                         adapter,
@@ -152,6 +168,12 @@ impl TimelineProbe {
         v
     }
 
+    pub fn origin_touch_rotating(&self) -> bool {
+        self.picker
+            .borrow()
+            .as_ref()
+            .is_some_and(Probe::touch_rotating)
+    }
     pub fn origin_continue_available(&self) -> bool {
         self.picker
             .borrow()

@@ -91,6 +91,10 @@ impl Buttons {
         }
         buttons.action
     }
+    pub(super) fn covers(&self, pos: egui::Pos2) -> bool {
+        self.rects.iter().any(|r| r.contains(pos))
+            || self.display.as_ref().is_some_and(|d| d.captures(pos))
+    }
     /// Reuse pointer capture and wheel scaling with the stock picker.
     /// A covered start must never reach the canvas. Drags keep capture.
     pub(super) fn navigate(

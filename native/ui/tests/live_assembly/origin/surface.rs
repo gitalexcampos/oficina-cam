@@ -84,15 +84,23 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     for action in script.lines() {
         let mut parts = action.split_whitespace();
         let state = parts.next().unwrap();
-        let event = parts.next().unwrap();
-        let shot = parts.next().unwrap() == "1";
-        let points = parts.map(|v| v.parse().unwrap()).collect::<Vec<f32>>();
-        drive(h, event, &points, probe, tablet);
+        let shot = if flow == "touch" {
+            assert!(tablet);
+            let capture = parts.next().unwrap() == "1";
+            touch::drive(h, parts);
+            capture
+        } else {
+            let event = parts.next().unwrap();
+            let capture = parts.next().unwrap() == "1";
+            let points = parts.map(|v| v.parse().unwrap()).collect::<Vec<f32>>();
+            drive(h, event, &points, probe, tablet);
+            capture
+        };
         if state == "-" {
             continue;
         }
         let p = probe.borrow();
-        let v = p.surface_row();
+        let mut v = p.surface_row();
         assert!(h.state().is_none() && p.confirmed.is_none());
         if p.returned() {
             assert!(p.player().is_none() && p.layer.is_none() && p.toggle.is_none());
@@ -108,6 +116,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 "Continue unavailable"
             );
             assert!(!player.playing() && player.playback_refusal().is_empty());
+        }
+        if flow == "touch" {
+            v.push(f64::from(p.touch_rotating()));
         }
         println!("{stem} {state} {:?} {:?}", &v[..8], &v[21..25]);
         writeln!(

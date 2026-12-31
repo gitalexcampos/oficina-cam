@@ -170,9 +170,13 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [REG-ZERO-19a–c](VISTAS-ORIGEM-RUST.md). `e5ac818` preserva alvo, estoque e alerta durante a
   espera explícita. Cinco amostras DX12 e cinco WebGL2. O sinal da bancada foi injetado.
 - [ ] 19d. Falta integrar reconstrução por orçamento, descarte por geração e reposicionamento transitório da faixa.
-- [ ] REG-ZERO-20. Integrar em lote a superfície da escolha, dimensões, vista, sobreposições, saída pelo teclado
-  e restauração. Conferir prioritariamente a entrada no app e registrar separadamente o destino real do foco.
-  Permanecem REG-ZERO-10v, aceite visual, F0 global, dispositivos físicos, offline e paridade do programa completo.
+- [x] [REG-ZERO-20a–d](SUPERFICIE-ORIGEM-RUST.md). `49d82f2`, painel, câmera, foco e saída.
+  76 estados, 7.793 valores exatos. Pedido de foco ao sair ainda não prova o editor integral.
+- [x] [REG-ZERO-21a–c](TOQUE-ORIGEM-RUST.md). Pinça, rotação, deslocamento, cancelamento e
+  guarda das alças em dois tablets emulados. 96 estados, 10.656 valores exatos em DX12 e Web.
+- [ ] 20v e 21v. 0/31 e 0/16 recortes idênticos. Integrar navegação por toque na simulação
+  sem escolha de G54, manter pausa e estoque. Validar também painéis laterais e janela inteira.
+  Permanecem REG-ZERO-10v, F0 global, dispositivos físicos, offline e paridade do programa completo.
 
 ### Cadência a partir de REG-ZERO-20
 
