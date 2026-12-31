@@ -1,0 +1,69 @@
+'use strict';
+const fs=require('node:fs');
+const {join}=require('node:path');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright-core');
+module.exports=async({observations,config,get,put,targets,encode,sequence})=>{
+ const origin='http://127.0.0.1:18437';
+ const assets=new Map([
+  ['/', ['<!doctype html><style>html,body,canvas{display:block;margin:0;width:100%;height:100%;overflow:hidden}</style><canvas></canvas>','text/html']],
+  ['/detail_web.js',[get('detail_web.js'),'text/javascript']],
+  ['/detail_web_bg.wasm',[get('detail_web_bg.wasm'),'application/wasm']],
+  ['/regular',[fs.readFileSync(join(process.env.WINDIR,'Fonts','segoeui.ttf')),'application/octet-stream']]
+ ]);
+ const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
+ try{
+  assert.equal(browser.version(),observations.browser);
+  for(const r of observations.runs)for(const route of targets){
+   const {width,height,input,key}=config(r);
+   assert.deepEqual(get(key+'.input'),input);
+   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'pt-BR',
+     hasTouch:r.hasTouch,serviceWorkers:'block',offline:true,acceptDownloads:false});
+   const errors=[];
+   try{
+    await context.route('**/*',req=>{
+     const u=new URL(req.request().url()),item=assets.get(u.pathname);
+     if(u.origin!==origin||!item){errors.push('network');return req.abort()}
+     return req.fulfill({body:item[0],contentType:item[1]});
+    });
+    const page=await context.newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(origin);
+    await page.evaluate(async({route,input})=>{
+     if(route==='gl')Object.defineProperty(navigator,'gpu',{value:undefined});
+     if(route==='absent')Object.defineProperty(navigator.gpu,'requestAdapter',{value:()=>Promise.resolve(null)});
+     const {default:init,RegionProbe}=await import('/detail_web.js');
+     await init();
+     const p=window.regionProbe=new RegionProbe();
+     const font=new Uint8Array(await(await fetch('/regular')).arrayBuffer());
+     await p.start(document.querySelector('canvas'),new Float64Array(input),font);
+    },{route,input:Array.from(new Float64Array(Uint8Array.from(input).buffer))});
+    await page.waitForFunction(()=>!!window.regionProbe.backend());
+    const backend=await page.evaluate(()=>window.regionProbe.backend());
+    assert.equal(backend,route==='gpu'?'BrowserWebGpu':'Gl');
+    const settle=async()=>{
+     await page.waitForTimeout(90);
+     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    };
+    const keys=async list=>{for(const cmd of list){await page.keyboard.press(cmd);await settle()}};
+    for(const [stage,list] of Object.entries(sequence)){
+     await keys(list);
+     await settle();
+     const m=await page.evaluate(async()=>{
+      const p=window.regionProbe;
+      const bytes=await crypto.subtle.digest('SHA-256',p.heights());
+      return {values:Array.from(p.metrics()),text:p.labels(),
+       heights:Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')};
+     });
+     const file=route+'-'+key+'-'+stage;
+     put(file+'.metrics',encode(m.values));
+     put(file+'.labels',m.text);
+     put(file+'.digest',m.heights);
+     put(file+'.png',await page.screenshot());
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Fields',route,key,backend);
+   }finally{await context.close()}
+  }
+ }finally{await browser.close()}
+};

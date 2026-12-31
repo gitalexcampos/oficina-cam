@@ -1,6 +1,9 @@
 //! Isolated WebAssembly viewport. No networking, storage, app controls or NC.
 #![cfg(target_arch = "wasm32")]
 mod detail_support;
+mod region_support;
+#[path = "region_support/web.rs"]
+mod region_web;
 #[path = "detail_support/web_player.rs"]
 mod web_player;
 use detail_support::Scene;
