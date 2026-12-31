@@ -17,24 +17,28 @@ const panel=dirname(dir)===resolve('artifacts/131/detail-panel');
 const legend=dirname(dir)===resolve('artifacts/131/detail-legend');
 const cube=dirname(dir)===resolve('artifacts/131/detail-cube');
 const play=dirname(dir)===resolve('artifacts/131/detail-play');
-const timeline=play||cube||legend||panel||camera||range||dirname(dir)===resolve('artifacts/131/detail-timeline');
+const manual=dirname(dir)===resolve('artifacts/131/detail-manual');
+const timeline=manual||play||cube||legend||panel||camera||range||dirname(dir)===resolve('artifacts/131/detail-timeline');
 const controls=timeline||dirname(dir)===resolve('artifacts/131/detail-controls');
 const overlays=controls||dirname(dir)===resolve('artifacts/131/detail-overlays');
 const gpu=overlays||dirname(dir)===resolve('artifacts/131/detail-gpu');
-const root=resolve('artifacts/131',play?'detail-play':cube?'detail-cube':legend?'detail-legend':panel?'detail-panel':camera?'detail-camera':range?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene');
+const root=resolve('artifacts/131',manual?'detail-manual':play?'detail-play':cube?'detail-cube':legend?'detail-legend':panel?'detail-panel':camera?'detail-camera':range?'detail-range':timeline?'detail-timeline':controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene');
 assert.equal(dirname(dir),root);
 assert.match(dir.slice(root.length+1),/^run-[0-9]+$/);
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ref=name=>fs.readFileSync(join(root,'reference',name));
 const raw=ref('report.json');
-assert.equal(hash(raw),play?'53de8febb35f1fe4a9450193a6e000034bc8d15148e9a6bb9f85d6e75a72c363':cube?'9e5f4550e6141a943aedad47eeae18d496032d1b3047d2a5cd5ed5323d7b1383':legend?'7fa2ad64f216e1fb1190d17ea344b77ade656bf992414133144195945daee56c':panel?'aae627c9e9e6263e9060c880ff707596ed45c15e03c71c4def80dd3a7b957bc8':camera?'8f3203065fef046a78037384834c00bca9ecec35032e80cfebd5f6d6aff08962':range?'d4ba20ef97f9e6a262eed088ce490834c21648ac7e0fe010378c275fd0513022':timeline?'b13a011c069fad0db87051ceb23ae22e6cc94d9942d80350af9787afa513b7e8':controls?'97522e4b0cdeb41f98caa70eb4145a180b1c5a29002afdbdc5efc46c1f43ea94':overlays?'b3059659436b0f3746133c6aec18e79e16f493b9c2f6275a46cb6c19e8865228':gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
+assert.equal(hash(raw),manual?'ad11423703a5abb6affe70a9a8b75e9421b0b0b3166cde0136d7acf02e5d0ffe':play?'53de8febb35f1fe4a9450193a6e000034bc8d15148e9a6bb9f85d6e75a72c363':cube?'9e5f4550e6141a943aedad47eeae18d496032d1b3047d2a5cd5ed5323d7b1383':legend?'7fa2ad64f216e1fb1190d17ea344b77ade656bf992414133144195945daee56c':panel?'aae627c9e9e6263e9060c880ff707596ed45c15e03c71c4def80dd3a7b957bc8':camera?'8f3203065fef046a78037384834c00bca9ecec35032e80cfebd5f6d6aff08962':range?'d4ba20ef97f9e6a262eed088ce490834c21648ac7e0fe010378c275fd0513022':timeline?'b13a011c069fad0db87051ceb23ae22e6cc94d9942d80350af9787afa513b7e8':controls?'97522e4b0cdeb41f98caa70eb4145a180b1c5a29002afdbdc5efc46c1f43ea94':overlays?'b3059659436b0f3746133c6aec18e79e16f493b9c2f6275a46cb6c19e8865228':gpu?'358ec5ca8e3f6463edb92403dab5bf903d20223ca9f19ce6ca0b92dd2f7428fb':'a4674268a54d91f64965bbe1722f9ce146055157623a424af566084605337e7f');
 const reference=JSON.parse(raw);
 assert.equal(reference.sha,sha);
 const producer=hash(fs.readFileSync(join(__dirname,'detail-scene.cjs'),'utf8').replaceAll('\r\n','\n'));
 // The compatibility capture was sealed in 016255a before the additional GPU probe.
 if(overlays){
- if(play){
+ if(manual){
   assert.equal(reference.script,producer);
+  assert.equal(hash(fs.readFileSync(join(__dirname,'detail-manual.cjs'),'utf8').replaceAll('\r\n','\n')),reference.manual);
+ }else if(play){
+  assert.equal(reference.script,'9eeb3ef964d3da236aadae7f1fb2d0cdabdc0cd511641ef1e30fe248ddad227c');
   assert.equal(hash(fs.readFileSync(join(__dirname,'detail-play.cjs'),'utf8').replaceAll('\r\n','\n')),reference.play);
  }else if(cube){
   assert.equal(reference.script,'7b37622b3f285b872f8fc2d40b5e6eb8cfdf2aef2cfcb62a3808b587c0df3118');
@@ -136,7 +140,8 @@ function prepare(){
   assert.deepEqual(r.errors,[]);
   for(const kind of ['full','view'])assert.equal(hash(ref(key+'-'+kind+'.png')),r[kind]);
   if(gpu)assert.equal(hash(ref(key+'-layer.png')),r.layer);
-  if(play)for(const series of r.series){
+  if(manual)require('./manual-check.cjs').prepare({r,hash,ref,put});
+  else if(play)for(const series of r.series){
    const {frames,id,speed}=series;
    assert.equal(id,r.mode+'-'+speed);
    assert.ok([1,10,50,200].includes(speed));
@@ -205,7 +210,7 @@ async function browserRun(browser,r,route){
   },{route,timeline,tablet:r.hasTouch});
   await page.waitForFunction(()=>!!window.detailProbe.backend());
   if(timeline){
-   if(play)await require('./play-check.cjs').exercise({page,r,route,put});
+   if(manual||play)await require('./play-check.cjs').exercise({page,r,route,put});
    else if(cube)await require('./cube-check.cjs').exercise({page,r,route,put});
    else if(legend)await require('./legend-check.cjs').exercise({page,r,route,put});
    else if(panel)await require('./panel-check.cjs').exercise({page,r,route,put});
@@ -321,6 +326,7 @@ function compare(r,backend){
 }
 if(process.argv.includes('--prepare'))prepare();
 else if(process.argv.includes('--web'))web().catch(e=>{console.error(e);process.exitCode=1});
+else if(manual)require('./manual-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else if(play)require('./play-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else if(cube)require('./cube-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});
 else if(legend)require('./legend-check.cjs').measure({reference,sha,raw,hash,ref,get,put,backends,PNG});

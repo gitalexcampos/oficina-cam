@@ -1,7 +1,7 @@
 //! Repeat the observed input schedule, then exercise an ordinary live run.
 use super::*;
 
-fn choose(h: &mut Timeline<'_>, speed: u16) {
+pub(super) fn choose(h: &mut Timeline<'_>, speed: u16) {
     if h.state().as_ref().unwrap().play_boxes()[13] == f64::from(speed) {
         return;
     }
@@ -22,7 +22,7 @@ fn choose(h: &mut Timeline<'_>, speed: u16) {
     );
 }
 
-fn press_play(h: &mut Timeline<'_>) {
+pub(super) fn press_play(h: &mut Timeline<'_>) {
     let v = h.state().as_ref().unwrap().play_boxes();
     let pos = pos2((v[0] + v[2] / 2.) as f32, (v[1] + v[3] / 2.) as f32);
     move_to(h, pos);
@@ -31,7 +31,7 @@ fn press_play(h: &mut Timeline<'_>) {
     h.run_steps(2);
 }
 
-fn save(h: &mut Timeline<'_>, path: PathBuf, state: &str) {
+pub(super) fn save(h: &mut Timeline<'_>, path: PathBuf, state: &str) {
     h.run_steps(2);
     let p = h.state().as_ref().unwrap();
     save_words(path.with_extension("boxes"), &p.play_boxes());

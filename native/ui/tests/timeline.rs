@@ -176,7 +176,9 @@ fn timeline_handle_keys_drag_restore_and_reset() {
                 None,
             );
         h.run();
-        if dir.parent().unwrap().ends_with("detail-play") {
+        if dir.parent().unwrap().ends_with("detail-manual") {
+            manual::exercise_manual(&mut h, &dir, mode);
+        } else if dir.parent().unwrap().ends_with("detail-play") {
             play::exercise_play(&mut h, &dir, mode);
         } else if dir.parent().unwrap().ends_with("detail-cube") {
             cube::exercise_cube(&mut h, &dir, mode);
@@ -255,6 +257,8 @@ fn exercise_camera(h: &mut Timeline<'_>, dir: &Path, mode: &str) {
 mod cube;
 #[path = "timeline/legend.rs"]
 mod legend;
+#[path = "timeline/manual.rs"]
+mod manual;
 #[path = "timeline/panel.rs"]
 mod panel;
 #[path = "timeline/play.rs"]

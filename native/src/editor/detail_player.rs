@@ -91,6 +91,13 @@ impl DetailPlayer {
             let reached = (self.target - cursor.time()).abs() < 1e-7;
             if cursor.paused() {
                 self.pause(cursor);
+            } else {
+                // app.js schedules one last presentation on a manual pause.
+                // The clock changes, but no abandoned seek may touch material.
+                if !now_ms.is_finite() || now_ms < self.last_ms {
+                    return self.fail(cursor, PlayError::InvalidClock);
+                }
+                self.last_ms = now_ms;
             }
             return Ok(reached);
         }
@@ -193,7 +200,10 @@ mod tests {
         p.frame(&mut c, &mut s, 60., 510., 10.).unwrap();
         assert_eq!(c.time(), 1.);
         p.pause(&c);
+        let frozen = (c.time(), c.position(), s.material().revision());
         p.frame(&mut c, &mut s, 60., 800., 50.).unwrap();
+        assert_eq!(p.last_ms(), 800.);
+        assert_eq!((c.time(), c.position(), s.material().revision()), frozen);
         assert_eq!(p.target(), 1.);
         p.start(&c).unwrap();
         p.frame(&mut c, &mut s, 60., 900., 50.).unwrap();
@@ -216,6 +226,7 @@ mod tests {
         let stop = (c.time(), c.position(), s.material().revision());
         assert_eq!(p.start(&c), Err(PlayError::Collision));
         p.frame(&mut c, &mut s, 60., 210., 200.).unwrap();
+        assert_eq!(p.last_ms(), 0.);
         assert_eq!((c.time(), c.position(), s.material().revision()), stop);
         c.reset(&mut s);
         p.start(&c).unwrap();

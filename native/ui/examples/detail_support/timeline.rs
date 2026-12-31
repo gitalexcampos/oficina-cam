@@ -114,12 +114,13 @@ impl Player {
         } else {
             cursor.reset(&mut scene.playback);
         }
+        self.transport.drain = self.transport.clock.playing() && request.is_none();
         self.transport.clock.pause(cursor);
         self.describe();
         ctx.request_repaint();
     }
     pub fn ui(&mut self, ui: &mut Ui) {
-        self.animate(ui.ctx());
+        self.present(ui.ctx());
         let before = self.legend.visible_planes();
         self.scene.paint_geometry(ui.ctx(), before);
         let view = ui.ctx().content_rect();
@@ -190,6 +191,9 @@ impl Player {
             f64::from(self.scene.report.rect.get().is_some()),
         ]);
         words.extend(self.saved.unwrap_or([-1., -1.]));
+        // Apply user input before consuming the next animation tick. A pause,
+        // reset or slider action above returns without a stale material sweep.
+        self.animate(ui.ctx());
     }
     pub fn cube(&self) -> Vec<f64> {
         self.buttons.cube(&self.scene, &self.values)

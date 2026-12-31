@@ -72,6 +72,13 @@ impl TimelineProbe {
             .unwrap()
             .control_clock(manual);
     }
+    pub fn finish_pause(&self, now_ms: f64) {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .finish_pause(now_ms);
+    }
     pub fn playing(&self) -> bool {
         self.state.borrow().as_ref().unwrap().playing()
     }

@@ -2,7 +2,6 @@
 // to the clock. Compare every state, including between the two visual checkpoints.
 'use strict';
 const assert=require('node:assert/strict');
-const pair=require('./viewport-pair.cjs');
 async function exercise({page,r,route,put}){
  const backend=await page.evaluate(()=>window.detailProbe.backend());
  assert.equal(backend,route==='gpu'?'BrowserWebGpu':'Gl');
@@ -48,6 +47,7 @@ async function exercise({page,r,route,put}){
   return m.values;
  };
  await page.evaluate(()=>window.detailProbe.control_clock(true));
+ if(r.manual)return require('./manual-check.cjs').exercise({page,r,route,put,save,press,choose,settle,words});
  for(const {id,frames,speed} of r.series){
   const name=route+'-'+id+'-';
   await choose(speed);

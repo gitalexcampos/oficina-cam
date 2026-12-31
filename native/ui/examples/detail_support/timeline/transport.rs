@@ -9,6 +9,7 @@ pub(super) struct Transport {
     pub speed: u16,
     pub play_box: Rect,
     pub manual: bool,
+    pub drain: bool,
     pub context: Context,
     last_frame: Option<u64>,
     dirty: bool,
@@ -21,6 +22,7 @@ impl Transport {
             speed: 50,
             play_box: Rect::NOTHING,
             manual: false,
+            drain: false,
             context: ctx.clone(),
             last_frame: None,
             dirty: false,
@@ -33,6 +35,7 @@ impl Player {
     pub(super) fn toggle(&mut self, ctx: &Context) {
         let clock = &mut self.transport.clock;
         let cursor = self.scene.cursor.as_ref().unwrap();
+        self.transport.drain = clock.playing();
         if clock.playing() {
             clock.pause(cursor);
         } else {
@@ -61,13 +64,31 @@ impl Player {
 
     pub(super) fn animate(&mut self, ctx: &Context) {
         let frame = ctx.cumulative_frame_nr();
-        if !self.transport.manual && self.transport.clock.playing() {
+        if !self.transport.manual && (self.transport.clock.playing() || self.transport.drain) {
             if self.transport.last_frame != Some(frame) {
                 self.transport.last_frame = Some(frame);
-                self.step(ctx.input(|i| i.time) * 1000.);
+                let now = ctx.input(|i| i.time) * 1000.;
+                if self.transport.drain {
+                    self.finish_pause(now);
+                } else {
+                    self.step(now);
+                }
+                // Present the newly confirmed pose in this frame without a
+                // second clock advance on the egui layout pass.
+                ctx.request_discard("simulation frame confirmed");
             }
             ctx.request_repaint();
         }
+    }
+
+    pub fn finish_pause(&mut self, now_ms: f64) {
+        assert!(self.transport.drain && !self.playing());
+        self.transport.drain = false;
+        self.step(now_ms);
+        self.transport.context.request_repaint();
+    }
+
+    pub(super) fn present(&mut self, ctx: &Context) {
         if self.transport.dirty {
             self.refresh(ctx);
         }
