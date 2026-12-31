@@ -154,6 +154,11 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
 - [x] [Origem do bloco](ORIGEM-REGIAO-RUST.md). `624c08b` projeção, `744ae79` G54, `542c51b` escolha no rascunho,
   `ddd24f3` alças egui e saídas. Regressão da borda corrigida no componente. Faltam integração e qualificação visual.
 - [x] [Regras da experimental](../../../../AGENTS.md) em `922c49c` e `fdf3c35`. A política anterior do legado permanece.
-- [ ] Próximo teste REG-ZERO-10v. Enquadrar a partir da mesma simulação pausada, com a ferramenta oculta durante
-  a seleção e sem inverter a ordem das camadas. Medir desenho e alvo separadamente, depois testar saída e confirmação.
-  Continuam em aberto F0 global, validações físicas, transição offline e paridade do programa completo.
+- [x] REG-ZERO-11 a 13. `89f88d9` integra a escolha de origem à pausa do bloco, `df4d89f` habilita
+  o cancelamento pelo rodapé e evita medições com a barra incompleta. Em `076254d`, 9/9 testes de entrada e
+  prova no Edge em retrato, dois dedos e cancelamento não confirmam a origem. [Evidência](ORIGEM-REGIAO-RUST.md).
+- [x] [REG-ZERO-14](VISTAS-ORIGEM-RUST.md). `51912a5` mantém o mesmo rascunho, estoque e pausa nos quatro
+  comandos de vista. DX12 nos três tamanhos e WebGL2 em retrato, 48 estados, 3.696 medidas iguais, 0/16 imagens iguais.
+- [ ] Próxima prova, cubo e Home sobrepostos pelo rodapé, confirmar alvos expostos e bloqueados. Depois verificar
+  clique com alças coincidentes, linha do tempo ativa na seleção e propagação de Escape. Permanecem em aberto
+  REG-ZERO-10v e o aceite visual, F0 global, dispositivos físicos, continuidade offline e paridade do programa completo.
