@@ -113,6 +113,12 @@ if(process.argv.includes('--parts')){
  for(const group of ['windows','choices','switches'])console.log(group,cases.filter(c=>c.group===group).length);
  console.log('combined cases',hash(JSON.stringify(cases)));
 }
+if(process.argv.includes('--grid')){
+ const {compareGrid}=await import('./region-grid.mjs');
+ compareGrid({sha,hash,add});
+ for(const group of ['rejections','grid','keyboard'])console.log(group,cases.filter(c=>c.group===group).length);
+ console.log('with grid',hash(JSON.stringify(cases)));
+}
 const result=execFileSync('cargo',['run','--quiet','--locked','--offline','--manifest-path','native/Cargo.toml','--example','compare'],{
  input:cases.map(c=>c.line+'\n').join(''),encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024
 }).replaceAll('\r','').split('\n');
