@@ -60,6 +60,7 @@ async function exercise(browser,mode,route){
   assert.equal(backend,route==='web'?'BrowserWebGpu':'Gl');
 
   // Range is 0..48. 90..97 depths, fraction and gap, 98..101 inspector message box.
+  const moving=!!process.env.OFICINA_LIVE_PLAYING;
   const settle=async()=>{
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
    assert.deepEqual(errors,[]);
@@ -68,7 +69,7 @@ async function exercise(browser,mode,route){
    const v=await page.evaluate(()=>Array.from(window.detailProbe.live_metrics()));
    assert.equal(v.length,102);
    assert.ok(v.every(Number.isFinite));
-   assert.equal(v[89],0,'unexpected playback');
+   if(!moving)assert.equal(v[89],0,'unexpected playback');
    return v;
   }
   async function press(key){
@@ -107,6 +108,7 @@ async function exercise(browser,mode,route){
   async function save(state,q,region,step){
    await settle();
    const v=await metrics();
+   assert.equal(v[89],0,'must be stationary at capture');
    const stop=state.startsWith('stop-');
    assert.deepEqual(v.slice(84,86),[q,region]);
    assert.equal(v[88],Number(stop));
@@ -149,6 +151,12 @@ async function exercise(browser,mode,route){
   }
 
   await park();
+  if(moving){
+   assert.ok(!process.env.OFICINA_LIVE_ORBIT);
+   await require('./region-playing-web.cjs')({page,mode,tablet,read,write,route,press,focus,park,metrics,settle,save});
+   assert.deepEqual(errors,[]);
+   return;
+  }
   const initial=process.env.OFICINA_LIVE_ORBIT?null:await save('origin',1,0,0);
   await focus('progress');
   for(let step=1;step<=18;step++){

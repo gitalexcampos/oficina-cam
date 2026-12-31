@@ -1,4 +1,4 @@
-//! One fixed assembly. The controls replace the grid at the confirmed
+//! One fixed assembly. The controls replace the grid at the requested
 //! program time. The timeline, orientation and clock belong to Player.
 use super::super::{host_trig, pause, DetailView, Rotation, Scene, Stock};
 use super::{Buttons, Player};
@@ -190,7 +190,13 @@ impl Player {
             &self.readout,
             self.scene.cursor.as_ref().unwrap().paused(),
         ) {
-            let time = self.scene.cursor.as_ref().unwrap().time();
+            // app.js:2999-3017. A pending target belongs to the new grid;
+            // the old scheduled frame and its timestamp do not.
+            let time = if self.transport.clock.playing() {
+                self.transport.clock.target().min(self.duration)
+            } else {
+                self.scene.cursor.as_ref().unwrap().time()
+            };
             self.scene = assembly.build(
                 ui.ctx(),
                 &self.renderer,
@@ -200,6 +206,7 @@ impl Player {
                 choice,
             );
             self.transport.drain = false;
+            self.transport.clock = Default::default();
             self.transport
                 .clock
                 .pause(self.scene.cursor.as_ref().unwrap());

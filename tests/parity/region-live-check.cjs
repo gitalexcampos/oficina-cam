@@ -46,6 +46,13 @@ if(orbit){
  for(const k of ['producer','bundle','browser'])assert.equal(orbit[k],live[k]);
  assert.ok(orbit.runs.every(r=>r.states.map(s=>s.state).join(',')==='advance,enlarged,i1,right,step,whole,home'));
 }
+const playing=process.env.OFICINA_LIVE_PLAYING?
+ reference('region-playing','5fc2e489b16dd72123474f171ba40e031017c21115c8dc89713df86f53346a70',3):null;
+if(playing){
+ assert.ok(!orbit);
+ for(const k of ['producer','bundle','browser'])assert.equal(playing[k],live[k]);
+ assert.ok(playing.runs.every(r=>r.states.map(s=>s.state).join(',')==='advance,i1,whole,standard'));
+}
 function input(r){
  const same=m=>m.mode===r.mode&&m.op==='parallel';
  const p=plunge.runs.find(same),s=style.runs.find(same).states[0];
@@ -73,6 +80,10 @@ if(process.argv.includes('--prepare')){
  const inputs=live.runs.map(r=>[r.mode+'.input',input(r)]);
  fs.mkdirSync(dir);
  for(const [name,data] of inputs)put(name,data);
+ if(playing)for(const r of playing.runs)for(const s of r.states)if(s.trace){
+  assert.ok(s.trace.ticks.length>=2&&s.trace.ticks.every(t=>Number.isFinite(t)&&t>0));
+  put(r.mode+'-'+s.state+'.ticks',s.trace.ticks.join(' ')+'\n');
+ }
  return;
 }
 
@@ -132,15 +143,16 @@ function compare(r,s,paused,route){
   check('cubeFocus',face,s.cubeFocus);
   if(face!==-1)check('cubeRing',ring,Number(s.ring));
  }
- const shot=source(orbit?'region-orbit':paused?'region-stop':'region-live',s.shot.file);
+ if(playing&&s.trace)verifyExchange(get,key,s,check);
+ const shot=source(playing?'region-playing':orbit?'region-orbit':paused?'region-stop':'region-live',s.shot.file);
  assert.equal(hash(shot),s.shot.hash);
  const left=diagnose?null:crop(shot,r,s,true);
  const comparison=diagnose?{}:pair({ref:()=>left,get:file=>crop(get(file),r,s,false),put,hash,PNG},
-   orbit?(preview?'Vista':'Cubo-integrado'):(preview?'Comparacao':'Simulacao'),key,{file:s.shot.file,hash:hash(left)});
+   playing?'Em-movimento':orbit?(preview?'Vista':'Cubo-integrado'):(preview?'Comparacao':'Simulacao'),key,{file:s.shot.file,hash:hash(left)});
  rows.push({key,...comparison,heights,values:m,labels,negativeZero,delta});
 }
 const shown=new Set();
-for(const route of targets)for(const data of orbit?[orbit]:[live,stop])for(const r of data.runs){
+for(const route of targets)for(const data of playing?[playing]:orbit?[orbit]:[live,stop])for(const r of data.runs){
  assert.equal(get(r.mode+'.input').toString(),input(r));
  for(const s of r.states)compare(r,s,data===stop,route);
 }
@@ -159,7 +171,32 @@ if(preview){
  console.log(rows.map(r=>[r.file,r.different]));
  return;
 }
-assert.equal(rows.length,targets.length*(orbit?21:39));
-put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,orbit:orbit?.script,rows},null,2)+'\n');
+assert.equal(rows.length,targets.length*(playing?12:orbit?21:39));
+put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,orbit:orbit?.script,playing:playing?.script,rows},null,2)+'\n');
 assert.equal(shown.size,0,'different behavior or geometry');
 if(!measure)assert.ok(rows.every(r=>!r.different),'scene pixels differ');
+
+// The worker can still owe one presentation. The synchronous candidate
+// consumes that clock sample immediately. Compare the requested target in
+// both cases and compare the old physical grid only for published frames.
+// The successor grid, hit and labels must always match independently.
+function verifyExchange(get,key,s,check){
+ const t=s.trace,b=t.before;
+ assert.ok(t.trusted&&t.newOwner&&t.newStock&&t.sameOwner);
+ assert.equal(t.newAfter,s.heights);
+ assert.equal(t.oldBefore,t.oldAfter);
+ const rows=get(key+'.before').toString().trim().split(/\r?\n/).map(x=>x.split(/\s+/).map(Number));
+ assert.equal(rows.length,t.ticks.length);
+ assert.equal(rows.length,t.frames.length+Number(t.unpublished));
+ const duration=stop.runs.find(r=>key.startsWith(r.mode+'-')).setup.duration;
+ for(const [i,v] of rows.entries()){
+  assert.equal(v.length,17);
+  assert.ok(v.every(Number.isFinite));
+  const frame=t.frames[i],request=frame||b;
+  check('exchange-clock',v.slice(0,5),[request.target,request.last,request.target,1,0]);
+  check('exchange-status',v.slice(13),[-1,-1,-1,1]);
+  if(frame)check('exchange-stock',v.slice(5,13),[2,frame.index,...frame.position,
+     frame.revision,frame.volume,Math.round(1000*frame.time/duration)]);
+ }
+ check('exchange-settled',s.time,b.target);
+}

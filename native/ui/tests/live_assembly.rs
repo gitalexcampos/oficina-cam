@@ -6,6 +6,8 @@
 mod detail_support;
 #[path = "live_assembly/orbit.rs"]
 mod orbit;
+#[path = "live_assembly/playing.rs"]
+mod playing;
 
 use detail_support::timeline::{fonts, Player};
 use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton, Pos2};
@@ -286,6 +288,11 @@ fn live_assembly_switch_and_first_stops() {
                 None,
             );
         h.run();
+        if env::var_os("OFICINA_LIVE_PLAYING").is_some() {
+            assert!(env::var_os("OFICINA_LIVE_ORBIT").is_none());
+            playing::run(&mut h, &dir, mode, park);
+            continue;
+        }
         live(&mut h, &dir, mode, park);
         if env::var_os("OFICINA_LIVE_ORBIT").is_none() {
             stops(&mut h, &dir, mode, park);
