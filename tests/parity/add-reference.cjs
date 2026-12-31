@@ -16,6 +16,7 @@ execFileSync('git',['diff','--quiet',sha,'--','src','scripts/build','package.jso
 const script=fs.readFileSync(__filename,'utf8').replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 assert.equal(script,script.trimEnd()+'\n');
 const stages={classic:[1440,900],landscape:[1024,768],portrait:[768,1024]};
+const trace=process.argv.includes('--frames');
 const label=process.argv[2]||'measured';
 assert.match(label,/^[a-zA-Z0-9_-]+$/);
 const gen=resolve('artifacts/131/generate-control/measured');
@@ -158,7 +159,7 @@ async function run(browser,variant){
   assert.equal(record.dpr,1);
   assert.equal(record.lang,'pt');
   assert.ok(record.offline,'expected offline during capture');
-  assert.equal(record.entries,stage==='added'?1:0);
+  assert.equal(record.entries,stage==='added'||stage.startsWith('frame-')?1:0);
   assert.equal(record.state.projectHandle,false);
   for(const part of [record.result,record.entry?.result]){
    if(!part)continue;
@@ -264,6 +265,19 @@ async function run(browser,variant){
   await up();
   await page.locator('.program-row[data-state=ready]').first().waitFor({state:'attached'});
   const added=await capture('added');
+  if(trace){
+   const t=Date.now();
+   for(const delay of [300,1200,3000]){
+    const remaining=delay-(Date.now()-t);
+    if(remaining>0)await new Promise(done=>setTimeout(done,remaining));
+    const frame=await capture('frame-'+delay);
+    assert.deepEqual(frame.state,added.state);
+    assert.equal(frame.entry.result.pathHash,added.entry.result.pathHash);
+    assert.equal(frame.message,added.message);
+    const line=run.records.at(-1);
+    line.elapsed=Date.now()-t;
+   }
+  }
   const clicks=added.events.filter(e=>e.type==='click');
   assert.deepEqual(clicks.map(e=>e.target),['generate','save-operation']);
   assert.ok(clicks.every(e=>e.trusted));
