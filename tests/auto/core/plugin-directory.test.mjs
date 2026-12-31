@@ -6,7 +6,7 @@ import {previewPin,reviewedPackage} from '../../../src/plugins/plugin-official.j
 import {advance,blocked,verifyDirectory,compatible,matchPackage,fresh} from '../../../src/plugins/plugin-directory.js';
 import {verifyPackage,catalogCompatibility} from '../../../src/plugins/plugin-package.js';
 import {directoryLabels} from '../../../src/plugins/plugin-directory-labels.js';
-import {download} from '../../../src/plugins/plugin-directory-download.js';
+import {downloadDirectory} from '../../../src/plugins/plugin-directory-download.js';
 
 const read=path=>readFileSync(new URL('../../../plugins/'+path,import.meta.url),'utf8');
 const index=name=>read('../tests/fixtures/official-catalog/'+name+'.json');
@@ -65,30 +65,40 @@ test('fixed HTTPS origin, no credentials or redirects, stream limit, cancellatio
   if(original)Object.defineProperty(globalThis,'location',original);
   else delete globalThis.location;
  });
- const entry={file:'Oficina-Setup-Sheet-1.0.1.ofplugin',revision:'a'.repeat(40)};
+ const raw=index('community');
+ const {payload}=JSON.parse(raw);
+ t.mock.method(Date,'now',()=>payload.issued+1000);
+ const entry=payload.entries[1];
  let mode='ok';
  const stub=t.mock.method(globalThis,'fetch',async(url,options)=>{
   assert.equal(options.credentials,'omit');
   assert.equal(options.redirect,'error');
   assert.equal(options.referrerPolicy,'no-referrer');
   assert.equal(options.cache,'no-store');
-  assert.ok(url.startsWith('https://raw.githubusercontent.com/gitalexcampos/oficina-cam/'));
+  const base='https://raw.githubusercontent.com/';
+  const address=base+'gitalexcampos/oficina-cam/main/plugins/catalog/index.json';
+  if(url!==address)assert.equal(url,base+entry.repository+'/'+entry.revision+'/plugins/'+entry.file);
   if(mode==='cors')throw TypeError('cors');
   if(mode==='redirect')return new Response('',{status:302});
   if(mode==='too-large')return new Response(new Uint8Array(1048577));
   if(mode==='bad-bytes')return new Response(Uint8Array.of(255));
   if(mode==='cancel')return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(Error('cancel'))));
-  return new Response('ok');
+  return new Response(url===address?raw:'ok');
  });
- assert.equal(await download(entry),'ok');
- assert.equal(await download(null),'ok');
- await assert.rejects(download({...entry,revision:'preview'}));
- await assert.rejects(download({...entry,file:'../other'}));
+ const directory=await downloadDirectory();
+ assert.equal(directory.raw,raw);
+ assert.equal(await directory.packageFor(entry),'ok');
+ for(const patch of [{revision:'preview'},{file:'../other'},{repository:'someone/other'},{identity:''},{sha256:''}]){
+  await assert.rejects(directory.packageFor({...entry,...patch}),/conflict/);
+ }
+ await assert.rejects(directory.packageFor(payload.entries[0]));
+ t.mock.method(Date,'now',()=>payload.expires);
+ await assert.rejects(directory.packageFor(entry),/expired/);
  assert.equal(stub.mock.callCount(),2);
- for(mode of ['cors','redirect','too-large','bad-bytes'])await assert.rejects(download(null));
+ for(mode of ['cors','redirect','too-large','bad-bytes'])await assert.rejects(downloadDirectory());
  mode='cancel';
  const controller=new AbortController();
- const request=download(null,controller.signal);
+ const request=downloadDirectory(controller.signal);
  controller.abort();
  await assert.rejects(request,/cancel/);
 });

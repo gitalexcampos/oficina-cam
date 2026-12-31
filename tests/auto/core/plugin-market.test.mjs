@@ -5,13 +5,13 @@ import {pluginCatalog} from '../../../src/plugins/plugin-catalog.js';
 import {verifyDirectory,entryShape,offerPrice,sellerAddress} from '../../../src/plugins/plugin-directory.js';
 import {previewPin,reviewedPackage} from '../../../src/plugins/plugin-official.js';
 import {paidPin} from '../../../src/plugins/plugin-market-root.js';
-import {download} from '../../../src/plugins/plugin-directory-download.js';
+import {downloadDirectory} from '../../../src/plugins/plugin-directory-download.js';
 import {verifyPackage} from '../../../src/plugins/plugin-package.js';
 
 const read=path=>readFileSync(new URL('../../fixtures/official-catalog/'+path,import.meta.url),'utf8');
 const index=(suffix='')=>read('market'+suffix+'.json');
 const pkg=n=>read('purchase/'+n+'/units-1.0.'+(n==='official'?0:n)+'.ofplugin');
-test('price, identity, artifact-free listings and strict external destinations',async()=>{
+test('price, identity, artifact-free listings and strict external destinations',async t=>{
  const [,,a,b]=(await verifyDirectory(index())).entries;
  assert.match(offerPrice(a,'en'),/USD.*12\.90/);
  assert.match(offerPrice({priceMinor:1290,currency:'JPY'},'en'),/JPY.*1,290/);
@@ -22,8 +22,13 @@ test('price, identity, artifact-free listings and strict external destinations',
   'https://a.org/#','https://bit.ly/foo','https://x.org:443/','https://xn--foo.org/','https://x.org/../abc'])
   assert.throws(()=>sellerAddress(url));
  await assert.rejects(verifyDirectory(index('-bad')));
- await assert.rejects(download(a),/denied/);
- await assert.rejects(download(b),/denied/);
+ const invoke=t.mock.fn(async()=>new TextEncoder().encode(index()).buffer);
+ t.after(()=>{delete globalThis.__TAURI__;});
+ globalThis.__TAURI__={core:{invoke}};
+ const directory=await downloadDirectory();
+ await assert.rejects(directory.packageFor(a),/denied/);
+ await assert.rejects(directory.packageFor(b),/denied/);
+ assert.equal(invoke.mock.callCount(),1);
 });
 for(const edition of ['web','desktop'])test('paid file, independent author, pin, update, offline restart and suspension '+edition,async t=>{
  let data;

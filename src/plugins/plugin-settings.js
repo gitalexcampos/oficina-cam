@@ -1,6 +1,6 @@
 import {installedPlugins,bindPluginContext} from './plugin-service.js';
 import {PACKAGE_LIMIT,check,compareVersion} from './plugin-package.js';
-import {download} from './plugin-directory-download.js';
+import {downloadDirectory} from './plugin-directory-download.js';
 import {directoryLabels} from './plugin-directory-labels.js';
 import {marketLabels} from './plugin-market-labels.js';
 import {offerPrice,sellerAddress} from './plugin-directory.js';
@@ -129,7 +129,7 @@ export function openPluginSettings(root,{getLanguage,subscribeLanguage,pluginCon
   let reason='network';
   try{
    check(online(),'offline');
-   const rawIndex=await download(null,signal);
+   const {raw:rawIndex,packageFor}=await downloadDirectory(signal);
    check(!signal.aborted&&online(),'offline');
    reason='invalid';
    const token=view.token;
@@ -144,7 +144,7 @@ export function openPluginSettings(root,{getLanguage,subscribeLanguage,pluginCon
    }
    reason='network';
    const paid=entry.kind==='paid';
-   const raw=paid?install.raw:await download(entry,signal);
+   const raw=paid?install.raw:await packageFor(entry);
    check(!signal.aborted&&online(),'offline');
    reason='mismatch';
    if(install){

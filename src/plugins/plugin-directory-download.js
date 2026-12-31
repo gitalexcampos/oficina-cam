@@ -1,7 +1,25 @@
 import {check,PACKAGE_LIMIT} from './plugin-package.js';
-import {directoryLimit,repositoryPath} from './plugin-directory.js';
+import {directoryLimit,repositoryPath,verifyDirectory,fresh} from './plugin-directory.js';
 
-export async function download(entry,signal){
+// File imports and persisted UI rows cannot supply a network destination.
+// Each lookup is bound to the response from the fixed index endpoint for this request.
+export async function downloadDirectory(signal){
+ const raw=await download(null,signal);
+ async function packageFor(selection){
+  check(selection?.kind!=='paid','denied');
+  const index=await verifyDirectory(raw);
+  fresh(index);
+  const listed=index.entries.find(item=>item.manifest.id===selection?.manifest?.id);
+  check(listed&&listed.kind!=='paid'&&listed.sha256===selection.sha256&&listed.identity===selection.identity,'conflict');
+  check(listed.kind===selection.kind&&listed.repository===selection.repository&&listed.revision===selection.revision&&
+   listed.file===selection.file,'conflict');
+  check(!signal?.aborted,'network');
+  return download(listed,signal);
+ }
+ return {raw,packageFor};
+}
+
+async function download(entry,signal){
  check(entry?.kind!=='paid','denied');
  check(navigator.onLine!==false,'offline');
  const revision=entry?.revision??'main';

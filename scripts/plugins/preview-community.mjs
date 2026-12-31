@@ -1,6 +1,6 @@
 // Reproducible procedure, disposable identities. No secrets or public hosting.
 import {generateKeyPairSync,sign,createHash} from 'node:crypto';
-import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {pack} from '../../sdk/plugins/package.mjs';
 
 export const fixtures='tests/fixtures/official-catalog/';
@@ -15,7 +15,6 @@ export function keys(){
 }
 export function issuer(purpose,name){
  const file='src/plugins/plugin-'+name+'-root.js';
- if(existsSync(file))throw Error('An existing root may not be replaced');
  const root=keys(),key=keys();
  const issued=Date.now()-60000,expires=issued+30*86400000;
  const delegation={purpose,key:key.spki,issued,expires};

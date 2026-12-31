@@ -1,6 +1,6 @@
 // Generate an isolated set of review fixtures. Never rotate an existing installation root.
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
-import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 
 function pair(){
  const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
@@ -12,7 +12,6 @@ function pair(){
 }
 const sha=data=>createHash('sha256').update(data).digest('hex');
 const rootFile='src/plugins/plugin-directory-root.js';
-if(existsSync(rootFile))throw Error('Preview root already exists');
 const fixtures='tests/fixtures/official-catalog/';
 mkdirSync(fixtures,{recursive:true});
 const root=pair(),issuer=pair();
@@ -33,6 +32,8 @@ function issue(name,sequence,entries,suspensions=[]){
  writeFileSync(directory+name+'.json',JSON.stringify({delegation,certificate,payload,signature}),{flag:'wx'});
 }
 const a=entry('1.0.0'),b=entry('1.0.1');
+// Atomic exclusive creation must succeed before any fixture is emitted.
+writeFileSync(rootFile,"// Isolated preview. No signing keys in the distribution.\nexport const directoryRoot=\n '"+root.spki+"';\n",{flag:'wx'});
 issue('first',1,[a]);
 issue('index',2,[b]);
 issue('fork',2,[a]);
@@ -43,4 +44,3 @@ issue('revoked',6,[],[b.manifest.publisher]);
 issue('restored',7,[b]);
 issue('newer',8,[{...b,minApp:'99.0.0'}]);
 issue('unsupported',9,[{...b,manifest:{...b.manifest,editions:['desktop']}}]);
-writeFileSync(rootFile,"// Isolated preview. No signing keys in the distribution.\nexport const directoryRoot=\n '"+root.spki+"';\n",{flag:'wx'});

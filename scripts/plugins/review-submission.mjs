@@ -1,5 +1,5 @@
 // Run from the trusted checkout. Never import code from a submission.
-import {readFileSync,statSync} from 'node:fs';
+import {readRegularFile} from '../security/read-regular-file.mjs';
 import {entryShape,matchPackage,repositoryPath,compatible} from '../../src/plugins/plugin-directory.js';
 import {verifyPackage,check,PACKAGE_LIMIT} from '../../src/plugins/plugin-package.js';
 import {accessChanges} from '../../src/plugins/plugin-catalog.js';
@@ -25,9 +25,8 @@ export async function review(entry,raw,previous){
 if(import.meta.main){
  const [, ,metadata,artifact,prior]=process.argv;
  function read(path){
-  const info=statSync(path);
-  check(info.isFile()&&info.size<=PACKAGE_LIMIT,'limit');
-  return readFileSync(path,'utf8');
+  const data=readRegularFile(path,PACKAGE_LIMIT);
+  return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);
  }
  console.log(JSON.stringify(await review(JSON.parse(read(metadata)),read(artifact),prior?JSON.parse(read(prior)):null),null,2));
 }
