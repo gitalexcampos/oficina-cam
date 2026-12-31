@@ -40,3 +40,18 @@ As quatro leituras arredondam para 2,6%. A comparação considera os valores com
 - [x] REG-ORB-01. A main em `region-orbit.cjs` produziu sete estados por modo, 21 ao todo. A roda no centro da vista amplia o bloco após 18 setas. A entrada em i1 zera o zoom local. O toque na face direita mantém o corte e gira a vista. Uma seta a mais muda o percurso. Voltar ao bloco recupera o zoom anterior e mantém a face. Home restaura a orientação sem consumir material. Em retrato a barra cobre o cubo. Usar a alça real e cinco Shift + ↑ para movê-la em 200 px antes do toque. O ponto é obtido da face desenhada por cada implementação, sem importar coordenadas de clique.
 - [x] REG-ORB-02. Na primeira passagem DX12, `run-4`, os três estados ampliados perderam o foco da barra. 18/21 estados coincidiram. A saída antecipada de `Player::ui` no quadro da câmera deixava de registrar a barra. A correção no porte mantém a barra presente e pede nova pintura. Os dois roteiros da candidata exigem foco em sim-progress após a roda. A comparação numérica de projeções guarda os índices de -0 no diagnóstico porque a serialização JSON da referência perde o sinal do zero. Nenhuma tolerância para valores diferentes de zero.
 - [ ] REG-ORB-03. Repetir os passos 3 a 5 em pasta nova com OFICINA_LIVE_ORBIT=1 após coletar `node tests/parity/region-orbit.cjs`. Usar só `region-live-check.cjs` para esta comparação, pois os pontos da vista direita não são os da vista inicial. A referência local tem SHA-256 `98bf9e8a6fbd12bd01eae1f041375a24bc1dda5141ac75e577b2b23db41f46df`. Reteste em andamento em `run-5`, sem aceite visual.
+
+## Diagnóstico visual da primeira pausa detalhada
+
+O roteiro `region-live-color.cjs` lê os pares já gerados em `run-3`. Para cada pixel calcula o maior módulo de diferença RGBA entre os lados. Nenhuma máscara, recodificação ou mudança de limite de aceite. Reproduzir com OFICINA_REGION_FIELDS apontando para esse ensaio e `node tests/parity/region-live-color.cjs` em cópia nova sem `diagnostic-color.json`. O relatório grava também a média do resíduo por posição módulo 8 na superfície cujo RGB candidato coincide com o valor analítico do gradiente. Essa segunda medida não identifica o dono de cada pixel.
+
+| Modo e destino | Igual | 1 nível | 2 níveis | Acima de 2 |
+|---|---:|---:|---:|---:|
+| Clássico DX12 | 257134 | 259584 | 10087 | 33255 |
+| Paisagem DX12 | 190671 | 215399 | 9614 | 36020 |
+| Retrato DX12 | 159317 | 206105 | 9418 | 29248 |
+| Clássico WebGPU | 256047 | 260163 | 10264 | 33586 |
+| Paisagem WebGPU | 190031 | 215077 | 10392 | 36204 |
+| Retrato WebGPU | 159253 | 205181 | 10179 | 29475 |
+
+Hipótese de rasterização a verificar separadamente. Em `src/ui/workspace.css:13` e `native/ui/src/render/background.rs` o centro, as cores e a parada a 85% coincidem. O navegador produz uma variação periódica nos resíduos de arredondamento, inclusive em áreas livres. Um padrão observado num equipamento não autoriza gravar uma matriz de correção específica das capturas nem aceitar erro de um nível. Restam de 29.248 a 36.204 diferenças acima de dois níveis nestes seis quadros. Separar fundo, planos, controles e tipografia antes de atribuir causa.
