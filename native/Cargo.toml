@@ -27,3 +27,7 @@ required-features = ["region-playback"]
 name = "detail_wasm"
 required-features = ["region-playback"]
 crate-type = ["cdylib"]
+
+[[example]]
+name = "stock_tiles_web"
+crate-type = ["cdylib"]
