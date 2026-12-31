@@ -56,10 +56,14 @@ pub struct Guides {
 
 impl Guides {
     pub fn xyz(stock: &Stock, frame: &Frame) -> Self {
+        Self::region(stock, frame, None)
+    }
+
+    pub(super) fn region(stock: &Stock, frame: &Frame, bounds: Option<[f64; 4]>) -> Self {
         let grid = stock
             .grid()
             .map(|line| Segment::new(frame, line, [0x34, 0x45, 0x4a, 0x55], None));
-        let lines = stock.edges(None);
+        let lines = stock.edges(bounds);
         let edges = std::array::from_fn(|i| {
             let alpha = if i % 3 == 2 { 0x45 } else { 0x65 };
             Segment::new(frame, lines[i], [0xa3, 0xb8, 0xac, alpha], Some([4., 5.]))

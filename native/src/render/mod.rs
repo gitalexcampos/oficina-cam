@@ -3,3 +3,4 @@ pub mod display_mesh;
 pub mod face_preview;
 pub mod guides;
 pub mod path_preview;
+pub mod stock_surface;

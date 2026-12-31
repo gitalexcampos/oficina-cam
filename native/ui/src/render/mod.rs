@@ -1,5 +1,8 @@
 //! GPU layers used by the native and browser probes.
 pub mod annotations;
+pub mod background;
+#[cfg(feature = "detail-scene")]
+pub mod detail;
 pub mod guides;
 pub mod model;
 pub mod paths;

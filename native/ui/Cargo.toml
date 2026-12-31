@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [features]
+detail-scene = ["inspector-scene", "oficina-parity/region-playback"]
 inspector-save = ["inspector-time"]
 inspector-time = ["inspector-project", "oficina-project-probe/timing"]
 scene = ["dep:wgpu"]
@@ -59,3 +60,8 @@ eframe = { version = "=0.38.1", default-features = false, features = ["wgpu"] }
 [[example]]
 name = "command_windows"
 required-features = ["inspector-time"]
+
+[[example]]
+name = "detail_web"
+required-features = ["detail-scene"]
+crate-type = ["cdylib"]

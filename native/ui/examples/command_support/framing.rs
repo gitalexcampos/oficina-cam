@@ -3,22 +3,9 @@
 use oficina_parity::render::guides::{Frame, Rotation, Stock};
 use oficina_ui::render::guides::Guides;
 
-#[cfg(target_arch = "wasm32")]
-fn host_trig(angle: f64) -> (f64, f64) {
-    use wasm_bindgen::prelude::wasm_bindgen;
-    #[wasm_bindgen]
-    extern "C" {
-        #[wasm_bindgen(js_namespace=Math)]
-        fn sin(angle: f64) -> f64;
-        #[wasm_bindgen(js_namespace=Math)]
-        fn cos(angle: f64) -> f64;
-    }
-    (sin(angle), cos(angle))
-}
-#[cfg(not(target_arch = "wasm32"))]
-fn host_trig(angle: f64) -> (f64, f64) {
-    angle.sin_cos()
-}
+#[path = "../shared/rotation.rs"]
+mod rotation;
+use rotation::host_trig;
 
 pub struct Setup {
     pub stock: Stock,
