@@ -207,3 +207,60 @@ fn invalid_input_or_missing_contact_never_extrapolates() {
     assert_eq!(sim.seek(&mut s, DURATION), Err(SeekError::OutsidePrefix));
     assert_eq!(s.material().revision(), revision);
 }
+
+#[test]
+fn explicit_resume_is_bounded_and_rewind_forgets_acknowledgment() {
+    use oficina_parity::editor::detail_player::{DetailPlayer, PlayError};
+    let (mut sim, mut s) = (cursor(), stock());
+    let mut player = DetailPlayer::default();
+    assert_eq!(player.resume_contact(&mut sim), Err(PlayError::NoContact));
+    sim.seek(&mut s, DURATION).unwrap();
+    let stop = (sim.time(), sim.position(), sim.contact());
+    let saved = s.material().heights().to_vec();
+    let revision = s.material().revision();
+    assert_eq!(player.start(&sim), Err(PlayError::Collision));
+    player.resume_contact(&mut sim).unwrap();
+    assert!(sim.acknowledged() && !sim.paused());
+    assert_eq!(
+        player.resume_contact(&mut sim),
+        Err(PlayError::AlreadyPlaying)
+    );
+    player.frame(&mut sim, &mut s, DURATION, 100., 1.).unwrap();
+    assert_eq!(
+        player.frame(&mut sim, &mut s, DURATION, 200., 1.),
+        Err(PlayError::Seek(SeekError::OutsidePrefix))
+    );
+    assert!(!player.playing());
+    assert_eq!(player.resume_contact(&mut sim), Err(PlayError::Failed));
+    assert_eq!((sim.time(), sim.position(), sim.contact()), stop);
+    assert_eq!(s.material().revision(), revision);
+    assert!(s.material().heights() == saved);
+    sim.seek(&mut s, 0.).unwrap();
+    assert!(!sim.acknowledged() && !sim.paused());
+    sim.seek(&mut s, DURATION).unwrap();
+    assert!(sim.paused());
+    assert_eq!((sim.time(), sim.position(), sim.contact()), stop);
+}
+
+#[test]
+fn only_contiguous_straight_feeds_before_playback() {
+    let mut next = MOTIONS[1];
+    next.from = next.to;
+    next.to = [68.5, 3., -12.243];
+    next.clock.start = MOTIONS[1].clock.end;
+    next.clock.end = 7.569937052520276;
+    next.clock.motion = None;
+    assert!(cursor().with_linear_feeds(&[next]).is_ok());
+    let mut broken = next;
+    broken.clock.start += 0.001;
+    assert!(cursor().with_linear_feeds(&[broken]).is_err());
+    broken = next;
+    broken.to[2] = -39.;
+    assert!(cursor().with_linear_feeds(&[broken]).is_err());
+    broken = next;
+    broken.to[0] = f64::NAN;
+    assert!(cursor().with_linear_feeds(&[broken]).is_err());
+    let mut sim = cursor();
+    sim.seek(&mut stock(), 1.).unwrap();
+    assert!(sim.with_linear_feeds(&[next]).is_err());
+}

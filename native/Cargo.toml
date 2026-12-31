@@ -31,3 +31,12 @@ crate-type = ["cdylib"]
 [[example]]
 name = "stock_tiles_web"
 crate-type = ["cdylib"]
+
+[[example]]
+name = "resume_frames"
+required-features = ["region-playback"]
+
+[[example]]
+name = "resume_wasm"
+required-features = ["region-playback"]
+crate-type = ["cdylib"]

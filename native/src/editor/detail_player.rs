@@ -1,6 +1,6 @@
 //! Frame clock for the checked XYZ detail prefix. See app.js:3034-3059.
 //! The host owns reset and supplies one timestamp per animation frame.
-//! No acknowledgement or continuation through a shank collision.
+//! Starting playback alone cannot acknowledge a shank collision.
 use super::playback_target::{playback_target, tick_dt};
 use crate::cam::{
     detail_seek::{DetailSeek, SeekError},
@@ -11,6 +11,7 @@ use crate::cam::{
 pub enum PlayError {
     AlreadyPlaying,
     Collision,
+    NoContact,
     Failed,
     InvalidClock,
     InvalidDuration,
@@ -62,6 +63,22 @@ impl DetailPlayer {
         self.last_ms = 0.;
         self.playing = true;
         Ok(())
+    }
+
+    /// Explicit continuation in simulation only. No material or time change
+    /// on the command itself. The first tick establishes the new time base.
+    pub fn resume_contact(&mut self, cursor: &mut DetailSeek) -> Result<(), PlayError> {
+        if self.failed {
+            return Err(PlayError::Failed);
+        }
+        if self.playing {
+            return Err(PlayError::AlreadyPlaying);
+        }
+        if !cursor.paused() {
+            return Err(PlayError::NoContact);
+        }
+        cursor.acknowledge();
+        self.start(cursor)
     }
 
     pub fn pause(&mut self, cursor: &DetailSeek) {

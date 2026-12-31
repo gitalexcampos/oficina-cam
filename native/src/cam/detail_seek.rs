@@ -1,12 +1,14 @@
-//! XYZ detail playback up to the first shank collision. The caller supplies
+//! XYZ detail playback with explicit shank contact stops. The caller supplies
 //! a checked ball-tool prefix: dwell, vertical plunge, straight feed. There
 //! are no fixtures, rotary moves or other obstacles in this isolated view.
-//! There is deliberately no acknowledgement or continuation past the prefix.
+//! Only a checked, contiguous sequence of straight cuts may extend the feed.
 use super::{
+    contact_acknowledgment::ContactAcknowledgment,
     region_playback::{Cut, DetailPlayback, Profile},
     segment_clock::SegmentClock,
     shank_contact::{shank_contact, Contact, Shank},
 };
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Span {
@@ -34,10 +36,12 @@ pub enum SeekError {
 }
 
 pub struct DetailSeek {
-    motions: [Span; 2],
+    motions: Vec<Span>,
+    monitor: ContactAcknowledgment<'static, Shank>,
+    resumed: bool,
     top: f64,
     radius: f64,
-    shank: Shank,
+    shank: Arc<Shank>,
     margin: f64,
     time: f64,
     position: [f64; 3],
@@ -98,10 +102,12 @@ impl DetailSeek {
             }
         }
         Ok(Self {
-            motions,
+            motions: motions.into(),
+            monitor: ContactAcknowledgment::default(),
+            resumed: false,
             top,
             radius,
-            shank,
+            shank: Arc::new(shank),
             margin,
             time: 0.,
             position: plunge.from,
@@ -109,6 +115,31 @@ impl DetailSeek {
             index: 0,
             contact: None,
         })
+    }
+
+    /// Input is one operation, same tool and frame. The adapter rejects
+    /// arcs, rapids and links before constructing these straight feed spans.
+    pub fn with_linear_feeds(mut self, extra: &[Span]) -> Result<Self, SeekError> {
+        if self.time != 0. || self.index != 0 || self.kind != Kind::Ready {
+            return Err(SeekError::InvalidPrefix);
+        }
+        for &span in extra {
+            let prev = self.motions.last().unwrap();
+            let c = span.clock;
+            if span.from != prev.to
+                || c.start != prev.clock.end
+                || !span.to.into_iter().all(f64::is_finite)
+                || span.from[..2] == span.to[..2]
+                || span.to[2] + self.shank.reach <= self.top + self.margin
+                || c.end <= c.start
+                || c.fraction(c.start).is_err()
+                || c.fraction(c.end).is_err()
+            {
+                return Err(SeekError::InvalidPrefix);
+            }
+            self.motions.push(span);
+        }
+        Ok(self)
     }
 
     pub fn time(&self) -> f64 {
@@ -133,7 +164,20 @@ impl DetailSeek {
     }
 
     pub fn paused(&self) -> bool {
-        self.contact.is_some_and(|hit| hit.collision)
+        self.monitor.paused()
+    }
+
+    pub fn acknowledged(&self) -> bool {
+        self.monitor.acknowledged().is_some()
+    }
+
+    /// Only the explicit player command can dismiss a pause. Keep the
+    /// original event and its gap for the initial, stationary frame.
+    pub(crate) fn acknowledge(&mut self) {
+        if self.paused() {
+            self.monitor.resume();
+            self.resumed = true;
+        }
     }
 
     /// Explicit reset always revises the grid, even at time zero.
@@ -144,6 +188,8 @@ impl DetailSeek {
         self.kind = Kind::Ready;
         self.index = 0;
         self.contact = None;
+        self.monitor.reset();
+        self.resumed = false;
     }
 
     /// Simulation.advance, src/simulation/simulation.js:645-685. The UI maps
@@ -158,6 +204,12 @@ impl DetailSeek {
             return Err(SeekError::InvalidTarget);
         }
         let target = target_seconds.max(0.);
+        // The original End request is allowed to reach the first stop.
+        // After explicit continuation no tick may partially consume a
+        // sequence with an unknown tail, even if the contact was cleared.
+        if self.resumed && !self.paused() && target > self.motions.last().unwrap().clock.end {
+            return Err(SeekError::OutsidePrefix);
+        }
         // Rewind precedes the pause check. Seeking forward is not resume.
         if target < self.time - 1e-8 {
             self.reset(stock);
@@ -203,14 +255,17 @@ impl DetailSeek {
             radius: self.radius,
             profile: Profile::Ball,
         };
-        let event = shank_contact(stock, self.top, cut, self.shank, self.margin)
+        let event = shank_contact(stock, self.top, cut, *self.shank, self.margin)
             .map_err(|_| SeekError::Monitor)?;
-        if let Some(hit) = event.filter(|c| c.collision && c.fraction < 1.) {
+        let fraction = self
+            .monitor
+            .check(&self.shank, from, to, 0., 0., event.map(Into::into));
+        if fraction < 1. {
             end = span
                 .clock
-                .contact_time(self.time, end, hit.fraction)
+                .contact_time(self.time, end, fraction)
                 .map_err(|_| SeekError::Clock)?;
-            cut.to = std::array::from_fn(|i| from[i] + (to[i] - from[i]) * hit.fraction);
+            cut.to = std::array::from_fn(|i| from[i] + (to[i] - from[i]) * fraction);
         }
         if end > self.time {
             stock.cut(cut).map_err(|_| SeekError::Material)?;
