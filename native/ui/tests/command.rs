@@ -4,6 +4,9 @@
 
 #[path = "../examples/command_support/mod.rs"]
 mod command_support;
+#[cfg(feature = "inspector-time")]
+#[path = "command/typed.rs"]
+mod typed;
 
 use command_support::{fonts, CommandProbe};
 use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton};
@@ -40,7 +43,10 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 #[test]
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
-        if env::var_os("OFICINA_RIBBON").is_some() {
+        if env::var_os("OFICINA_TYPED_FACE").is_some() {
+            assert!(env::var_os("OFICINA_DEFAULT_FACE").is_some());
+            "typed-check"
+        } else if env::var_os("OFICINA_RIBBON").is_some() {
             "default-ribbon"
         } else if env::var_os("OFICINA_FRAME").is_some() {
             "default-frame"
@@ -167,7 +173,7 @@ fn edit_tab_and_calculate() {
             #[cfg(feature = "inspector-time")]
             if env::var_os("OFICINA_DEFAULT_FACE").is_some() {
                 assert!(cfg!(feature = "inspector-save"));
-                verify_default_face(&mut harness, mode, &dir);
+                verify_default_face(&mut harness, mode, &dir, diameter);
                 continue;
             }
             click_center(&mut harness, diameter);
@@ -433,7 +439,12 @@ fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::P
 }
 
 #[cfg(feature = "inspector-time")]
-fn verify_default_face(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::Path) {
+fn verify_default_face(
+    h: &mut Harness<'_, CommandProbe>,
+    mode: &str,
+    dir: &std::path::Path,
+    diameter: [f32; 4],
+) {
     let read = |key: &str| fs::read(dir.join(format!("{mode}-default{key}"))).unwrap();
     let point = |field: &str| {
         let bytes = read(&format!("-{field}.box"));
@@ -444,7 +455,11 @@ fn verify_default_face(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std:
     let lines = labels.lines().collect::<Vec<_>>();
     assert_eq!(lines.len(), 4);
     let seconds = f64::from_le_bytes(read(".seconds").try_into().unwrap());
+    let typed = env::var("OFICINA_TYPED_FACE").ok();
     let picture = |h: &mut Harness<'_, CommandProbe>, stage: &str| {
+        if let Some(kind) = &typed {
+            return typed::observe(h, mode, dir, kind, stage);
+        }
         h.render()
             .unwrap()
             .save(dir.join(format!("windows-{mode}-{stage}.png")))
@@ -452,6 +467,9 @@ fn verify_default_face(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std:
     };
     assert_eq!(h.state().state(), "4|2|None|idle");
     picture(h, "tool");
+    if let Some(kind) = &typed {
+        typed::edit(h, mode, dir, kind, diameter);
+    }
     click_center(h, point("generate"));
     h.run_steps(3);
     assert_eq!(h.state().state(), "4|2|None|ok");

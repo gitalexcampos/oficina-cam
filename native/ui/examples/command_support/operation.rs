@@ -1,5 +1,6 @@
 //! No file service. This host only ever accepts the before-state of the
 //! synthetic face operation, without authorizing NC or simulation.
+use oficina_parity::editor::draft::{DraftChanges, ProjectChanges};
 use oficina_parity::render::path_preview::Preview;
 #[cfg(feature = "inspector-time")]
 use oficina_project_probe::face_host::Estimate;
@@ -31,6 +32,8 @@ pub struct Operation {
     computed: Option<Calculation>,
     pub result: ResultState,
     changed: bool,
+    draft: DraftChanges,
+    project: ProjectChanges,
 }
 
 fn reason(e: Failure) -> String {
@@ -61,6 +64,8 @@ impl Operation {
             computed: None,
             result: ResultState::default(),
             changed: false,
+            draft: DraftChanges::default(),
+            project: ProjectChanges::default(),
         })
     }
 
@@ -74,9 +79,16 @@ impl Operation {
         !self.closed() && (self.changed || self.computed.is_some())
     }
 
-    pub fn invalidate(&mut self) {
+    pub fn changes(&self) -> ProjectChanges {
+        self.project
+    }
+
+    pub fn invalidate(&mut self, editor: &FacingEditor) {
         self.computed = None;
-        self.changed = true;
+        self.changed = self.draft.change(
+            self.source.matches_cutting(editor.values()),
+            &mut self.project,
+        );
         self.result = ResultState::default();
     }
 
@@ -117,12 +129,14 @@ impl Operation {
         editor: &FacingEditor,
         present: impl FnOnce(&Preview) -> Result<Vec<u8>, String>,
     ) -> Result<Vec<u8>, String> {
-        // Computing a pristine draft enables Add without fabricating an edit.
-        // An input that returns to 4 must still follow the edited path.
+        // Reuse the opening command only before the first calculation, or
+        // while its exact input is still active. Never widen the file gate.
         self.computed = None;
         self.result = ResultState::default();
         let d = diameter(editor)?;
-        let calculation = if !self.changed && d == 4. {
+        let initial = !self.changed && self.source.matches_cutting(editor.values());
+        self.draft.calculate(&mut self.project);
+        let calculation = if initial {
             self.source.calculate_initial()
         } else {
             self.source.calculate(d)
@@ -184,6 +198,7 @@ impl Operation {
         let document = record.bytes().map_err(|e| format!("{e:?}"))?;
         let (id, included) = record.operation_selection();
         present(self.computed.as_ref().map(|v| &v.drawing))?;
+        self.project.mark();
         self.result = ResultState {
             selected_id: Some(id),
             included,
@@ -236,7 +251,7 @@ mod tests {
         assert!(!op.can_add());
         op.calculate(&editor, |_| Ok(vec![1])).unwrap();
         assert!(op.can_add());
-        op.invalidate();
+        op.invalidate(&editor);
         assert!(op.calculate(&editor, |_| panic!("edited 4")).is_err());
         assert!(op.computed.is_none());
         assert!(op.commit(4., |_| panic!("pending 4")).is_err());

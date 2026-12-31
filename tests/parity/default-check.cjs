@@ -96,7 +96,7 @@ function prepare(mode, folder) {
   return {mode, source, oracle:hash(oracle), generate, add, document, seconds};
 }
 
-async function checkDefault({page, mode, folder, click, route}) {
+async function checkDefault({page, mode, folder, click, route, typed}) {
   assert.match(route, /^[A-Za-z0-9_-]+$/);
   const ref = references(mode);
   const measure = process.argv.includes('--measure');
@@ -111,6 +111,7 @@ async function checkDefault({page, mode, folder, click, route}) {
     assert.deepEqual(bar, {message:meta.message, total:meta.total, seconds:stage === 'tool' ? null : ref.seconds});
     const file = ['default', route, mode, stage].join('-') + '.png';
     const actual = await page.screenshot({path:join(folder, file)});
+    if (typed) await typed.check(stage, actual);
     return {file, hash:hash(actual), reference:name, referenceHash:meta.png, json:meta.json,
       state, bar, diff:compare(image, actual, rect)};
   }
@@ -126,6 +127,7 @@ async function checkDefault({page, mode, folder, click, route}) {
     return [c.addState(), c.output().length, c.documentBytes().length, c.operationPreview().length];
   }), ['', 0, 0, 0]);
 
+  if (typed) await typed.edit();
   await click(ref.generate);
   await page.waitForFunction(() => window.command131.state().endsWith('|ok'), null, {timeout:5500});
   const draft = await capture('draft', ref.add);

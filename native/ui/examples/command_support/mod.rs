@@ -255,7 +255,7 @@ impl CommandProbe {
             self.outcome = None;
             #[cfg(feature = "inspector-project")]
             if let Some(op) = self.operation.as_mut() {
-                op.invalidate()
+                op.invalidate(&self.editor)
             }
             #[cfg(feature = "inspector-scene")]
             if let Some(canvas) = self.canvas.as_mut() {
@@ -329,6 +329,19 @@ impl CommandProbe {
         if let Some(canvas) = &mut self.canvas {
             canvas.show(ui);
         }
+    }
+
+    #[cfg(feature = "inspector-project")]
+    pub fn draft_state(&self) -> [u32; 3] {
+        let Some(op) = &self.operation else {
+            return [0; 3];
+        };
+        let changes = op.changes();
+        [
+            changes.revision.try_into().expect("short probe"),
+            changes.dirty.into(),
+            op.can_add().into(),
+        ]
     }
 
     pub fn guides(&self) -> Vec<u8> {

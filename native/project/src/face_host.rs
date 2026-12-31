@@ -124,8 +124,27 @@ impl Example {
         self.calculate_face(FaceCommand::Edit(d))
     }
 
-    /// Calculate the untouched XYZ example. Only use before any input changes.
-    /// Callers must keep an explicit edit to 4 on the ordinary edit path.
+    /// All controls outside this pair are immutable in the two-field host.
+    /// Compare the numeric parameters, never the localized display strings.
+    pub fn matches_cutting(&self, fields: &oficina_parity::cam::cutting::CuttingFields) -> bool {
+        let opening = &self.0["draft"]["parameters"];
+        [
+            ("diameter", &fields.diameter),
+            ("flutes", &fields.flutes),
+            ("rpm", &fields.rpm),
+            ("feed", &fields.feed),
+        ]
+        .iter()
+        .all(|(key, text)| {
+            let Ok(value) = text.parse::<f64>() else {
+                return false;
+            };
+            opening[*key].as_f64() == Some(value)
+        })
+    }
+
+    /// Compute from the trusted opening document only. The host must prove
+    /// equivalence of the complete active editor before reusing it after input.
     pub fn calculate_initial(&self) -> Result<Calculation, Failure> {
         self.calculate_face(FaceCommand::Initial)
     }
