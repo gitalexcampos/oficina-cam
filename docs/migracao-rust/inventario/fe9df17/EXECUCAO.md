@@ -196,8 +196,10 @@ Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portát
   rascunho e acesso físico ainda pendentes.
 - [x] [REG-ZERO-25a–d](INSPETOR-PAUSA-RUST.md). Percursos e ferramenta no inspetor,
   42 estados e buffer de exibição completo. Regressão de sim-region no DX12.
-- [ ] 25v. Faltam ações de máquina, material, iluminação e fechamento. A seguir,
-  transparência do porta-ferramentas, inclusive desabilitação e restauração.
+- [x] [REG-ZERO-26a–d](PORTA-FERRAMENTAS-PAUSA-RUST.md). Transparência, bloqueio,
+  restauração e percursos em 90 observações de tablet DX12 e Edge WASM.
+- [ ] 26v. Faltam ações de máquina, inspeção de acabamento, material, iluminação e
+  fechamento no painel integrado. Próximo lote de iluminação e direção da luz.
   Permanecem REG-ZERO-10v, F0 global, dispositivos físicos, offline e paridade do programa completo.
 
 ### Cadência a partir de REG-ZERO-20

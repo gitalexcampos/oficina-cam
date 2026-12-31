@@ -34,7 +34,22 @@ impl Probe {
             }));
         }
         row.extend(info.paths.counts().map(|n| n as f64));
-        row.extend(info.rendered.map(f64::from));
+        row.extend(info.rendered[..2].iter().copied().map(f64::from));
+        row
+    }
+
+    pub fn holder_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
+        let mut row = self.inspector_metrics(slot);
+        if row.is_empty() {
+            return row;
+        }
+        let info = self.player().or(slot).unwrap().inspection.as_ref().unwrap();
+        row.extend([info.state.transparent, info.rendered[2]].map(f64::from));
+        for r in info.panel.holder {
+            row.extend(r.map_or([-1.; 4], |r| {
+                [r.left(), r.top(), r.width(), r.height()].map(f64::from)
+            }));
+        }
         row
     }
 }

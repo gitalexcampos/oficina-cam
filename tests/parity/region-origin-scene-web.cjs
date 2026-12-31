@@ -35,10 +35,11 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
   }
  };
  const flow=process.env.OFICINA_LIVE_PICKER;
- const surface=['surface','motion','dismiss','touch','paused-touch','dock','tree','inspector'].includes(flow);
+ const surface=['surface','motion','dismiss','touch','paused-touch','dock','tree','inspector','holder'].includes(flow);
  const continuation=flow==='resume'||surface
   ?await require('./region-origin-resume-web.cjs')({page,mode,tablet,hash,settle,write,route}):null;
- if(flow==='inspector')await require('./region-tablet-panel-web.cjs').loadMotion(page,mode,route,write);
+ const inspector=['inspector','holder'].includes(flow);
+ if(inspector)await require('./region-tablet-panel-web.cjs').loadMotion(page,mode,route,write,flow);
  const speed=()=>page.evaluate(()=>window.detailProbe.panel()[14]);
  for(let i=0;i<40&&await speed()!==3;i++)await press('Shift+Tab');
  assert.equal(await speed(),3);
@@ -53,7 +54,7 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
   await click((await read()).slice(2),2);
   return continuation(initial);
  }
- if(flow==='tree'||flow==='inspector')return require('./region-tablet-panel-web.cjs')({page,mode,tablet,write,route,hash,settle,initial,flow});
+ if(flow==='tree'||inspector)return require('./region-tablet-panel-web.cjs')({page,mode,tablet,write,route,hash,settle,initial,flow});
  if(flow==='dock')return require('./region-tablet-dock-web.cjs')({page,mode,tablet,write,route,hash,settle,initial});
  if(flow==='paused-touch')return require('./region-origin-touch-web.cjs')({page,read,hash,settle,write,route,mode,tablet,initial,paused:true});
  if(surface){

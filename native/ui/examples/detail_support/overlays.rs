@@ -92,7 +92,7 @@ impl Overlays {
     }
 
     pub fn paint(&self, p: &Painter, base: Pos2, show_planes: bool) {
-        self.paint_visible(p, base, show_planes, true);
+        self.paint_visible(p, base, show_planes, true, false);
     }
 
     // Framing changes rebuild this overlay and invalidate label placement.
@@ -102,10 +102,9 @@ impl Overlays {
         base: Pos2,
         show_planes: bool,
         show_tool: bool,
-    ) -> bool {
-        if show_tool {
-            self.tool.paint(p, base, self.label);
-        }
+        transparent: bool,
+    ) -> [bool; 2] {
+        let translucent = show_tool && self.tool.paint_holder(p, base, self.label, transparent);
         let annotations = self.labels.get_or_init(|| {
             // Only the verified pt-BR, mm, G54, X+ test case is in scope.
             let names = ["Superior", "Inferior", "Segurança"];
@@ -141,7 +140,7 @@ impl Overlays {
         } else {
             0
         });
-        show_tool
+        [show_tool, translucent]
     }
     pub(super) fn plane_boxes(&self) -> Vec<f64> {
         let n = self.shown_planes.get();

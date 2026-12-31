@@ -1,4 +1,4 @@
-//! Opaque flat or ball tool with a complete shank and holder. This layer
+//! Flat or ball tool with a complete shank and holder. This layer
 //! consumes an existing safety result and never infers contact from the view.
 mod outline;
 mod paint;
@@ -39,6 +39,7 @@ struct Coat {
     stroke: Stroke,
     cap: bool,
     shank: bool,
+    holder: bool,
 }
 
 fn metal_stops([shade, base, light]: Palette) -> Vec<(f64, u32)> {
@@ -90,7 +91,7 @@ fn scale(values: [f64; 6]) -> f64 {
 }
 
 impl ToolLayer {
-    /// Caller excludes incomplete, translucent and nonstandard profiles and
+    /// Caller excludes incomplete and nonstandard profiles and
     /// passes the current tip in model coordinates, including a paused move.
     pub fn project(
         frame: &Frame,
@@ -151,6 +152,7 @@ impl ToolLayer {
                 stroke: Stroke::new(1., egui::Color32::from_rgba_unmultiplied(16, 35, 45, 201)),
                 cap: false,
                 shank: index == 1,
+                holder: index == 2,
             });
             if let Some(cap @ Segment::Ellipse { y, rx, ry, .. }) = projection.cap(dimensions, ball)
             {
@@ -164,6 +166,7 @@ impl ToolLayer {
                     stroke,
                     cap: true,
                     shank: index == 1,
+                    holder: index == 2,
                 });
             }
         }
@@ -221,11 +224,21 @@ impl ToolLayer {
 
     /// Paint into the clipped viewport before its limit planes and axes.
     pub fn paint(&self, p: &Painter, base: Pos2, label: &str) {
+        self.paint_holder(p, base, label, false);
+    }
+
+    /// Only the holder body has a translucent fill. The cutter, shank,
+    /// collision finish, silhouettes and tip caption remain independent.
+    pub fn paint_holder(&self, p: &Painter, base: Pos2, label: &str, transparent: bool) -> bool {
+        let mut used = false;
         let tip = base + egui::vec2(self.tip[0] as f32, self.tip[1] as f32);
         for coat in &self.coats {
-            coat.paint(p, tip, self.angle);
+            let translucent = transparent && coat.holder;
+            coat.paint(p, tip, self.angle, translucent);
+            used |= translucent && !coat.cap;
         }
         paint::label(p, tip, label, paint::color(self.ink));
+        used
     }
 }
 

@@ -21,7 +21,37 @@ fn drive(h: &mut Live<'_>, args: &[&str]) {
     }
 }
 
-pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str) {
+#[derive(Clone, Copy)]
+pub(super) enum Route {
+    Tree,
+    Inspector,
+    Holder,
+}
+
+impl Route {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "tree" => Some(Self::Tree),
+            "inspector" => Some(Self::Inspector),
+            "holder" => Some(Self::Holder),
+            _ => None,
+        }
+    }
+    pub fn needs_motion(self) -> bool {
+        !matches!(self, Self::Tree)
+    }
+    fn format(self) -> (&'static str, usize, usize) {
+        // Stem, number of portrait states and number of observed fields.
+        match self {
+            Self::Tree => ("tree", 13, 182),
+            Self::Inspector => ("inspector", 10, 200),
+            Self::Holder => ("holder", 22, 210),
+        }
+    }
+}
+
+pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route) {
+    let (panel, ..) = route.format();
     let raw = fs::read(dir.join(format!("{mode}-motion.bin"))).unwrap();
     assert_eq!(raw.len() % 8, 0);
     let input: Vec<_> = raw
@@ -32,26 +62,20 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str) {
     player
         .display_motion(&input)
         .expect("full simulation motion");
-    let mut packed = File::create_new(dir.join(format!("{mode}-inspector.native.packed"))).unwrap();
+    let mut packed = File::create_new(dir.join(format!("{mode}-{panel}.native.packed"))).unwrap();
     packed.write_all(player.packed_motion()).unwrap();
 }
 
-pub(super) fn run(
-    h: &mut Live<'_>,
-    dir: &Path,
-    mode: &str,
-    probe: &RefCell<Probe>,
-    inspection: bool,
-) {
+pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>, route: Route) {
     assert_ne!(mode, "classic");
-    let panel = if inspection { "inspector" } else { "tree" };
+    let (panel, portrait_states, fields) = route.format();
     let stem = format!("{mode}-{panel}");
     let actions = fs::read_to_string(dir.join(format!("{stem}.actions"))).unwrap();
     let stock = h.state().as_ref().unwrap().heights().to_vec();
     let mut file = File::create_new(dir.join(format!("{stem}.native.txt"))).unwrap();
     assert_eq!(
         actions.lines().count(),
-        (if mode == "portrait" { 13 } else { 14 }) - if inspection { 3 } else { 0 }
+        portrait_states + usize::from(mode == "landscape")
     );
     for (i, line) in actions.lines().enumerate() {
         let mut tokens = line.split_whitespace();
@@ -70,12 +94,12 @@ pub(super) fn run(
             let player = origin.player().or(slot).unwrap();
             assert!(player.heights() == stock);
             assert!(!player.playing() && player.playback_refusal().is_empty());
-            let row = if inspection {
-                origin.inspector_metrics(slot)
-            } else {
-                origin.tree_metrics(slot)
+            let row = match route {
+                Route::Tree => origin.tree_metrics(slot),
+                Route::Inspector => origin.inspector_metrics(slot),
+                Route::Holder => origin.holder_metrics(slot),
             };
-            assert_eq!(row.len(), if inspection { 200 } else { 182 }, "{state}");
+            assert_eq!(row.len(), fields, "{state}");
             assert_eq!(&row[144..146], &[1., 0.]);
             assert_eq!(row[152], 1.);
             println!("{stem} {state} {:?} {:?}", &row[..5], &row[153..162]);

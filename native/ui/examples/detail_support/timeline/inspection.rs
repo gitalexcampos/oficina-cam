@@ -13,7 +13,8 @@ pub(super) struct Inspection {
     pub panel: Inspector,
     pub state: Visibility,
     pub paths: SimulationPaths,
-    pub rendered: [bool; 2],
+    pub rendered: [bool; 3],
+    holder_label: String,
     pub edits: u32,
     scroll_at_stop: f32,
     upper: f64,
@@ -66,7 +67,12 @@ impl Player {
             panel: Inspector::default(),
             state: Visibility::default(),
             paths,
-            rendered: [false; 2],
+            rendered: [false; 3],
+            holder_label: format!(
+                "Porta-ferramentas translúcido · Ø{} × {} mm",
+                self.mounting[8] * 2.,
+                self.mounting[7] - self.mounting[6]
+            ),
             edits: 0,
             upper,
             scroll_at_stop: assembly.first_stop_scroll(),
@@ -90,12 +96,17 @@ impl Player {
             reframe = true;
         }
         info.paused = paused;
-        if let Some(change) =
-            info.panel
-                .show(ui, side, info.scroll_at_stop, &self.readout, info.state)
-        {
+        if let Some(change) = info.panel.show(
+            ui,
+            side,
+            info.scroll_at_stop,
+            &self.readout,
+            info.state,
+            &info.holder_label,
+        ) {
             info.edits += 1;
             match change {
+                Change::Holder => info.state.transparent = !info.state.transparent,
                 Change::Paths => info.state.paths = !info.state.paths,
                 Change::Tool => {
                     info.state.tool = !info.state.tool;
@@ -135,13 +146,21 @@ impl Inspection {
             .with_clip_rect(view);
         let overlay = scene.overlays.as_ref().unwrap();
         scene.paint_stock(&p, view);
-        self.rendered = [false; 2];
+        self.rendered = [false; 3];
         if self.state.paths {
             self.paths
                 .paint(&p, view, &overlay.view.camera().unwrap())
                 .expect("supported XYZ path layer");
             self.rendered[0] = true;
         }
-        self.rendered[1] = overlay.paint_visible(&p, view.min, planes, self.state.tool);
+        let [tool, holder] = overlay.paint_visible(
+            &p,
+            view.min,
+            planes,
+            self.state.tool,
+            self.state.transparent,
+        );
+        self.rendered[1] = tool;
+        self.rendered[2] = holder;
     }
 }

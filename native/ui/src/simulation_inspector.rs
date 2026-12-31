@@ -13,18 +13,21 @@ use oficina_parity::editor::detail_readout::DetailReadout;
 pub enum Change {
     Paths,
     Tool,
+    Holder,
 }
 
 #[derive(Clone, Copy)]
 pub struct Visibility {
     pub paths: bool,
     pub tool: bool,
+    pub transparent: bool,
 }
 impl Default for Visibility {
     fn default() -> Self {
         Self {
             paths: false,
             tool: true,
+            transparent: false,
         }
     }
 }
@@ -36,6 +39,7 @@ pub struct Inspector {
     pub ring: bool,
     /// Scroll port, active tab, paths checkbox/label, lighting, tool checkbox/label.
     pub boxes: [Option<Rect>; 7],
+    pub holder: [Option<Rect>; 2],
     keyboard: bool,
     scroll: Scroll,
 }
@@ -72,10 +76,17 @@ impl Inspector {
         initial_scroll: f32,
         text: &DetailReadout,
         state: Visibility,
+        holder_label: &str,
     ) -> Option<Change> {
-        let ids = ["sim-show-paths", "sim-lighting-group", "sim-show-tool"]
-            .map(|s| ui.make_persistent_id(s));
+        let ids = [
+            "sim-show-paths",
+            "sim-lighting-group",
+            "sim-show-tool",
+            "sim-transparent",
+        ]
+        .map(|s| ui.make_persistent_id(s));
         self.boxes = [None; 7];
+        self.holder = [None; 2];
         self.focused = 0;
         self.ring = false;
         let Some(frame) = frame else {
@@ -105,6 +116,9 @@ impl Inspector {
             self.open.then_some(check(tool)),
             self.open.then_some(tool),
         ];
+        let holder = label(12., 318.59375, 38.);
+        let holder_box = Rect::from_min_size(holder.min + vec2(0., 9.), vec2(20., 20.));
+        self.holder = [Some(holder_box), Some(holder)];
         let p = ui.painter_at(crop);
         ui.input(|i| {
             for event in &i.events {
@@ -116,14 +130,12 @@ impl Inspector {
             }
         });
         let mut change = None;
-        for (index, (r, name, checked)) in [
-            (paths, "Mostrar percursos", Some(state.paths)),
-            (lighting, "Luz e visualização", None),
-            (tool, "Mostrar ferramenta", Some(state.tool)),
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        for (index, r, name, checked) in [
+            (0, paths, "Mostrar percursos", Some(state.paths)),
+            (3, holder, holder_label, Some(state.transparent)),
+            (1, lighting, "Luz e visualização", None),
+            (2, tool, "Mostrar ferramenta", Some(state.tool)),
+        ] {
             let id = ids[index];
             if index == 2 && self.boxes[5].is_none() {
                 ui.memory_mut(|m| m.surrender_focus(id));
@@ -144,13 +156,26 @@ impl Inspector {
                     })
                 });
             }
-            let mut response = ui.interact(r.intersect(crop), id, Sense::click());
-            if response.clicked() {
+            let enabled = index != 3 || state.tool;
+            if !enabled {
+                ui.memory_mut(|m| m.surrender_focus(id));
+            }
+            let mut response = ui.interact(
+                r.intersect(crop),
+                id,
+                if enabled {
+                    Sense::click()
+                } else {
+                    Sense::hover()
+                },
+            );
+            if enabled && response.clicked() {
                 response.request_focus();
                 match index {
                     0 => change = Some(Change::Paths),
                     1 => self.open = !self.open,
-                    _ => change = Some(Change::Tool),
+                    2 => change = Some(Change::Tool),
+                    _ => change = Some(Change::Holder),
                 }
                 response.mark_changed();
                 ui.ctx().request_repaint();
@@ -162,13 +187,30 @@ impl Inspector {
             }
             if let Some(on) = checked {
                 response.widget_info(|| {
-                    WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), on, name)
+                    WidgetInfo::selected(Role::CheckBox, ui.is_enabled() && enabled, on, name)
                 });
-                let box_rect = check(r);
-                let ink = Color32::from_rgb(198, 207, 219);
-                crate::legend::paint_checkbox(&p, box_rect, on, response.hovered(), ring);
+                let box_rect = if index == 3 { holder_box } else { check(r) };
+                let ink = if enabled {
+                    Color32::from_rgb(198, 207, 219)
+                } else {
+                    Color32::from_rgb(162, 177, 193)
+                };
+                let mut check_painter = p.clone();
+                if !enabled {
+                    check_painter.set_opacity(0.52);
+                }
+                crate::legend::paint_checkbox(
+                    &check_painter,
+                    box_rect,
+                    on,
+                    enabled && response.hovered(),
+                    ring,
+                );
                 p.text(
-                    pos2(box_rect.right() + 10., r.center().y),
+                    pos2(
+                        box_rect.right() + if index == 3 { 7. } else { 10. },
+                        r.center().y,
+                    ),
                     Align2::LEFT_CENTER,
                     name,
                     FontId::proportional(12.),

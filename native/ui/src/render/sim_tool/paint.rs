@@ -76,14 +76,24 @@ impl Gradient {
 }
 
 impl Coat {
-    pub(super) fn paint(&self, p: &Painter, tip: Pos2, angle: f64) {
+    pub(super) fn paint(&self, p: &Painter, tip: Pos2, angle: f64, translucent: bool) {
         let (sin, cos) = angle.sin_cos();
         let at = |[x, y]: Point| tip + vec2((x * cos - y * sin) as f32, (x * sin + y * cos) as f32);
         let mut points = Vec::new();
         for command in &self.outline {
             command.append(&mut points);
         }
-        p.add(Shape::mesh(self.gradient.mesh(&points, at)));
+        // simulation-tool-view.js:157–170. The cap still has a rim, but
+        // has no fill when the body below it is translucent.
+        if !(translucent && self.cap) {
+            let mut mesh = self.gradient.mesh(&points, at);
+            if translucent {
+                for vertex in &mut mesh.vertices {
+                    vertex.color = vertex.color.gamma_multiply(0.30);
+                }
+            }
+            p.add(Shape::mesh(mesh));
+        }
         // Remove coincident arc endpoints before egui computes the stroke joins.
         let mut border: Vec<_> = points.into_iter().map(at).collect();
         border.dedup();
@@ -91,7 +101,12 @@ impl Coat {
             border.pop();
         }
         if border.len() >= 3 {
-            p.add(Shape::closed_line(border, self.stroke));
+            let stroke = if translucent && !self.cap {
+                egui::Stroke::new(1., color(super::HOLDER[1]))
+            } else {
+                self.stroke
+            };
+            p.add(Shape::closed_line(border, stroke));
         }
     }
 }
