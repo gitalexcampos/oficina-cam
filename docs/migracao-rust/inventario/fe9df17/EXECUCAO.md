@@ -1,0 +1,97 @@
+# #131 · Registro da execução experimental
+
+[Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
+
+**F0 global em aberto.** A instrução posterior do mantenedor permite avançar nos módulos independentes cuja referência e critérios foram comprovados, inclusive quando faltam dispositivos físicos para outros ensaios. A autorização de execução não certifica equivalência. Cada linha só fecha com todas as variantes pertinentes, revisão e evidência. Manter o produto atual, sem alterar main, formato, distribuição, instalação ou perfis do operador. Proibidos merge, PR de integração e publicação de versão. A restrição inicial de planejamento permanece no histórico para rastreabilidade.
+
+> Durante desenvolvimento futuro, o objetivo é SOMENTE converter o código e interface atuais para Rust nativo mantendo a paridade; sem otimizações oportunistas, mudanças de design, novas funções nem correções de defeitos preexistentes. Registre tudo que encontrar no backlog, com evidência, e continue as demais tarefas. Corrija somente regressões causadas pelo porte. Proibido liberar risco crítico sem revisão; escale o ponto específico sem desviar o restante.
+
+## F0.1 · Base e isolamento
+
+- [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.
+- [x] Worktree dedicada `experiment/131-rust-paridade` fundada no commit remoto. Os 438 documentos de origem foram copiados. A árvore original não recebe os novos relatórios. As 18 modificações da experiência anterior não foram trazidas.
+- [x] Node 24.21.0, npm 11.19.0, Playwright Core 1.66.1 isolado. Dados gerados com npm ci pelo lock, sem scripts de instalação, npm run portable e npm run build. Windows x64, Edge headless 159.0.4402.78. Hash dos artefatos no manifesto. O hash do Wasm é dos 288.341 bytes decodificados de cam-bytes.js com WebAssembly.validate, sem alegar execução de cada export.
+- [ ] Registrar binários de cada host, GPU, driver, fontes efetivamente rasterizadas e perfis físicos. A folha CSS foi lida no navegador. O teste não identifica qual fonte de fallback rasterizou cada glifo.
+
+## F0.2 e F0.4 · Auditoria de origem
+
+- [x] Revisar 114/114 sinais de arquivos e ligar 435/435 registros restantes a evidências ou ressalvas. Conferir separadamente fontes, ativos, documentação histórica, build e testes. [Relatório](ARQUIVOS-F0.md). Os 1.349 arquivos com associação na primeira coleta ainda exigem verificação de significado.
+- [x] Revisar 164/164 sinais de campos. Há 129 referências, 32 moldes com 178 alvos e 3 expressões falsas. Outros 307 possuem marcação real. Preservar IDs e distinção entre controle, modelo e instância. [Expansões](CONTROLES-F0.md).
+- [x] Associar entradas da simulação de usuário ao mapa técnico em ambos os sentidos. No lote portátil de 489 estados há 437 IDs distintos de campos montados, 150 com caixa visível em ao menos uma observação. Das 471 linhas históricas, 127 têm ao menos uma correspondência visível por ID, 11 delas na fila de 164. Não somar números de lotes diferentes. Nem visibilidade CSS nem a presença em um teste comprovam interação. [Dados completos](DOM-F0.md).
+- [ ] Confirmar semanticamente por variante os campos e opções, revisar nomes sem ID e associações fracas. Permanecem por comprovar a operação efetiva, permissões, idiomas e valores nos outros contextos, inclusive recusa e recuperação. Conferir 18 tipos persistidos, saídas aplicáveis e recusadas dos 216 pares documentais e os contratos das 47 ferramentas MCP.
+
+### Vinte IDs adicionais encontrados no DOM
+
+| IDs ou família | Quantidade | Origem em src/ | Destino |
+|---|---:|---|---|
+| asm-target-all | 1 | assembly/assembly-targets.js:21 | Seleção em montagem |
+| configuration-import-all, configuration-import-file, configuration-name | 3 | ui/configuration-tree.js:144–156 | Importação e criação de configuração |
+| configuration-stock-from, configuration-work-offset | 2 | ui/configuration-machining.js:109 | Estoque e origem |
+| fixture-device-{depth,height,opening,width} | 4 | safety/device-ui.js:29–35 | Fixador paramétrico |
+| {tapPitch,threadPitch,threadPitchMin,threadPitchMax}-tpi e três variantes library-thread* | 7 | ui/thread-tool.js:16–35 | Edição derivada, sincronizar sem quantização extra |
+| show-startup-project | 1 | i18n/language-ui.js:27 | Preferência da abertura |
+| startup-settings-file | 1 | app/startup.js:84 | Mesmo gerador com prefixo distinto |
+| workspace-layout | 1 | ui/tablet.js:24–42 | Preferência da interface |
+
+Cada ID DOM tem entrada própria no relatório. Conservar os estados montado, visível, interagido e aprovado separados.
+
+## F0.3 · Interface e retorno
+
+**A única referência de aparência é a captura da main executada.** Material do manual, da versão pública, de protótipos e de PRs não incorporadas fica fora dos comparadores. As imagens locais não foram enviadas ao GitHub. Usar as pastas de cada execução sob `artifacts/131` em conjunto com os manifestos versionáveis.
+
+| Lote | Prova de origem | Limite |
+|---|---|---|
+| ref e repeat | 53 estados em cada passagem, modelo de exemplo XYZ, Faceamento, pt-BR, escala 1, Windows, rede desligada | Mouse e teclado 1440×900, toque emulado e teclado 1024×768 e 768×1024. Download alternativo, seletores de arquivo automatizados |
+| gallery | 88 + 85 + 85 estados | Configurações, atalhos, ferramentas, origem, troca de bancada, submenus e abas visíveis de 14 comandos nessa peça. V-carve indisponível no modelo inicial |
+| adaptive | 3 × 31 estados | Desbaste comum, engagement, trocoidal e auto, retorno a comum. Mudança de estratégia e abas. Sem inferir equivalência de trajetórias das estratégias |
+| boundary | 2 × 16 estados | Mesmas medidas com ponteiro fino e grosso. Fronteiras de largura 950, 940 e 600 e de altura 560 e 530, rotação e altura 370. Ver ui/tablet.js:6–10, 294–319 |
+| plugins | 3 × 10 estados web | Origem local simulada, modo seguro e rejeições de arquivos sem instalar. [Provas](PLUGINS-F0.md) |
+
+**UI-609C20AA0ED1 · MAP-7E2328E60391 · CAM-COMUM-diameter.** Controle de faceamento na entrada real da edição portátil. Abrir exemplo, Faceamento, Ferramenta, focar diâmetro. Ø4 mm, mínimo HTML 0,1 e passo 0,1. Digitar 1/0, 1/4 in, 6.5 e 6,5 com Tab entre as entradas. Observar NaN inválido, 6,35 e 6,5 mm. A vírgula é preservada durante a digitação. Tab passa para flutes. No último valor Vc 306,305283725, 15.000 RPM, avanço 1.800 e 0,06 por dente. Comparar controles e estado da edição ao mudar unidade, sem aplicar o limite do registro de comandos ao formulário.
+
+| Modo | Caixa CSS x, y, largura e altura do diâmetro | Estilo computado |
+|---|---|---|
+| Clássico | 1096, 374.6875, 159.5, 35 | 13px Segoe UI, Arial, sans-serif |
+| Tablet paisagem | 721, 335.1875, 140.5, 44 | 16px / 21.6px Segoe UI, Arial, sans-serif |
+| Tablet retrato | 465, 335.1875, 140.5, 44 | 16px / 21.6px Segoe UI, Arial, sans-serif |
+
+Calcular, visualizar, adicionar à sequência, baixar a cópia, fechar o perfil, abrir em outro e recalcular. Operação pronta, pendente ao reabrir e novamente pronta depois do recálculo. Conferir retorno e foco no relatório. Os seis ensaios deram 73 passes e 146 pontos. Os 50 parâmetros coincidem estruturalmente antes e depois. Ordem de chaves de objeto difere, ordem de listas preservada. Arquivo de exemplo no formato efetivo v2, sem forçar versão. Hash SHA-256 do projeto `09bb77e1db5e9f105d70400233dad1e91a6ee7d1ec097e0e4c354d9d2d317dee`, caminhos JSON `7748f386baa101259c97630705668802098f01db2aefb6e4ac22281605cb4cff`, NC de 4.934 bytes `43e95d2c54c608a262ee5e0bd3c445a82246d824adc02cb1ba9b145eb04644af`. Nenhum envio a equipamento. O ensaio captura o blob pelo verificador de saída. Não certifica a segurança física nem a entrega ao controlador.
+
+**Repetibilidade.** 53/53 conjuntos de caixas, estilos capturados e foco iguais. 51/53 PNGs idênticos. Em 04-input-0 e 05-tab-0 do clássico a comparação ARGB integral indicou um único pixel diferente em (11,41) por imagem. Nenhuma tolerância global é inferida disso. Registrar diferença por região, verificar textos, ícones, recorte, limites e hit targets e repetir o controle. Desvios não explicados permanecem bloqueados. Sem regeneração automática de referência.
+
+## Como reproduzir sem atualizar o controle
+
+Usar worktree isolada no SHA, Node e Playwright nas versões acima. Definir CAM_BROWSER para o Edge e NODE_PATH para a pasta de módulos do driver de teste. Os scripts exigem perfis novos. Os nomes gravados existem apenas no ambiente local. Para repetir sem sobrescrever uma coleta, usar nova pasta de artefatos em outra worktree. `node tests/parity/reconcile.mjs` confere a coleta local contra os manifestos. A opção explícita `--write` é de autoria da referência, sem aprovação automática de nenhum desvio.
+
+```powershell
+npm.cmd ci --ignore-scripts --no-audit --no-fund
+npm.cmd run portable
+npm.cmd run build
+foreach ($mode in 'classic','landscape','portrait') {
+    node tests/parity/diameter.cjs "ref-$mode" $mode
+    node tests/parity/diameter.cjs "repeat-$mode" $mode
+    node tests/parity/diameter.cjs "gallery-$mode" $mode gallery
+    node tests/parity/diameter.cjs "adaptive-$mode" $mode strategies
+}
+foreach ($mode in 'classic','landscape') {
+    node tests/parity/diameter.cjs "boundary-$mode" $mode boundaries
+}
+node tests/parity/plugins.cjs
+```
+
+Passaram 11 testes em tests/auto/{ui/operation-state,ui/unit-fields,ui/project-units,projects/operation-drafts}.test.mjs e 14 em tests/auto/ui/{tablet-web,touch-gestures}.test.mjs. Ensaios tests/browser/{unit-fields,operation-drafts,tablet-offline}.cjs passaram. O último usa OFICINA_BROWSER, servidor loopback, cache real e atualização interrompida simulada. Asserções com injeção de estado no ensaio de rascunhos não comprovam um percurso interativo.
+
+## F0.5–7 · Dependências e decisões
+
+- [x] Liberar para trabalho experimental local apenas as decisões puras com comparador da origem disponível e casos verificados, começando por regras de layout, atalhos e estado da operação. Preservar a precedência dos bloqueios e a decisão de aprovação externa. Não derivar autorização de usinagem de um ícone.
+- [ ] Medir separadamente todos os cenários ainda não exercitados. Incluir cálculos por família, geometria, seleção, movimento, colisão, simulação, pós, permissões, recuperação, integrações, idiomas e saídas. Usar as rotas P01–P55 e as tabelas originais como filas, sem supor exaustividade pela contagem.
+- [ ] Validar Tauri e WebViews, PWA instalada em Android e iPad, IME, teclado virtual, toque e caneta reais, seleção nativa de arquivos, acessibilidade e retorno. Edge emulado não satisfaz estas condições.
+- [ ] Fechar o denominador após conciliação integral nos dois sentidos e revisão independente. Não declarar paridade global, promover a candidata ou retirar o produto atual. Em qualquer regressão isolar a fatia, manter o cliente de referência e retestar a partir da cópia em perfil limpo.
+
+## Lotes complementares da mesma revisão
+
+- [x] [Importações e operações por DXF e JPEG](IMPORTS-F0.md). As 57 capturas documentam seleção, furo recusado, caminhos e cancelamento. Entalhe em V produziu 2 caminhos e 582 pontos. A operação de imagem produziu 75 caminhos e 17.318 pontos. Os hashes de caminhos coincidiram entre os três tamanhos. O tipo histórico rough permaneceu oculto nesta rota.
+- [x] [Abertura, OBJ e busca de máquina](STARTUP-F0.md). Foram exercitados startup-model-file, obj-source-unit e mm-search. Nas 48 capturas, 5 grupos de verificação passaram em cada tamanho. No clássico usar Configuração → Máquina. No tablet usar Mais opções → Biblioteca → Máquina.
+- [ ] Os resultados de importação não qualificam o NC, a simulação ou todas as combinações de geometria. Os lotes complementares não alteram retroativamente a contagem de DOM-F0.
+
+Os cinco lotes principais do portátil totalizam 489 capturas que, com 30 de plugins, 57 de importação e 48 de inicialização e máquina, dão 624 arquivos de referência. A contagem inclui repetições e não representa percentual de cobertura. Exclui capturas intermediárias ou de diagnóstico.

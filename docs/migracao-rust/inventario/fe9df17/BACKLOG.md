@@ -1,0 +1,23 @@
+# Backlog independente do porte
+
+[Início](README.md) · [Critérios](REGISTRO.md)
+
+Aplicar a regra literal do guia. O backlog a seguir documenta achados e hipóteses. Não há autorização para corrigir, alterar produto ou publicar ocorrências adicionais. Gravidades são propostas para triagem. Um risco crítico identificado impede a entrega afetada até revisão. Não omitir, liberar ou desviar o trabalho independente.
+
+| ID | Gravidade inicial e evidência | Reprodução a qualificar e tratamento |
+|---|---|---|
+| B01 | Alta · Efeito de carga e rampa do MCP. [mcp-schema.js L33-34](https://github.com/gitalexcampos/oficina-cam/blob/fe9df17bdc9875d3366f924650b79fb10d4da0c5/src/desktop/mcp-schema.js#L33-L34) aceita `adaptiveLoad` e `adaptiveRampAngle`. [adaptive-2d-roughing.js L179-199](https://github.com/gitalexcampos/oficina-cam/blob/fe9df17bdc9875d3366f924650b79fb10d4da0c5/src/cam/adaptive/adaptive-2d-roughing.js#L179-L199) define a carga pela variável step e a rampa por adaptive2dRampAngle ou 4. | Confirmado por leitura desse ramo. Variar um argumento de cada vez na cavidade com hélice. Registrar o que foi solicitado, efetivamente usado e calculado, incluindo recusas. A prova de execução anterior foi relatada por outra revisão, sem reprodução local neste inventário. |
+| B02 | Alta · [#124](https://github.com/gitalexcampos/oficina-cam/issues/124) relata que mudar step para 0,3 deixa rotaryFinish.step em 0,7. | Relato na revisão anterior. Reproduzir uma edição rotativa em cópia e conferir os dois valores e o movimento efetivo. Não expandir suporte MCP. |
+| B03 | Alta · [#124](https://github.com/gitalexcampos/oficina-cam/issues/124) também relata falha de cálculo com useRest. | Comparar sequência de quatro operações no editor e no canal autorizado. Registrar falha e última revisão válida sem correção nesta frente. |
+| B04 | Média · [#129](https://github.com/gitalexcampos/oficina-cam/issues/129) descreve marcador após salvar. [app.js L4157-4165](https://github.com/gitalexcampos/oficina-cam/blob/fe9df17bdc9875d3366f924650b79fb10d4da0c5/src/app/app.js#L4157-L4165) considera rascunhos. | Relato em Linux com passos reconstruídos. Verificar separadamente persistência, indicador e aviso de fechamento com e sem extras antes de classificar. |
+| B05 | Avaliação de segurança individual · [#126](https://github.com/gitalexcampos/oficina-cam/pull/126) reportou 25 comparações idênticas com defeitos absolutos do controle. | Individualizar por caso, região e métrica no relatório. Reprodução de defeito conhecido não dá autorização para uso em máquina. Escalar caso crítico antes de qualquer liberação afetada. |
+| B06 | Em investigação · validação do incremento de medida. [index.html L79](https://github.com/gitalexcampos/oficina-cam/blob/fe9df17bdc9875d3366f924650b79fb10d4da0c5/src/index.html#L79) e [unit-fields.js L71-152](https://github.com/gitalexcampos/oficina-cam/blob/fe9df17bdc9875d3366f924650b79fb10d4da0c5/src/ui/unit-fields.js#L71-L152). | Capturar stepMismatch, texto, estado e valor efetivo com 6,35 mm nos diferentes hosts. Não presumir defeito sem reproduzir. |
+| B07 | Risco de retorno · [#125](https://github.com/gitalexcampos/oficina-cam/pull/125) registra incompatibilidade do armazenamento anterior após atualização autenticada. | Guardar perfis isolados, comprovantes e cópia anterior. Nunca limpar dados como forma de retorno. |
+| B08 | Evidência documental · [imagem da tela principal](https://github.com/gitalexcampos/oficina-cam/blob/fe9df17bdc9875d3366f924650b79fb10d4da0c5/docs/manual/screenshots/workspace-pt.jpg) mostra v0.92.0. | Preservar a imagem como amostra histórica. Obter controle visual da main sem substituir o manual. |
+
+Novos registros recebem ID, data, revisão, host, versão, descrição, gravidade, roteiro, evidência reduzida, impacto, responsável e decisão. Registrar a divergência no candidato em separado do problema de origem. Quando a referência mudar por uma correção aprovada, revisar as fichas afetadas e manter ambas as revisões.
+
+## Observações do controle real em fe9df17
+
+- B06 · Média, a investigar. Nas três execuções de referência, 1/4 in vira 6,35 mm e, após Tab, o campo numérico no Edge informa que os valores válidos mais próximos são 6,3 e 6,4. Ver ref-classic/05-tab-1.json, UI-609C20AA0ED1. Não confundir a validade do navegador com uma recusa do motor, que não foi testada com esse valor neste ensaio.
+- B09 · Baixa, a investigar. O erro de prova de plugin permanece ao cancelar nos testes web. Ver [revisão, recusa e cancelamento](PLUGINS-F0.md). Não corrigir neste porte.
