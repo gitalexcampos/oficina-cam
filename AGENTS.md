@@ -22,3 +22,55 @@
 - Confira cada peça e operação, inclusive os defeitos conhecidos, em [Comparação CAM](benchmarks/cam-comparison.md).
 - Nunca altere referências ou limites só para passar. Uma perda deliberada exige PR prévio aprovado pelo mantenedor.
   Violações de segurança não admitem exceção.
+
+## Migração experimental [#131](https://github.com/gitalexcampos/oficina-cam/issues/131)
+
+Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplicam-se também aos testes e às bancadas do porte.
+
+### Escopo e aceite
+
+- Converta somente o comportamento e a aparência de
+  [fe9df17](https://github.com/gitalexcampos/oficina-cam/tree/fe9df17bdc9875d3366f924650b79fb10d4da0c5).
+  Preserve as operações, campos, valores iniciais, validações, estados condicionais, traduções, atalhos, gestos e restrições de cada edição.
+  Sem redesign, funcionalidades novas, otimizações oportunistas ou correções de defeitos preexistentes.
+  Registre defeitos da referência no [backlog](docs/migracao-rust/inventario/fe9df17/BACKLOG.md) com evidência e gravidade.
+  Corrija no porte apenas regressões que ele introduziu. Escale riscos críticos e bloqueie a entrega afetada até revisão.
+- Mantenha uma interface Rust/egui/wgpu compartilhada, compilada para WebAssembly no navegador e nativa nos demais alvos.
+  Limite HTML/JS à inicialização e às adaptações necessárias da plataforma.
+  Preserve a web/PWA atual, o funcionamento offline, a instalação e os dados do operador durante a transição.
+  Siga as [fronteiras por alvo](docs/migracao-rust/inventario/fe9df17/ALVOS.md).
+- Compare com o aplicativo real em execução no mesmo estado, peça, escala, fontes, resolução e idioma.
+  Use capturas da revisão congelada, nunca fotos do manual. Confira o clássico e o tablet em retrato e paisagem,
+  inclusive pontos de quebra, seleção, foco, teclado, toque, caneta, menus, sobreposições e áreas clicáveis.
+  Distinga componente, fluxo integrado, emulação e dispositivo físico. Uma medição parcial não encerra a paridade.
+- Preserve o formato e a recuperação dos projetos, a identidade das importações, cálculos, geometria, percursos, simulação,
+  pós-processadores e G-code. Valide cada operação e suas dependências por alvo, inclusive recusas e limites de segurança.
+  Conserve a suíte original e os oráculos. Relacione cada teste de origem ao correspondente Rust ou egui e explicite as lacunas.
+
+### Testes por incremento e por marco
+
+- Para cada pequeno incremento do porte, execute testes dirigidos à funcionalidade implementada ou alterada,
+  às dependências e aos riscos diretamente afetados. Inclua a entrada real do fluxo e os testes de segurança pertinentes.
+  Não repita a suíte completa nem todas as combinações de plataformas a cada alteração pequena.
+- Execute a bateria integral e as comparações abrangentes nos marcos de integração, no fechamento de cada fase,
+  antes de aceitar a candidata e antes de liberar uma versão. Amplie a cobertura também quando uma mudança transversal
+  ou evidência de regressão exigir. Documente o motivo. Preserve tolerâncias, critérios de paridade e segurança de usinagem.
+  Nunca marque um teste não executado como aprovado.
+- Para alterações do legado em `src/cam`, `src/assembly`, `src/simulation` ou `src/postprocessors`,
+  continuam obrigatórios lint, typecheck e a suíte completa antes de cada commit, conforme as regras de código acima.
+  Isso também vale para um lote misto que altere esses diretórios. Mantenha os requisitos de regressão de usinagem de PR e integração.
+
+### Manutenção e continuidade
+
+- Separe núcleo CAM, estado e comandos, componentes compartilhados, renderização e adaptadores de plataforma.
+  Use módulos pequenos, interfaces explícitas e dependências sem ciclos. Localize e teste cada operação isoladamente.
+  Parta do [manual de arquitetura](docs/development/architecture.md) e do [inventário](docs/migracao-rust/inventario/fe9df17/README.md).
+  Atualize a documentação pertinente sem duplicá-la. Registre responsabilidades, limites, comandos reproduzíveis de compilação e teste,
+  dependências, versões, licenças, motivação e evidência de equivalência. Outro desenvolvedor deve conseguir manter o porte sem IA.
+- Faça checkpoints locais pequenos e verificáveis. Mantenha o [registro de execução](docs/migracao-rust/inventario/fe9df17/EXECUCAO.md)
+  e a #131 atualizados com revisão, IDs, escopo, resultados, diferenças, bloqueios e próximo teste. Remova dados privados das evidências.
+  Ao retomar, confira branch, HEAD, alterações e processos ou resultados pendentes antes de repetir uma ação.
+- Prossiga autonomamente no trabalho autorizado. Resolva bloqueios recuperáveis e investigue testes inconclusivos antes de repetir.
+  Se faltar hardware, acesso ou decisão, registre o limite e avance nos itens independentes com referência validada.
+  Não reduza critérios, pule testes necessários, contorne aprovações nem retome após interrupção intencional sem nova autorização.
+  Preserve a main e os demais trabalhos. Não faça push, PR de integração, merge, publicação ou release sem autorização específica.
