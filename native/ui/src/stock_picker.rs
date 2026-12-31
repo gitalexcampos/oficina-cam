@@ -3,6 +3,7 @@
 //! Geometry markers have a different precedence and are not painted here.
 pub mod hint;
 mod paint;
+mod press;
 pub mod scene;
 #[cfg(test)]
 mod tests;
@@ -120,36 +121,8 @@ impl Targets {
             (0..18).find(|&i| self.bounds(i).is_some() && ui.memory(|m| m.has_focus(id(i))));
         let ring = focus.filter(|_| keyboard);
         let target = |p| self.hit(p, viewport, above, ring);
-        // egui forgets press_origin on release. A rectangular Response can
-        // report a click which began in a transparent corner. Remember the
-        // actual circle at press time, including when it was occluded.
-        let (hover, down, release) = ui.input(|input| {
-            let down = input.events.iter().rev().find_map(|event| match event {
-                egui::Event::PointerButton {
-                    pos,
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    ..
-                } => Some(*pos),
-                _ => None,
-            });
-            (
-                input.pointer.hover_pos(),
-                down,
-                input.pointer.button_released(egui::PointerButton::Primary),
-            )
-        });
-        let key = ui.make_persistent_id("stock-zero-press");
-        let pressed = ui.data_mut(|data| {
-            if let Some(p) = down {
-                data.insert_temp(key, target(p));
-            }
-            let press = data.get_temp::<Option<usize>>(key).flatten();
-            if release {
-                data.remove::<Option<usize>>(key);
-            }
-            press
-        });
+        let pressed = press::released(ui, target);
+        let hover = ui.input(|input| input.pointer.hover_pos());
         let hovered = hover.and_then(target);
         let mut response = Response {
             hovered,

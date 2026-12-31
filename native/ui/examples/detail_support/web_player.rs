@@ -193,7 +193,13 @@ impl TimelineProbe {
         self.state.borrow().as_ref().unwrap().snapshot()
     }
     pub fn live_metrics(&self) -> Vec<f64> {
-        self.state.borrow().as_ref().unwrap().live_metrics()
+        if let Some(p) = self.picker.borrow().as_ref().and_then(Probe::player) {
+            return p.live_metrics();
+        }
+        self.state
+            .borrow()
+            .as_ref()
+            .map_or_else(Vec::new, Player::live_metrics)
     }
     pub fn range(&self) -> Vec<f64> {
         self.state.borrow().as_ref().unwrap().range()

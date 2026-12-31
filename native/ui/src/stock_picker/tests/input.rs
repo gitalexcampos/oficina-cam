@@ -188,3 +188,77 @@ fn tab_traverses_both_faces_and_enter_confirms_only_the_focused_handle() {
     h.run_steps(2);
     assert_eq!(h.state().confirmations, [[36., 36., -14.53082010059234]]);
 }
+
+// web/events.rs in eframe 0.38.1 sends the primary position even on a
+// second finger's down/up. The order is PointerButton, PointerGone on up,
+// then changedTouches. A cancelled contact can have no pointer-up at all.
+fn touch(h: &mut Harness<'_, Pick>, at: Pos2, id: u64, phase: TouchPhase) {
+    let e = &mut h.input_mut().events;
+    if phase != TouchPhase::Cancel {
+        e.push(Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed: phase == TouchPhase::Start,
+            modifiers: Modifiers::NONE,
+        });
+        if phase == TouchPhase::End {
+            e.push(Event::PointerGone)
+        }
+    }
+    e.push(Event::Touch {
+        device_id: TouchDeviceId(0),
+        id: TouchId(id),
+        phase,
+        pos: if id == 2 { at + vec2(80., 60.) } else { at },
+        force: None,
+    });
+}
+
+#[test]
+fn lifting_a_second_finger_on_the_base_cannot_confirm_an_origin() {
+    let at = setup(768., 810.).bounds(13).unwrap().center();
+    for same_frame in [false, true] {
+        let mut h = picker(768., 810., true);
+        touch(&mut h, at, 1, TouchPhase::Start);
+        h.run_steps(1);
+        touch(&mut h, at, 2, TouchPhase::Start);
+        if !same_frame {
+            h.run_steps(1);
+        }
+        touch(&mut h, at, 2, TouchPhase::End);
+        h.run_steps(1);
+        assert!(
+            h.state().confirmations.is_empty(),
+            "second finger, same frame {same_frame}"
+        );
+        touch(&mut h, at, 1, TouchPhase::End);
+        h.run_steps(2);
+        assert!(h.state().confirmations.is_empty());
+        assert_eq!(h.state().draft.preview, Some(7));
+        assert_eq!(h.state().draft.project.revision, 4);
+        assert_eq!(h.state().draft.calculation_version, 7);
+        hit(&mut h, at, true);
+        assert_eq!(h.state().confirmations, [[36., 36., -14.53082010059234]]);
+    }
+}
+
+#[test]
+fn cancellation_disarms_a_late_primary_release_but_not_the_next_tap() {
+    let at = setup(768., 810.).bounds(13).unwrap().center();
+    let mut h = picker(768., 810., true);
+    touch(&mut h, at, 1, TouchPhase::Start);
+    h.run_steps(1);
+    touch(&mut h, at, 1, TouchPhase::Cancel);
+    h.run_steps(1);
+    h.input_mut().events.push(Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    h.run_steps(2);
+    assert_eq!(h.state().draft.preview, Some(7));
+    assert!(h.state().confirmations.is_empty());
+    hit(&mut h, at, true);
+    assert_eq!(h.state().confirmations, [[36., 36., -14.53082010059234]]);
+}

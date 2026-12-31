@@ -144,7 +144,7 @@ Próxima prova, barra Cancelar do tablet e mensagem clássica. Ponto de retorno 
   a seleção pronta após a primeira apresentação completa. O teste `region-origin-scene-web.cjs` agora lê todos
   os quadros desde antes do toque. Três aberturas com larguras 6,6,1,97, incluindo o estado transitório 0
   de comprimento 1. A prova retrato refeita manteve as 99 medidas, alturas e o mesmo relatório visual.
-- [ ] Próximo risco, multitoque e cancelamento. Não ampliar o uso do seletor até qualificar a recusa.
+- [x] Sequência dirigida de multitoque e cancelamento verificada em 13, no limite da emulação.
   Para retornar ao recorte anterior usar `89f88d9` na bancada isolada.
 
 SHA-256 dos relatórios nativo de run-25 e web de run-25/27, depois dos módulos WASM anterior e corrigido
@@ -153,3 +153,30 @@ SHA-256 dos relatórios nativo de run-25 e web de run-25/27, depois dos módulos
 - `670ccc25154b781a71f515dc302c79d218c55a9d9af422d892e6808a0c3fd500`
 - `53c18cceada1ac2228544571f13eb53415caa47b30067a522d37d38032a9ccd9`
 - `6f61f06297b2d26f54936b65dce593bc9923f5f629b64b42d5527ee42eb7d620`
+
+## REG-ZERO-13 · Multitoque na alça da base
+
+- [x] 13a. `node tests/parity/region-origin-gesture.cjs --probe portrait` repete sem gravar. Sem `--probe`
+  o teste cria uma única referência em region-origin-gesture/reference. Confirmado na aplicação real em
+  retrato 768 × 1024, touch emulado, pt-BR, offline. Na pausa do bloco, primeiro dedo em stock-bottom:4
+  (384,635), segundo em (448,635) sobre a cena. Soltar apenas o segundo, depois o primeiro. Em separado,
+  cancelar o toque. Eventos confiáveis do navegador com IDs 1 e 2. Os três estados mantêm projeto, câmera,
+  origem, cálculo, operação, segurança, pausa e estoque. Um toque simples posterior aplica [36,36,−14.53082010059234]
+  e descarta a publicação anterior, com revisão de 4 para 5 e versão de cálculo de 7 para 8.
+- [x] 13b. Dois testes novos falharam no componente anterior. `stock_picker/press.rs` acompanha dispositivo
+  e contatos por quadro. O segundo dedo desarma a seleção até todos saírem. Cancelar desarma inclusive uma
+  soltura primária tardia. Origem, bordas, sobreposição e teclado, 9/9 no Windows com
+  `cargo test --locked --offline --manifest-path native/ui/Cargo.toml --features detail-scene --lib stock_picker`.
+- [x] 13c. Repetir o fluxo web de 12 com OFICINA_LIVE_PICKER=gesture. Comparar em
+  `region-origin-gesture-web.cjs` descontando apenas os 100 px do cabeçalho fora do recorte.
+  Run-29 WebGL2 sem adaptador WebGPU, três recusas com tempo 7,489671661366022 s, pausa ativa,
+  volume removido 151,88275602121587 mm³, posição, contato e hash das 82.944 alturas iguais.
+  Novo toque aplica a origem esperada. Mesmas 99 medidas e mesmo relatório de imagem de 12c.
+  Em caso de regressão, isolar o seletor. Não habilitar a versão de `df4d89f` com a recusa ausente.
+- [ ] Pinça, arraste, saída por Escape na janela, ações da câmera e telas físicas não têm aceite por esta prova.
+
+SHA-256 de referência, replay e WASM do ensaio, respectivamente
+
+- `e29081e59d2a0074344446a511eef33121e7e21159861d46cbb4aa638dc45cb1`
+- `2a0ef50674499bfab3008ac8ede89ad5cb3c6a974b77b2e62244ffa59177ac67`
+- `dfa11e4ff54fc9ae8693466e768c118e780e793b529932cfe0d37298adaf09d3`

@@ -76,6 +76,12 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
  const start=13+13*4;
  const handle=(await read()).slice(start,start+4);
  assert.deepEqual(handle,picked.slice(start,start+4));
+ if(process.env.OFICINA_LIVE_PICKER==='gesture'){
+  assert.equal(mode,'portrait');
+  await require('./region-origin-gesture-web.cjs')({
+   page,read,hash,settle,metrics,write,route,before,initial,handle
+  });
+ }
  await click(handle,3);
  assert.deepEqual(await read(),[3,36,36,-14.53082010059234]);
  const name=mode+'-origin.'+route;
