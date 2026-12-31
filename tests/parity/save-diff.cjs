@@ -8,7 +8,7 @@ const {createHash}=require('node:crypto');
 const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')),'lib/utilsBundle.js'));
 const {compare}=require('./add-check.cjs');
 const root=resolve(__dirname,'../../artifacts/131');
-const base=join(root,'save-copy/reference'),out=join(root,'save-fit');
+const base=join(root,'save-copy/reference'),out=join(root,'save-dock');
 const sha='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const reportHash='34cdea15873218f8af756c6177910855d7349ebfea93773d0264750e5354ae3b';
 const hash=b=>createHash('sha256').update(b).digest('hex');

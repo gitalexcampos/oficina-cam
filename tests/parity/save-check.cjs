@@ -17,6 +17,7 @@ async function checkSave({page,mode,click,folder,route,origin}){
  assert.ok(run?.passed);
  const record=stage=>run.records.find(r=>r.stage===stage);
  const dialogs=[],downloads=[],frames={},views={};
+ let cycle;
  const expected=JSON.parse(fs.readFileSync(join(folder,'../ref-'+mode+'/07-committed.json')));
  assert.equal(expected.sha,JSON.parse(manifest).sha);
  const rect=expected.fields.find(f=>f.id==='view').box.map(Math.round);
@@ -44,6 +45,7 @@ async function checkSave({page,mode,click,folder,route,origin}){
   await wait('closed');
   await frame('added');
   await click(record('added').project);
+  cycle=await require('./dock-check.cjs').exercise({page,mode,folder,route,click});
  }
  await wait('idle');
  await frame('before');
@@ -91,6 +93,6 @@ async function checkSave({page,mode,click,folder,route,origin}){
  },proof);
  assert.deepEqual(reopened,{id:1,bytes:actual.bytes,name:actual.suggested,hash:saved});
  await next.close();
- return {frames,views,dialogs,cancelled,after,download:actual,reopened};
+ return {cycle,frames,views,dialogs,cancelled,after,download:actual,reopened};
 }
 module.exports={checkSave};

@@ -167,15 +167,19 @@ impl CommandProbe {
                 #[cfg(feature = "inspector-save")]
                 {
                     let mut save = self.save.borrow_mut();
-                    if self.touch && save.panel_open() {
+                    if self.touch {
                         if let Some(path) = self
                             .operation
                             .as_ref()
                             .and_then(|o| o.result.drawing.as_ref())
                         {
-                            let left = oficina_ui::project_save::panel_width(
-                                ui.ctx().content_rect().width(),
-                            );
+                            let left = if save.panel_open() {
+                                oficina_ui::project_save::panel_width(
+                                    ui.ctx().content_rect().width(),
+                                )
+                            } else {
+                                0.
+                            };
                             if let Err(err) = c.project_panel(
                                 ui.ctx(),
                                 left,

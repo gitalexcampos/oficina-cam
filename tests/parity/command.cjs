@@ -17,7 +17,7 @@ const guided=overlays||process.argv.includes('--guides');
 if(guided)assert.ok(live);
 const recovery=process.argv.includes('--recovery');
 if(recovery)assert.ok(live,'recovery mode requires integrated scene');
-const folder=resolve('artifacts/131',saving?'save-fit':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
+const folder=resolve('artifacts/131',saving?'save-dock':timing?'status':adding?'add-checkpoint':overlays?'overlays':guided?'guides':live?'inspector':'command');
 const out=file=>join(folder,file);
 const modes=['classic','landscape','portrait'];
 const refusal='Não foi possível calcular: Faceamento · Parâmetros devem ser números positivos até 1000000.';
@@ -28,6 +28,12 @@ const origin='http://127.0.0.1:18435';
 
 function prepare(mode){
  if(saving){
+  if(mode!=='classic'){
+   const {opened,settled}=require('./dock-check.cjs').reference(mode);
+   for(const [field,box] of [['settled',settled.view],['collapse',opened.collapse]]){
+    fs.writeFileSync(out(mode+'-'+field+'.box'),Buffer.from(Float32Array.from(box).buffer));
+   }
+  }
   const ref=read('artifacts/131/ref-'+mode+'/07-committed.json');
   assert.equal(ref.sha,sha);
   const fitted=ref.fields.find(f=>f.id==='view').box.map(Math.round);

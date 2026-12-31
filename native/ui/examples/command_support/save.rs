@@ -75,6 +75,15 @@ impl SaveFlow {
         }
         if tablet {
             project_save::project_panel(ui, "Projeto");
+            if matches!(self.step, Step::Idle | Step::Cancelled) {
+                let r = project_save::collapse(ui, "Recolher painel");
+                if r.clicked() {
+                    r.surrender_focus();
+                    self.focused = false;
+                    self.set(Step::Closed);
+                    return;
+                }
+            }
         }
         // Stop at the first receipt. The second save, status of the timer and
         // permissioned destinations have a different contract and are not exposed.

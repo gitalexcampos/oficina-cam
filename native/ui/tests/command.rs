@@ -41,7 +41,7 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
 fn edit_tab_and_calculate() {
     let dir = PathBuf::from(env::var_os("OFICINA_UI_EVIDENCE").expect("OFICINA_UI_EVIDENCE")).join(
         if cfg!(feature = "inspector-save") {
-            "save-fit"
+            "save-dock"
         } else if cfg!(feature = "inspector-time") {
             "status"
         } else if cfg!(feature = "inspector-project") {
@@ -334,6 +334,19 @@ fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::P
         assert_eq!(save.borrow().phase(), "closed");
         capture(h, "added");
         click_center(h, bounds("project"));
+        capture(h, "opened");
+        assert_eq!(save.borrow().view, bounds("fitted"));
+        let before = h.state().guides();
+        assert!(!before.is_empty());
+        click_center(h, bounds("collapse"));
+        capture(h, "settled");
+        assert_eq!(save.borrow().phase(), "closed");
+        assert_eq!(save.borrow().view, bounds("settled"));
+        assert_ne!(h.state().guides(), before);
+        click_center(h, bounds("project"));
+        capture(h, "reopened");
+        assert_eq!(h.state().guides(), before);
+        assert!(save.borrow().bytes().unwrap() == h.state().added().unwrap().document);
     }
     capture(h, "before");
     assert_eq!(save.borrow().view, bounds("fitted"));

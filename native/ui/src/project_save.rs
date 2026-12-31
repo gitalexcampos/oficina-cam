@@ -237,3 +237,19 @@ pub fn fileless_status(ui: &mut Ui, tablet: bool, message: &str) {
     )
     .widget_info(|| WidgetInfo::labeled(Role::Label, true, message));
 }
+
+/// Tablet tree heading, src/ui/tablet.js. The caption is the single
+/// left-pointing angle quotation mark, not a substituted icon.
+pub fn collapse(ui: &mut Ui, label: &str) -> Response {
+    let right = panel_width(ui.ctx().content_rect().width()) - 5.;
+    let area = Rect::from_min_size(pos2(right - 44., 100.), vec2(44., 44.));
+    let response = action(ui, area, "touch-collapse", label);
+    ui.painter_at(area).text(
+        area.center(),
+        Align2::CENTER_CENTER,
+        "‹",
+        FontId::proportional(23.),
+        RGB(185, 222, 248),
+    );
+    response
+}
