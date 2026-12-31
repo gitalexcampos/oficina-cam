@@ -135,7 +135,7 @@ assert.equal(preview.angle,-120);
 const ctx=new Proxy({measureText:()=>({width:58})},{get:(o,k)=>o[k]??(()=>{})});
 let lines=0,models=0;
 ctx.lineTo=()=>lines++;
-const host={ctx,W:800,H:520,frameOnly:false,showTool:false,showPaths:true,stock:false,
+const host={ctx,W:800,H:520,showTool:false,showPaths:true,stock:false,
  zoom:1,panX:0,panY:0,yaw:0,pitch:0,roll:0,projectViewDirection:p=>p,
  drawModel(mesh){models++;assert.equal(mesh.size[1],20);assert(mesh.triangles.length>300);}};
 const frame=cylindricalFrame(preview,null,host);

@@ -42,7 +42,7 @@ console.log('PASS: default/persisted preference, one non-blocking startup, dedup
  let view={yaw:.2,pitch:.8,roll:0,zoom:1,panX:0,panY:0},changes=0,allowed=false,auto=null;
  const instances=[],timers=new Map(),states=[];
  class Driver{constructor(client){this.client=client;instances.push(this);}connect(){return 1;}create3dmouse(){}focus(){}blur(){}delete3dmouse(){}close(){}}
- const camera=createSpaceMouseCamera({getFrame:()=>({scale:4,width:800,height:600,midX:0,midY:0,center:[10,10,-5]}),getView:()=>view,setView:next=>view={...view,...next},getModelExtents:()=>[0,0,-10,20,20,0],redraw(){},onChange(){changes++;}});
+ const camera=createSpaceMouseCamera({getFrame:()=>({width:800,height:600,padding:[80,65],center:[10,10,-5],points:[[-10,-10,-5],[10,10,5]],model:[[-10,-10,-5],[10,10,5]]}),getView:()=>view,setView:next=>view={...view,...next},onChange(){changes++;}});
  const controller=initSpaceMouse({Driver,viewport:events(),navigation:camera,window:events(),document:{...events(),hasFocus:()=>true,hidden:false},canNavigate:()=>allowed,onStatus:s=>{states.push(s);auto?.statusChanged(s);},setTimeout:fn=>{timers.set(fn,fn);return fn;},clearTimeout:fn=>timers.delete(fn)});
  auto=initSpaceMouseAutoConnect({controller,desktop:true,win:events()});auto.start();await tick();assert.equal(instances.length,1);
  const driver=instances[0];driver.client.onConnect();driver.client.on3dmouseCreated();await tick();assert.equal(controller.getState().connected,true);assert.match(controller.getState().message,/presença física ainda não/);

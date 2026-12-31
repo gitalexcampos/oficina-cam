@@ -96,12 +96,21 @@ test('stock, tool, paths, mesh and hardware stay registered in a B top view at +
  const ctx=new Proxy({measureText:()=>({width:52}),fillText:text=>labels.push(text)},{get:(t,k)=>t[k]??(()=>{})});
  let tip,jaw,path,voxel,mesh;
  const renderer={draw:(_,v,body,w,h,opts)=>{voxel=body([8,5,2]);assert.equal(opts.lightAngle,-Math.PI/2);}};
- const host={machine:machineB,ctx,W:840,H:560,frameOnly:false,showTool:true,stock:true,visual:{lightAngle:0},
+ const host={machine:machineB,ctx,W:840,H:560,showTool:true,stock:true,visual:{lightAngle:0},
   zoom:1,panX:0,panY:0,yaw:0,pitch:Math.PI/2,roll:0,projectViewDirection,
   hardware:{bounds:[],paint:(_,world)=>{jaw=world([8,-2,5]);}},
   drawTool:project=>{tip=project([28,8,-1]);},paths:(_,project)=>{path=project([28,8,-1]);},
   drawModel:(_,point)=>{mesh=point([28,15,-4]);}};
  const frame=indexedFrame(sim,view,renderer,host);
+ // The camera reframes a new pose from these, without drawing it.
+ assert.deepEqual(frame.center,[0,0,0]);
+ const across=frame.points.map(p=>projectViewDirection(p,0,Math.PI/2,0)[0]);
+ const down=frame.points.map(p=>projectViewDirection(p,0,Math.PI/2,0)[1]);
+ const span=list=>Math.max(...list)-Math.min(...list);
+ const fit=Math.min((host.W-frame.padding[0])/span(across),(host.H-frame.padding[1])/span(down));
+ assert.ok(Math.abs(fit-frame.scale)<1e-9);
+ const [low,high]=frame.model;
+ low.forEach((v,i)=>assert.ok(Math.abs(v+high[i])<1e-9,'the turning envelope is centered on the axis'));
  const expected=[host.W/2+2*frame.scale,host.H/2-8*frame.scale,5];
  const close=p=>p.forEach((v,i)=>assert.ok(Math.abs(v-expected[i])<1e-7));
  [tip,jaw,path,voxel].forEach(close);

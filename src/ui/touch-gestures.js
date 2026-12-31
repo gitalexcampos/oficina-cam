@@ -1,4 +1,6 @@
 // @ts-check
+import {limitZoom} from './spacemouse-camera.js';
+
 const limit=(n,low,high)=>Math.max(low,Math.min(high,n));
 
 // The two pointermove events for a translation can arrive in either order. Compare
@@ -137,14 +139,16 @@ export function bindCameraNavigation(canvas,get,set,cancel){
  canvas.addEventListener('wheel',e=>{
   e.preventDefault();
   const view=get();
-  set({...view,zoom:limit(view.zoom*Math.exp(-e.deltaY*.001),.25,20)});
+  set({...view,zoom:limitZoom(view.zoom*Math.exp(-e.deltaY*.001),view.zoom)});
  },{passive:false});
  bindTouchGestures(canvas.closest('.viewport')??canvas,{
   accept:target=>target===canvas||target.closest?.('.zero-handle'),
   cancel,
   move:gesture=>{
    const view=get();
-   const next=anchoredView(view,gesture,canvas.getBoundingClientRect(),.25,20,1,1,view.offsetY);
+   const min=Math.min(.25,view.zoom);
+   const max=Math.max(20,view.zoom);
+   const next=anchoredView(view,gesture,canvas.getBoundingClientRect(),min,max,1,1,view.offsetY);
    set({...view,...next},true);
   }
  });

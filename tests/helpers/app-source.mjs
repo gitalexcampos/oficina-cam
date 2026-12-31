@@ -8,6 +8,7 @@ import * as operationReport from '../../src/application/operation-report.js';
 import * as modelIdentity from '../../src/projects/model-identity.js';
 import {createProjectWriter,savedProjectMessage} from '../../src/projects/project-writer.js';
 import {projectToolKey} from '../../src/tools/operation-presets.js';
+import {limitZoom} from '../../src/ui/spacemouse-camera.js';
 
 export const appSource=fs.readFileSync(new URL('../../src/app/app.js',import.meta.url),'utf8');
 
@@ -65,7 +66,7 @@ export function provideAppModules(context){
   onRecovery:record=>context.showProjectRecovery?.(record)
  });
  const provided={rotary:null,camWorkspace:null,...originGeometry,...originPicker,...operationReport,...operationUI,...modelIdentity,
-  projectToolKey,savedProjectMessage,persistProjectSnapshot};
+  projectToolKey,savedProjectMessage,persistProjectSnapshot,limitZoom};
  for(const [name,value] of Object.entries(provided))if(!Object.hasOwn(context,name))context[name]=value;
  return context;
 }

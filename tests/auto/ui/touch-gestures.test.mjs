@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bindTouchGestures,anchoredView,moveViewDrag,withinTap} from '../../../src/ui/touch-gestures.js';
+import {bindCameraNavigation,bindTouchGestures,anchoredView,moveViewDrag,withinTap} from '../../../src/ui/touch-gestures.js';
 import {createReliefSession} from '../../../src/images/relief-session.js';
 import {displayProjection} from '../../../src/images/relief-preview.js';
 
@@ -126,4 +126,20 @@ test('finger jitter neither rotates the camera nor loses a tap, but a returning 
   moveViewDrag(drag,start,{...finger,clientX:10},rotated,zero);
   assert.equal(drag.moved,true);
  }
+});
+
+test('the wheel stops at the zoom limits, and only leads back from a zoom beyond them',()=>{
+ let wheel,view={zoom:1,panX:0,panY:0};
+ const canvas={closest:()=>null,addEventListener(type,fn){if(type==='wheel')wheel=fn;}};
+ bindCameraNavigation(canvas,()=>view,next=>{view=next;},()=>{});
+ const turn=(zoom,deltaY)=>{
+  view={...view,zoom};
+  wheel({deltaY,preventDefault(){}});
+  return view.zoom;
+ };
+ assert.equal(turn(19,-1000),20);
+ assert.equal(turn(.3,1000),.25);
+ assert.equal(turn(60,-1000),60);
+ assert.ok(turn(60,100)<60&&view.zoom>50);
+ assert.equal(turn(.1,1000),.1);
 });
