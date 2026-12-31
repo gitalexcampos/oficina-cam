@@ -2,6 +2,12 @@
 //! initial dwell or first plunge. No simulated menu commands.
 #[path = "../fixture/ball_prefix.rs"]
 mod ball_prefix;
+#[path = "../detail_support/overlays.rs"]
+#[allow(dead_code)]
+mod overlays;
+mod preview;
+#[path = "../shared/rotation.rs"]
+mod rotation;
 use egui::{pos2, Color32, Context, FontData, FontDefinitions, FontFamily, Ui};
 use oficina_parity::{
     cam::{
@@ -14,14 +20,23 @@ use oficina_parity::{
     },
 };
 use oficina_ui::region_fields::{Choice, RegionFields};
+use oficina_ui::render::{annotations, detail::DetailView, sim_tool};
 
-pub fn fonts(ctx: &Context, regular: Vec<u8>) {
+pub fn fonts(ctx: &Context, regular: Vec<u8>, tool: Vec<u8>, bold: Vec<u8>) {
     let mut defs = FontDefinitions::default();
     let name = "Segoe UI";
     defs.font_data
         .insert(name.into(), FontData::from_owned(regular).into());
     for family in [FontFamily::Name(name.into()), FontFamily::Proportional] {
         defs.families.insert(family, vec![name.into()]);
+    }
+    for (face, bytes) in [(sim_tool::FACE, tool), (annotations::FACE, bold)] {
+        if !bytes.is_empty() {
+            defs.font_data
+                .insert(face.into(), FontData::from_owned(bytes).into());
+            defs.families
+                .insert(FontFamily::Name(face.into()), vec![face.into()]);
+        }
     }
     ctx.set_fonts(defs);
 }
@@ -31,12 +46,14 @@ pub struct Inspector {
     ui: RegionFields,
     tablet: bool,
     width: f32,
-    top: f32,
+    origin: egui::Pos2,
+    preview: Option<preview::Preview>,
     pub metrics: Vec<f64>,
     pub text: String,
 }
 impl Inspector {
-    pub fn new(values: &[f64]) -> Self {
+    pub fn new(input: &[f64], renderer: &egui_wgpu::RenderState) -> Self {
+        let (values, extra_view) = input.split_at(input.len().min(52));
         let [w, d, h, diameter, step, resolution, duration, dwell_end, width, top, touch, ref extra @ ..] =
             *values
         else {
@@ -69,12 +86,30 @@ impl Inspector {
             }
         }
         .expect("checked assembly/stock fixture");
+        let mut origin = pos2(8., top as f32);
+        let preview = if extra_view.is_empty() {
+            None
+        } else {
+            let [vw, vh, yaw, pitch, roll, upper, left, top, ref mount @ ..] = *extra_view else {
+                panic!("invalid camera data")
+            };
+            origin = pos2(left as f32, top as f32);
+            Some(preview::Preview::new(
+                renderer.clone(),
+                [vw, vh],
+                [w, d, h],
+                [yaw, pitch, roll],
+                mount.try_into().unwrap(),
+                upper,
+            ))
+        };
         Self {
+            origin,
+            preview,
             model,
             ui: RegionFields::default(),
             tablet: touch == 1.,
             width: width as f32,
-            top: top as f32,
             metrics: Vec::new(),
             text: String::new(),
         }
@@ -91,6 +126,9 @@ impl Inspector {
         let rect = ui.ctx().content_rect();
         ui.painter()
             .rect_filled(rect, 0., Color32::from_rgb(39, 50, 62));
+        if let Some(view) = &mut self.preview {
+            view.show(ui, &self.model);
+        }
         let sim = self
             .model
             .region()
@@ -99,7 +137,7 @@ impl Inspector {
             Labels{title:"Detalhe por região",entire:"Bloco inteiro",
             hint:"Recorte da peça em qualidade de acabamento. O volume é local e o tempo é do programa inteiro."}).unwrap();
         let selector = update.selector.unwrap();
-        let origin = pos2(8., self.top);
+        let origin = self.origin;
         let response = self.ui.show(
             ui,
             origin,
@@ -156,6 +194,9 @@ impl Inspector {
         if let Some(position) = self.model.position() {
             v.extend(position);
             v.push(self.model.index().expect("plunge index") as f64);
+        }
+        if let Some(view) = &self.preview {
+            v.extend(view.metrics());
         }
         self.text = [
             selector.title,

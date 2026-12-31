@@ -27,7 +27,8 @@ function reference(name,digest,count=6){
  assert.ok(ref.runs.every(r=>r.passed&&!r.errors.length));
  return ref;
 }
-const plunge=!!process.env.OFICINA_REGION_PLUNGE;
+const frame=!!process.env.OFICINA_REGION_FRAME;
+const plunge=frame||!!process.env.OFICINA_REGION_PLUNGE;
 const capture=plunge?'region-plunge':'region-switch';
 const observations=plunge?reference(capture,'bae7c7685ff95b970443134133812cfbc6ad3f54f2b3d2092d96ea2248bb4570',3):reference(capture,'136f5d52bbced7cbfd63336e411a358a013e4776fd15614c1debbdd85fc12f47');
 const styles=reference('region-style','660377ee33419e6b62bd05daab1b2ab5664edbdeac6c838a7e990c8be25d462a');
@@ -137,7 +138,8 @@ function compare(){
  console.log('Region state passed',rows.length);
  if(!process.argv.includes('--measure'))assert.ok(rows.every(r=>!r.different),'visual differences');
 }
-if(process.argv.includes('--prepare'))prepare();
+if(frame)require('./region-frame-check.cjs')({source,hash,observations,config,targets,encode,dir,put,get,PNG,pair,sequence});
+else if(process.argv.includes('--prepare'))prepare();
 else if(process.argv.includes('--web'))require('./region-fields-web.cjs')({observations,config,get,put,targets,encode,sequence,pointer,runs})
  .catch(e=>{console.error(e);process.exitCode=1});
 else compare();

@@ -13,6 +13,9 @@ use texture::StockTexture;
 pub struct DetailView {
     pub block: Stock,
     pub region: [f64; 4],
+    /// Camera extent only. Zero for a detail, holder radius for the
+    /// checked whole-block setup. Never expand guides or stock material.
+    pub holder_extent: f64,
     /// max of mounted tool, stock top and active safety plane.
     pub upper: f64,
     pub viewport: [f64; 2],
@@ -24,6 +27,11 @@ pub struct DetailView {
 impl DetailView {
     pub fn camera(&self) -> Result<Frame, &'static str> {
         let [x0, x1, y0, y1] = self.region;
+        let e = self.holder_extent;
+        if !e.is_finite() || e < 0. {
+            return Err("invalid frame extent");
+        }
+        let (x0, x1, y0, y1) = (x0 - e, x1 + e, y0 - e, y1 + e);
         let [bottom, upper] = [self.block.bottom, self.upper];
         let bounds = [x0, x1].into_iter().flat_map(|x| {
             [y0, y1]

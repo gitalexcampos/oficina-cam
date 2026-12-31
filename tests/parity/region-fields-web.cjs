@@ -11,6 +11,9 @@ module.exports=async({observations,config,get,put,targets,encode,sequence,pointe
   ['/detail_web_bg.wasm',[get('detail_web_bg.wasm'),'application/wasm']],
   ['/regular',[fs.readFileSync(join(process.env.WINDIR,'Fonts','segoeui.ttf')),'application/octet-stream']]
  ]);
+ if(process.env.OFICINA_REGION_FRAME)for(const name of ['arial','arialbd']){
+  assets.set('/'+name,[fs.readFileSync(join(process.env.WINDIR,'Fonts',name+'.ttf')),'application/octet-stream']);
+ }
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
  try{
   assert.equal(browser.version(),observations.browser);
@@ -36,7 +39,8 @@ module.exports=async({observations,config,get,put,targets,encode,sequence,pointe
      await init();
      const p=window.regionProbe=new RegionProbe();
      const font=new Uint8Array(await(await fetch('/regular')).arrayBuffer());
-     await p.start(document.querySelector('canvas'),new Float64Array(input),font);
+     const face=async name=>input.length===77?new Uint8Array(await(await fetch('/'+name)).arrayBuffer()):new Uint8Array();
+     await p.start(document.querySelector('canvas'),new Float64Array(input),font,await face('arial'),await face('arialbd'));
     },{route,input:Array.from(new Float64Array(Uint8Array.from(input).buffer))});
     await page.waitForFunction(()=>!!window.regionProbe.backend());
     const backend=await page.evaluate(()=>window.regionProbe.backend());
@@ -47,7 +51,11 @@ module.exports=async({observations,config,get,put,targets,encode,sequence,pointe
     };
     const keys=async list=>{for(const cmd of list){await page.keyboard.press(cmd);await settle()}};
     for(const [stage,list] of Object.entries(sequence)){
-     await keys(list);
+     if(typeof list==='number'){
+      await page.mouse.move(width/3,height/2);
+      await page.mouse.wheel(0,list);
+      await settle();
+     }else await keys(list);
      await settle();
      const m=await page.evaluate(async()=>{
       const p=window.regionProbe;

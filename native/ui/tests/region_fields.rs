@@ -25,7 +25,8 @@ fn select_inspection_window_and_quality() {
     let dir =
         PathBuf::from(env::var_os("OFICINA_REGION_FIELDS").expect("isolated evidence directory"));
     let font = PathBuf::from(env::var_os("WINDIR").unwrap()).join("Fonts/segoeui.ttf");
-    let plunge = env::var_os("OFICINA_REGION_PLUNGE").is_some();
+    let preview = env::var_os("OFICINA_REGION_FRAME").is_some();
+    let plunge = preview || env::var_os("OFICINA_REGION_PLUNGE").is_some();
     for mode in ["classic", "landscape", "portrait"] {
         for op in ["parallel", "face"] {
             if plunge && op == "face" {
@@ -38,35 +39,83 @@ fn select_inspection_window_and_quality() {
             assert_eq!(renderer.adapter.get_info().backend, wgpu::Backend::Dx12);
             let key = format!("{mode}-{op}");
             let bytes = fs::read(dir.join(format!("{key}.input"))).unwrap();
-            assert_eq!(bytes.len(), if plunge { 52 * 8 } else { 11 * 8 });
+            assert_eq!(
+                bytes.len(),
+                if preview {
+                    77 * 8
+                } else if plunge {
+                    52 * 8
+                } else {
+                    11 * 8
+                }
+            );
             let input: Vec<_> = bytes
                 .chunks_exact(8)
                 .map(|v| f64::from_le_bytes(v.try_into().unwrap()))
                 .collect();
-            let size = vec2(
-                input[8] as f32 + 16.,
-                if mode == "classic" { 146. } else { 160. },
-            );
+            let size = if preview {
+                vec2(
+                    (input[52] + if mode == "classic" { 360. } else { 316. }) as f32,
+                    input[53].round() as f32,
+                )
+            } else {
+                vec2(
+                    input[8] as f32 + 16.,
+                    if mode == "classic" { 146. } else { 160. },
+                )
+            };
             let face = fs::read(&font).unwrap();
+            let local = |name: &str| {
+                if preview {
+                    fs::read(font.with_file_name(name)).unwrap()
+                } else {
+                    vec![]
+                }
+            };
+            let tool = local("arial.ttf");
+            let bold = local("arialbd.ttf");
+            let model = region_support::Inspector::new(&input, &renderer);
             let mut h = Harness::builder()
                 .with_size(size)
                 .with_pixels_per_point(1.)
                 .with_render_cursor(false)
-                .with_context_setup(move |ctx| region_support::fonts(ctx, face.clone()))
+                .with_context_setup(move |ctx| {
+                    region_support::fonts(ctx, face.clone(), tool.clone(), bold.clone())
+                })
                 .renderer(WgpuTestRenderer::from_render_state(renderer))
                 .build_ui_state(
                     |ui, model: &mut region_support::Inspector| model.draw(ui),
-                    region_support::Inspector::new(&input),
+                    model,
                 );
             h.run();
             for (stage, keys) in [
                 ("advanced", &[][..]),
+                ("enlarged", &[][..]),
                 ("i1", &[Key::Tab, Key::ArrowDown][..]),
+                ("reduced", &[][..]),
                 ("whole", &[Key::ArrowUp][..]),
                 ("standard", &[Key::Tab, Key::Home][..]),
                 ("finish", &[Key::End][..]),
                 ("detail", &[Key::ArrowUp][..]),
             ] {
+                if stage == "enlarged" || stage == "reduced" {
+                    if !preview {
+                        continue;
+                    }
+                    h.input_mut().events.push(Event::PointerMoved(pos2(
+                        input[52] as f32 / 2.,
+                        input[53] as f32 / 2.,
+                    )));
+                    h.run_steps(2);
+                    h.input_mut().events.push(Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        phase: egui::TouchPhase::Move,
+                        source: egui::MouseWheelSource::Unknown,
+                        delta: vec2(0., if stage == "enlarged" { 120. } else { -60. }),
+                        modifiers: Modifiers::NONE,
+                    });
+                    h.run_steps(3);
+                }
                 for &event in keys {
                     h.key_press(event);
                     h.run_steps(3);

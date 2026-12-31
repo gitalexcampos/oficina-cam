@@ -35,6 +35,8 @@ impl RegionProbe {
         canvas: web_sys::HtmlCanvasElement,
         input: Vec<f64>,
         regular: Vec<u8>,
+        tool: Vec<u8>,
+        bold: Vec<u8>,
     ) -> Result<(), JsValue> {
         let state = self.state.clone();
         let ready = self.ready.clone();
@@ -43,10 +45,10 @@ impl RegionProbe {
                 canvas,
                 eframe::WebOptions::default(),
                 Box::new(move |cc| {
-                    fonts(&cc.egui_ctx, regular);
+                    fonts(&cc.egui_ctx, regular, tool, bold);
                     let renderer = cc.wgpu_render_state.as_ref().ok_or("no renderer")?;
                     let backend = format!("{:?}", renderer.adapter.get_info().backend);
-                    *state.borrow_mut() = Some(Inspector::new(&input));
+                    *state.borrow_mut() = Some(Inspector::new(&input, renderer));
                     Ok(Box::new(App {
                         state,
                         ready,

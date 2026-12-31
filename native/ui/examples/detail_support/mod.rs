@@ -125,6 +125,7 @@ impl Scene {
         let view = DetailView {
             block,
             region: region.bounds,
+            holder_extent: 0.,
             upper,
             viewport: [width, height],
             pan: [pan_x, pan_y],
