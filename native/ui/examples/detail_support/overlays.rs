@@ -10,11 +10,18 @@ use oficina_ui::render::{
 
 /// Use the reference system fonts for this local probe only. Do not embed
 /// them in the product or distribute platform fonts in evidence.
-pub fn fonts(ctx: &Context, normal: Vec<u8>, bold: Vec<u8>) {
+pub fn fonts(ctx: &Context, normal: Vec<u8>, bold: Vec<u8>, semibold: Vec<u8>) {
     let mut defs = FontDefinitions::default();
     for (name, data) in [(sim_tool::FACE, normal), (annotations::FACE, bold)] {
         defs.font_data
             .insert(name.into(), FontData::from_owned(data).into());
+        defs.families
+            .insert(FontFamily::Name(name.into()), vec![name.into()]);
+    }
+    if !semibold.is_empty() {
+        let name = oficina_ui::render::contact::FACE;
+        defs.font_data
+            .insert(name.into(), FontData::from_owned(semibold).into());
         defs.families
             .insert(FontFamily::Name(name.into()), vec![name.into()]);
     }

@@ -17,14 +17,16 @@ execFileSync('git',['diff','--quiet',sha,'--','src','scripts/build','package.jso
 const script=fs.readFileSync(__filename,'utf8').replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 assert.equal(script,script.trimEnd()+'\n');
 const stages={classic:[1440,900],landscape:[1024,768],portrait:[768,1024]};
-const overlays=process.argv.includes('--overlays');
+const controls=process.argv.includes('--controls');
+const overlays=controls||process.argv.includes('--overlays');
 const gpu=overlays||process.argv.includes("--gpu");
-const root=resolve('artifacts/131'),out=join(root,overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
+const root=resolve('artifacts/131'),out=join(root,controls?'detail-controls':overlays?'detail-overlays':gpu?'detail-gpu':'detail-scene'),dir=join(out,'reference');
 
 const probe=process.argv.includes('--probe');
 
 if(!probe){fs.mkdirSync(out,{recursive:true});fs.mkdirSync(dir);}
 const report={sha,bundle,script:hash(script),runs:[]};
+if(controls)report.controls=hash(fs.readFileSync(join(__dirname,'detail-ui.cjs'),'utf8').replaceAll('\r\n','\n'));
 if(overlays)report.observer=hash(fs.readFileSync(join(__dirname,'detail-overlays.cjs'),'utf8').replaceAll('\r\n','\n'));
 
 async function run(browser,mode,mill){
@@ -209,6 +211,8 @@ async function run(browser,mode,mill){
    const view=await by('#view').screenshot({path:join(dir,mode+'-'+route+'-view.png')});
    record.view=hash(view);
   }
+  if(controls)record.states=await require('./detail-ui.cjs')({page,record,hit,probe,dir});
+  assert.deepEqual(record.errors,[]);
   record.passed=true;
  }finally{await ctx.close()}
 }

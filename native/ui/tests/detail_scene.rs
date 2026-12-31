@@ -35,7 +35,8 @@ fn measured_viewports() {
             );
             println!("wgpu {:?}", state.adapter.get_info().backend);
             let renderer = WgpuTestRenderer::from_render_state(state.clone());
-            let overlays = v[0] == 2.;
+            let overlays = v[0] >= 2.;
+            let controls = v[0] == 3.;
             let mut harness = Harness::builder()
                 .with_context_setup(move |ctx| {
                     if overlays {
@@ -44,6 +45,11 @@ fn measured_viewports() {
                             ctx,
                             fs::read(d.join("arial.ttf")).unwrap(),
                             fs::read(d.join("arialbd.ttf")).unwrap(),
+                            if controls {
+                                fs::read(d.join("seguisb.ttf")).unwrap()
+                            } else {
+                                vec![]
+                            },
                         );
                     }
                 })
@@ -62,6 +68,16 @@ fn measured_viewports() {
             harness.run();
             let scene = harness.state().as_ref().unwrap();
             let base = dir.join(format!("windows-{name}"));
+            if controls {
+                save(base.with_extension("reset"), &scene.report.reset);
+                save(base.with_extension("banner"), &scene.report.bounds());
+                assert!(!base.with_extension("readouts").exists());
+                fs::write(
+                    base.with_extension("readouts"),
+                    scene.report.lines.join("\n"),
+                )
+                .unwrap();
+            }
             save(base.with_extension("trace"), &scene.trace());
             if overlays {
                 save(base.with_extension("overlays"), &scene.overlays());

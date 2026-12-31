@@ -2,6 +2,7 @@
 //! polygon coordinates or safety decisions are supplied to the Rust renderer.
 mod overlays;
 mod pause;
+mod readouts;
 use egui::{Color32, Context, LayerId, Rect};
 use egui_wgpu::RenderState;
 use oficina_parity::cam::{
@@ -19,6 +20,7 @@ mod rotation;
 use rotation::host_trig;
 
 pub struct Scene {
+    pub report: readouts::Report,
     pub layer: DetailLayer,
     pub playback: DetailPlayback,
     contact: Option<[f64; 6]>,
@@ -65,10 +67,11 @@ impl Scene {
         let mut playback = DetailPlayback::new(grid, seed).unwrap();
         let gpu = match route {
             0. => false,
-            1. | 2. => true,
+            1. | 2. | 3. => true,
             _ => panic!("invalid renderer"),
         };
-        let (mounting, spans) = spans.split_at(if route == 2. { 17 } else { 0 });
+        let (duration, spans) = spans.split_at(usize::from(route == 3.));
+        let (mounting, spans) = spans.split_at(if route >= 2. { 17 } else { 0 });
         let mut contact = None;
         if gpu {
             if parallel_step > 0. {
@@ -98,6 +101,17 @@ impl Scene {
                     .unwrap();
             }
         }
+        let report = if route == 3. {
+            readouts::Report::record(
+                &mut playback,
+                [duration[0], top_bound, diameter / 2.],
+                mounting[9..12].try_into().unwrap(),
+                spans,
+                contact,
+            )
+        } else {
+            readouts::Report::default()
+        };
         let view = DetailView {
             block,
             region: region.bounds,
@@ -108,9 +122,10 @@ impl Scene {
             rotation: Rotation::from_angles(yaw, pitch, roll, host_trig),
         };
         let layer = DetailLayer::prepare(ctx, &view, &playback, gpu.then_some(renderer)).unwrap();
-        let overlays = (route == 2.)
+        let overlays = (route >= 2.)
             .then(|| overlays::Overlays::new(view, mounting, contact, parallel_step > 0.));
         Self {
+            report,
             overlays,
             layer,
             playback,
@@ -125,6 +140,11 @@ impl Scene {
         self.layer.paint(&paint, rect);
         if let Some(layer) = &self.overlays {
             layer.paint(&paint.with_clip_rect(rect), rect.min);
+        }
+        if let Some(text) = &self.report.message {
+            let bounds =
+                oficina_ui::render::contact::paint(&paint.with_clip_rect(rect), rect, text);
+            self.report.rect.set(Some(bounds));
         }
     }
     pub fn overlays(&self) -> Vec<f64> {

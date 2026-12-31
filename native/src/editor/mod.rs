@@ -1,5 +1,6 @@
 //! Editor decisions and state. No widgets, host storage or GPU resources.
 pub mod assembly_region;
+pub mod detail_readout;
 pub mod diameter;
 pub mod draft;
 pub mod facing;

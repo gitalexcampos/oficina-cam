@@ -2,6 +2,8 @@
 pub mod annotations;
 pub mod background;
 #[cfg(feature = "detail-scene")]
+pub mod contact;
+#[cfg(feature = "detail-scene")]
 pub mod detail;
 pub mod guides;
 pub mod model;
