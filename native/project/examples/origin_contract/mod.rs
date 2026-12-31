@@ -2,9 +2,16 @@
 use oficina_parity::cam::work_origin::{resolve_origin, Parameters};
 use serde_json::{json, Value};
 
+mod apply;
+fn origin_row(zero: &oficina_parity::cam::work_origin::Origin) -> Value {
+    json!({
+        "position":zero.position, "axes":zero.axes, "axisX":zero.axis_x,
+        "xyLabel":zero.xy_label, "zLabel":zero.z_label, "axisLabel":zero.axis_label
+    })
+}
+
 fn one(case: &Value) -> Value {
     let size: [f64; 3] = serde_json::from_value(case["size"].clone()).unwrap();
-    let point: [f64; 3] = serde_json::from_value(case["point"].clone()).unwrap();
     let p = &case["p"];
     let text = |k: &str| {
         if p[k].is_null() {
@@ -34,13 +41,14 @@ fn one(case: &Value) -> Value {
         margin_x: number("marginX"),
         margin_y: number("marginY"),
     };
+    if let Some(action) = case.get("pick") {
+        return apply::choose(size, parameters, action);
+    }
+    let point: [f64; 3] = serde_json::from_value(case["point"].clone()).unwrap();
     match resolve_origin(size, &parameters) {
         Ok(zero) => {
             let work = zero.to_work(point);
-            json!({"origin":{
-                "position":zero.position, "axes":zero.axes, "axisX":zero.axis_x,
-                "xyLabel":zero.xy_label, "zLabel":zero.z_label, "axisLabel":zero.axis_label
-            }, "work":work, "restored":zero.from_work(work)})
+            json!({"origin":origin_row(&zero), "work":work, "restored":zero.from_work(work)})
         }
         Err(reason) => json!({"error":reason.to_string()}),
     }

@@ -5,7 +5,22 @@ use std::fmt;
 
 type Point = [f64; 3];
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plane {
+    Top,
+    Bottom,
+}
+
+impl Plane {
+    pub fn reference(self) -> &'static str {
+        match self {
+            Self::Top => "stock-top",
+            Self::Bottom => "stock-bottom",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Parameters<'a> {
     pub origin_ref: Option<&'a str>,
     pub origin_point: Option<f64>,

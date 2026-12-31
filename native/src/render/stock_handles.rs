@@ -2,11 +2,7 @@
 //! hole rims participate (app.js:2562–2573, origin-picker.js:165–212).
 use super::guides::{Frame, Stock};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Plane {
-    Top,
-    Bottom,
-}
+pub use crate::cam::work_origin::Plane;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Handle {
