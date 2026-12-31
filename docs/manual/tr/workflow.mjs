@@ -138,7 +138,7 @@ export const workflowChapters = [
   summary:`Hesaplama geçici bir sonuç üretir. Ağaca ekleme veya güncelleme işlem ayarlarını projeye bağlar.`,
   html:`
 <h2 id="operacoes-criar">İşlem oluşturun</h2><p>Değişiklik yoksa doğrudan başka bir işleme geçebilirsiniz. Parametre, takım ve seçim değişiklikleri ile yeni hesaplamalar korunur.</p>
-<p>Komutu açın. Uyumlu takım ve gerekiyorsa hazır ayar seçin. Kesim alanını, Z sınırlarını ve bağlantıları belirleyin. Yolu hesaplayın. Uyarıları inceleyip işlemi ekleyin ve projeyi kaydedin.</p>
+<p>Komutu açın. Uyumlu takım ve gerekiyorsa hazır ayar seçin. Kesim alanını, Z sınırlarını ve bağlantıları belirleyin. Yolu hesaplayın. Uyarıları inceleyip işlemi ekleyin ve projeyi kaydedin.</p><p>İşlem değiştirince taslak kurulum ağacında kalır. Devam etmek için açın veya tablette ••• ile silin. Yeni taslaklar 20 işlem sınırına dahildir ancak programa eklenmez. Ek taslaklar için .ofcam sürüm 54 desteği gerekir.</p><p>Seçili işlemde bekleyen değişiklikler sıra simülasyonunu ve dışa aktarmayı engeller. Yeniden hesaplayıp güncelleyin veya kayıtlı işlemi korumak için değişiklikleri atın. Düzenleme ek yer kaplamaz. Parça değiştiğinde veya döndürüldüğünde bölgeyi kontrol edin ve istenirse kaba işlemeyi yeniden onaylayın.</p>
 <h2 id="operacoes-editar">Düzenleyin</h2>
 <p>Soldaki işlem satırında düzenleme komutunu kullanın. Parametreleri değiştirip yeniden hesaplayın. Var olan işlemi güncelleyin. İkinci bir örnek istiyorsanız çoğaltın ve bağımsız düzenleyin.</p>
 <h2 id="operacoes-controles">Liste ve sıra</h2><p>Geometri bölümünde düğme satırından bölgeyi seçin. Sabit Z Kontur ve Sabit Tepe Yüksekliği için XY bölgesi yüzleri veya cebi de sınırlayabilir.</p>{{screenshot:region-picker}}

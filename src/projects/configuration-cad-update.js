@@ -5,7 +5,7 @@ import {stepParallelFacesForModel,stepPocketFloorsForModel,stepPocketFloorAt,ste
 import {drillHoleFromProfile,detectedDrillProfile} from '../cam/2d/drilling.js';
 import {selectedCADProfiles,cadProfileParameters} from '../cam/2d/profile-2d.js';
 import {chamferCADId} from '../cam/2d/chamfer-geometry.js';
-import {remapProjectRegions,sameChamferProfile} from './project-regions.js';
+import {remapProjectRegions,sameChamferProfile,reviewParkedRegion} from './project-regions.js';
 import {leadPositionRefs} from '../cam/leads/options.js';
 import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
 import {rotateModel} from '../cam/engine.js';
@@ -171,7 +171,8 @@ function refreshedAssembly(state,sourceId,model,source){
  }
  const setup=state.setup?.originGeometry?reviewOrigin(state.setup,root.source,root.model,assemblyCamModel(assembly),assembly):state.setup;
  return {...state,setup,originalModel:root.model,modelName:root.name,source:root.source,assembly,
-  draft:updatedInput(state.draft,remap),operations:state.operations.map(e=>updatedInput(e,remap))};
+  draft:updatedInput(state.draft,remap),...(state.drafts?{drafts:state.drafts.map(d=>reviewParkedRegion(d,remap(d.parameters).parameters))}:{}),
+  operations:state.operations.map(e=>updatedInput(e,remap))};
 }
 
 // No live CAD controller, file handle, simulation cache or operation result is
@@ -185,5 +186,6 @@ export function updateConfigurationCAD(state,sourceId,model,source){
  const setup=reviewOrigin(state.setup,source,model,next);
  const remap=remapConfigurationRegions(oriented(state.originalModel),state.originalModel,state.source,next,model,source);
  return {...state,setup,originalModel:model,modelName:source.name,source,
-  draft:updatedInput(state.draft,remap),operations:state.operations.map(e=>updatedInput(e,remap))};
+  draft:updatedInput(state.draft,remap),...(state.drafts?{drafts:state.drafts.map(d=>reviewParkedRegion(d,remap(d.parameters).parameters))}:{}),
+  operations:state.operations.map(e=>updatedInput(e,remap))};
 }

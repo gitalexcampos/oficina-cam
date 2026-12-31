@@ -56,7 +56,7 @@ for(const id of ['pick-curved-boundary','pick-cavity']){ctx.$(id).dispatch('clic
 assert.equal(guardCalls.length,geometryGuardCount,'selecting an operation boundary never closes its geometry panel');
 ctx.selectTab('tool');assert.equal(tabChanges.at(-1),'tool');assert.equal(ctx.pages.area.node.hidden,true);
 ctx.document.dispatch('keydown',{key:'Escape',defaultPrevented:true});assert.equal(guardCalls.length,geometryGuardCount,'picker-consumed Escape does not trigger the save dialog');
-ctx.$('operation-confirm').open=true;ctx.document.dispatch('keydown',{key:'Escape',defaultPrevented:false});assert.equal(guardCalls.length,geometryGuardCount,'operation modal owns Escape');ctx.$('operation-confirm').open=false;
+ctx.$('modal').open=true;ctx.document.dispatch('keydown',{key:'Escape',defaultPrevented:false});assert.equal(guardCalls.length,geometryGuardCount,'open modal owns Escape');ctx.$('modal').open=false;
 ctx.document.dispatch('keydown',{key:'Escape',defaultPrevented:false});assert.equal(guardCalls.length,geometryGuardCount+1,'unhandled Escape still requests a panel close');
 ctx.$('pick-zero').dispatch('click');assert.equal(inspector.hidden,true,'shared zero picker retains its narrow-screen close behavior');
 

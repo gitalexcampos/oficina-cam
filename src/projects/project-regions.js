@@ -12,9 +12,16 @@ export function usesFinishingLinkOptimization(p){
 
 // Stored preferences can be reused after a geometry edit. Permission to
 // travel close to a previously roughed surface is specific to that stock.
+// A parked editor cannot confirm a new model or a new orientation on the operator's behalf.
+export function reviewParkedRegion(draft,parameters){
+ revokeFinishingClearance(parameters);
+ if(parameters.operation==='chamfer')parameters.blankConfirmed=false;
+ return {...draft,parameters,needsAreaReview:true};
+}
+
 export function revokeFinishingClearance(p){
  if(p.operation==='parallel'&&p.leads)delete p.leads.precleared;
- if(p.zPrecleared&&(p.scallopRefine||usesFinishingLinkOptimization(p)))p.zPrecleared=false;
+ if(p.zPrecleared)p.zPrecleared=false;
 }
 
 // Both callers have cleared the copy's selections. Check the original for
@@ -142,7 +149,7 @@ export function reviewSavedChamferProfiles(state){
   }
   return sameChamferProfile(saved,matchSTEPProfile(saved,frame.profiles),true);
  }
- for(const item of [state.draft,...state.operations]){
+ for(const item of [state.draft,...(state.drafts??[]),...state.operations]){
   const p=item.parameters;
   if(p.operation!=='chamfer'||p.areaMode!=='cad-profile')continue;
   const rejected=new Set(),kept=selectedCADProfiles(p).filter(profile=>{

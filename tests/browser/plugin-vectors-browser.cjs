@@ -52,11 +52,16 @@ const {chromium}=require('playwright-core');
    });
   };
   const save=async n=>{
-   await by('close-inspector').click();await by('operation-confirm-save').click();
+   await by('save-operation').click();
    await page.waitForFunction(n=>entries.length===n&&!draftPending,n);
   };
-  const pocket=async()=>{
+  const openEmptyTab=async()=>{
+   const previous=await page.evaluate(()=>activeProjectTabId);
    await by('project-tab-new').click();
+   await page.waitForFunction(id=>activeProjectTabId!==id&&!projectTabsBusy&&!projectIOBusy,previous);
+  };
+  const pocket=async()=>{
+   await openEmptyTab();
    await by('file').setInputFiles(join(dir,'pocket.dxf'));
    if(!await by('dxf-unit').isDisabled())await by('dxf-unit').selectOption('mm');
    await by('dxf-thickness').fill('6');await by('dxf-accept').click();
@@ -163,7 +168,7 @@ const {chromium}=require('playwright-core');
   }
   for(const [x,y,r] of [[5,5,.5],[55,5,.5],[5,35,1],[55,35,1]])raw.push(0,'CIRCLE',10,x,20,y,40,r);
   raw.push(0,'ENDSEC',0,'EOF','');
-  await by('project-tab-new').click();
+  await openEmptyTab();
   await by('file').setInputFiles({name:'manual.dxf',mimeType:'application/dxf',buffer:Buffer.from(raw.join('\n'))});
   await by('dxf-unit').selectOption('mm');await by('dxf-thickness').fill('1.6');await by('dxf-accept').click();
   await page.waitForFunction(()=>model.dxf?.name==='manual.dxf'&&!projectTabsBusy);

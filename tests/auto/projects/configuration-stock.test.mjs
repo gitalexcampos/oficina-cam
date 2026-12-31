@@ -171,12 +171,22 @@ test('joint export refuses stale setups, omitted stock sources, mismatched posts
   [s=>{s.a.entries[0].needsAreaReview=true;},'stockRecalculate'],
   [s=>{s.a.entries[0].selected=false;},'stockRecalculate'],
   [s=>{s.b.document.draft={editingDirty:true};},'stockRecalculate'],
+  [s=>{s.a.document.drafts=[{editingId:1,editingDirty:true}];},'stockRecalculate'],
+  [s=>{s.b.document.drafts=[{editingId:1,editingDirty:true}];},'stockRecalculate'],
   [s=>{s.from.state.rotary={};},'sameMachine'],
   [s=>{s.a.entries.push({...s.a.entries[0],id:2,selected:false});},'stockMissing'],
   [s=>{s.b.entries[0].result.fixtureFingerprint='obsolete';},'stockRecalculate']
  ]){
   const s=paired();change(s);assert.throws(s.output,{code},String(change));
  }
+});
+
+test('a parked edit blocks reuse of earlier stock until discarded, while an uncommitted new pass stays out',()=>{
+ const {book,from,b}=paired();
+ from.state.drafts=[{editingId:1,editingDirty:true}];
+ assert.throws(()=>setupHistory(book,b),{code:'stockRecalculate'});
+ from.state.drafts=[{editingId:null,pending:true}];
+ assert.doesNotThrow(()=>setupHistory(book,b));
 });
 
 test('a lazy stock predecessor needs recalculation, not an incompatible geometry warning',()=>{

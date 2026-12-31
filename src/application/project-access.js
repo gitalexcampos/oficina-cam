@@ -65,7 +65,7 @@ function checkedDocument(document){
  function checked(state){
   const data=loadConfigurationState(state,{externalTransfer:true});
   const draft=data.draft;
-  requireAccess(!draft?.editingDirty&&!draft?.pending&&!draft?.rotationPending,'APP_BUSY','Finish pending setup edits.');
+  requireAccess(!data.drafts?.length&&!draft?.editingDirty&&!draft?.pending&&!draft?.rotationPending,'APP_BUSY','Finish pending setup edits.');
   return data;
  }
  return document.configurations?{...document,configurations:document.configurations.map(entry=>({...entry,state:checked(entry.state)}))}:checked(document);

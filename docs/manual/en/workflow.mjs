@@ -305,10 +305,10 @@ export const workflowChapters = [
 <li>Use <strong>Calculate toolpath</strong> inside the panel. Calculation displays progress and can be canceled; an incomplete result is not available for export.</li>
 <li>Inspect the toolpath and click <strong>Add operation</strong>. It appears checked in the tree.</li>
 </ol>
-<p>You can leave a draft before calculating it. The confirmation lets you <strong>Add</strong> it with a pending toolpath, <strong>Do not add</strong>, or <strong>Continue editing</strong>. This prevents losing parameters you already entered, but a pending operation still needs calculation.</p>
+<p>Switching operations keeps the draft in the setup tree without a prompt. Click it to resume or use ••• on a tablet to discard it. New drafts count toward the 20-operation limit and stay out of the program. Files with extra drafts require a reader supporting .ofcam version 54.</p>
 <h2 id="operacoes-editar">Edit a saved operation</h2>
 <p>Open a card to edit it. Its operation type stays fixed. Within 2D or 3D Roughing you can change the strategy in Passes. Recalculate, inspect and update the operation. To switch from roughing to finishing, create a separate operation.</p>
-<p>Changing parameters invalidates the editing result. Calculate and use <strong>Update operation</strong> to replace the stored version. <strong>Discard edits</strong> abandons the panel changes and retains the saved operation. When switching or closing panels, confirmation offers update, discard or continue. The project tool remains populated even if it is absent from the local library.</p>
+<p>A checked operation with pending edits blocks sequence simulation and export. Recalculate and update it or discard the changes to keep the saved operation. The edit uses no extra slot. After replacing or rotating a part, review the area and reconfirm prior roughing when requested.</p>
 <h2 id="operacoes-controles">Sequence controls</h2><p>In Geometry, pick a region from the button row. In Z-Level and Scallop, an XY region can also limit faces or a cavity.</p>{{screenshot:region-picker}}
 <table><thead><tr><th>Control</th><th>Effect</th></tr></thead><tbody>
 <tr><td>Checkbox</td><td>Includes the step in toolpath display, simulation and export; does not remove it from the project.</td></tr>
