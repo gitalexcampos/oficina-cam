@@ -1,0 +1,90 @@
+//! Draw and interact with a new stock layer on the actual first stop.
+//! No expected projections or image data as input. This does not qualify
+//! the separate camera controls, inspector or footer of the complete app.
+use super::*;
+use detail_support::timeline::origin::Probe;
+use std::{cell::RefCell, rc::Rc};
+
+pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: Rc<RefCell<Probe>>) {
+    let tablet = mode != "classic";
+    move_to(h, park);
+    playing::tab_to(h, true, |p| p.panel()[14] == 3.);
+    key(h, Key::Home);
+    focus(h, PROGRESS, false);
+    key(h, Key::End);
+    let before = metrics(h);
+    assert_eq!(before[84..90], [1., 0., 288., 288., 1., 0.]);
+    assert_eq!(h.state().as_ref().unwrap().play_boxes()[13], 1.);
+    let stock = h.state().as_ref().unwrap().heights().to_vec();
+    let first = probe.borrow().toggle.unwrap();
+    view_focus::hit_at(h, first.center(), tablet);
+    let canvas = probe.borrow().layer.as_ref().unwrap().canvas;
+    move_to(h, canvas.center());
+    h.run_steps(2);
+    let next;
+    let centre;
+    {
+        let p = probe.borrow();
+        let layer = p.layer.as_ref().unwrap();
+        let player = p.player().unwrap();
+        assert_eq!(player.live_metrics()[37..42], before[37..42]);
+        assert!(player.heights() == stock);
+        assert!(p.focus);
+        next = p.toggle.unwrap();
+        centre = layer.targets.bounds(13).unwrap().center();
+        let mut data = File::create_new(dir.join(format!("{mode}-origin.txt"))).unwrap();
+        let mut values = vec![
+            canvas.width(),
+            canvas.height(),
+            p.over.map_or(-1., |n| n as f32),
+        ];
+        for rect in [first, next, p.above[0]]
+            .into_iter()
+            .chain((0..18).map(|i| layer.targets.bounds(i).unwrap()))
+        {
+            values.extend([rect.left(), rect.top(), rect.width(), rect.height()]);
+        }
+        writeln!(
+            data,
+            "{}",
+            values
+                .iter()
+                .map(f32::to_string)
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+        .unwrap();
+        let mut bytes = File::create_new(dir.join(format!("{mode}-origin.bin"))).unwrap();
+        bytes
+            .write_all(
+                &stock
+                    .iter()
+                    .flat_map(|v| v.to_le_bytes())
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
+    }
+    let mut image = File::create_new(dir.join(format!("{mode}-origin.native.png"))).unwrap();
+    h.render()
+        .unwrap()
+        .write_to(&mut image, image::ImageFormat::Png)
+        .unwrap();
+    view_focus::hit_at(h, next.center(), tablet);
+    move_to(h, park);
+    assert_eq!(metrics(h)[37..42], before[37..42]);
+    assert!(h.state().as_ref().unwrap().heights() == stock);
+    assert!(probe.borrow().layer.is_none() && probe.borrow().focus);
+    view_focus::hit_at(h, first.center(), tablet);
+    view_focus::hit_at(h, centre, tablet);
+    let p = probe.borrow();
+    let zero = p
+        .confirmed
+        .as_ref()
+        .expect("confirmed through the actual handle")
+        .origin
+        .as_ref()
+        .unwrap();
+    assert_eq!(zero.position, [36., 36., -14.53082010059234]);
+    assert!(p.player().is_none() && p.layer.is_none() && h.state().is_none());
+    println!("{mode}: pause/pick/cancel/reopen/choose, previous stock unpublished");
+}

@@ -8,6 +8,8 @@ mod detail_support;
 mod drag;
 #[path = "live_assembly/orbit.rs"]
 mod orbit;
+#[path = "live_assembly/origin.rs"]
+mod origin;
 #[path = "live_assembly/playing.rs"]
 mod playing;
 #[path = "live_assembly/resume.rs"]
@@ -269,6 +271,7 @@ fn live_assembly_switch_and_first_stops() {
         "OFICINA_LIVE_RESUME",
         "OFICINA_LIVE_STOP_QUALITY",
         "OFICINA_LIVE_STOP_SWITCH",
+        "OFICINA_LIVE_PICKER",
     ];
     assert!(
         scenarios
@@ -301,6 +304,12 @@ fn live_assembly_switch_and_first_stops() {
         );
         assert_eq!(state.adapter.get_info().backend, wgpu::Backend::Dx12);
         let renderer = WgpuTestRenderer::from_render_state(state.clone());
+        let origin = env::var_os("OFICINA_LIVE_PICKER").is_some().then(|| {
+            std::rc::Rc::new(std::cell::RefCell::new(
+                detail_support::timeline::origin::Probe::default(),
+            ))
+        });
+        let probe = origin.clone();
         let mut h = Harness::builder()
             .with_context_setup(setup_fonts)
             .with_size(size)
@@ -309,9 +318,17 @@ fn live_assembly_switch_and_first_stops() {
             .renderer(renderer)
             .build_ui_state(
                 move |ui, player: &mut Option<Player>| {
-                    player
-                        .get_or_insert_with(|| Player::new(ui.ctx(), &state, &input, tablet))
-                        .ui(ui);
+                    if let Some(probe) = &probe {
+                        let mut probe = probe.borrow_mut();
+                        if player.is_none() && probe.layer.is_none() && probe.confirmed.is_none() {
+                            *player = Some(Player::new(ui.ctx(), &state, &input, tablet));
+                        }
+                        probe.ui(ui, player);
+                    } else {
+                        player
+                            .get_or_insert_with(|| Player::new(ui.ctx(), &state, &input, tablet))
+                            .ui(ui);
+                    }
                     // Each egui step can queue an independent stock draw.
                     // Wait for it here so the renderer's 10 s image-readback
                     // timeout measures that readback, not earlier seek work.
@@ -326,6 +343,10 @@ fn live_assembly_switch_and_first_stops() {
                 None,
             );
         h.run();
+        if let Some(probe) = origin {
+            origin::run(&mut h, &dir, mode, park, probe);
+            continue;
+        }
         if env::var_os("OFICINA_LIVE_STOP_SWITCH").is_some() {
             stop_switch::run(&mut h, &dir, mode, park);
             continue;

@@ -1,0 +1,61 @@
+// Same egui origin component and live stock as the native probe. Mouse
+// and tablet inputs come through the canvas, never through a setter.
+'use strict';
+const assert=require('node:assert/strict');
+
+module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,settle})=>{
+ const read=()=>page.evaluate(()=>Array.from(window.detailProbe.origin_metrics()));
+ const hash=()=>page.evaluate(async()=>{
+  const heights=window.detailProbe.heights();
+  if(!(heights instanceof Float64Array)||heights.length!==288*288)throw Error('unexpected material');
+  const bits=await crypto.subtle.digest('SHA-256',heights);
+  return Array.from(new Uint8Array(bits),x=>x.toString(16).padStart(2,'0')).join('');
+ });
+ const click=async([x,y,w,h],next)=>{
+  assert.ok(x>=0&&y>=0&&w>0&&h>0);
+  if(tablet)await page.touchscreen.tap(x+w/2,y+h/2);
+  else await page.mouse.click(x+w/2,y+h/2);
+  await page.waitForFunction(n=>window.detailProbe.origin_metrics()[0]===n,next);
+  await settle();
+ };
+ const speed=()=>page.evaluate(()=>window.detailProbe.panel()[14]);
+ for(let i=0;i<40&&await speed()!==3;i++)await press('Shift+Tab');
+ assert.equal(await speed(),3);
+ await press('Home');
+ assert.equal(await page.evaluate(()=>window.detailProbe.play_boxes()[13]),1);
+ await focus('progress');
+ await press('End');
+ const before=await metrics();
+ assert.deepEqual(before.slice(84,90),[1,0,288,288,1,0]);
+ const initial=await hash();
+ const first=await read();
+ assert.equal(first[0],1);
+ await click(first.slice(2),2);
+ const active=await read();
+ await page.mouse.move(active[6]/2,active[7]/2);
+ await settle();
+ const picked=await read();
+ assert.equal(picked.length,85);
+ assert.deepEqual(picked.slice(0,2),[2,1]);
+ assert.equal(await hash(),initial);
+ const values=[...picked.slice(6,9),...first.slice(2,6),...picked.slice(2,6),...picked.slice(9)];
+ const image=await page.screenshot();
+ assert.deepEqual(await read(),picked);
+ await click(picked.slice(2,6),1);
+ await park();
+ await settle();
+ assert.deepEqual((await metrics()).slice(37,42),before.slice(37,42));
+ assert.deepEqual((await read()).slice(0,2),[1,1]);
+ assert.equal(await hash(),initial);
+ await click(first.slice(2),2);
+ const start=13+13*4;
+ const handle=(await read()).slice(start,start+4);
+ assert.deepEqual(handle,picked.slice(start,start+4));
+ await click(handle,3);
+ assert.deepEqual(await read(),[3,36,36,-14.53082010059234]);
+ const name=mode+'-origin.'+route;
+ write(name+'.txt',values.join(' ')+'\n');
+ write(name+'.sha256',initial);
+ write(name+'.png',image);
+ console.log(mode,route,'pause/pick/cancel/reopen/choose',initial.slice(0,12));
+};

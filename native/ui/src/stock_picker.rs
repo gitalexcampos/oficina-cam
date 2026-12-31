@@ -2,6 +2,7 @@
 //! the actual canvas, the outer viewport and higher hit layers separately.
 //! Geometry markers have a different precedence and are not painted here.
 mod paint;
+pub mod scene;
 #[cfg(test)]
 mod tests;
 

@@ -48,15 +48,17 @@ async function exercise(browser,mode,route){
   // Offline bootstrap of a fresh Edge context can stall before the first
   // local document. Keep the interaction and selector deadlines unchanged.
   await page.goto(origin,{timeout:60000});
-  await page.evaluate(async({input,tablet,fonts,route})=>{
+  const picking=!!process.env.OFICINA_LIVE_PICKER;
+  await page.evaluate(async({input,tablet,fonts,route,picking})=>{
    if(route==='gl')Object.defineProperty(navigator,'gpu',{value:undefined});
    if(route==='absent')Object.defineProperty(navigator.gpu,'requestAdapter',{value:()=>Promise.resolve(null)});
    const {default:init,TimelineProbe}=await import('/detail_web.js');
    await init();
    const p=window.detailProbe=new TimelineProbe();
+   if(picking)p.enable_origin_exercise();
    const load=async name=>new Uint8Array(await(await fetch('/'+name)).arrayBuffer());
    await p.start(document.querySelector('canvas'),new Float64Array(input),tablet,await Promise.all(fonts.map(load)));
-  },{input,tablet,fonts,route});
+  },{input,tablet,fonts,route,picking});
   await page.waitForFunction(()=>!!window.detailProbe.backend());
   const backend=await page.evaluate(()=>window.detailProbe.backend());
   assert.equal(backend,route==='web'?'BrowserWebGpu':'Gl');
@@ -69,7 +71,7 @@ async function exercise(browser,mode,route){
   const cycle=process.env.OFICINA_LIVE_RESUME==='reset';
   const switchRegion=!!process.env.OFICINA_LIVE_STOP_SWITCH;
   const switchQuality=!!process.env.OFICINA_LIVE_STOP_QUALITY;
-  assert.ok([moving,dragging,viewFocus,resuming,switchQuality,switchRegion,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
+  assert.ok([moving,dragging,viewFocus,resuming,switchQuality,switchRegion,picking,!!process.env.OFICINA_LIVE_ORBIT].filter(Boolean).length<2);
   const settle=async()=>{
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
    assert.deepEqual(errors,[]);
@@ -173,6 +175,11 @@ async function exercise(browser,mode,route){
   }
 
   await park();
+  if(picking){
+   await require('./region-origin-scene-web.cjs')({page,mode,tablet,write,route,press,focus,park,metrics,settle});
+   assert.deepEqual(errors,[]);
+   return;
+  }
   if(switchRegion||switchQuality){
    const scenario=switchRegion?'./region-stop-switch-web.cjs':'./region-stop-quality-web.cjs';
    await require(scenario)({page,metrics,focus,press,settle,save,reset});

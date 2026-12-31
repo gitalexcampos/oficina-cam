@@ -24,7 +24,7 @@ const KEYS: [(&str, &str, &str, Preset); 4] = [
     ("fit", "Ajustar", "Ajustar modelo", Preset::Fit),
 ];
 
-fn layout(view: Rect, tablet: bool) -> [Rect; 4] {
+pub(crate) fn layout(view: Rect, tablet: bool) -> [Rect; 4] {
     // Segoe UI text advances in CSS pixels at 10/11 px measured in the
     // portable reference (detail-camera). The first two tablet boxes are
     // constrained by min-width. Padding and border added separately.

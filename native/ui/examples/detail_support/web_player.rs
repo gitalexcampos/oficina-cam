@@ -1,17 +1,24 @@
 //! Isolated browser instance for real pointer and keyboard events.
-use crate::detail_support::timeline::{fonts, Player};
+use crate::detail_support::timeline::{fonts, origin::Probe, Player};
 use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::prelude::*;
 type Shared = Rc<RefCell<Option<Player>>>;
+type Origin = Rc<RefCell<Option<Probe>>>;
 
 struct App {
     state: Shared,
+    picker: Origin,
     adapter: String,
     ready: Rc<RefCell<String>>,
 }
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
-        self.state.borrow_mut().as_mut().unwrap().ui(ui);
+        let mut state = self.state.borrow_mut();
+        if let Some(probe) = self.picker.borrow_mut().as_mut() {
+            probe.ui(ui, &mut state);
+        } else {
+            state.as_mut().unwrap().ui(ui);
+        }
         *self.ready.borrow_mut() = self.adapter.clone();
     }
 }
@@ -19,6 +26,7 @@ impl eframe::App for App {
 pub struct TimelineProbe {
     runner: eframe::WebRunner,
     state: Shared,
+    picker: Origin,
     ready: Rc<RefCell<String>>,
 }
 #[wasm_bindgen]
@@ -29,6 +37,7 @@ impl TimelineProbe {
             runner: eframe::WebRunner::new(),
             state: Rc::default(),
             ready: Rc::default(),
+            picker: Rc::default(),
         }
     }
     pub async fn start(
@@ -43,6 +52,7 @@ impl TimelineProbe {
             .map(|v| v.unchecked_into::<web_sys::js_sys::Uint8Array>().to_vec())
             .collect();
         let state = self.state.clone();
+        let picker = self.picker.clone();
         let ready = self.ready.clone();
         self.runner
             .start(
@@ -55,6 +65,7 @@ impl TimelineProbe {
                     *state.borrow_mut() = Some(Player::new(&cc.egui_ctx, renderer, &input, tablet));
                     Ok(Box::new(App {
                         state,
+                        picker,
                         adapter,
                         ready,
                     }))
@@ -62,6 +73,43 @@ impl TimelineProbe {
             )
             .await
     }
+    /// Select this isolated exercise before starting eframe. All subsequent
+    /// transitions require real input. No geometry or targets supplied by JS.
+    pub fn enable_origin_exercise(&self) {
+        assert!(self.state.borrow().is_none());
+        *self.picker.borrow_mut() = Some(Probe::default());
+    }
+
+    /// 0 awaiting first stop, 1 toggle available, 2 picking, 3 applied.
+    pub fn origin_metrics(&self) -> Vec<f64> {
+        let owner = self.picker.borrow();
+        let p = owner.as_ref().expect("origin exercise");
+        if let Some(confirmation) = &p.confirmed {
+            assert!(p.player().is_none() && self.state.borrow().is_none());
+            let mut row = vec![3.];
+            row.extend(confirmation.origin.as_ref().unwrap().position);
+            return row;
+        }
+        let Some(button) = p.toggle else {
+            return vec![0.];
+        };
+        let rect = |r: egui::Rect| [r.left(), r.top(), r.width(), r.height()].map(f64::from);
+        let mut v = vec![if p.layer.is_some() { 2. } else { 1. }, f64::from(p.focus)];
+        v.extend(rect(button));
+        if let Some(layer) = &p.layer {
+            v.extend([
+                f64::from(layer.canvas.width()),
+                f64::from(layer.canvas.height()),
+                p.over.map_or(-1., |i| i as f64),
+            ]);
+            v.extend(rect(p.above[0]));
+            for i in 0..18 {
+                v.extend(rect(layer.targets.bounds(i).unwrap()));
+            }
+        }
+        v
+    }
+
     pub fn backend(&self) -> String {
         self.ready.borrow().clone()
     }
@@ -144,6 +192,9 @@ impl TimelineProbe {
         self.state.borrow().as_ref().unwrap().labels()
     }
     pub fn heights(&self) -> Vec<f64> {
+        if let Some(p) = self.picker.borrow().as_ref().and_then(Probe::player) {
+            return p.heights().to_vec();
+        }
         self.state.borrow().as_ref().unwrap().heights().to_vec()
     }
 }

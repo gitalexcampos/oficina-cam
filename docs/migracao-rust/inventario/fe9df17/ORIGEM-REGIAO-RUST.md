@@ -88,3 +88,42 @@ Para repetir, executar `node tests/parity/region-origin-apply.cjs` em área de r
   planos, eixos, alças, linha do tempo e painel de toque. Depois verificar cancelamento e confirmação no mesmo proprietário da cena.
 
 Reversão local dos itens 09–10 a partir de `922c49c`, preservando os oráculos. Nenhum componente deste lote escreve no perfil do operador.
+
+## Enquadramento e confirmação na cena durante a primeira pausa
+
+- [x] REG-ZERO-11a. Em `native/ui/src/render/detail.rs` a vista padrão conserva o cálculo anterior.
+  `stock_picker/scene.rs` passa um único Frame de seleção à camada de material, planos, alças e eixos.
+  A ferramenta e a legenda ficam ocultas. A bancada `examples/detail_support/timeline/origin.rs` transfere o próprio Player
+  para o rascunho na abertura, devolve o mesmo Player no cancelamento e o descarta na confirmação. Sem cópia das alturas.
+  Somente a câmera oblíqua inicial, bloco inteiro, montagem fixa, pt-BR, G54 X+, primeira pausa em Detalhada a 1×.
+- [x] REG-ZERO-11b. `tests/live_assembly/origin.rs` e `tests/parity/region-origin-scene-web.cjs` usam teclado para velocidade e
+  avanço, depois clique ou toque no botão Definir zero, Cancelar, nova abertura e clique no centro da base. A pausa e o material
+  são preservados no retorno. A escolha resulta em [36, 36, −14.53082010059234] mm sem a publicação anterior.
+  A prova termina no descarte. A malha e a edição posteriores continuam pendentes.
+- [x] REG-ZERO-11c. Em run-22, transportar a largura antiga do painel gerou [170, 735, 428, 147] px no retrato.
+  A referência mede [169, 735, 430, 147]. Corrigido no porte com o mesmo reposicionamento da linha do tempo
+  sobre a área externa, sem mudar tolerâncias. Em run-23 os três perfis passaram no Windows DX12.
+  Em run-24 passaram amostras independentes no Edge, clássico WebGPU, paisagem WebGL2 sem API WebGPU e retrato WebGL2
+  com adaptador indisponível. Por amostra, 87 medidas iguais (canvas, alça sob ponteiro, dois estados do botão,
+  área reservada à linha do tempo e 18 caixas), além do hash das 82.944 alturas, total de 522 medidas e seis hashes conferidos.
+  Os números de layout escritos por Rust voltam ao tipo original f32. Não há ajuste de tolerância.
+- [ ] REG-ZERO-11v. Nos três pares nativos variam 338.166, 449.898 e 420.968 pixels.
+  Nos três pares WASM variam 338.226, 443.540 e 421.116 pixels. Nenhum tem aceite visual.
+  As imagens de seleção são recortes completos do canvas, sem máscaras. À direita ainda faltam controles da cena,
+  cubo, pintura da linha do tempo e abas enquanto o seletor está ativo. A prova apenas reserva a área da linha do tempo
+  para excluir toques, sem desenhar comandos inativos. A barra inferior do tablet fica fora deste recorte.
+  Faltam saída por Escape integrada, escolha em outras vistas e dispositivos físicos.
+
+Repetir em pasta livre de `region-live` com OFICINA_REGION_FIELDS e OFICINA_LIVE_PICKER=1, sem outros cenários ativos.
+Usar a preparação e as compilações de [REG-ACK-05](RETOMADA-REGIAO-RUST.md).
+Executar `node tests/parity/region-origin-scene.cjs --measure` para o nativo. Para a web rodar o controlador
+`node tests/parity/region-live-web.cjs` com OFICINA_ONLY e OFICINA_LIVE_BACKEND em classic/web, landscape/gl e portrait/absent.
+Limpar os filtros e comparar com `node tests/parity/region-origin-scene.cjs --web-samples --measure`.
+`--probe` confere apenas os números sem substituir arquivos. Sem `--measure`, pixels divergentes reprovam a prova.
+SHA-256 dos dois origin-scene.json em ordem nativo e web, e do módulo WASM da amostra web
+
+- `f11c47ca94cc895d12a7be38f14678ace8894bdb72f2228e10af2cc43627d160`
+- `2309ef209322b0852b5101086c7a74ca5a9bc988c3de0126c3790ad0765ffa6e`
+- `1cef272678ab452f53501acb75abf2e9dfb01d5d18fc668dff6f32753959c06f`
+
+Próxima prova, barra Cancelar do tablet e mensagem clássica. Ponto de retorno do recorte 11 em `4a338aa`.

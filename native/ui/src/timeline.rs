@@ -26,6 +26,30 @@ pub struct TimelineResponse {
     pub keyboard_ring: bool,
 }
 impl Timeline {
+    fn placement(
+        &mut self,
+        view: Rect,
+        tablet: bool,
+        text: &DetailReadout,
+    ) -> (layout::Layout, [f64; 2]) {
+        let layout = layout::layout(view.size(), tablet, text);
+        let dim = |r: Rect| [r.width() as f64, r.height() as f64];
+        let [x, y] = self
+            .position
+            .layout(dim(view).map(f64::round), dim(layout.panel))
+            .expect("visible timeline viewport");
+        (layout, [x, y])
+    }
+
+    /// Reflow against the outer viewport when picking expands the tablet.
+    /// Its inner canvas does not determine the timeline's occlusion.
+    pub fn panel_rect(&mut self, view: Rect, tablet: bool, text: &DetailReadout) -> Rect {
+        let (layout, [x, y]) = self.placement(view, tablet, text);
+        layout
+            .panel
+            .translate(view.min.to_vec2() + vec2(x as f32, y as f32))
+    }
+
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -34,12 +58,7 @@ impl Timeline {
         text: &DetailReadout,
         can_resume: bool,
     ) -> TimelineResponse {
-        let layout = layout::layout(view.size(), tablet, text);
-        let dim = |r: Rect| [r.width() as f64, r.height() as f64];
-        let [x, y] = self
-            .position
-            .layout(dim(view).map(f64::round), dim(layout.panel))
-            .expect("visible timeline viewport");
+        let (layout, [x, y]) = self.placement(view, tablet, text);
         let d = view.min.to_vec2() + vec2(x as f32, y as f32);
         let boxes = [
             layout.panel,

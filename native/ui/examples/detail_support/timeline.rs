@@ -4,6 +4,7 @@ use super::{overlays::Overlays, pause, readouts, Scene};
 mod assembly;
 mod camera;
 mod mouse_drag;
+pub mod origin;
 mod panel;
 mod sampling;
 mod transport;

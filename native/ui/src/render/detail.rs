@@ -6,10 +6,11 @@ use super::{background::gradient, guides::Guides};
 use egui::{pos2, Color32, Context, Painter, Rect, TextureHandle};
 use egui_wgpu::RenderState;
 use oficina_parity::cam::region_playback::DetailPlayback;
-use oficina_parity::render::guides::{Frame, Rotation, Stock};
+use oficina_parity::render::guides::{Frame, Framing, Rotation, Stock};
 use oficina_parity::render::stock_surface::{project_default, Polygon, Surface};
 use texture::StockTexture;
 
+#[derive(Clone, Copy)]
 pub struct DetailView {
     pub block: Stock,
     pub region: [f64; 4],
@@ -26,6 +27,10 @@ pub struct DetailView {
 
 impl DetailView {
     pub fn camera(&self) -> Result<Frame, &'static str> {
+        self.camera_for(Framing::Standard)
+    }
+
+    pub(crate) fn camera_for(&self, framing: Framing) -> Result<Frame, &'static str> {
         let [x0, x1, y0, y1] = self.region;
         let e = self.holder_extent;
         if !e.is_finite() || e < 0. {
@@ -38,13 +43,14 @@ impl DetailView {
                 .into_iter()
                 .flat_map(move |y| [[x, y, bottom], [x, y, upper]])
         });
-        Frame::fit(
+        Frame::fit_for(
             self.block.size,
             self.viewport,
             self.rotation,
             self.pan,
             self.zoom,
             bounds,
+            framing,
         )
     }
 }
@@ -67,7 +73,17 @@ impl DetailLayer {
         detail: &DetailPlayback,
         renderer: Option<&RenderState>,
     ) -> Result<Self, &'static str> {
-        let frame = view.camera()?;
+        Self::prepare_in_frame(ctx, view, detail, renderer, &view.camera()?)
+    }
+
+    /// Keep material, guides, axes and stock-origin controls on one projection.
+    pub(crate) fn prepare_in_frame(
+        ctx: &Context,
+        view: &DetailView,
+        detail: &DetailPlayback,
+        renderer: Option<&RenderState>,
+        frame: &Frame,
+    ) -> Result<Self, &'static str> {
         let grid = detail.grid();
         let surface = Surface {
             origin_xy: grid.origin_xy,
@@ -77,7 +93,7 @@ impl DetailLayer {
             heights: detail.material().heights(),
         };
 
-        let guides = Guides::region(&view.block, &frame, Some(view.region));
+        let guides = Guides::region(&view.block, frame, Some(view.region));
         let size = view.viewport.map(|v| v.round() as u32);
         if !size.into_iter().all(|v| (1..=4096).contains(&v)) {
             return Err("unsupported detail view dimensions");
@@ -85,9 +101,9 @@ impl DetailLayer {
         let (fills, gpu) = match renderer {
             Some(state) => (
                 vec![],
-                Some(StockTexture::draw(state, view.viewport, &surface, &frame)?),
+                Some(StockTexture::draw(state, view.viewport, &surface, frame)?),
             ),
-            None => (project_default(&surface, &frame)?, None),
+            None => (project_default(&surface, frame)?, None),
         };
         let backdrop = ctx.load_texture("viewport", gradient(size), egui::TextureOptions::NEAREST);
         Ok(Self {
