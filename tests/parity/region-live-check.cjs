@@ -40,6 +40,12 @@ for(const report of [live,stop,plunge,frame,alerts,style]){
  assert.equal(report.browser,live.browser);
  if(report!==style)assert.equal(report.producer,hash(fs.readFileSync(join(__dirname,'assembly-reference.cjs'),'utf8').replaceAll('\r\n','\n')));
 }
+const orbit=process.env.OFICINA_LIVE_ORBIT?
+ reference('region-orbit','98bf9e8a6fbd12bd01eae1f041375a24bc1dda5141ac75e577b2b23db41f46df',3):null;
+if(orbit){
+ for(const k of ['producer','bundle','browser'])assert.equal(orbit[k],live[k]);
+ assert.ok(orbit.runs.every(r=>r.states.map(s=>s.state).join(',')==='advance,enlarged,i1,right,step,whole,home'));
+}
 function input(r){
  const same=m=>m.mode===r.mode&&m.op==='parallel';
  const p=plunge.runs.find(same),s=style.runs.find(same).states[0];
@@ -87,7 +93,7 @@ function crop(bytes,r,s,main){
 }
 function compare(r,s,paused,route){
  if(preview&&process.env.OFICINA_ONLY&&r.mode!==process.env.OFICINA_ONLY)return;
- if(preview&&(!paused||s.state!=='detail'))return;
+ if(preview&&(orbit?s.state!=='right':(!paused||s.state!=='detail')))return;
  const key=r.mode+'-'+(paused?'stop-':'')+s.state+'.'+route;
  if(diagnose&&!fs.existsSync(join(dir,key+'.txt')))return;
  const [nums,words]=get(key+'.txt').toString().trimEnd().split(/\r?\n/);
@@ -108,7 +114,11 @@ function compare(r,s,paused,route){
  check('selector',m.slice(84,86),[['standard','detail','finish'].indexOf(s.quality),+!!s.selected]);
  check('focus',[m[36],m[83]],[s.focus==='sim-progress'?4:s.focus==='sim-reset'?3:0,s.focus==='sim-region'?1:s.focus==='sim-quality'?2:0]);
  check('camera',m.slice(49,55),s.view);
- check('points',[...m.slice(55,67),...m.slice(90,96)],[...s.samples.flatMap(p=>p.slice(0,2)),...s.samples.map(p=>p[2])]);
+ // Reference reports serialize numbers with JSON.stringify, so the sign
+ // of projected zero cannot be recovered. Retain it in the diagnostic.
+ const points=[...m.slice(55,67),...m.slice(90,96)];
+ const negativeZero=points.flatMap((v,i)=>Object.is(v,-0)?[i]:[]);
+ check('points',points.map(v=>v===0?0:v),[...s.samples.flatMap(p=>p.slice(0,2)),...s.samples.map(p=>p[2])]);
  check('readouts',[...labels.slice(0,5),labels[7]],s.texts);
  if(paused)check('alert',[labels[5],labels[6],labels[8]],[s.alertTitle,s.alertHit,s.contact]);
  for(let i=0;i<9;i++)check('timeline-'+i,m.slice(i*4,i*4+4),s.timeline[i]);
@@ -117,15 +127,20 @@ function compare(r,s,paused,route){
  const allocation=alerts.runs.find(a=>a.mode===r.mode).states.find(t=>t.state===(paused?'stop':'origin'));
  const box=allocation.boxes['.sim-alert-message'].rect;
  check('message',m.slice(98),[box[0]-Math.round(x),box[1]-Math.round(y),...box.slice(2)]);
- const shot=source(paused?'region-stop':'region-live',s.shot.file);
+ if(orbit){
+  const [face,ring]=get(key+'.cube').toString().trim().split(' ').map(Number);
+  check('cubeFocus',face,s.cubeFocus);
+  if(face!==-1)check('cubeRing',ring,Number(s.ring));
+ }
+ const shot=source(orbit?'region-orbit':paused?'region-stop':'region-live',s.shot.file);
  assert.equal(hash(shot),s.shot.hash);
- const left=crop(shot,r,s,true);
+ const left=diagnose?null:crop(shot,r,s,true);
  const comparison=diagnose?{}:pair({ref:()=>left,get:file=>crop(get(file),r,s,false),put,hash,PNG},
-   preview?'Comparacao':'Simulacao',key,{file:s.shot.file,hash:hash(left)});
- rows.push({key,...comparison,heights,values:m,labels,delta});
+   orbit?(preview?'Vista':'Cubo-integrado'):(preview?'Comparacao':'Simulacao'),key,{file:s.shot.file,hash:hash(left)});
+ rows.push({key,...comparison,heights,values:m,labels,negativeZero,delta});
 }
 const shown=new Set();
-for(const route of targets)for(const data of [live,stop])for(const r of data.runs){
+for(const route of targets)for(const data of orbit?[orbit]:[live,stop])for(const r of data.runs){
  assert.equal(get(r.mode+'.input').toString(),input(r));
  for(const s of r.states)compare(r,s,data===stop,route);
 }
@@ -144,7 +159,7 @@ if(preview){
  console.log(rows.map(r=>[r.file,r.different]));
  return;
 }
-assert.equal(rows.length,targets.length*39);
-put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,rows},null,2)+'\n');
+assert.equal(rows.length,targets.length*(orbit?21:39));
+put('comparison.json',JSON.stringify({sha,browser:live.browser,manifests,orbit:orbit?.script,rows},null,2)+'\n');
 assert.equal(shown.size,0,'different behavior or geometry');
 if(!measure)assert.ok(rows.every(r=>!r.different),'scene pixels differ');

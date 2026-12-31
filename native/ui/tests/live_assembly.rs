@@ -4,6 +4,8 @@
 #[allow(dead_code, unused_imports)]
 #[path = "../examples/detail_support/mod.rs"]
 mod detail_support;
+#[path = "live_assembly/orbit.rs"]
+mod orbit;
 
 use detail_support::timeline::{fonts, Player};
 use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton, Pos2};
@@ -43,6 +45,10 @@ fn save(h: &mut Live<'_>, dir: &Path, mode: &str, state: &str) -> Vec<f64> {
     let player = h.state().as_ref().unwrap();
     let output =
         |ext: &str| File::create_new(dir.join(format!("{mode}-{state}.native.{ext}"))).unwrap();
+    if env::var_os("OFICINA_LIVE_ORBIT").is_some() {
+        let cube = player.cube();
+        writeln!(output("cube"), "{} {}", cube[8], cube[9]).unwrap();
+    }
     let words = m.iter().map(f64::to_string).collect::<Vec<_>>().join(" ");
     writeln!(output("txt"), "{words}\n{}", player.labels()).unwrap();
     assert_eq!(player.heights().len(), (m[86] * m[87]) as usize);
@@ -132,7 +138,12 @@ fn key(h: &mut Live<'_>, k: Key) {
 
 fn live(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2) {
     move_to(h, park);
-    let origin = save(h, dir, mode, "origin");
+    let orbit = env::var_os("OFICINA_LIVE_ORBIT").is_some();
+    let origin = if orbit {
+        metrics(h)
+    } else {
+        save(h, dir, mode, "origin")
+    };
     assert_eq!(origin[37..42], [1., 0., 0., 0., 0.]);
     assert_eq!(origin[84..89], [1., 0., 288., 288., 0.]);
     focus(h, PROGRESS, false);
@@ -145,6 +156,10 @@ fn live(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2) {
     let advance = save(h, dir, mode, "advance");
     assert_eq!(advance[37], 2.);
     assert!(advance[38] > 0. && advance[48] < 0.);
+    if orbit {
+        orbit::run(h, dir, mode, park);
+        return;
+    }
     focus(h, REGION, false);
     key(h, Key::ArrowDown);
     let part = save(h, dir, mode, "i1");
@@ -272,7 +287,9 @@ fn live_assembly_switch_and_first_stops() {
             );
         h.run();
         live(&mut h, &dir, mode, park);
-        stops(&mut h, &dir, mode, park);
+        if env::var_os("OFICINA_LIVE_ORBIT").is_none() {
+            stops(&mut h, &dir, mode, park);
+        }
     }
     assert!(ran, "OFICINA_ONLY must name classic, landscape or portrait");
 }

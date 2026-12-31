@@ -140,12 +140,16 @@ async function exercise(browser,mode,route){
    write(name+'txt',v.join(' ')+'\n'+labels+'\n');
    write(name+'sha256',digest);
    write(name+'png',png);
+   if(process.env.OFICINA_LIVE_ORBIT){
+    const cube=await page.evaluate(()=>Array.from(window.detailProbe.cube().slice(8,10)));
+    write(name+'cube',cube.join(' '));
+   }
    console.log(mode,state,backend,v[37],v[39],v[40],v[88]);
    return {v,digest};
   }
 
   await park();
-  const initial=await save('origin',1,0,0);
+  const initial=process.env.OFICINA_LIVE_ORBIT?null:await save('origin',1,0,0);
   await focus('progress');
   for(let step=1;step<=18;step++){
    await press('ArrowRight');
@@ -153,6 +157,11 @@ async function exercise(browser,mode,route){
    assert.deepEqual([v[36],v[40],v[88]],[4,step,0]);
   }
   await save('advance',1,0,18);
+  if(process.env.OFICINA_LIVE_ORBIT){
+   await require('./region-orbit-web.cjs')({page,mode,tablet,focus,press,settle,park,metrics,save});
+   assert.deepEqual(errors,[]);
+   return;
+  }
   await focus('region');
   await press('ArrowDown');
   await save('i1',1,1,18);

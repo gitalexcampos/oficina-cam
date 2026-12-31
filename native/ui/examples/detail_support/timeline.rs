@@ -165,8 +165,9 @@ impl Player {
             &self.renderer,
             &self.mounting,
         ) {
+            // The wheel changes projection without taking slider focus.
+            // Keep registering the timeline in this same egui pass.
             ui.ctx().request_repaint();
-            return;
         }
         let r = self.timeline.show(ui, view, self.tablet, &self.readout);
         self.panel.observe(&r);
