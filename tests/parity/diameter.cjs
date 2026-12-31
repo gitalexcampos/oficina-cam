@@ -56,7 +56,7 @@ async function observe(name,shot=true){
   };
   return {layout:document.body.className,dock:document.body.dataset.dock,lang:document.documentElement.lang,dpr:devicePixelRatio,focus:document.activeElement.id,
    size:[innerWidth,innerHeight],fields:fields.map(read),rows:[...document.querySelectorAll('.program-row')].map(r=>r.dataset.state),
-   status:document.querySelector('#status')?.textContent,stats:['passes','points'].map(id=>document.getElementById(id)?.textContent)};
+   status:document.querySelector('#calculation-status')?.textContent,stats:['passes','points'].map(id=>document.getElementById(id)?.textContent)};
  });
  record.sha=sha;
  record.browser=browser.version();
@@ -235,11 +235,14 @@ async function main(){
   await diameter.press('Tab');
   const record=await observe('05-tab-'+i);
   const field=record.fields.find(f=>f.id==='diameter');
+  assert.equal(record.focus,'flutes');
+  assert.equal(field.type,i===0?'text':'number');
+  assert.equal(await diameter.evaluate(el=>el.validity.stepMismatch),i===1);
   if(i===0)assert.ok(field.invalid);
   else assert.equal(Number(field.canonical),i===1?6.35:6.5);
  }
  await click('#generate');
- await page.waitForFunction(()=>!!result || document.querySelector('#status').dataset.kind==='error');
+ await page.waitForFunction(()=>!!result || document.querySelector('#calculation-status').dataset.kind==='error');
  const preview=await observe('06-preview');
  assert.deepEqual(preview.stats,['73','146']);
  await click('#save-operation');

@@ -1,6 +1,6 @@
 # #131 · Registro da execução experimental
 
-[Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
+[Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
 **F0 global em aberto.** A instrução posterior do mantenedor permite avançar nos módulos independentes cuja referência e critérios foram comprovados, inclusive quando faltam dispositivos físicos para outros ensaios. A autorização de execução não certifica equivalência. Cada linha só fecha com todas as variantes pertinentes, revisão e evidência. Manter o produto atual, sem alterar main, formato, distribuição, instalação ou perfis do operador. Proibidos merge, PR de integração e publicação de versão. A restrição inicial de planejamento permanece no histórico para rastreabilidade.
 
@@ -95,3 +95,6 @@ Passaram 11 testes em tests/auto/{ui/operation-state,ui/unit-fields,ui/project-u
 - [ ] Os resultados de importação não qualificam o NC, a simulação ou todas as combinações de geometria. Os lotes complementares não alteram retroativamente a contagem de DOM-F0.
 
 Os cinco lotes principais do portátil totalizam 489 capturas que, com 30 de plugins, 57 de importação e 48 de inicialização e máquina, dão 624 arquivos de referência. A contagem inclui repetições e não representa percentual de cobertura. Exclui capturas intermediárias ou de diagnóstico.
+
+- [x] [Validade e cálculo do diâmetro](VALIDADE-F0.md). O lote final medido acrescenta 96 pares PNG/ARIA em 21 contextos. O subtotal chega a 720 capturas com repetições. A primeira coleta de diagnóstico ficou excluída. Em 12 casos o CAM calculou e nos outros nove recusou. O editor e o comando têm critérios diferentes.
+- [ ] [Testes por componente, edição e cálculo](NATIVO.md). Contar separadamente as entradas exercitadas em Windows e WebAssembly e os alvos ainda sem prova. Não somar casos de teste ao número de funções cobertas.
