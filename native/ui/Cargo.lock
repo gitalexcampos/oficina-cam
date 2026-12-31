@@ -1476,9 +1476,11 @@ dependencies = [
  "egui_kittest",
  "image",
  "oficina-parity",
+ "pollster",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "wgpu",
 ]
 
 [[package]]

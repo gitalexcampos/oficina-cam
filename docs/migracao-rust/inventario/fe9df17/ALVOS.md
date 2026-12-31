@@ -61,3 +61,7 @@ A pinagem inicial em native/ui/Cargo.lock identifica egui/egui-wgpu 0.38.1 e wgp
 | WEB-O03 | Em origem de teste persistente, preparar A e atualizar a B no mesmo esquema, host, porta e perfil. Registrar escopo, bancos, chaves, migração e retorno sem conteúdo pessoal. | Outra origem só demonstra prévia. A prova em produção exige autorização e plano separado, sem tocar nos perfis reais neste ensaio. |
 
 Fontes da main congelada em src/app/app.js L2510–2512, 2669–2681 e 2730–2751, src/ui/model-renderer.js L80–84, src/ui/path-renderer.js L231–236 e 352–361, src/ui/viewport-layers.js L128–146, src/simulation/stock-renderer.js L185–331, src/cam/rotary/rotary-renderer.js L89–189 e 229–325. Conferir também montagem, relevo e máquina que admitem GL1. O perfil downlevel_webgl2_defaults de wgpu-types L579–665 define dimensão 3D 256 e zero para computação e armazenamento por shader. São limites requisitados, não uma medição dos dispositivos. Ver egui-wgpu/src/setup.rs L103–131 e 240–276, wgpu/src/util/init.rs L79–126 e eframe/src/web/web_painter_wgpu.rs L65–97 das versões fixadas. Todos os itens WEB acima seguem pendentes até ensaio real.
+
+### Provas parciais posteriores
+
+[WEB-G01–03](CENA-RUST.md) já têm leitura de pixels e conferência de backend para duas camadas XYZ. [WEB-O01](OFFLINE-WASM.md) tem corte real do download em origem local. Nenhuma dessas linhas está encerrada.

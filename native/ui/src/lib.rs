@@ -7,3 +7,6 @@ pub use oficina_parity::editor::{
     layout::{tablet_layout, Preference, TabletLayout},
 };
 pub use tool_row::{tool_row, RowResponse};
+
+#[cfg(feature = "scene")]
+pub mod render;

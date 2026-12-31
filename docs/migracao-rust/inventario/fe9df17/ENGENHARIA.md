@@ -63,3 +63,9 @@ Executar apenas as linhas da unidade afetada. Para o build web e o teste de recu
 - O remanejamento de caminhos atingiu os adaptadores de layout, estado, gestos, comprimento, editor e Faceamento. Repetidos os comparadores diretamente afetados e as bancadas de editor Windows e Edge, sem mudança nas diferenças de pixels do teste nativo. Sem suíte completa.
 - Validação de Faceamento em Windows e Wasm/Node, 315 casos por alvo. Dos 250 diferenciais, 87 válidos e 163 recusados com 29 mensagens, incluindo 19 disputas de precedência. Outros 65 bloqueios de escopo testados separadamente. Nos seis pedidos reais do Worker, 876 pontos triplos idênticos bit a bit em ordem. A conferência começa com o pedido resolvido pelo host. Não valida máquina, porta-ferramenta, colisão, cancelamento ou saída.
 - Malha de visualização em Windows e Wasm/Node, 32 casos por alvo. As três cópias da referência contêm exatamente 1.152 triângulos cada, sem divergência dos limites, posições, normais e indicadores de seleção verificados. Os bytes de triângulos têm SHA-256 3f3ca05f75a18b743f983ad99a3c4abc49dd3e9edc2bbd26f44ae732a954e5b5. Usar f64 original. A igualdade dos buffers não basta para aprovar a cena.
+
+## Mapa da cena
+
+- native/ui/src/render/model.rs e model.wgsl implementam a camada da malha. paths.rs e paths.wgsl recebem lotes de segmentos XYZ, sem computação em shader. Os módulos não decidem se uma operação é usinável.
+- native/ui/examples/scene_support é o adaptador da bancada, compartilhado por scene (Windows) e scene_web (Wasm). Protocolo binário privado de teste, exclusivamente local com entrada confiável. Sem leitor de projeto novo.
+- [Medições e execução](CENA-RUST.md) · [Catálogo de testes](TESTES-F0.md) · [Vínculo de Faceamento](TESTES-FACE.md).

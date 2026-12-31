@@ -107,3 +107,9 @@ Os cinco lotes principais do portátil totalizam 489 capturas que, com 30 de plu
 [Critérios obrigatórios de manutenção e porte de testes](ENGENHARIA.md) · [Dependências](DEPENDENCIAS.md) · [Cobertura cumulativa](COBERTURA-F0.md) · [Interrupção de download](OFFLINE-WASM.md) · [Segundo checkpoint](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8241677047)
 
 Correção do rótulo do subtotal divulgado. As 822 capturas são 792 do portátil mais 30 da web de plugins. O denominador de controles concretos deste recorte é 605 no portátil e três adicionais na web de plugins. Há 104 IDs sem montagem demonstrada no portátil e 277 montados sem evidência de caixa nem de ocultação deliberada. Não inferir cobertura das demais superfícies nem aprovação de uso pelos nomes encontrados.
+
+## Bancada de cena e testes
+
+- [x] [Referência instrumentada](CENA-F0.md) repetida nas duas orientações e no clássico. Seis estados de cena separados do denominador de controles.
+- [x] [Catálogo inicial de testes](TESTES-F0.md) e [onze casos de Faceamento](TESTES-FACE.md). Cobertura parcial com oráculos conservados.
+- [ ] [Camadas de cena](CENA-RUST.md). Comparador estrito bloqueia promoção. [Registro na #131](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8241859252).

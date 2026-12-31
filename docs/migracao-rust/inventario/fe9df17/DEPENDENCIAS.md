@@ -222,3 +222,50 @@ Base indica os alvos em que o par também aparece sem dependências dev. D e W t
 As 111 features de `web-sys` em W incluem as transitivas. A declaração direta pede `HtmlCanvasElement`. Uma API resolvida não concede permissão nem garante suporte no aparelho.
 
 `AddEventListenerOptions`, `AngleInstancedArrays`, `BinaryType`, `Blob`, `BlobPropertyBag`, `CanvasRenderingContext2d`, `Clipboard`, `ClipboardEvent`, `ClipboardItem`, `CompositionEvent`, `CssStyleDeclaration`, `DataTransfer`, `DataTransferItem`, `DataTransferItemList`, `Document`, `DocumentFragment`, `DomRect`, `DomRectReadOnly`, `DragEvent`, `Element`, `Event`, `EventListener`, `EventTarget`, `ExtBlendMinmax`, `ExtColorBufferFloat`, `ExtColorBufferHalfFloat`, `ExtDisjointTimerQuery`, `ExtFragDepth`, `ExtSRgb`, `ExtShaderTextureLod`, `ExtTextureFilterAnisotropic`, `File`, `FileList`, `FocusEvent`, `FocusOptions`, `HtmlCanvasElement`, `HtmlElement`, `HtmlImageElement`, `HtmlInputElement`, `HtmlMediaElement`, `HtmlVideoElement`, `ImageBitmap`, `ImageData`, `InputEvent`, `KeyboardEvent`, `Location`, `MediaQueryList`, `MediaQueryListEvent`, `MouseEvent`, `Navigator`, `Node`, `NodeList`, `OesElementIndexUint`, `OesStandardDerivatives`, `OesTextureFloat`, `OesTextureFloatLinear`, `OesTextureHalfFloat`, `OesTextureHalfFloatLinear`, `OesVertexArrayObject`, `OffscreenCanvas`, `OvrMultiview2`, `Performance`, `PointerEvent`, `ResizeObserver`, `ResizeObserverBoxOptions`, `ResizeObserverEntry`, `ResizeObserverOptions`, `ResizeObserverSize`, `ShadowRoot`, `Storage`, `TextMetrics`, `Touch`, `TouchEvent`, `TouchList`, `UiEvent`, `VideoFrame`, `WebGl2RenderingContext`, `WebGlActiveInfo`, `WebGlBuffer`, `WebGlFramebuffer`, `WebGlProgram`, `WebGlQuery`, `WebGlRenderbuffer`, `WebGlRenderingContext`, `WebGlSampler`, `WebGlShader`, `WebGlShaderPrecisionFormat`, `WebGlSync`, `WebGlTexture`, `WebGlTransformFeedback`, `WebGlUniformLocation`, `WebGlVertexArrayObject`, `WebglColorBufferFloat`, `WebglCompressedTextureAstc`, `WebglCompressedTextureEtc`, `WebglCompressedTextureEtc1`, `WebglCompressedTexturePvrtc`, `WebglCompressedTextureS3tc`, `WebglCompressedTextureS3tcSrgb`, `WebglDebugRendererInfo`, `WebglDebugShaders`, `WebglDepthTexture`, `WebglDrawBuffers`, `WebglLoseContext`, `WheelEvent`, `Window`, `WorkerGlobalScope`, `WorkerNavigator`, `console`, `default`, `std`.
+
+## Atualização da bancada de cena · feature scene
+
+A matriz acima preserva o corte do editor com os arquivos Cargo de `6fed85924463cf690ce1b46cc7f8aaaef3650514`. Esta seção registra somente o que mudou na experimental. A referência visual e funcional segue em [fe9df17](CENA-F0.md). A auditoria usou Cargo 1.101.0 em modo congelado, com manifestos, lock e arquivos do registro local. Sem download, compilação ou execução dos exemplos nesta conferência.
+
+### Identidade e proveniência
+
+| SHA-256 dos arquivos em native/ui, com LF | Editor em 6fed859 | Recorte com os exemplos de cena |
+|---|---|---|
+| Cargo.toml | `ffa5fa792971e128cb0a2cd88357ef35c127049c640ba9b63bc18b3d96732506` | `137ef1aa1279c779c5f227bd38e541072b22c44327e077d64c88e57a2e26864e` |
+| Cargo.lock | `3df25ad8f9040161ea7a490fca63820f1c77ffe59eddaa6afab0cfbeb24f7de3` | `ffb57c79b6ad9a8958a6805d96497f0e9c0e5a86da6a6e166921b95e4cf4818f` |
+
+As 285 entradas do lock permanecem. A única entrada que mudou foi `oficina-ui 0.1.0`, com duas novas referências diretas a pacotes que já estavam no lock. Nenhum pacote externo mudou de versão, origem ou checksum. Com `scene` e desenvolvimento, os 160 externos da união dos dois alvos voltaram a coincidir com a licença declarada nos respectivos manifestos e com o SHA-256 dos arquivos `.crate` em cache. Permanecem os 13 casos sem texto na raiz identificados acima.
+
+### O que passou a ser direto
+
+| Pacote e licença declarada | Arquivo do registro e SHA-256 | Uso e obrigação a revisar |
+|---|---|---|
+| `wgpu =30.0.2` · MIT OR Apache-2.0 · Rust mínimo declarado 1.87.0 | `wgpu-30.0.2.crate` · `146fc3d654250e6207921a66c87534c621bc886c70df83dcf466c1d66813810e` | Dependência normal opcional D e W com defaults e `webgl`. O pacote tem `LICENSE.MIT` e `LICENSE.APACHE`. Rever a inclusão nas duas distribuições se o renderizador for adotado. |
+| `pollster =1.0.3` · MIT OR Apache-2.0 · Rust mínimo declarado 1.69 | `pollster-1.0.3.crate` · `7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab` | Dependência de desenvolvimento em `cfg(not(target_arch = "wasm32"))`, também via egui_kittest. O pacote tem `LICENSE-MIT` e `LICENSE-APACHE`. Rever avisos se o exemplo ou ferramenta for distribuído. |
+
+Para cada pacote, registrar a opção de licença escolhida. Pela via MIT, conservar os avisos de copyright e permissão em cópias ou partes substanciais. Pela via Apache-2.0, fornecer a licença e observar as regras de atribuição, avisos NOTICE quando aplicáveis e marcação de arquivos modificados. A escolha não resolve licenças de terceiros incorporados. A revisão dos transitivos, fontes, shaders, código gerado e ativos continua necessária por artefato. Esta leitura não constitui liberação jurídica.
+
+### Alvos e diferença de resolução
+
+- A feature `scene = ["dep:wgpu"]` habilita `native/ui/src/render` e é exigida pelos exemplos `scene` e `scene_web`. Os passes de modelo e trajetórias acessam wgpu diretamente, preservando o editor egui. O teste desktop já o recebia por egui_kittest e egui-wgpu. O exemplo web já o recebia por eframe e egui-wgpu. O cliente distribuído continua inalterado.
+- D usa `native/ui/examples/scene.rs` com `pollster::block_on` para inicializar a sonda e obter a camada RGBA fora da tela. A espera bloqueante pertence ao exemplo. Pollster não entra na biblioteca com `normal,build` nem no alvo W. W usa `native/ui/examples/scene_web.rs`, um cdylib com ponte assíncrona wasm-bindgen, superfície de canvas e os mesmos passes em `examples/scene_support/mod.rs`.
+- Com arestas de desenvolvimento, a diferença de features por pacote em D é `scene` na raiz, mais `default, parking_lot, webgl, webgpu, wgpu-core` em wgpu e `webgl` em wgpu-core. Em W, apenas a raiz ganha `scene`, pois o grafo de desenvolvimento já selecionava as demais. Uma feature não comprova o backend efetivo. A biblioteca W com cena sem dev não solicita `fragile-send-sync-non-atomic-wasm` em wgpu, presente na bancada W com dev.
+
+| Arestas e seleção | D | W | Comuns | União |
+|---|---:|---:|---:|---:|
+| normal,build sem scene | 63 | 69 | 62 | 70 |
+| normal,build com scene | 114 | 103 | 86 | 131 |
+| normal,build,dev sem scene | 142 | 122 | 102 | 162 |
+| normal,build,dev com scene | 142 | 122 | 102 | 162 |
+
+São pares nome/versão incluindo a raiz e a biblioteca local. A coluna Base da matriz histórica muda com `scene` conforme a lista abaixo. Nenhuma entrada saiu. Os 61 pares adicionais já faziam parte da matriz de desenvolvimento. Entre eles, `gl_generator`, `khronos_api` e `spirv` passam ao recorte D sem dev e exigem a busca de textos e avisos mencionada anteriormente. Mesmo sem dev, o grafo inclui compilação no host. A inclusão em um binário distribuível deve ser determinada no empacotamento.
+
+- **Entram em D e W (+24)** · `bit-set 0.10.0`, `bit-vec 0.9.1`, `cfg_aliases 0.2.2`, `codespan-reporting 0.13.1`, `document-features 0.2.12`, `equivalent 1.0.3`, `glow 0.17.0`, `half 2.7.1`, `indexmap 2.15.0`, `libm 0.2.16`, `litrs 1.1.0`, `naga 30.0.2`, `naga-types 30.0.2`, `raw-window-handle 0.6.2`, `rustc-hash 1.1.0`, `static_assertions 1.1.0`, `syn 2.0.119`, `unicode-width 0.2.3`, `wgpu 30.0.2`, `wgpu-core 30.0.2`, `wgpu-hal 30.0.2`, `wgpu-naga-bridge 30.0.2`, `wgpu-types 30.0.2`, `zerocopy-derive 0.8.66`.
+- **Entram somente em D (+27)** · `allocator-api2 0.2.22`, `ash 0.38.0+1.3.281`, `gl_generator 0.14.0`, `glutin_wgl_sys 0.6.1`, `gpu-allocator 0.28.0`, `hashbrown 0.16.1`, `khronos_api 3.1.0`, `khronos-egl 6.0.0`, `libc 0.2.192`, `libloading 0.8.9`, `ordered-float 5.5.1`, `presser 0.3.1`, `range-alloc 0.1.5`, `renderdoc-sys 1.1.0`, `spirv 0.4.0+sdk-1.4.341.0`, `wgpu-core-deps-windows-linux-android 30.0.2`, `windows 0.62.2`, `windows-collections 0.3.2`, `windows-core 0.62.2`, `windows-future 0.3.2`, `windows-implement 0.60.2`, `windows-interface 0.59.3`, `windows-numerics 0.3.1`, `windows-result 0.4.1`, `windows-strings 0.5.1`, `windows-threading 0.2.1`, `xml-rs 0.8.29`.
+- **Entram somente em W (+10)** · `futures-core 0.3.34`, `futures-task 0.3.34`, `futures-util 0.3.34`, `js-sys 0.3.108`, `pin-project-lite 0.2.19`, `slab 0.4.12`, `slotmap 1.1.1`, `wasm-bindgen-futures 0.4.81`, `web-sys 0.3.108`, `wgpu-core-deps-wasm 30.0.2`.
+
+Para reproduzir, repetir os dois comandos `cargo tree --frozen` do corte inicial com e sem `--features scene`, tanto com `--edges normal,build` quanto com `--edges normal,build,dev`. Agrupar por nome e versão antes de contar. Conferir as arestas diretas com `--invert wgpu` em D e W e `--invert pollster` em D com dev. Comparar o lock com `git show 6fed859:native/ui/Cargo.lock` e os checksums com o cache local.
+
+### Limite do aceite e retorno
+
+A origem descrita em [CENA-F0](CENA-F0.md) continua sendo o controle da comparação. O recorte de código solicita limite 2D de 8192, usa limites WebGL2 na via GL e prevê quatro amostras e stencil na camada de trajetórias. Esses requisitos devem ser confrontados com o dispositivo efetivo. As medições do editor não validam esses passes. Conferir separadamente camadas, composição, câmera, detalhe, seleção, backend e recuperação em cada alvo, inclusive sem WebGPU. Preservar os caminhos da main disponíveis em aparelhos com menos recursos. Em divergência, isolar `scene` e manter a versão anterior. Para reproduzir integralmente o corte anterior, restaurar o conjunto coerente de manifesto, lock, fontes e artefatos do editor, pois desativar a feature ainda deixa a aresta direta de desenvolvimento de pollster.
