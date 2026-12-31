@@ -10,7 +10,10 @@ use oficina_parity::{
         stock_origin::{Cancel, Confirmation, DraftOrigin, StockContext},
     },
 };
-use oficina_ui::stock_picker::scene::{toggle, StockScene};
+use oficina_ui::stock_picker::{
+    hint::Hint,
+    scene::{toggle, StockScene},
+};
 
 type Draft = DraftOrigin<'static, (), Player>;
 
@@ -20,6 +23,7 @@ pub struct Probe {
     pub layer: Option<StockScene>,
     pub confirmed: Option<Confirmation>,
     pub toggle: Option<Rect>,
+    pub hint: Option<Hint>,
     pub focus: bool,
     pub over: Option<usize>,
     pub above: Vec<Rect>,
@@ -138,17 +142,33 @@ impl Probe {
         let button = toggle(ui, outer, player.tablet, true);
         self.toggle = Some(button.rect);
         self.focus = button.has_focus();
-        if button.clicked() {
-            assert!(draft.cancel_stock_picker(Cancel::Toggle).is_some());
+        let hint = Hint::layout(outer, player.tablet);
+        self.hint = Some(hint);
+        if !player.tablet {
+            hint.show(ui);
+        }
+        let hits = layer.targets.show_buttons(ui, outer, &self.above);
+        self.over = hits.hovered;
+        let footer = player.tablet && hint.show(ui);
+        if button.clicked() || footer {
+            let source = if footer {
+                Cancel::TabletFooter
+            } else {
+                Cancel::Toggle
+            };
+            assert!(draft.cancel_stock_picker(source).is_some());
+            if footer {
+                button.surrender_focus();
+            }
+            self.hint = None;
             *slot = draft.preview.take();
             self.draft = None;
             self.layer = None;
             ui.ctx().request_repaint();
             return;
         }
-        let hits = layer.targets.show_buttons(ui, outer, &self.above);
-        self.over = hits.hovered;
         if let Some((plane, point)) = hits.chosen {
+            self.hint = None;
             self.confirmed = Some(draft.choose(point, plane, false, false).unwrap());
             assert!(
                 draft.preview.is_none()

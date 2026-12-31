@@ -1,6 +1,6 @@
 //! Draw and interact with a new stock layer on the actual first stop.
 //! No expected projections or image data as input. This does not qualify
-//! the separate camera controls, inspector or footer of the complete app.
+//! the separate camera controls or inspector of the complete app.
 use super::*;
 use detail_support::timeline::origin::Probe;
 use std::{cell::RefCell, rc::Rc};
@@ -44,6 +44,10 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
         {
             values.extend([rect.left(), rect.top(), rect.width(), rect.height()]);
         }
+        let hint = p.hint.unwrap();
+        for r in [hint.panel, hint.summary].into_iter().chain(hint.finish) {
+            values.extend([r.left(), r.top(), r.width(), r.height()]);
+        }
         writeln!(
             data,
             "{}",
@@ -75,6 +79,15 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
     assert!(h.state().as_ref().unwrap().heights() == stock);
     assert!(probe.borrow().layer.is_none() && probe.borrow().focus);
     view_focus::hit_at(h, first.center(), tablet);
+    if tablet {
+        let footer = probe.borrow().hint.unwrap().finish.unwrap().center();
+        view_focus::hit_at(h, footer, true);
+        move_to(h, park);
+        assert_eq!(metrics(h)[37..42], before[37..42]);
+        assert!(h.state().as_ref().unwrap().heights() == stock);
+        assert!(!probe.borrow().focus && probe.borrow().layer.is_none());
+        view_focus::hit_at(h, first.center(), true);
+    }
     view_focus::hit_at(h, centre, tablet);
     let p = probe.borrow();
     let zero = p

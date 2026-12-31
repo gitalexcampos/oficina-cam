@@ -27,11 +27,14 @@ execFileSync('git',['diff','--quiet',sha,'--','src','tests/auto'],{windowsHide:t
 assert.deepEqual(ref.runs.map(r=>r.mode),['classic','landscape','portrait']);
 const rows=[];
 const browser=process.argv.includes('--web-samples');
+const whole=!process.argv.includes('--legacy-canvas');
+const only=process.env.OFICINA_ONLY;
+if(only)assert.ok(ref.runs.some(r=>r.mode===only));
 const routes={classic:'web',landscape:'gl',portrait:'absent'};
 const probe=process.argv.includes('--probe');
 for(const r of ref.runs){
  const {mode}=r;
- if(probe&&process.env.OFICINA_ONLY&&process.env.OFICINA_ONLY!==mode)continue;
+ if(only&&only!==mode)continue;
  assert.ok(r.passed&&!r.errors.length);
  const [stop,pick]=r.states;
  const route=browser?routes[mode]:'native';
@@ -46,6 +49,14 @@ for(const r of ref.runs){
  const [x,y,w,h]=pick.rect;
  const hover=pick.handles.findIndex(b=>b.style.backgroundColor==='rgb(165, 221, 255)');
  const boxes=[stop.picker.box,pick.picker.box,pick.timeline[0],...pick.handles.map(b=>b.box)];
+ if(whole){
+  if(r.hasTouch)boxes.push(pick.touch,pick.summary.box,pick.finish.box);
+  else{
+   const [l,t,width,height]=pick.message.box;
+   // Classic has a single line, 1 px border plus 7/10 px vertical/horizontal padding.
+   boxes.push(pick.message.box,[l+11,t+8,width-22,height-16]);
+  }
+ }
  const expected=[w,h,hover,...boxes.flat()];
  assert.equal(v.length,expected.length);
  for(const [i,a] of v.entries())assert.equal(a,expected[i],mode+' field '+i+' actual '+a+' expected '+expected[i]);
@@ -55,20 +66,21 @@ for(const r of ref.runs){
  assert.equal(hash(shot),pick.shot.hash);
  const crop=(bytes,left)=>{
   const img=PNG.sync.read(bytes);
-  const dst=new PNG({width:Math.round(w),height:Math.round(h)});
+  const dst=new PNG({width:Math.round(w),height:Math.round(whole?pick.group[3]:h)});
   if(left)assert.deepEqual([img.width,img.height],[r.width,r.height]);
   else assert.deepEqual([img.width,img.height],[r.width-(mode==='classic'?Math.round(x):0),Math.round(stop.rect[3])]);
   PNG.bitblt(img,dst,left?Math.round(x):0,left?Math.round(y):0,dst.width,dst.height,0,0);
   return PNG.sync.write(dst);
  };
  const original=crop(shot,true);
- const data=pair({ref:()=>original,get:n=>crop(get(n),false),put,hash,PNG},'Origem',name+'.'+route,
+ const data=pair({ref:()=>original,get:n=>crop(get(n),false),put,hash,PNG},whole?'Origem-painel':'Origem',name+'.'+route,
     {file:pick.shot.file,hash:hash(original)});
  console.log(data.file,data.different,'different pixels');
  rows.push({...data,mode,route,heights,values:v});
 }
 if(!probe){
- assert.equal(rows.length,3);
- put('origin-scene.json',JSON.stringify({sha,reference:hash(raw),rows},null,2)+'\n');
+ assert.equal(rows.length,only?1:3);
+ const output='origin-scene'+(browser&&whole?'-web':'')+(only?'-'+only:'')+'.json';
+ put(output,JSON.stringify({sha,reference:hash(raw),rows},null,2)+'\n');
  if(!process.argv.includes('--measure'))assert.ok(rows.every(r=>r.different===0),'different pixels');
 }

@@ -127,3 +127,29 @@ SHA-256 dos dois origin-scene.json em ordem nativo e web, e do módulo WASM da a
 - `1cef272678ab452f53501acb75abf2e9dfb01d5d18fc668dff6f32753959c06f`
 
 Próxima prova, barra Cancelar do tablet e mensagem clássica. Ponto de retorno do recorte 11 em `4a338aa`.
+
+## REG-ZERO-12 · Mensagem e saída pelo rodapé
+
+- [x] 12a. O componente compartilhado `stock_picker/hint.rs` apresenta a mensagem pt-BR não interativa no clássico e
+  o rodapé com Cancelar nos tablets. Dimensões limitadas aos três perfis desta bancada, não validadas para outros idiomas.
+  Ação real de cancelar pela barra com saída do foco, mesma pausa e estoque, reabertura e escolha na base.
+  Comparar agora o grupo inteiro da cena, incluindo os 84 px inferiores nos tablets. Para verificar só os números
+  das provas 11 já gravadas, adicionar `--legacy-canvas --probe` ao comparador. Não comparar totais de recortes distintos.
+- [x] 12b. Repetir 11 no DX12 e em uma amostra WASM, OFICINA_ONLY=portrait e OFICINA_LIVE_BACKEND=absent
+  também na comparação web. Em run-25, 95 + 99 + 99 medidas iguais no Windows e 99 no WebGL2 sem adaptador
+  WebGPU. Os quatro hashes das 82.944 alturas conferem com a pausa original. Totais de pixels divergentes
+  333.999, 530.640, 480.718 e 480.863. Permanecem sem aceite visual a região ampliada e as demais camadas da cena.
+- [x] 12c. A sonda de teste WASM expunha a camada um quadro antes de existir a barra. O módulo de run-25 em
+  run-26 abortou ao ler o opcional ausente durante a abertura. Regressão do porte. Em run-27 a sonda só anuncia
+  a seleção pronta após a primeira apresentação completa. O teste `region-origin-scene-web.cjs` agora lê todos
+  os quadros desde antes do toque. Três aberturas com larguras 6,6,1,97, incluindo o estado transitório 0
+  de comprimento 1. A prova retrato refeita manteve as 99 medidas, alturas e o mesmo relatório visual.
+- [ ] Próximo risco, multitoque e cancelamento. Não ampliar o uso do seletor até qualificar a recusa.
+  Para retornar ao recorte anterior usar `89f88d9` na bancada isolada.
+
+SHA-256 dos relatórios nativo de run-25 e web de run-25/27, depois dos módulos WASM anterior e corrigido
+
+- `a5bce5a34d6d4ab961ef8cf479f1985736252481d95de1a8fdcf4582afaa678f`
+- `670ccc25154b781a71f515dc302c79d218c55a9d9af422d892e6808a0c3fd500`
+- `53c18cceada1ac2228544571f13eb53415caa47b30067a522d37d38032a9ccd9`
+- `6f61f06297b2d26f54936b65dce593bc9923f5f629b64b42d5527ee42eb7d620`

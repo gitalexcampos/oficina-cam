@@ -13,10 +13,26 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
  });
  const click=async([x,y,w,h],next)=>{
   assert.ok(x>=0&&y>=0&&w>0&&h>0);
+  if(next===2)await page.evaluate(()=>{
+   const frames=window.originFrames=[];
+   const sample=()=>{
+    const row=window.detailProbe.origin_metrics();
+    frames.push([row[0],row.length]);
+    if(row[0]!==2&&frames.length<180)requestAnimationFrame(sample);
+   };
+   sample();
+  });
   if(tablet)await page.touchscreen.tap(x+w/2,y+h/2);
   else await page.mouse.click(x+w/2,y+h/2);
   await page.waitForFunction(n=>window.detailProbe.origin_metrics()[0]===n,next);
   await settle();
+  if(next===2){
+   const frames=await page.evaluate(()=>window.originFrames);
+   assert.deepEqual(frames[0],[1,6]);
+   assert.deepEqual(frames.at(-1),[2,tablet?97:93]);
+   for(const [s,n] of frames.slice(0,-1))assert.ok((s===1&&n===6)||(s===0&&n===1));
+   console.log(mode,'picker frame widths',frames.map(r=>r[1]).join(','));
+  }
  };
  const speed=()=>page.evaluate(()=>window.detailProbe.panel()[14]);
  for(let i=0;i<40&&await speed()!==3;i++)await press('Shift+Tab');
@@ -35,7 +51,7 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
  await page.mouse.move(active[6]/2,active[7]/2);
  await settle();
  const picked=await read();
- assert.equal(picked.length,85);
+ assert.equal(picked.length,tablet?97:93);
  assert.deepEqual(picked.slice(0,2),[2,1]);
  assert.equal(await hash(),initial);
  const values=[...picked.slice(6,9),...first.slice(2,6),...picked.slice(2,6),...picked.slice(9)];
@@ -48,6 +64,15 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
  assert.deepEqual((await read()).slice(0,2),[1,1]);
  assert.equal(await hash(),initial);
  await click(first.slice(2),2);
+ if(tablet){
+  await click(picked.slice(-4),1);
+  await park();
+  await settle();
+  assert.deepEqual((await read()).slice(0,2),[1,0]);
+  assert.deepEqual((await metrics()).slice(37,42),before.slice(37,42));
+  assert.equal(await hash(),initial);
+  await click(first.slice(2),2);
+ }
  const start=13+13*4;
  const handle=(await read()).slice(start,start+4);
  assert.deepEqual(handle,picked.slice(start,start+4));

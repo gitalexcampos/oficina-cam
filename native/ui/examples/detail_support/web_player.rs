@@ -80,7 +80,7 @@ impl TimelineProbe {
         *self.picker.borrow_mut() = Some(Probe::default());
     }
 
-    /// 0 awaiting first stop, 1 toggle available, 2 picking, 3 applied.
+    /// 0 awaiting first stop or full layout, 1 toggle available, 2 picking, 3 applied.
     pub fn origin_metrics(&self) -> Vec<f64> {
         let owner = self.picker.borrow();
         let p = owner.as_ref().expect("origin exercise");
@@ -90,13 +90,18 @@ impl TimelineProbe {
             row.extend(confirmation.origin.as_ref().unwrap().position);
             return row;
         }
+        // The transfer frame has a prepared stock layer, but the toggle,
+        // hints and hit targets still belong to the previous layout.
+        if p.layer.is_some() && p.hint.is_none() {
+            return vec![0.];
+        }
         let Some(button) = p.toggle else {
             return vec![0.];
         };
         let rect = |r: egui::Rect| [r.left(), r.top(), r.width(), r.height()].map(f64::from);
         let mut v = vec![if p.layer.is_some() { 2. } else { 1. }, f64::from(p.focus)];
         v.extend(rect(button));
-        if let Some(layer) = &p.layer {
+        if let (Some(layer), Some(hint)) = (&p.layer, &p.hint) {
             v.extend([
                 f64::from(layer.canvas.width()),
                 f64::from(layer.canvas.height()),
@@ -105,6 +110,11 @@ impl TimelineProbe {
             v.extend(rect(p.above[0]));
             for i in 0..18 {
                 v.extend(rect(layer.targets.bounds(i).unwrap()));
+            }
+            v.extend(rect(hint.panel));
+            v.extend(rect(hint.summary));
+            if let Some(finish) = hint.finish {
+                v.extend(rect(finish));
             }
         }
         v

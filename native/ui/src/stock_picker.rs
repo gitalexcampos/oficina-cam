@@ -1,6 +1,7 @@
 //! Stock-only picking while the XYZ simulation is open. The caller supplies
 //! the actual canvas, the outer viewport and higher hit layers separately.
 //! Geometry markers have a different precedence and are not painted here.
+pub mod hint;
 mod paint;
 pub mod scene;
 #[cfg(test)]
