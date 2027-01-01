@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {runs} from './settings.mjs';
+import {exportBinarySTL} from '../../../src/importers/stl-export.js';
 import {parseProject,serializeProject} from '../../../src/projects/project.js';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const root=resolve(process.env.OFICINA_REGION_FIELDS);
@@ -92,6 +93,18 @@ try{
   web.push(...JSON.parse(result));
  }
  assert.deepEqual(web,native);
+ const outputs=new Set(), stl=createHash('sha256');
+ for(const [i,{raw}] of cases.entries()){
+  if(native[i].issue)continue;
+  const model=JSON.parse(raw.replace(/^\uFEFF/,'')).model;
+  if(model?.encoding!=='triangles-f64le-base64'||outputs.has(sha(model.data)))continue;
+  outputs.add(sha(model.data));
+  const expected=Buffer.from(exportBinarySTL(parseProject(raw).originalModel));
+  const actual=Buffer.from(await page.evaluate(s=>Array.from(window.codec.embedded_stl(new TextEncoder().encode(s))),raw));
+  assert.ok(expected.equals(actual),cases[i].name);
+  stl.update(actual);
+ }
+ assert.ok(outputs.size>0);
  const doc=cases.find(c=>c.ok&&JSON.parse(c.raw.replace(/^\uFEFF/,'')).version===54&&
    JSON.parse(c.raw).drafts?.length===2);
  assert.ok(doc);
@@ -114,6 +127,7 @@ try{
  const report={ref,browser:browser.version(),cases:cases.length,accepted,rejected:cases.length-accepted,normalized,deferred,
   versions:[...versions].sort((a,b)=>a-b),native:sha(read('native.json')),web:sha(JSON.stringify(web)),
   files:digest.digest('hex'),draft:sha(doc.raw),resumed:sha(resumed),pair:sha(pair.raw),wasm:sha(read('documents_web_bg.wasm')),
+  stl:{meshes:outputs.size,bytes:stl.digest('hex')},
   settings:{errors:transaction.errors,backup:sha(backup.raw),before:sha(backup.before),after:sha(backup.after)}};
  writeFileSync(join(root,'documents.json'),JSON.stringify(report,null,2));
  console.log(report);

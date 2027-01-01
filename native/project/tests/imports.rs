@@ -198,6 +198,11 @@ fn legacy_project_documents_and_imports() {
             }
             .unwrap_or_else(|e| panic!("{name} {e:?}"));
             assert_eq!(parsed.fingerprint, row["fingerprint"]);
+            if let Some(stl) = row.get("stl") {
+                let expected: Vec<u8> = serde_json::from_value(stl.clone()).unwrap();
+                let output = oficina_project_probe::imports::binary_stl(&file["model"]).unwrap();
+                assert!(output == expected, "{name}: binary STL");
+            }
             if file["model"].is_null() {
                 equivalent(&parsed.model, &file["drawing"], name);
                 equivalent(&parsed.skipped, &row["skipped"], name);

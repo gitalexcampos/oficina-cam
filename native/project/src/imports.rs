@@ -96,9 +96,11 @@ pub struct Imported {
 
 mod cad;
 mod drawing;
+mod export;
 mod identity;
 mod obj;
 mod stl;
+pub use export::{binary_stl, stl_filename};
 
 pub use cad::restore_step_faces;
 pub use drawing::import_svg;

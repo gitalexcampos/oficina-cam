@@ -13,6 +13,7 @@ import {serializeProject,parseProject} from '../../../src/projects/project.js';
 import {sameSTEPGeometry} from '../../../src/importers/step-profiles.js';
 import {readSVG} from '../../../src/importers/svg-import.js';
 import {parseSvgGeometry} from '../../../src/importers/svg-xml.js';
+import {exportBinarySTL} from '../../../src/importers/stl-export.js';
 
 execFileSync('git',['diff','--exit-code','fe9df17bdc9875d3366f924650b79fb10d4da0c5','--','src','tests/fixtures','package-lock.json']);
 const require=createRequire(import.meta.url);
@@ -76,7 +77,8 @@ function mesh(name,data,format,unit=''){
   for(const triangle of rotated.triangles)for(const value of triangle)offset=triangleBytes.writeDoubleLE(value,offset);
   return {angles,size:rotated.size,data:triangleBytes.toString('base64')};
  });
- rows.push({name,bytes:Array.from(bytes),unit,worker,raw,fingerprint:source.fingerprint,poses});
+ const stl=Array.from(new Uint8Array(exportBinarySTL(parseProject(raw).originalModel)));
+ rows.push({name,bytes:Array.from(bytes),unit,worker,raw,fingerprint:source.fingerprint,poses,stl});
  return source;
 }
 const ascii='solid x\nfacet normal 1 2 9\nouter loop\nvertex -1 -1 -1\nvertex 3 0 0\nvertex 0 4 5\nendloop\nendfacet\nendsolid';

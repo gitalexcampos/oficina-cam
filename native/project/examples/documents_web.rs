@@ -55,6 +55,11 @@ pub fn compare_files(input: &str) -> Result<String, String> {
 }
 
 #[wasm_bindgen]
+pub fn embedded_stl(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let doc = Document::read(bytes, false).map_err(|e| format!("{e:?}"))?;
+    oficina_project_probe::imports::binary_stl(&doc.active()["model"]).map_err(|e| format!("{e:?}"))
+}
+#[wasm_bindgen]
 pub fn resume_file(raw: &[u8], index: usize) -> Result<Vec<u8>, String> {
     Document::read(raw, false)
         .and_then(|d| d.resume(index))
