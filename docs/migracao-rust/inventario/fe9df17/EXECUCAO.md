@@ -2,6 +2,24 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · segunda opinião sobre os 33 casos
+
+Entrada limpa `31140146a68989b514acb2bdf0aa01c4ed2e8205` na branch local
+`experiment/131-rust-paridade`. Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+Verificador `95c6ed0fb09653fcbf66d9aa4fceaf4350e35ff3`, ampliado e testado em
+`6fc732a5a79540c657d818a57d6aab9a9d390530`.
+
+- [x] [Claude Opus 5.6 Máx](F5-ALTERNATIVAS.md#parecer-do-claude-máx) respondeu à consulta
+  conceitual na sessão isolada do aplicativo após o login de Alex. Sem código ou arquivos enviados.
+- [x] `node tests/parity/f5-evidence-coverage.mjs` passou no Node 24.21.0. Sete testemunhas
+  incidem na primeira corda reprovada e duas em outra. As oito reaberturas comparáveis repetem
+  quatro lotes de varredura. Nos dez aceites dos pares, nove folgas ficaram abaixo da margem
+  entre círculos nominais completos e três entre segmentos finais e vizinha ideal. B22 permanece.
+- [ ] **0/33 resolvidos.** Ensaio retrospectivo sem nova execução do editor nativo ou WASM,
+  sem geração de trajetórias e sem mudança no cliente. Permanecem [as cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
+  e B20. A próxima prova dos 33 depende das revisões 1, 2 e 5. A frente independente prevista
+  é a identidade das instâncias da lista de furos STEP. F5 aberta, sem início formal de F6.
+
 ## F5 em andamento · 01/01/2027 · clique no editor de operações
 
 Entrada limpa `32d0ccdd5010e1c0b7951b8f31a18ba3004d1f54`. Código testado `633effa3944b5eb16fd753c4a279647314dfd14e`

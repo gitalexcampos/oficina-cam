@@ -187,6 +187,96 @@ node tests/parity/f5-arc-evidence.mjs
 | artifacts/131/arc-evidence-01/arc_evidence_web.js | `c643e063189316488dcc59478fa822ee44ea6b797308c617551ac9e68031aaa3` |
 | artifacts/131/arc-evidence-01/arc_evidence_web_bg.wasm | `281d962a6e1a4bb78f946c1da982fdd42ab2857ae5c21ebd3554dec257f3af39` |
 
+## Parecer do Claude Máx
+
+Em 01/01/2027, após o login pessoal, o aplicativo Claude no Windows mostrou **Opus 5.6 Máx**
+na sessão existente da pasta isolada. O terminal continuava sem autenticação. Uma única
+pergunta em modo de conversa resumiu os 19 pares, os 12 desbastes e as duas hélices,
+incluindo a medição do oitavo arco. Não foram enviados arquivos ou código. Não foram
+concedidas permissões. A resposta chegou no aplicativo e a pasta continuou vazia.
+
+**Conclusão revista pelo Codex.** O parecer separa a contagem extra no JS da falha de
+paridade entre linguagens. O oitavo arco explica a primeira. Nenhum dos 33 casos tem prova
+nova de equivalência no editor. As sugestões são hipóteses para teste.
+
+- **P24.** O controle distante `separate` e o controle `above` já constam em
+  [F5-PREPARACAO](F5-PREPARACAO-DADOS.json). A mera presença de dois círculos externos
+  não explica as recusas. A comparação ideal dos dois lados foi verificada abaixo.
+  Alinhar um vértice à posição de menor distância seria outro ensaio sintético.
+  Uma falha de folga nesse ensaio, sozinha, não determina o resultado do JS. Em
+  `y-axis` o predicado de segmentos sequer foi chamado.
+- **P31, desbaste.** Foram sugeridos uma célula com contatos analíticos independentes,
+  duas superfícies com as mesmas amostras e uma crista estreita entre elas, um contato
+  que muda após arredondamento e três regiões de contato da cônica esférica (esfera,
+  tangência e cone). É preciso observar consultas escolhidas pelo Rust, certificados de
+  faixa e nova conferência após arredondar. A revisão 1 continua pendente. Repetir
+  segmentos do JS não permite medir essas decisões.
+- **P31, hélices.** Uma saliência restrita ao piso e edições isoladas e combinadas de
+  zero e margens distinguiriam os efeitos de nível e de translação. A sonda existente
+  já mede o salto de 34 para 38 primitivas junto ao piso na referência. Faltam projeção
+  e registros autônomos no editor Rust para comparar origem, extremos e nível das
+  1.319 consultas restantes por camada. A revisão 2 segue pendente.
+
+### Dois círculos ideais completos
+
+A sugestão do Claude foi testada na revisão `6fc732a5a79540c657d818a57d6aab9a9d390530`.
+O [verificador](../../../../tests/parity/f5-evidence-coverage.mjs) confere a identidade do
+[arquivo de entradas](../../../../tests/parity/f5/profile-extra.mjs) e as separações medidas
+no registro original. Para a comparação teórica usa as distâncias nominais anteriores à
+construção e à normalização dos centros. Subtrai os raios de 5,004 e 4 mm da distância
+entre centros, com inteiros em unidades de 0,0001 mm. A hipótese considera duas
+circunferências completas, independentemente do trecho efetivamente percorrido.
+
+| Aceites JS | Centros nominais (mm) | Duas circunferências ideais (mm) | Segmentos finais contra a vizinha ideal (mm) |
+|---|---:|---:|---:|
+| `boundary` | 10,0055 | 1,0015 | 1,0015 |
+| `diagonal-above` | 10,005 | 1,001 | 1,0014947069507834 |
+| `oblique-above` | 10,0045 | 1,0005 | 1,0014771782290781 |
+| `y-axis` | 10,0045 | 1,0005 | 1,001489141830593 |
+| Seis variantes a 17° com a mesma separação | 10,0054 | 1,0014 | 1,00237717715284 |
+
+Em nove dos dez aceites a folga nominal é inferior a 1,0015 mm. Com segmentos finais
+e uma vizinha ideal são três. A diferença de seis casos vem de uma única separação
+nominal repetida. Em `boundary` a igualdade decimal é nominal. A separação calculada
+dos centros normalizados é 10,005499999999998 mm. A prova binária do predicado continua
+em [F5-PARES](F5-PARES.md). As três comparações respondem a perguntas geométricas
+diferentes. Nenhuma demonstra colisão física nem autoriza mudar uma recusa. B22 e
+a revisão 5 seguem pendentes.
+
+## Cobertura das observações preservadas
+
+Em 01/01/2027, o [verificador de cobertura](../../../../tests/parity/f5-evidence-coverage.mjs)
+da revisão `95c6ed0fb09653fcbf66d9aa4fceaf4350e35ff3`, ampliado na revisão acima, cruzou os quatro arquivos de
+[pares](F5-PARES-DADOS.json), [testemunhas](F5-TESTEMUNHAS-DADOS.json),
+[consultas](F5-CONSULTAS-DADOS.json) e [varreduras](F5-VARREDURAS-DADOS.json).
+Reprodução com Node 24.21.0 na raiz, sem compilar nem executar o planejador.
+
+```powershell
+node tests/parity/f5-evidence-coverage.mjs
+```
+
+**P24.** Os dois ensaios usam a mesma ordem dos círculos e a mesma amostragem do
+primeiro passe. A testemunha pode ser o início, o fim ou o meio de uma corda.
+Um vértice pertence às duas cordas adjacentes. Em sete das nove recusas o índice
+observado coloca a testemunha na primeira corda reprovada pelo JS. Em `width` e
+`allowance`, a testemunha é o vértice 5 do contorno 0 e a primeira falha é na corda
+3, entre os vértices 3 e 4. Nesses dois casos e em `offset`, o mínimo da varredura
+completa também ocorre em outra corda. Uma testemunha de invasão isolada não
+reproduz a ordem dos testes do editor.
+
+Nos três aceites com distância final inferior a 1,0015 mm em relação ao círculo ideal,
+houve 316 consultas efetivas por caso em `diagonal-above` e `oblique-above`, e zero em
+`y-axis`. Neste último o teste das caixas já dispensa o predicado. As 316 medições
+independentes nesse par servem para contraste e não foram chamadas pela operação.
+
+**P31.** A inversão do sinal de `originAxis` no mesmo eixo e ferramenta preservou todos
+os campos comparados, exceto o identificador do caso. As doze reaberturas têm seis
+hashes de histórico e quatro hashes de coordenadas. Nos oito casos cobertos pelo leitor,
+as 14.504 consultas por alvo representam quatro lotes distintos de segmentos, cada um
+repetido duas vezes. Tomando uma cópia por lote, são 7.252 consultas. Pode haver mais
+repetições dentro dos lotes. O resultado não reduz o número de casos obrigatórios
+nem comprova cobertura de uma superfície ou igualdade em outras geometrias.
+
 ## Reprodução
 
 Usar Node 24.21.0, Cargo 1.101.0 e wasm-bindgen 0.2.131, no ambiente de [F5-EDITOR](F5-EDITOR.md#reprodução).
