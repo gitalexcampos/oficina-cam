@@ -29,6 +29,13 @@ isolado não resolve `operation_status`. Usado `inspector-reopen`, já validado 
 A integração do cliente fica em F3, cálculo das famílias em F5, segurança e NC em F6, cena completa em F7,
 serviço MCP, B01 e plugins WASM em F10 e aparelhos físicos em F11. Sem certificação de fabricação ou distribuição.
 
+**Pendência administrativa da #131.** O fechamento técnico de F2 está registrado localmente em
+`96cfda1f808f959b52869573161f2d43b4429b42`. A revisão automática bloqueou a publicação do resumo técnico
+por falta de autorização específica para divulgar dados locais. A tentativa de atualizar apenas o estado
+não teve gravação confirmada. Na última leitura, a issue ainda indicava F1 encerrada e F2 como próxima etapa.
+A atualização pública de F2 fica pendente para Alex. Não repetir a tentativa nem contornar a revisão.
+A pendência não bloqueia a passagem técnica para F3 em sessão separada.
+
 **Entrada de F3.** Conferir pasta, branch, HEAD, pendências, #131 e main. Revalidar estes controles antes
 de alterar código. Para nova coleta consultar [reprodução](F2-MEDICOES.md#rastreio-e-reprodução).
 Não recompilar por documentação.
