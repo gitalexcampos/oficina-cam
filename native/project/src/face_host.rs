@@ -89,31 +89,7 @@ impl Example {
             }
         };
         let fields = draft.request_fields()?;
-        let mut params = Vec::new();
-        for (key, value) in &fields {
-            let v = match value {
-                _ if key == "diameter" => FaceValue::Number(d),
-                Value::Number(n) => FaceValue::Number(n.as_f64().ok_or(Failure::OutsideFixture)?),
-                Value::String(s) => FaceValue::Text(s),
-                Value::Bool(b) => FaceValue::Bool(*b),
-                Value::Array(a) if a.is_empty() => FaceValue::EmptyList,
-                _ => return Err(Failure::OutsideFixture),
-            };
-            params.push((key.as_str(), v));
-        }
-        let mut size = [0.; 3];
-        for (i, x) in size.iter_mut().enumerate() {
-            *x = draft.0["model"]["size"][i]
-                .as_f64()
-                .ok_or(Failure::OutsideFixture)?;
-        }
-        let result = run(&FaceRequest {
-            mode: "xyz",
-            single_mesh: true,
-            fixture_count: 0,
-            size,
-            parameters: &params,
-        })?;
+        let result = with_fields(&draft.0["model"], &fields, d, run)?;
         if !d.is_finite() || d == 0. {
             return Err(Failure::OutsideFixture);
         }
@@ -152,31 +128,7 @@ impl Example {
     fn calculate_face(&self, command: FaceCommand) -> Result<Calculation, Failure> {
         let (draft, resolved, view) = self.face_input(command, flat_face_view)?;
         #[cfg(feature = "timing")]
-        let estimate = {
-            // The admitted example has global feed/acceleration limits only.
-            let profile = &draft.0["machine"];
-            let field = |k: &str| profile[k].as_f64().ok_or(Failure::OutsideFixture);
-            let max_feed = field("maxFeed")?;
-            let acceleration = field("acceleration")?;
-            let machine = Machine {
-                max_feed,
-                acceleration,
-                rapid_feed: field("rapidFeed")?,
-                junction_deviation: field("junctionDeviation")?,
-                axis_feed: [max_feed; 3],
-                axis_acceleration: [acceleration; 3],
-            };
-            let number = |k: &str| resolved[k].as_f64().ok_or(Failure::OutsideFixture);
-            let seconds = estimate(&view.moves, &machine, number("feed")?, number("plunge")?)
-                .map_err(|_| Failure::OutsideFixture)?;
-            Estimate {
-                seconds,
-                start: view.moves.first().ok_or(Failure::OutsideFixture)?.start,
-                end: view.moves.last().ok_or(Failure::OutsideFixture)?.end,
-                passes: view.passes,
-                points: view.points,
-            }
-        };
+        let estimate = estimate_view(&draft.0["machine"], &resolved, &view)?;
         Ok(Calculation {
             draft,
             resolved,
@@ -206,6 +158,72 @@ impl Example {
         draft.bytes()
     }
 }
+
+// Both the draft and reopened operation use the same numeric conversion.
+// The draft may still have a non-JSON editor value (e.g. NaN).
+fn with_fields<T>(
+    model: &Value,
+    fields: &Map<String, Value>,
+    d: f64,
+    run: impl FnOnce(&FaceRequest<'_>) -> Result<T, FaceValidationError>,
+) -> Result<T, Failure> {
+    let mut params = Vec::new();
+    for (key, value) in fields {
+        let v = match value {
+            _ if key == "diameter" => FaceValue::Number(d),
+            Value::Number(n) => FaceValue::Number(n.as_f64().ok_or(Failure::OutsideFixture)?),
+            Value::String(s) => FaceValue::Text(s),
+            Value::Bool(b) => FaceValue::Bool(*b),
+            Value::Array(a) if a.is_empty() => FaceValue::EmptyList,
+            _ => return Err(Failure::OutsideFixture),
+        };
+        params.push((key.as_str(), v));
+    }
+    let mut size = [0.; 3];
+    for (i, x) in size.iter_mut().enumerate() {
+        *x = model["size"][i].as_f64().ok_or(Failure::OutsideFixture)?;
+    }
+    let result = run(&FaceRequest {
+        mode: "xyz",
+        single_mesh: true,
+        fixture_count: 0,
+        size,
+        parameters: &params,
+    })?;
+    Ok(result)
+}
+
+#[cfg(feature = "timing")]
+fn estimate_view(
+    profile: &Value,
+    resolved: &Map<String, Value>,
+    view: &oficina_parity::render::face_preview::FaceView,
+) -> Result<Estimate, Failure> {
+    let field = |k: &str| profile[k].as_f64().ok_or(Failure::OutsideFixture);
+    let max_feed = field("maxFeed")?;
+    let acceleration = field("acceleration")?;
+    let machine = Machine {
+        max_feed,
+        acceleration,
+        rapid_feed: field("rapidFeed")?,
+        junction_deviation: field("junctionDeviation")?,
+        axis_feed: [max_feed; 3],
+        axis_acceleration: [acceleration; 3],
+    };
+    let number = |k: &str| resolved[k].as_f64().ok_or(Failure::OutsideFixture);
+    let seconds = estimate(&view.moves, &machine, number("feed")?, number("plunge")?)
+        .map_err(|_| Failure::OutsideFixture)?;
+    Ok(Estimate {
+        seconds,
+        start: view.moves.first().ok_or(Failure::OutsideFixture)?.start,
+        end: view.moves.last().ok_or(Failure::OutsideFixture)?.end,
+        passes: view.passes,
+        points: view.points,
+    })
+}
+
+mod reopened;
+pub use reopened::{Recalculated, SavedFace};
 
 #[cfg(test)]
 mod initial {
