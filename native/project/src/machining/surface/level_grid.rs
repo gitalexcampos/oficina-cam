@@ -2,6 +2,9 @@
 //! Only geometry-review uses these discrete fields. They are not point or
 //! segment clearance, entry permissions or a substitute for either guard.
 use super::*;
+#[path = "floor_selection.rs"]
+mod selection;
+pub(super) use selection::replay;
 #[path = "level_front.rs"]
 mod front;
 

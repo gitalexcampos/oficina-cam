@@ -6,7 +6,7 @@ type Xy = [f64; 2];
 
 // clipAbove, followed by primitive's XY duplicate and closure rules.
 // Preserve vertical faces as points or segments and keep collinear vertices.
-fn clip(points: [Point; 3], cutoff: f64) -> Vec<Xy> {
+pub(super) fn clip(points: [Point; 3], cutoff: f64) -> Vec<Xy> {
     let mut out = Vec::with_capacity(4);
     let mut push = |p| {
         if out.last() != Some(&p) {

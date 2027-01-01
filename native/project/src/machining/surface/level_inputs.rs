@@ -2,11 +2,24 @@
 //! No clearance test, retained index or motion output.
 use super::*;
 
+#[path = "corridor.rs"]
+mod corridor;
+
 #[path = "layer_shapes.rs"]
 mod shapes;
 
 #[path = "level_grid.rs"]
 mod grid;
+
+pub(super) fn replay(
+    model: &Value,
+    p: &Value,
+    schedule: &Value,
+    queries: &Value,
+    cancelled: &dyn Fn() -> bool,
+) -> Checked<Value> {
+    grid::replay(model, p, schedule, queries, cancelled)
+}
 
 pub(super) fn review_grid(
     model: &Value,
