@@ -3,6 +3,8 @@
 //! Reopening the same bytes issues a different session ticket.
 use super::*;
 use centers::xy;
+mod pick;
+pub use pick::StepRims;
 
 const STALE: &str = "O modelo ou a seleção mudou. Revise as alturas novamente.";
 const MISSING: &str =
@@ -32,9 +34,29 @@ pub struct StepRow {
     pub kind: &'static str,
 }
 
-pub struct StepList {
+struct Snapshot {
     selection: Selection,
     epoch: u64,
+}
+impl Snapshot {
+    fn new(editor: &Editor) -> Result<Self, String> {
+        Ok(Self {
+            selection: editor.selection(editor.program.active().ok_or(MISSING)?),
+            epoch: editor.program.simulation_epoch(),
+        })
+    }
+    fn current(&self, editor: &Editor) -> bool {
+        editor.step_available()
+            && self.epoch == editor.program.simulation_epoch()
+            && editor
+                .program
+                .active()
+                .is_some_and(|row| self.selection.matches(&editor.selection(row)))
+    }
+}
+
+pub struct StepList {
+    snapshot: Snapshot,
     rows: Vec<StepRow>,
     pub truncated: bool,
 }
@@ -43,12 +65,7 @@ impl StepList {
         &self.rows
     }
     pub fn current(&self, editor: &Editor) -> bool {
-        editor.step_available()
-            && self.epoch == editor.program.simulation_epoch()
-            && editor
-                .program
-                .active()
-                .is_some_and(|row| self.selection.matches(&editor.selection(row)))
+        self.snapshot.current(editor)
     }
 }
 
@@ -139,8 +156,7 @@ impl Editor {
             });
         }
         Ok(StepList {
-            selection: self.selection(self.program.active().ok_or(MISSING)?),
-            epoch: self.program.simulation_epoch(),
+            snapshot: Snapshot::new(self)?,
             rows,
             truncated,
         })
@@ -151,6 +167,10 @@ impl Editor {
             return Err(STALE.into());
         }
         let candidate = &list.rows.get(index).ok_or(STALE)?.hole;
+        self.toggle_step_center(candidate)
+    }
+
+    fn toggle_step_center(&mut self, candidate: &Value) -> Result<(), String> {
         let [x, y] = xy(candidate).ok_or(STALE)?;
         let mut p = self.parameters().ok_or(STALE)?.clone();
         let selected = p["drillHoles"].as_array_mut().ok_or(STALE)?;

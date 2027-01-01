@@ -53,6 +53,15 @@ crate-type = ["cdylib"]
 required-features = ["host"]
 
 [[example]]
+name = "step_rims"
+required-features = ["host"]
+
+[[example]]
+name = "step_rims_web"
+crate-type = ["cdylib"]
+required-features = ["host"]
+
+[[example]]
 name = "pair_evidence_web"
 crate-type = ["cdylib"]
 

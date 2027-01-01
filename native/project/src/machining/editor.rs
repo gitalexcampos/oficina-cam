@@ -4,7 +4,7 @@ use super::*;
 mod centers;
 mod cycles;
 mod step;
-pub use step::{StepList, StepReview, StepRow};
+pub use step::{StepList, StepReview, StepRims, StepRow};
 mod variants;
 use crate::{
     drafts::plunge::{Intent, PlungeChoices, Selection as Choice},
