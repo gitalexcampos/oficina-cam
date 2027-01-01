@@ -13,15 +13,16 @@ import {updateSetupParameters} from '../../../src/projects/setup-update.js';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const root=process.env.OFICINA_REGION_FIELDS;
 assert(root);
+const panel=process.env.OFICINA_F5_PANEL??root;
 const origin='http://127.0.0.1:18452';
 const assets=new Map([
  ['/', ['text/html','<!doctype html><meta charset="utf-8"><style>*{margin:0}canvas{width:100vw;height:100vh}</style>']],
- ['/operation_web.js',['text/javascript',readFileSync(join(root,'operation_web.js'))]],
+ ['/operation_web.js',['text/javascript',readFileSync(join(panel,'operation_web.js'))]],
  ['/operation_worker.js',['text/javascript',readFileSync('native/ui/examples/operation_worker.js')]],
  ['/machining_web.js',['text/javascript',readFileSync(join(root,'machining_web.js'))]],
  ['/machining_web_bg.wasm',['application/wasm',readFileSync(join(root,'machining_web_bg.wasm'))]],
  ['/cjk',['application/octet-stream',readFileSync(join(process.env.WINDIR,'Fonts','msjh.ttc'))]],
- ['/operation_web_bg.wasm',['application/wasm',readFileSync(join(root,'operation_web_bg.wasm'))]]
+ ['/operation_web_bg.wasm',['application/wasm',readFileSync(join(panel,'operation_web_bg.wasm'))]]
 ]);
 const negatives=['clearance-low','crossed','reject-shoulder'].map(s=>'profile-vertical-'+s);
 const rows=authorizedCases().filter(r=>r.expected||negatives.includes(r.id));

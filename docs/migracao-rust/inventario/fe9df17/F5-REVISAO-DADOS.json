@@ -1,0 +1,196 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "8f7ee2558e593aac633af0b00bec465d121bfd99",
+  "tested": "6c4481cdb851be69969f6cecc4239dfc09dd212c",
+  "summary": [
+    {
+      "name": "rough-limits",
+      "passed": 60,
+      "errors": 60,
+      "total": 60,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {
+        "rough": {
+          "paths": 0,
+          "points": 0,
+          "refusals": 60
+        }
+      },
+      "sha256": "c971739d30f8373fd01bf2c417b5bb60728581f8d9630e90afc64ad120316147"
+    },
+    {
+      "name": "trace-review",
+      "passed": 13,
+      "errors": 4,
+      "total": 13,
+      "wasm": true,
+      "interrupted": 8,
+      "late": 1,
+      "counts": {
+        "trace": {
+          "paths": 8,
+          "points": 544,
+          "refusals": 4
+        }
+      },
+      "sha256": "ac56e3174f5c4a33e14948a0a549c3a3421a9c62b680e38e9043f532f75fca1a"
+    }
+  ],
+  "blocked": {
+    "refused": [
+      {
+        "name": "rough",
+        "cases": 12,
+        "paths": 888,
+        "points": 7026
+      },
+      {
+        "name": "adaptive3d",
+        "cases": 2,
+        "paths": 8,
+        "points": 2412
+      },
+      {
+        "name": "profile2d",
+        "cases": 10,
+        "paths": 72,
+        "points": 12152
+      }
+    ],
+    "diagnostics": 9,
+    "sha256": "6f74a0679688c88f1f748d5c62a20bb4c5aaaf8968757b930510fa624f326bdc",
+    "guards": 12,
+    "b20": {
+      "points": 2,
+      "coordinates": 6,
+      "request": "1bd5cd522f65aa272b63e71f0fa8e208b90e91e95233adec157bc2d70aa6a7f8",
+      "errors": [
+        {
+          "lang": "pt",
+          "error": "A profundidade deve caber no corte útil e ser menor que o raio da peça."
+        },
+        {
+          "lang": "en",
+          "error": "Depth must fit the cutting length and be less than the stock radius."
+        },
+        {
+          "lang": "es",
+          "error": "La profundidad debe caber en la longitud de corte y ser inferior al radio del bloque."
+        },
+        {
+          "lang": "de",
+          "error": "Tiefe auf Schneidenlänge und unter den Rohteilradius begrenzen."
+        },
+        {
+          "lang": "it",
+          "error": "La profondità deve rientrare nella lunghezza utile ed essere minore del raggio del grezzo."
+        },
+        {
+          "lang": "fr",
+          "error": "La profondeur doit respecter la longueur utile et rester inférieure au rayon du brut."
+        },
+        {
+          "lang": "ru",
+          "error": "Глубина не должна превышать длину режущей части и должна быть меньше радиуса заготовки."
+        },
+        {
+          "lang": "tr",
+          "error": "Derinlik, kesme boyunu aşmamalı ve kütük yarıçapından küçük olmalıdır."
+        },
+        {
+          "lang": "pl",
+          "error": "Głębokość musi mieścić się w długości części skrawającej i być mniejsza niż promień części."
+        },
+        {
+          "lang": "zh-TW",
+          "error": "深度必須在刃長範圍內，且小於素材半徑。"
+        }
+      ],
+      "cylinder": {
+        "js": "A profundidade do traço deve caber nos limites da peça e da usinagem.",
+        "rust": "unsupported planar context"
+      }
+    }
+  },
+  "screens": [
+    {
+      "name": "blocked",
+      "cases": 35,
+      "clicks": 44,
+      "edits": 10,
+      "fields": 0,
+      "refusals": 39,
+      "outputs": 3,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "d4be9547ae7fe0aad25db6990b47aa823e06bb34a875f6ab34f18e49e85eb0f8"
+    },
+    {
+      "name": "origins",
+      "cases": 10,
+      "clicks": 168,
+      "edits": 6,
+      "fields": 302,
+      "refusals": 0,
+      "outputs": 70,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "7c2d4ee2f56edd1c37e2aad0fa3f2a99c8891cf305d7e3f5210a1a86553196c3"
+    },
+    {
+      "name": "ramps",
+      "cases": 11,
+      "clicks": 53,
+      "edits": 35,
+      "fields": 145,
+      "refusals": 5,
+      "outputs": 37,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "2bb28a1fe80daf01db99457f5aa1ff9c6f81488e10e927ea4316464a9c24e510"
+    }
+  ],
+  "artifacts": {
+    "windows": "430c48b8da554e2af29d06cec84e55eb954d2dc1cbc31900ea194f3decb8aef8",
+    "worker": "fab09b2c8c3ef101fbc44cf93f2184dafb3f124a382d71ab08185a41e8b79c4c",
+    "machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "machining_web_bg.wasm": "5009a80d7d49e909afb46a8bf242a239cff14d7612ef4f942b67f76c5a0ce89d",
+    "operation_web.js": "dbeba7242b77351d2cf492ac0fef124082b3283ffcafce780b4fe1f4a9dabae7",
+    "operation_web_bg.wasm": "1a20e46f8e90af91903f13501a32a5ce3b2b6feadc500573779543c8eaa6121f"
+  }
+}

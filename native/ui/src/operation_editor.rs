@@ -315,48 +315,66 @@ impl OperationPanel {
             if self.editor.has_centers() {
                 self.variant_controls(ui, lang);
             }
-            egui::Grid::new("operation-parameters")
-                .num_columns(2)
-                .show(ui, |ui| {
-                    for i in 0..self.fields.len() {
-                        let field = &mut self.fields[i];
-                        if self.editor.hidden_pilot(field.key) {
-                            continue;
-                        }
-                        let label = ui.label(lang.text(field.label));
-                        if field.tpi.is_some() {
-                            if self.pitch_controls(i, ui, lang, label.id) {
-                                self.update(i);
-                            }
-                            ui.end_row();
-                            continue;
-                        }
-                        if field.key == "feed" && self.editor.setting("operation") == Some("tap")
-                            || self.editor.locked_size(field.key)
-                        {
-                            ui.label(&field.text);
-                            ui.end_row();
-                            continue;
-                        }
-                        let response = ui
-                            .add(
-                                egui::TextEdit::singleline(&mut field.text)
-                                    .id_salt(field.key)
-                                    .desired_width(110.),
-                            )
-                            .labelled_by(label.id);
-                        self.targets
-                            .insert(field.key.into(), response.rect.center());
-                        if response.changed() {
+            if self.editor.setting("operation") == Some("thread") {
+                // The pitch and cutter fields can put Save below a short
+                // viewport. Keep room for feedback and the existing actions.
+                let row = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
+                egui::ScrollArea::vertical()
+                    .id_salt("thread-parameters")
+                    .max_height((ui.available_height() - 5. * row).max(row))
+                    .show(ui, |ui| self.parameters_ui(ui, lang));
+            } else {
+                self.parameters_ui(ui, lang);
+            }
+        }
+        self.actions(ui, lang, draft)
+    }
+
+    fn parameters_ui(&mut self, ui: &mut Ui, lang: Language) {
+        egui::Grid::new("operation-parameters")
+            .num_columns(2)
+            .show(ui, |ui| {
+                for i in 0..self.fields.len() {
+                    let field = &mut self.fields[i];
+                    if self.editor.hidden_pilot(field.key) {
+                        continue;
+                    }
+                    let label = ui.label(lang.text(field.label));
+                    if field.tpi.is_some() {
+                        if self.pitch_controls(i, ui, lang, label.id) {
                             self.update(i);
                         }
                         ui.end_row();
+                        continue;
                     }
-                });
-        }
+                    if field.key == "feed" && self.editor.setting("operation") == Some("tap")
+                        || self.editor.locked_size(field.key)
+                    {
+                        ui.label(&field.text);
+                        ui.end_row();
+                        continue;
+                    }
+                    let response = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut field.text)
+                                .id_salt(field.key)
+                                .desired_width(110.),
+                        )
+                        .labelled_by(label.id);
+                    self.targets
+                        .insert(field.key.into(), response.rect.center());
+                    if response.changed() {
+                        self.update(i);
+                    }
+                    ui.end_row();
+                }
+            });
         if self.editor.has_centers() {
             self.centers_ui(ui, lang);
         }
+    }
+
+    fn actions(&mut self, ui: &mut Ui, lang: Language, draft: bool) -> Option<Pending> {
         if self.editor.busy() {
             if self.button(ui, "cancel", "Cancelar", true) {
                 self.editor.cancel();

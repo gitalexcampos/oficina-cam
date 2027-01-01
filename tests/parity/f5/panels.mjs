@@ -19,8 +19,12 @@ const assets=new Map([
 ]);
 const threads=process.argv.slice(2).includes('threads');
 if(threads)assert.deepEqual(process.argv.slice(2),['threads']);
+const compact=process.argv.slice(2).includes('compact');
+if(compact)assert.deepEqual(process.argv.slice(2),['compact']);
+const viewport=compact?{width:860,height:570}:{width:1180,height:820};
+const panel=process.env.OFICINA_F5_PANEL??(threads?join(root,'..','f5-pitch'):root);
 for(const id of ['operation_web','machining_web']){
- const folder=id==='operation_web'&&threads?join(root,'..','f5-pitch'):root;
+ const folder=id==='operation_web'?panel:root;
  assets.set('/'+id+'.js',['text/javascript',readFileSync(join(folder,id+'.js'))]);
  assets.set('/'+id+'_bg.wasm',['application/wasm',readFileSync(join(folder,id+'_bg.wasm'))]);
 }
@@ -41,7 +45,7 @@ self.postMessage=value=>{
 let blocks=0;
 const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
 try{
- const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1180,height:820}});
+ const context=await browser.newContext({serviceWorkers:'block',viewport});
  await context.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.origin!==origin)return route.abort();
@@ -83,7 +87,7 @@ try{
  const action=async key=>{
   await page.waitForFunction(k=>globalThis.app.action(k).length===2,key,{timeout:3000});
   const [x,y]=await page.evaluate(k=>Array.from(globalThis.app.action(k)),key);
-  assert(x>=0&&x<1180&&y>=0&&y<820,key+' offscreen');
+  assert(x>=0&&x<viewport.width&&y>=0&&y<viewport.height,key+' offscreen');
   await page.mouse.click(x,y);
   await settle();
  };
@@ -131,7 +135,8 @@ try{
    }finally{await stop()}
    continue;
   }
-  assert(['assembly','rotary','centers','cycles','choices','threads','origins','ramps','blocked'].includes(name));
+  const editors=['centers','cycles','choices','threads','compact','origins','ramps','blocked'];
+  assert(['assembly','rotary',...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
@@ -156,7 +161,7 @@ try{
        counts.interruptions++;
       }
       await action(s.click);
-      if(['centers','cycles','choices','threads','origins','ramps','blocked'].includes(name)&&s.click==='calculate'){
+      if(editors.includes(name)&&s.click==='calculate'){
        await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
       }
       if(name==='rotary'&&s.click==='calculate'){
@@ -165,6 +170,17 @@ try{
        await settle();
       }
       counts.clicks++;
+     }else if(s.scroll){
+      await page.mouse.move(150,250);
+      await page.mouse.wheel(0,800);
+      await page.evaluate(()=>new Promise(done=>{
+       let frames=18;
+       const next=()=>frames--?requestAnimationFrame(next):done(true);
+       requestAnimationFrame(next);
+      }));
+     }else if(s.visible){
+      const [x,y]=await page.evaluate(key=>Array.from(globalThis.app.action(key)),s.visible);
+      assert(x>=0&&x<viewport.width&&y>=0&&y<viewport.height,at+'.'+s.visible+' '+[x,y]);
      }else if(s.key){
       at+='.'+s.key;
       await input(s.key,s.type,s.enter);

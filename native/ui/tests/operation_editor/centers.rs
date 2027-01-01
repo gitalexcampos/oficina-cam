@@ -29,7 +29,16 @@ fn review_ramps() {
 fn review_blocked() {
     replay("blocked");
 }
+#[test]
+fn compact_thread_actions() {
+    replay("compact");
+}
 fn replay(group: &str) {
+    let size = if group == "compact" {
+        vec2(860., 570.)
+    } else {
+        vec2(1180., 820.)
+    };
     let cases = placement::scenarios(group);
     let rows = cases.as_array().unwrap();
     assert!(rows.len() >= 10);
@@ -55,7 +64,7 @@ fn replay(group: &str) {
         };
         let mut h = Harness::builder()
             .with_context_setup(fonts)
-            .with_size(vec2(1180., 820.))
+            .with_size(size)
             .build_ui_state(
                 |ui, s: &mut View| {
                     if let Some(job) = s.panel.ui(ui) {
@@ -70,6 +79,29 @@ fn replay(group: &str) {
             if let Some(key) = step["click"].as_str() {
                 click(&mut h, key);
                 h.run_steps(3);
+            } else if step["scroll"] == true {
+                h.input_mut()
+                    .events
+                    .push(Event::PointerMoved(egui::pos2(150., 250.)));
+                h.run_steps(2);
+                h.input_mut().events.push(Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    source: egui::MouseWheelSource::Unknown,
+                    phase: egui::TouchPhase::Move,
+                    delta: vec2(0., -800.),
+                    modifiers: Modifiers::NONE,
+                });
+                h.run_steps(18);
+            } else if let Some(key) = step["visible"].as_str() {
+                let p = h
+                    .state()
+                    .panel
+                    .target(key)
+                    .unwrap_or_else(|| panic!("{at} {key}"));
+                assert!(
+                    (0.0..size.x).contains(&p.x) && (0.0..size.y).contains(&p.y),
+                    "{at} {key} {p:?}"
+                );
             } else if let Some(key) = step["key"].as_str() {
                 enter(&mut h, key, step["type"].as_str().unwrap());
             } else if let Some(key) = step["field"].as_str() {
