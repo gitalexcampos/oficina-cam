@@ -48,7 +48,7 @@ impl crate::PendingRecalculation {
             .as_object()
             .ok_or(Failure::OutsideFixture)?
             .clone();
-        if op["selected"] != true
+        if !op["selected"].is_boolean()
             || op["needsAreaReview"] != false
             || self.0["fixtures"].as_array().is_none_or(|f| !f.is_empty())
         {

@@ -224,6 +224,8 @@ fn estimate_view(
 
 mod reopened;
 pub use reopened::{Recalculated, SavedFace};
+mod session;
+pub use session::FaceSession;
 
 #[cfg(test)]
 mod initial {

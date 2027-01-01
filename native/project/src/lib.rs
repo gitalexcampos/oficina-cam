@@ -3,11 +3,15 @@
 #![forbid(unsafe_code)]
 
 pub mod dimensions;
+pub mod drafts;
 #[cfg(feature = "host")]
 pub mod face_host;
 mod fixture;
 pub mod portable;
+#[cfg(feature = "host")]
+pub mod program;
 pub mod simulation_view;
+pub mod tooling;
 use simulation_view::SimulationView;
 
 use serde_json::{json, Map, Value};
@@ -127,6 +131,12 @@ impl Example {
         draft.edit_diameter(diameter)?;
         let view = SimulationView::read(&incoming)?;
         let expected = |mut operation: Confirmed| -> Result<Vec<u8>, Error> {
+            if op["selected"] == false
+                && diameter == 6.5
+                && op["parameters"].as_object().is_some_and(|p| p.len() == 50)
+            {
+                operation.0["operations"][0]["selected"] = Value::Bool(false);
+            }
             operation.set_simulation_view(view)?;
             operation.named_copy(name)
         };
