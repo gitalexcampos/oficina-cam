@@ -146,3 +146,59 @@ fn full_list_can_remove_but_never_append() {
         999
     );
 }
+
+#[test]
+fn same_diameter_does_not_partially_extend_a_full_selection() {
+    let mut input = request();
+    input["p"]["operation"] = json!("bore");
+    let list = open(&input).unwrap().step_list().unwrap();
+    assert_eq!(list.rows().len(), 1);
+    let mut values = vec![json!({"kind":"manual","xy":[1,2]}); 999];
+    values.push(json!({"kind":"step","xy":[2,2],"radius":10,"matchKey":"other","z":0}));
+    input["p"]["drillHoles"] = Value::Array(values);
+    let mut editor = open(&input).unwrap();
+    let before = editor.parameters().unwrap().clone();
+    assert_eq!(
+        editor.select_same_diameter().unwrap_err(),
+        "Selecione de 1 a 1000 centros para furar."
+    );
+    assert_eq!(editor.parameters(), Some(&before));
+    editor.remove_center(999).unwrap();
+    assert_eq!(editor.same_diameter_available(), Some(false));
+    assert!(editor.select_same_diameter().is_err());
+}
+
+#[test]
+fn detection_keeps_the_first_thousand_rows_without_suggesting_an_ambiguous_depth() {
+    let script = r#"
+        import {scenarios} from './tests/parity/f5/step-holes-panel.mjs';
+        import {stepHolesForModel} from './src/importers/step-profiles.js';
+        const {request}= (await scenarios())[0];
+        const {projectSource,model,originalModel}=request;
+        const file=Buffer.from(projectSource.step.data,'base64').toString();
+        const extra=Array.from({length:1000},(_,i)=>'#'+(i+500)+'=ADVANCED_FACE(\'\',(#97,#119),#24,.T.);').join('\n');
+        // The JS importer caches decoded records by source object identity.
+        const data=Buffer.from(file.replace('ENDSEC;\nEND-ISO',extra+'\nENDSEC;\nEND-ISO')).toString('base64');
+        projectSource.step={...projectSource.step,data};
+        const profiles=stepHolesForModel(projectSource,originalModel,model);
+        if(profiles.length!==1001)throw Error('Expected 1001 openings');
+        process.stdout.write(JSON.stringify(request));
+    "#;
+    let out = Command::new("node")
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+        .args(["--input-type=module", "-e", script])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut editor = open(&serde_json::from_slice(&out.stdout).unwrap()).unwrap();
+    let list = editor.step_list().unwrap();
+    assert!(list.truncated);
+    assert_eq!(list.rows().len(), 1000);
+    assert!(editor.toggle_step(&list, 1000).is_err());
+    editor.toggle_step(&list, 999).unwrap();
+    assert!(editor.review_step().is_err());
+}

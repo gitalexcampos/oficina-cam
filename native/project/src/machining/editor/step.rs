@@ -69,6 +69,15 @@ impl StepReview {
 }
 
 impl Editor {
+    pub(super) fn step_profiles(&self) -> Result<Vec<Value>, String> {
+        let source = self
+            .step
+            .as_ref()
+            .filter(|_| self.step_available())
+            .ok_or(MISSING)?;
+        assembly::step_profiles_for_model(&source.project, &source.original, &self.source["model"])
+    }
+
     /// Invalidate a transient height notice on the same edits as the preview.
     pub fn step_revision(&self) -> u64 {
         self.program.simulation_epoch()

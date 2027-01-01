@@ -11,6 +11,11 @@ fn xyz_step_holes() {
 }
 
 #[test]
+fn xyz_step_matching() {
+    replay("step-matching");
+}
+
+#[test]
 fn xyz_cycles() {
     replay("cycles");
 }
@@ -133,8 +138,12 @@ fn replay(group: &str) {
             }
         }
         if step_review {
-            assert_eq!(group, "step-holes");
+            assert!(matches!(group, "step-holes" | "step-matching"));
             let panel = &h.state().panel;
+            if group == "step-matching" {
+                let holes = &panel.editor().parameters().unwrap()["drillHoles"];
+                placement::equal(holes, &row["expected"], id);
+            }
             assert_eq!(panel.failure(), row["expectedFailure"].as_str(), "{id}");
             assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
             assert!(

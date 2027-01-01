@@ -253,6 +253,29 @@ fn detect(reader: &Reader<'_>, cancelled: &dyn Fn() -> bool) -> Check<Vec<StepHo
     Ok(holes)
 }
 
+fn read_part<T>(
+    source: &Value,
+    original: &Value,
+    model: &Value,
+    collect: impl FnOnce(&Reader<'_>) -> T,
+) -> Check<T> {
+    let align = "Não foi possível alinhar as arestas CAD à peça.";
+    let rows = model["triangles"].as_array().ok_or(align)?;
+    let size = serde_json::from_value(model["size"].clone()).map_err(|_| align)?;
+    let item = json!({"rotation":model["orientation"]});
+    step::read_source(&source["step"], original, &item, rows, size, collect)
+}
+
+/// stepProfilesForModel for manual picks. A circular profile may have no
+/// cylindrical wall or depth. It must never stand in for stepHolesForModel.
+pub(in crate::machining) fn step_profiles_for_model(
+    source: &Value,
+    original: &Value,
+    model: &Value,
+) -> Check<Vec<Value>> {
+    read_part(source, original, model, wires::profiles)
+}
+
 /// Single-part inspection. No inferred profile, saved selection or mesh fallback.
 pub fn step_holes_for_model(
     source: &Value,
@@ -271,13 +294,7 @@ pub fn step_holes_for_model(
     if source["step"].is_null() {
         return Ok(Vec::new());
     }
-    let align = "Não foi possível alinhar as arestas CAD à peça.";
-    let rows = model["triangles"].as_array().ok_or(align)?;
-    let size = serde_json::from_value(model["size"].clone()).map_err(|_| align)?;
-    let item = json!({"rotation":model["orientation"]});
-    let result = step::read_source(&source["step"], original, &item, rows, size, |reader| {
-        detect(reader, &check)
-    })??;
+    let result = read_part(source, original, model, |reader| detect(reader, &check))??;
     if check() {
         return Err("cancelled".into());
     }

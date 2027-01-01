@@ -2,6 +2,7 @@
 //! changes. Instance selection for positioning is independent of cutting IDs.
 use super::*;
 mod bores;
+pub(in crate::machining) use bores::step_profiles_for_model;
 pub use bores::{step_holes_for_model, StepHole};
 mod cad;
 mod edges;

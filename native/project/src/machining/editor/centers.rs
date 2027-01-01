@@ -30,16 +30,19 @@ impl Editor {
     /// None hides the control. A manual last point has no diameter to match.
     pub fn same_diameter_available(&self) -> Option<bool> {
         let model = &self.source["model"];
-        if !self.has_centers()
-            || !self.hole_milling()
-            || !model["dxf"].is_object()
-            || model["dxf"].get("vectorPaths").is_some()
-        {
+        if !self.has_centers() || !self.hole_milling() {
             return None;
         }
+        let kind = if self.step_available() {
+            "step"
+        } else if model["dxf"].is_object() && model["dxf"].get("vectorPaths").is_none() {
+            "dxf"
+        } else {
+            return None;
+        };
         let holes = self.parameters()?["drillHoles"].as_array()?;
         Some(holes.last().is_some_and(|hole| {
-            hole["kind"] == "dxf" && hole["radius"].as_f64().is_some_and(|r| r > 0.)
+            hole["kind"] == kind && hole["radius"].as_f64().is_some_and(|r| r > 0.)
         }))
     }
 
@@ -54,14 +57,16 @@ impl Editor {
         let mut p = self.parameters().ok_or(CIRCLE)?.clone();
         let model = &self.source["model"];
         let dxf = &model["dxf"];
-        let size = drawing_size(dxf).map_err(|_| CIRCLE)?;
-        if model["size"].as_array().is_none_or(|a| a.len() != 3)
-            || size
-                .iter()
-                .enumerate()
-                .any(|(i, &n)| model["size"][i].as_f64() != Some(n))
-        {
-            return Err(CIRCLE.into());
+        if !self.step_available() {
+            let size = drawing_size(dxf).map_err(|_| CIRCLE)?;
+            if model["size"].as_array().is_none_or(|a| a.len() != 3)
+                || size
+                    .iter()
+                    .enumerate()
+                    .any(|(i, &n)| model["size"][i].as_f64() != Some(n))
+            {
+                return Err(CIRCLE.into());
+            }
         }
         let holes = p["drillHoles"].as_array().ok_or(CIRCLE)?;
         if holes.len() > 1000 {
@@ -72,6 +77,12 @@ impl Editor {
             .any(|h| xy(h).is_none() || h["xy"].as_array().is_none_or(|q| q.len() != 2))
         {
             return Err(CIRCLE.into());
+        }
+        if self.step_available() {
+            let profiles = self.step_profiles()?;
+            let request = json!({"action":"matching","kind":"step","profiles":profiles,"holes":holes,"maxHoles":1000});
+            p["drillHoles"] = crate::machining::holes::probe(&request, &|| false)?;
+            return self.replace_centers(p);
         }
         let paths = drawing_paths(dxf).map_err(|_| CIRCLE)?;
         validate_drawing_selection(&paths, &p).map_err(|_| CIRCLE)?;
