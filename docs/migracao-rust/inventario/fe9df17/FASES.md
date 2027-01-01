@@ -41,6 +41,11 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Clique nas peças da montagem fixa](F5-FUROS-STEP.md#clique-nas-peças-da-montagem-fixa)
+  em `c54b5448c461dba32e787168dd9a7a7fedf47eac`. Doze cenários nos dois alvos e dez idiomas.
+  Entrada do portátil e destaque das faces no Edge. Sem cálculo de montagem.
+  Próxima prioridade de Alex são os 19 círculos, nos limites da revisão 5 e de B22.
+
 - [ ] [31 casos pausados e transferência de contexto](F5-PAUSA-31.md).
   Preservar as duas hélices comprovadas no editor. Retomar o trabalho independente
   em nova sessão após verificação da Dot. F5 permanece aberta e a exportação bloqueada.

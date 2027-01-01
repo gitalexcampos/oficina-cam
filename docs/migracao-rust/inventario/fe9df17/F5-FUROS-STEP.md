@@ -408,3 +408,93 @@ node tests/parity/f5/panels.mjs assembly-targets assembly-canvas assembly-height
 
 Ficam fora deste lote a seleção de peças pelo clique na vista, montagem rotativa,
 aplicativo instalado e tablet. Sem cálculo de trajetória, simulação ou emissão de NC.
+
+## Clique nas peças da montagem fixa
+
+Em 01/01/2027, entrada limpa `43276fb7719de2ed4adb5c2541c1d04d74f6e98f`, código testado
+`c54b5448c461dba32e787168dd9a7a7fedf47eac` na branch `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. P16 e P27–29, na edição
+dos alvos de furação, mandrilamento, rosca por fresa, alojamento e macho.
+
+Em **Peças a usinar**, **Escolher na vista 3D** inicia a seleção. O clique marca ou
+desmarca a instância visível. A lista, o contador e o destaque das faces acompanham
+a seleção. Concluir ou Esc sai do modo. Uma seleção vazia exige revisão da área.
+A linha ativa da montagem é independente. A cópia só entra quando escolhida.
+
+O [teste original](../../../../tests/auto/assembly/assembly-targets.test.mjs) e o
+[comparador do painel](../../../../tests/parity/f5/assembly-pick-panel.mjs) usam
+`createAssemblyTargets`. O comparador consulta também `visibleMeshHitAt` de
+[app.js](../../../../src/app/app.js#L2382-L2388) e envia ao egui eventos de entrada.
+O [porte](../../../../native/ui/src/placement/assembly/step/parts.rs) projeta os
+triângulos originais em f64 no quadro do desenho, descarta determinantes com módulo
+menor que 1e-8 e escolhe a maior profundidade interpolada, mantendo a primeira em
+empate. O índice global identifica a instância pelo intervalo `[start, start + count)`.
+A lista e o clique usam a mesma substituição de alvos. Trocar os alvos descarta
+centros, prévia e revisão STEP. Uma mudança na cena substitui a malha e cancela o
+clique pendente. A câmera permanece durante a escolha de peças.
+
+### Provas do clique
+
+- [Entrada pelo portátil](../../../../tests/parity/f5-assembly-pick-entry.mjs) em
+  Edge 159.0.4402.78 offline, 1180 × 820, DPR 1, português. SHA-256 do HTML
+  `39e525bd1a78416901a07609ec672aab43c4a3d38dc052c4bd66b210e4e03d49`.
+  Abrir projeto sintético com dois blocos, iniciar Furação, Geometria, escolher na
+  vista e usar Topo. A mesma montagem e rascunho abriram no WASM. Após cada clique
+  nos dois alvos, os IDs foram `i1,i2`, `i1,i2` (espaço vazio), `i2` e nenhum.
+  A instância ativa ficou em `i1` e Esc encerrou a escolha. No WASM, duas amostras
+  de 5 × 5 pixels nas peças distinguiram o destaque inicial (25 e 0) e acompanharam
+  a lista a cada clique. Não se exige igualdade de pixels entre os programas.
+- Em Windows, dois testes unitários de profundidade e área projetada e oito regressões
+  de painel passaram. No ensaio inicial, o novo teste de clique e o Edge detectaram
+  perda do segundo clique ao desmarcar a última peça. O painel reiniciava a geração
+  em todo quadro sem alvos. A correção preserva a geração entre os quadros vazios
+  sem dispensar a invalidação por mudança da cena ou dos alvos. O teste nativo
+  afetado passou após a correção. Os oito controles nativos anteriores não foram
+  repetidos. No Edge foram executados novamente os controles do painel afetado.
+- Os 12 cenários de `assembly-pick` passaram no egui nativo e no Edge, dez idiomas,
+  102 cliques, 274 campos e 93 comparações do estado por alvo. Incluem vistas
+  isométrica, superior e lateral com oclusão, quatro direções de G54, rotação de
+  cópia, alternância com aros STEP, alteração do zoom entre pressão e soltura,
+  cópia e remoção, edição pela lista, preservação de operações e ausência do
+  comando em faceamento ou com ângulo rotativo. No Edge, oito grupos somaram
+  113 cenários, 508 cliques, 45 edições, 701 campos, 356 comparações de estado
+  e 20 recusas esperadas do grupo de aros em peça única.
+
+### Reprodução do clique
+
+Usar as [variáveis de ambiente](F5-HELICES-EDITOR.md#reprodução) da bancada.
+Sem dependência nova. O diretório 07 conserva a tentativa inicial. O diretório
+08 conserva também a cópia do WASM bruto anterior. Para recompilar, preservar
+os artefatos e indicar uma pasta nova em `OFICINA_F5_PANEL` antes do wasm-bindgen.
+
+```powershell
+$env:OFICINA_REGION_FIELDS=Join-Path $PWD 'artifacts/131/selection-geometry-01'
+$env:OFICINA_F5_PANEL=Join-Path $PWD 'artifacts/131/step-assembly-ui-08'
+# Para recompilar, indicar acima um destino ainda inexistente
+if (!(Test-Path -LiteralPath $env:OFICINA_F5_PANEL)) {
+    New-Item -ItemType Directory -Path $env:OFICINA_F5_PANEL | Out-Null
+    Copy-Item -LiteralPath "$ex/operation_web.wasm" -Destination "$env:OFICINA_F5_PANEL/operation_web.before.wasm"
+    cargo build @ui --example operation_web --target wasm32-unknown-unknown
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na compilação' }
+    & $bind "$ex/operation_web.wasm" --target web --no-typescript --out-dir $env:OFICINA_F5_PANEL
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar o módulo' }
+}
+# Testes
+node tests/auto/assembly/assembly-targets.test.mjs
+cargo test @ui --lib -- placement::assembly::step::parts --test-threads=1
+cargo test @ui --test operation_editor -- placement::assembly centers::xyz_step_canvas --test-threads=1
+node tests/parity/f5-assembly-pick-entry.mjs
+node tests/parity/f5/panels.mjs assembly-pick
+node tests/parity/f5/panels.mjs assembly-targets assembly-canvas assembly-heights assembly-matching assembly-step assembly-centers step-canvas
+```
+
+| Evidência | SHA-256 |
+|---|---|
+| assembly-pick | `224e3fdcd8c90f97a605747818a2e9d8cad7f79750aff31bfe02c1b293828cee` |
+| step-assembly-ui-08/operation_web.js | `efd1144060a1ab003194cbc84b2aa1cd1d789ac8a6408f4c2b4f535ca2995e3d` |
+| step-assembly-ui-08/operation_web_bg.wasm | `8f741df04b671bf30832ae8ec4f04d34a2577017dbdc0c2bda8310670a6697d3` |
+
+O destaque cobre as faces selecionadas. Ficam pendentes o contorno XY adicional
+de `assemblyOutline`, a integração da cena completa, tablet, instalação e hardware.
+O teste nativo é do componente egui. O navegador usa `operation_web`.
+Não foram habilitados cálculo de montagem, simulação ou saída.

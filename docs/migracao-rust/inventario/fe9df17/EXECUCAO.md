@@ -2,6 +2,22 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · clique nas peças da montagem fixa
+
+Entrada limpa `43276fb7719de2ed4adb5c2541c1d04d74f6e98f`, código testado
+`c54b5448c461dba32e787168dd9a7a7fedf47eac`. Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+
+- [x] [P16 e P27–29, comando asm-pick-parts](F5-FUROS-STEP.md#clique-nas-peças-da-montagem-fixa).
+  Doze cenários em egui nativo e WASM, dez idiomas. Com regressões, 113 cenários no
+  Edge. Confirmada a entrada do portátil e verificado o destaque no mesmo projeto
+  no WASM. A falha ao remontar uma seleção vazia foi corrigida e retestada nos dois
+  alvos. Comandos, hashes e limites no relatório. Sem cálculo de montagem.
+- [ ] Alex priorizou em seguida os 19 pares P24, antes do seletor geral de ferramentas
+  e das variantes e controles do editor. Esses blocos ficam em espera. Os 12 desbastes
+  seguem pausados. Só estudar uma alternativa inédita admissível, sem repetir consultas
+  nem alterações recusadas. Continuam obrigatórias B22 e a revisão 5. F5 aberta.
+  Preservar as duas hélices restritas ao editor, as cinco negativas, B20 e o bloqueio de saída.
+
 ## F5 em andamento · 01/01/2027 · pausa de 31 casos e transferência
 
 Entrada limpa `2d45cd01ac82bcc8d710d38d4954ad4a827b62ab` em `experiment/131-rust-paridade`.
