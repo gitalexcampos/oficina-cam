@@ -41,6 +41,11 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Componente independente de P15](DISPOSITIVO.md) · [dados](DISPOSITIVO-PAINEL-DADOS.json).
+  Revisão testada `895d9c576d305eb74ef8f3855864666b5dfe57d4`. Windows e WASM no Edge
+  conferiram 39 cenários, 311 estados e quatro giros com interrupção e retomada
+  por alvo. Painel em dez idiomas com driver simulado. A integração real continua
+  pendente. Prioridade às 33 divergências da F5. P14 mantém gestos e redesenho independentes.
 - [x] [Prova de leitura de P24](F5-PARES.md) · [dados](F5-PARES-DADOS.json).
   Os 19 pares mantiveram suas decisões. As 6.086 consultas em cada ordem e os três
   limites exatos explicam as diferenças da amostragem nos casos angulares medidos.

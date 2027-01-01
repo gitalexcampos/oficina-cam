@@ -2,6 +2,29 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · sessão e painel do SpaceMouse
+
+Entrada limpa em `experiment/131-rust-paridade`, `d6f203627073e862ee705fd1a22f4f8a3638c2dd`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+**Código em `bd265f73b9c3950734f50c9af44f01fc04e40142`.**
+**Prova ampliada em `895d9c576d305eb74ef8f3855864666b5dfe57d4`.**
+
+- [x] [Preparação independente de P15](DISPOSITIVO.md) · [dados](DISPOSITIVO-PAINEL-DADOS.json).
+  Sessão, preferência, validação das leituras, foco, retomada, câmera e painel egui.
+  Windows e WASM no Edge coincidiram com JS em 39 cenários, 272 eventos e 311 estados
+  por alvo. Quatro giros por alvo aplicaram 96 quadros e descartaram 24 mensagens.
+  O painel recebeu 70 cliques e 40 eventos por alvo e exibiu 120 mensagens nos dez idiomas. Corrigida uma
+  divergência de foco do porte. Verificar com `node tests/parity/device-check.mjs`.
+- [x] A regra de continuidade no [AGENTS.md](../../../../AGENTS.md#delegação-por-complexidade)
+  registra o Claude Code no Windows como segunda opinião independente se uma dificuldade
+  complexa persistir. O Codex mantém as decisões, a implementação e os testes.
+  Não houve nova consulta neste lote.
+- [ ] Falta integrar o componente ao cliente e conferir permissões, SDK, driver,
+  licença e hardware reais. Voltar à F5 com prioridade. P14 mantém uma frente independente
+  de arrasto, zoom, redesenho e seleção. Sem mudança no legado, no núcleo ou nas autorizações.
+  As 33 divergências, [cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
+  e [B20](BACKLOG.md) permanecem. F5 aberta, sem iniciar outra fase, publicação ou CNC.
+
 ## F5 em andamento · 01/01/2027 · prova de P24 e preparação independente da câmera
 
 Entrada limpa em `experiment/131-rust-paridade`, `ae689797ada11347989d2beee5f5cfc15a2d5367`.

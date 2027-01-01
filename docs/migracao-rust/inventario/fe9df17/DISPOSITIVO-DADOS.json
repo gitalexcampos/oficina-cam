@@ -1,0 +1,53 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "d6f203627073e862ee705fd1a22f4f8a3638c2dd",
+  "tested": "bd265f73b9c3950734f50c9af44f01fc04e40142",
+  "edge": "159.0.4402.78",
+  "cases": 38,
+  "windows": {
+    "events": 269,
+    "snapshots": 307,
+    "fields": 13,
+    "turns": 4,
+    "readings": 148,
+    "frames": 96,
+    "ignored": 24,
+    "max": 2.0463630789890885e-12,
+    "closure": 1.0302869668521453e-12
+  },
+  "web": {
+    "events": 269,
+    "snapshots": 307,
+    "fields": 13,
+    "turns": 4,
+    "readings": 148,
+    "frames": 96,
+    "ignored": 24,
+    "max": 4.547473508864641e-13,
+    "closure": 9.663381206337363e-13
+  },
+  "panel": {
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "clicks": 70,
+    "events": 40
+  },
+  "oracle": "1e7b97ad34dacfd216082082a596d954e5e7aeb9546d1d4fc01e2ded263523b1",
+  "settings": "4924f83666d1876c5888119f76a5026a01349ffe43d92aca2cc2ce5e09cdf9bd",
+  "motion": "c3cc7964551636c5de3b08102c1fab37e1717c777500b67ff40f7ae703669739",
+  "artifacts": {
+    "native/ui/target/debug/examples/device_probe.exe": "c0dcc1be571aa30c8dbae20f326e8d92c5138dce9ff46404b47f02c75434c5ef",
+    "artifacts\\131\\device-02\\device_web.js": "c5312cdbfd76e97b11d666f3c21ec1a2369463193b7a632e785962278fd9e8eb",
+    "artifacts\\131\\device-02\\device_web_bg.wasm": "191fe2063a761fab2f49e0407665cf361f6dfc155e24e9aab6a29b0c1d151fb7"
+  }
+}
