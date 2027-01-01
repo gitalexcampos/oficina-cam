@@ -68,3 +68,12 @@ crate-type = ["cdylib"]
 [[example]]
 name = "sweep_evidence_web"
 crate-type = ["cdylib"]
+
+[[example]]
+name = "arc_evidence"
+required-features = ["host"]
+
+[[example]]
+name = "arc_evidence_web"
+crate-type = ["cdylib"]
+required-features = ["host"]
