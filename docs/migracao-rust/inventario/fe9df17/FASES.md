@@ -39,6 +39,18 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   constam do relatório. O fechamento técnico não libera cálculo geral, simulação, NC ou publicação.
   A próxima fase é F5. A atualização pública de F2–4 continua pendente de autorização.
 
+## F5 · Operações em andamento
+
+- [x] [Primeiro lote de cálculos isolados](F5-OPERACOES.md) e [provas locais](F5-DADOS.json).
+  Em Windows e WASM, 1.959 casos dirigidos por alvo com 420 cálculos aceitos nas 18 famílias,
+  86.587 pontos e 648 recusas. Um descarte tardio por família. Cancelamento pelo cliente de
+  Faceamento e interrupção em execução em thread de teste e no worker separado do Edge. Conferência local
+  com `node tests/parity/f5-check.mjs` na árvore da revisão de prova.
+- [ ] P16–17, P21–34, V-IMP, FRT-16. Permanecem variantes e integrações do editor,
+  projeção XY geral, perfis, cavidades, superfícies, montagem, indexado e rotativo contínuo.
+  Três edições no núcleo foram negadas. [B20](BACKLOG.md) mantém a entrega afetada bloqueada.
+  Prosseguir em F5. F6, liberação e atualização pública da issue continuam fechadas.
+
 ## Como manter a rastreabilidade
 
 1. Usar [ROTAS](ROTAS.md) para as 55 rotas numeradas, 8 ESTADO e 12 V. Usar [CAM](CAM.md), [AUDITORIA](AUDITORIA.md), [PENDENCIAS](PENDENCIAS.md), [VISUAL](VISUAL.md) e a [matriz Faceamento](FACE-ROTAS-F0.md) como desdobramentos, sem criar outro conjunto de IDs. Em cada fase filtrar os IDs daquela fase e os consumidores das rotas abaixo. O índice técnico não tem linhas próprias de F2, F7 e F8. São qualificações transversais dos mesmos IDs.

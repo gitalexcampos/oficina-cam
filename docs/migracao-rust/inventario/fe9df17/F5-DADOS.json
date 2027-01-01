@@ -1,0 +1,247 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "tested": "0e1f8b7727443491a9824547927906100739745e",
+  "summary": [
+    {
+      "name": "setup",
+      "passed": 486,
+      "errors": 46,
+      "total": 486,
+      "wasm": true,
+      "interrupted": 53,
+      "late": 1,
+      "counts": {
+        "face": {
+          "paths": 53,
+          "points": 3346,
+          "refusals": 28
+        }
+      },
+      "sha256": "d1cc4acc126374890c4880eb9a4bc1536779f39bf13748930fb61871b7f9f7a2"
+    },
+    {
+      "name": "selection",
+      "passed": 63,
+      "errors": 27,
+      "total": 63,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "1ecfc8a9dec582bfb05b8d579afd31d390e1f6b3e6ed8770fed1b3bf93a2097f"
+    },
+    {
+      "name": "step",
+      "passed": 10,
+      "errors": 0,
+      "total": 10,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "38045210ddd441fb8d2ff3ce0a7a4358d473e41a0aeaec30ecd2f9e0b91b8640"
+    },
+    {
+      "name": "assembly",
+      "passed": 49,
+      "errors": 8,
+      "total": 49,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "006e86d575c0ab58ad55ae67c8b2c1e17e191de5589165e81b0382484b47c0d7"
+    },
+    {
+      "name": "indexed",
+      "passed": 192,
+      "errors": 32,
+      "total": 192,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "d303fa4a85233d0ecc0b9378154f75602e612ec7353fe04f6de27dd12e26380c"
+    },
+    {
+      "name": "rotary",
+      "passed": 283,
+      "errors": 63,
+      "total": 283,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "197c44c26ef534bba8847f93a2ec11a7dacc8f3f60cc4cc35069e3f4017fc317"
+    },
+    {
+      "name": "holes",
+      "passed": 370,
+      "errors": 205,
+      "total": 370,
+      "wasm": true,
+      "interrupted": 150,
+      "late": 5,
+      "counts": {
+        "drill": {
+          "paths": 34,
+          "points": 220,
+          "refusals": 63
+        },
+        "bore": {
+          "paths": 5,
+          "points": 5849,
+          "refusals": 14
+        },
+        "thread": {
+          "paths": 77,
+          "points": 17363,
+          "refusals": 78
+        },
+        "screwSeat": {
+          "paths": 27,
+          "points": 8887,
+          "refusals": 12
+        },
+        "tap": {
+          "paths": 7,
+          "points": 42,
+          "refusals": 31
+        }
+      },
+      "sha256": "2b5648b07afb5ef8f5ba07b31a714a18260140a63ab16f5619f35aba503dd5cf"
+    },
+    {
+      "name": "planar",
+      "passed": 215,
+      "errors": 124,
+      "total": 215,
+      "wasm": true,
+      "interrupted": 77,
+      "late": 4,
+      "counts": {
+        "trace": {
+          "paths": 19,
+          "points": 717,
+          "refusals": 37
+        },
+        "profile2d": {
+          "paths": 30,
+          "points": 17532,
+          "refusals": 44
+        },
+        "chamfer": {
+          "paths": 12,
+          "points": 3302,
+          "refusals": 17
+        },
+        "vcarve": {
+          "paths": 16,
+          "points": 7271,
+          "refusals": 12
+        }
+      },
+      "sha256": "c149729cde2e7c55c3ffac669e1086cc84d7a77989f878d8645fbd40b2900e1c"
+    },
+    {
+      "name": "surface",
+      "passed": 218,
+      "errors": 102,
+      "total": 218,
+      "wasm": true,
+      "interrupted": 110,
+      "late": 6,
+      "counts": {
+        "parallel": {
+          "paths": 46,
+          "points": 6578,
+          "refusals": 33
+        },
+        "rough": {
+          "paths": 12,
+          "points": 5594,
+          "refusals": 3
+        },
+        "zContour": {
+          "paths": 3,
+          "points": 306,
+          "refusals": 11
+        },
+        "scallop": {
+          "paths": 2,
+          "points": 1775,
+          "refusals": 10
+        },
+        "adaptive3d": {
+          "paths": 23,
+          "points": 1602,
+          "refusals": 28
+        },
+        "photo": {
+          "paths": 24,
+          "points": 3061,
+          "refusals": 17
+        }
+      },
+      "sha256": "16ac13ca43f8442fc88dca318d99090f3f3c990d1bebbbc9b62af9c90ad4c560"
+    },
+    {
+      "name": "pockets",
+      "passed": 73,
+      "errors": 41,
+      "total": 73,
+      "wasm": true,
+      "interrupted": 30,
+      "late": 2,
+      "counts": {
+        "contours2d": {
+          "paths": 15,
+          "points": 868,
+          "refusals": 24
+        },
+        "adaptive2d": {
+          "paths": 15,
+          "points": 2274,
+          "refusals": 17
+        }
+      },
+      "sha256": "579983264022e5c698f3ecd83167724103d598adc94c21e914ed07e3ccfebc30"
+    }
+  ],
+  "artifacts": {
+    "dir": "f5-worker-01",
+    "client": "33613cd9ba512a139d37a7693ee3a9b7370da59959ad644daa3bf67c45daf727",
+    "scenes": [
+      {
+        "layout": "classic",
+        "web": "web-classic-BMtAAs",
+        "states": 57,
+        "browser": "159.0.4402.78",
+        "nativeLog": "9f98500e3bda1b02f759e0d2ff7a0f57f977426dfcccee5cde3c7c9d4ff03dd2",
+        "report": "a23b64e917a397eb2a6433ef6f3ecb5cfdf2597bcbaaba8dfea15ef99cf6101f"
+      },
+      {
+        "layout": "landscape",
+        "web": "web-landscape-iXdUCY",
+        "states": 43,
+        "browser": "159.0.4402.78",
+        "nativeLog": "c7a1a96d275b84ba2e1e47bc17273bd5b98794c909b4e6aa044403d3c59710b5",
+        "report": "c0ca0d89c290693cb76260cf3a05e082bcf52412f0c9827a417e8f1348843a4e"
+      },
+      {
+        "layout": "portrait",
+        "web": "web-portrait-hxCTxK",
+        "states": 43,
+        "browser": "159.0.4402.78",
+        "nativeLog": "c7a1a96d275b84ba2e1e47bc17273bd5b98794c909b4e6aa044403d3c59710b5",
+        "report": "be3d23c04e3085944a4ce5fc725e6386b33967695887dafd31e784977a33773f"
+      }
+    ],
+    "project": "09bb77e1db5e9f105d70400233dad1e91a6ee7d1ec097e0e4c354d9d2d317dee",
+    "preview": "92d4d6b314a9f4b1bbce4a537bcc9d334a4235fa8d05013f754628ad8b382418",
+    "draft": "fb7e37e1687792ce72e3b91b68edc2bcafc4410bf7786535f392a348200f3c7b",
+    "binding": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "wasm": "1bd0904d6f5bb90e4a28a36b785cb0f7d97b8e7d9b5ef44d911960b22f3e241b",
+    "windows": "f52877a205dc4100936c51ff2814a9e6b80d88420f34615cd586b3f4a22bcbec"
+  }
+}

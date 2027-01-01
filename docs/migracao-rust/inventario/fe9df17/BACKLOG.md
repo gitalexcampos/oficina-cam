@@ -57,3 +57,14 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   A [prova complementar](F1-PREFERENCIAS.md) usa o mesmo portátil e as mesmas asserções, en-US e a condição de F0
   de resultado ou erro antes de Adicionar. Passou. Não foi constatada perda de dados do produto.
   Manter o roteiro de origem e tratar sua sincronização fora do porte.
+- B20 · Alta, cálculo rotativo bloqueado até revisão. Em 01/01/2027, Windows, Node 24.21.0,
+  `fe9df17bdc9875d3366f924650b79fb10d4da0c5`, a chamada isolada de `limitRotaryTrace`
+  com diâmetro de peça 20,0008 mm, profundidade 0,0002 mm, fresa esférica de 4 mm e
+  reservas laterais de 1 mm devolveu dois pontos com seis coordenadas não finitas.
+  O arredondamento para cima leva 10,0002 a 10,001 mm, acima do raio 10,0004 mm.
+  A profundidade efetiva negativa entra na raiz de `toolRadius` e contamina o recorte.
+  [Reprodução](../../../../tests/parity/f5/boundaries.mjs) com medidas exatas e caminho mínimo.
+  Atingibilidade pelo editor, etapas subsequentes e impacto físico desconhecidos.
+  Manutenção CAM deve avaliar o caso. Nenhuma saída foi autorizada, gerada para máquina ou enviada.
+  O JS ficou intacto. O [candidato Rust](F5-OPERACOES.md) recusa essa saída com a mensagem de
+  profundidade, divergência conservadora registrada fora da contagem de paridade.

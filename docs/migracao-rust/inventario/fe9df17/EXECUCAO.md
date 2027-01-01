@@ -2,6 +2,33 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · primeiro lote local
+
+Entrada limpa em `experiment/131-rust-paridade`, `61b1a073c092cf55d909e82b036641686f6d7b19`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Reaproveitada a prova da F4 em
+`38a4f65878c13841f2737078ef2873fe2d8e01f4`, sem repetir as fases anteriores.
+Cliente e cancelamento em `faced43b47d00397fd2afadf918671bfd8a309bd`.
+**Código de cálculo conferido em `0e1f8b7727443491a9824547927906100739745e`**.
+[Escopo, testes, limitações e reprodução](F5-OPERACOES.md) · [dados e hashes](F5-DADOS.json).
+
+- [x] As 18 famílias têm percursos isolados comprovados por exemplos. Das 1.959 entradas em
+  cada alvo, 420 geraram percursos com 86.587 pontos. A comparação incluiu 648 recusas,
+  18 reentregas após cancelamento e consultas de seleção, posicionamento e limites.
+  Interrupção adicional nos 420 sucessos WASM. Em separado, 217 verificações de bloqueio.
+  Passaram 139 testes da origem em 37 módulos, 205 controles críticos e 25 testes Rust dirigidos.
+- [x] Cliente egui de Faceamento em clássico, paisagem e retrato, Windows DX12 por software e
+  Edge offline. Cancelar deixa zero pontos, nova tentativa resulta em 146. Mesmos bytes na
+  prévia e no recálculo entre hosts. O arquivo de controle também coincide. A prova da interface
+  ocorreu na árvore de trabalho do lote. Os hashes de cliente e calculador constam separadamente.
+  No navegador, o worker isolado recebeu o sinal da página durante as 18 operações.
+- [ ] Não encerrar F5. As variantes em aberto constam de [F5-OPERACOES](F5-OPERACOES.md).
+  A revisão automática negou as edições de `cam-core` relacionadas à projeção, ao paralelo e
+  ao entalhe. Nenhuma foi aplicada. [B20](BACKLOG.md) registra valores não finitos no original,
+  fora do total de paridade. Manter essa saída bloqueada para revisão.
+- [ ] Próximo passo em F5. Resolver o escopo das interfaces de geometria, confrontar ilhas,
+  frestas e limites compostos em P16/P23 e expandir as variantes pendentes. Não avançar à F6.
+  Manter a #131 pública pendente de autorização. Sem publicação, PR, envio ou alteração da main.
+
 ## F4 encerrada tecnicamente · 01/01/2027 · próxima F5
 
 Entrada limpa em `experiment/131-rust-paridade`, `c555d278e53dc0032aaf93638c903c33cddb04cd`.
