@@ -97,6 +97,27 @@ pub struct Frame {
 }
 
 impl Frame {
+    // The camera bridge reads the same fitted frame as the viewport.
+    pub(crate) fn center(&self) -> Point {
+        [self.center[0], self.center[1], 0.]
+    }
+
+    pub(crate) fn midpoint(&self) -> [f64; 2] {
+        self.mid
+    }
+
+    pub(crate) fn scale(&self) -> f64 {
+        self.scale
+    }
+
+    pub(crate) fn viewport(&self) -> [f64; 2] {
+        self.viewport
+    }
+
+    pub(crate) fn rotation(&self) -> Rotation {
+        self.rotation
+    }
+
     /// src/app/app.js:2693–2713. Standard XYZ allocation.
     /// The caller supplies the observed bounds, including visible limits.
     /// Keep CSS fractions even when the device allocation is rounded.

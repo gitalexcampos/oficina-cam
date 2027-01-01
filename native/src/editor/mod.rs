@@ -13,9 +13,11 @@ pub mod layout;
 pub mod operation;
 pub mod playback_target;
 pub mod preferences;
+pub mod redraw;
 #[cfg(feature = "region-playback")]
 pub mod region_inspector;
 pub mod simulation_exit;
+pub mod space_mouse;
 pub mod stock_origin;
 pub mod tablet_dock;
 pub mod timeline_position;

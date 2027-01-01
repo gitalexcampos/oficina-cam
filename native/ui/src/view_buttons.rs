@@ -1,6 +1,6 @@
-//! Four viewport commands wired for the qualified pt-BR viewports at DPR 1.
+//! Four viewport commands. Use measured widths when changing language.
 //! No hit area in the gaps, no placeholder for zero picking.
-use crate::timeline::BODY;
+use crate::{localization::Language, timeline::BODY};
 use egui::{
     pos2, vec2, Align2, Color32, FontFamily, FontId, Rect, Role, Sense, Stroke, StrokeKind, Ui,
     WidgetInfo,
@@ -40,6 +40,18 @@ pub(crate) fn layout(view: Rect, tablet: bool) -> [Rect; 4] {
             30.,
         )
     };
+    row(view, advances, margin, gap, px, min, height)
+}
+
+fn row(
+    view: Rect,
+    advances: [f32; 4],
+    margin: f32,
+    gap: f32,
+    px: f32,
+    min: f32,
+    height: f32,
+) -> [Rect; 4] {
     let widths = advances.map(|text| min.max(text + 2. * (px + 1.)));
     let mut x = view.right() - margin - widths.iter().sum::<f32>() - 3. * gap;
     widths.map(|w| {
@@ -73,6 +85,34 @@ pub(crate) fn keyboard_input(ui: &Ui) -> bool {
 
 pub fn show(ui: &mut Ui, view: Rect, tablet: bool) -> Buttons {
     let rects = layout(view, tablet);
+    let font = FontId::new(
+        if tablet { 11. } else { 10. },
+        FontFamily::Name(BODY.into()),
+    );
+    draw(ui, rects, font, Language::Pt)
+}
+
+pub fn labels(lang: Language) -> [[&'static str; 2]; 4] {
+    KEYS.map(|(_, name, title, _)| [lang.text(name), lang.text(title)])
+}
+
+pub fn show_localized(ui: &mut Ui, view: Rect, tablet: bool, lang: Language) -> Buttons {
+    let font = FontId::proportional(if tablet { 11. } else { 10. });
+    let widths = labels(lang).map(|[name, _]| {
+        ui.painter()
+            .layout_no_wrap(name.into(), font.clone(), Color32::WHITE)
+            .size()
+            .x
+    });
+    let rects = if tablet {
+        row(view, widths, 10., 2., 6., 44., 44.)
+    } else {
+        row(view, widths, 12., 4., 9., 0., 30.)
+    };
+    draw(ui, rects, font, lang)
+}
+
+fn draw(ui: &mut Ui, rects: [Rect; 4], font: FontId, lang: Language) -> Buttons {
     let mut result = Buttons {
         rects,
         action: None,
@@ -80,11 +120,8 @@ pub fn show(ui: &mut Ui, view: Rect, tablet: bool) -> Buttons {
         ring: 0,
     };
     let keyboard = keyboard_input(ui);
-    let font = FontId::new(
-        if tablet { 11. } else { 10. },
-        FontFamily::Name(BODY.into()),
-    );
     for (i, (id, name, title, preset)) in KEYS.into_iter().enumerate() {
+        let [name, title] = [lang.text(name), lang.text(title)];
         let rect = rects[i];
         let r = ui.interact(rect, ui.make_persistent_id(id), Sense::click());
         r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));

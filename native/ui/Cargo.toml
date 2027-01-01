@@ -81,3 +81,12 @@ required-features = ["client"]
 name = "operation_web"
 required-features = ["client"]
 crate-type = ["cdylib"]
+
+[[example]]
+name = "camera_probe"
+required-features = ["client"]
+
+[[example]]
+name = "camera_web"
+required-features = ["client"]
+crate-type = ["cdylib"]

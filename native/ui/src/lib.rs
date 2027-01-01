@@ -3,6 +3,8 @@
 pub mod add_operation;
 pub mod generate;
 pub mod localization;
+#[cfg(feature = "detail-scene")]
+pub mod navigation;
 #[cfg(feature = "client")]
 pub mod operation_editor;
 #[cfg(feature = "client")]
