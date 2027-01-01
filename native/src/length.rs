@@ -4,7 +4,7 @@
 const MM_PER_INCH: f64 = 25.4;
 
 // ECMAScript WhiteSpace + LineTerminator. Rust also accepts U+0085 and omits U+FEFF.
-fn space(c: char) -> bool {
+pub(crate) fn space(c: char) -> bool {
     c == '\u{feff}' || (c != '\u{85}' && c.is_whitespace())
 }
 
@@ -41,7 +41,7 @@ fn fraction(value: &str) -> Option<f64> {
 // At most 767 significant decimal digits suffice for an exact binary64 expansion
 // (the largest relevant integer is below 2^53 * 5^1074). Round once in decimal,
 // then parse back to binary64, exactly as Number(n.toPrecision(...)) does.
-fn rounded(value: f64, fixed_places: Option<i32>) -> f64 {
+pub(crate) fn rounded(value: f64, fixed_places: Option<i32>) -> f64 {
     if value == 0.0 {
         return 0.0;
     }
@@ -89,6 +89,12 @@ pub fn parse_length(text: &str, unit: &str) -> f64 {
             break;
         }
     }
+    parse_scalar(value, if inches { MM_PER_INCH } else { 1.0 })
+}
+
+// Apply the unit factor before the single toPrecision(15) rounding, including
+// rates, acceleration, area and volume (src/ui/units.js::parseMeasure).
+pub(crate) fn parse_scalar(value: &str, factor: f64) -> f64 {
     let mut n = if value.contains('/') {
         fraction(value).unwrap_or(f64::NAN)
     } else if value
@@ -99,9 +105,7 @@ pub fn parse_length(text: &str, unit: &str) -> f64 {
     } else {
         f64::NAN
     };
-    if inches {
-        n *= MM_PER_INCH;
-    }
+    n *= factor;
     if n.is_finite() {
         rounded(n, None)
     } else {
@@ -119,7 +123,7 @@ pub fn display_length(metric: f64, unit: &str) -> f64 {
 
 // Number.toString chooses the even significand for equally close shortest decimals.
 // Keep Rust's shortest candidate if the even one would not round-trip.
-fn js_number(value: f64) -> String {
+pub(crate) fn js_number(value: f64) -> String {
     if value == 0.0 {
         return "0".into();
     }

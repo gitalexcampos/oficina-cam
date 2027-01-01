@@ -15,7 +15,7 @@ impl ProjectChanges {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct DraftChanges {
     own_revision: Option<u64>,
     was_dirty: bool,

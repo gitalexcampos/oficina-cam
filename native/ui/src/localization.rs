@@ -31,7 +31,36 @@ pub enum Language {
     ZhTw = 9,
 }
 
+use oficina_parity::editor::preferences::Language as PreferenceLanguage;
+
+impl From<Language> for PreferenceLanguage {
+    fn from(value: Language) -> Self {
+        Self::ALL[value as usize]
+    }
+}
+
+impl From<PreferenceLanguage> for Language {
+    fn from(value: PreferenceLanguage) -> Self {
+        [
+            Self::Pt,
+            Self::En,
+            Self::Es,
+            Self::De,
+            Self::It,
+            Self::Fr,
+            Self::Ru,
+            Self::Tr,
+            Self::Pl,
+            Self::ZhTw,
+        ][value as usize]
+    }
+}
+
 impl Language {
+    pub fn selected_operations(self, count: u32, total: Option<u32>) -> String {
+        PreferenceLanguage::from(self).selected_operations(count, total)
+    }
+
     /// Individual Parallel 3D result (app.js:831,839). Excludes adaptive notes.
     pub fn calculated_status(self, passes: u32, points: u32) -> String {
         let format = |n: u32| {
@@ -65,7 +94,7 @@ impl Language {
         self.translated(source)
     }
 
-    fn translated(self, source: &str) -> &str {
+    pub fn translated(self, source: &str) -> &str {
         lighting::ROWS
             .iter()
             .chain(material::ROWS)
@@ -80,7 +109,10 @@ impl Language {
             .chain(empty::ROWS)
             .chain(project_reopen::ROWS)
             .find(|(key, _)| *key == source)
-            .map_or(source, |(_, translations)| translations[self as usize])
+            .map_or_else(
+                || PreferenceLanguage::from(self).text(source),
+                |(_, translations)| translations[self as usize],
+            )
     }
 
     /// Count at the top of the recalculation dialog (workspace.js).
@@ -313,5 +345,52 @@ mod tests {
         }
         assert_eq!(Language::default(), Language::Pt);
         assert_eq!(Language::En.text("G54"), "G54");
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn preference_text_and_selection_have_host_glyphs_in_all_ten_languages() {
+        use egui::{Context, FontData, FontDefinitions, FontFamily, FontId};
+        let path = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap()).join("Fonts");
+        let mut definitions = FontDefinitions::default();
+        let mut names = Vec::new();
+        for name in ["segoeui.ttf", "seguisym.ttf", "msjh.ttc"] {
+            let data = FontData::from_owned(std::fs::read(path.join(name)).unwrap());
+            definitions.font_data.insert(name.into(), data.into());
+            names.push(name.into());
+        }
+        definitions.families.insert(FontFamily::Proportional, names);
+        let context = Context::default();
+        context.set_fonts(definitions);
+        let font = FontId::proportional(14.0);
+        let mut output = context.run_ui(egui::RawInput::default(), |root| {
+            let ctx = root.ctx();
+            for code in PreferenceLanguage::ALL {
+                let ui = Language::from(code);
+                assert_eq!(PreferenceLanguage::from(ui), code);
+                let chosen = ui.selected_operations(2, Some(3));
+                let none = ui.text("Nenhuma operação selecionada. Marque as caixas na árvore para simular ou exportar.");
+                assert_eq!(chosen, code.selected_operations(2, Some(3)));
+                assert_eq!(ui.translated("G54"), "G54");
+                for text in [
+                    code.unit_text("Medida inválida"),
+                    code.unit_text("Unidades do projeto"),
+                    code.unit_text("Unidade do G-code"),
+                    code.unit_text("Não foi possível salvar a preferência de unidade."),
+                    ui.text("Colisão detectada"), ui.text("Revisar região"),
+                    ui.text("Calcular percurso"), ui.text("Desatualizada"),
+                    ui.text("Alterada"), ui.text("Calculada"), ui.text("Falta calcular"),
+                    ui.text("Erro de cálculo"), ui.text("Calculando…"), &chosen, none,
+                ] {
+                    ctx.fonts_mut(|fonts| {
+                        assert!(fonts.has_glyphs(&font, text), "{code:?}: {text}");
+                        let galley = fonts.layout(text.to_owned(), font.clone(), egui::Color32::WHITE, 320.0);
+                        assert!(!galley.is_empty() && galley.size().x <= 320.5, "{code:?}: {text}");
+                    });
+                }
+            }
+        });
+        // This test inspects the galley only. There is no GPU submission.
+        output.textures_delta.clear();
     }
 }

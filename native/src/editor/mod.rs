@@ -1,5 +1,6 @@
 //! Editor decisions and state. No widgets, host storage or GPU resources.
 pub mod assembly_region;
+pub mod commands;
 #[cfg(feature = "region-playback")]
 pub mod detail_player;
 pub mod detail_readout;
@@ -10,6 +11,7 @@ pub mod gestures;
 pub mod layout;
 pub mod operation;
 pub mod playback_target;
+pub mod preferences;
 #[cfg(feature = "region-playback")]
 pub mod region_inspector;
 pub mod simulation_exit;
