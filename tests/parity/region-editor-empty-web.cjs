@@ -11,7 +11,8 @@ module.exports = async ({page, mode, tablet, write, route, hash, settle}) => {
  assert.equal(tablet, mode !== 'classic');
  const [width, height] = {classic: [1440, 829], landscape: [1024, 724], portrait: [768, 980]}[mode];
  assert.deepEqual(page.viewportSize(), {width, height});
- const stem = mode + '-editor-empty';
+ const input = process.env.OFICINA_LIVE_PICKER === 'editor-empty-input';
+ const stem = mode + (input ? '-editor-empty-input' : '-editor-empty');
  const output = stem + '.' + route;
  const read = name => fs.readFileSync(join(dir, name));
  const readTape = name => read(name + '.actions').toString().trim()
@@ -47,21 +48,37 @@ module.exports = async ({page, mode, tablet, write, route, hash, settle}) => {
  assert.equal(await hash(288), stock, 'Lateral changed stock');
 
  const actions = readTape(stem);
- const order = ['closed', 'open-zero', 'confirmed', ...(tablet ? ['menu-open'] : []),
-  'empty', 'empty-close', ...(tablet ? ['menu-reopen'] : []), 'empty-reopen', 'empty-escape'];
+ const order = ['closed', 'open-zero', 'confirmed', ...(tablet ? ['menu-open'] : []), 'empty'];
+ const captureFrom = input ? order.length : 0;
+ if (input) {
+  order.push('no-play', 'no-reset', 'no-progress', 'reposition', 'speed-focus', 'speed-up', 'no-view', 'no-machine',
+   'paths-on', 'material-focus', 'material-next', 'quality-focus', 'quality-next', 'no-inspect');
+  if (tablet) order.push('folded', 'restored');
+ }
+ order.push('empty-close', ...(tablet ? ['menu-reopen'] : []), 'empty-reopen', 'empty-escape');
  assert.deepEqual(actions.map(([state]) => state), order);
  const buffers = ['mesh', 'packed'].map(layer => [layer, read(output + '.' + layer)]);
  assert.ok(buffers.every(([, bytes]) => bytes.length > 0));
- const sample = () => page.evaluate(() => {
+ const sample = () => page.evaluate(input => {
   const p = window.detailProbe;
-  return {values: Array.from(p.editor_empty_metrics()), labels: p.editor_empty_labels()};
- });
+  return {values: Array.from(input ? p.editor_empty_input_metrics() : p.editor_empty_metrics()),
+   labels: p.editor_empty_labels()};
+ }, input);
+ const keys = {
+  'speed-focus': 'Shift+Tab',
+  'material-focus': 'Tab',
+  'quality-focus': 'Tab',
+  'speed-up': 'ArrowDown',
+  'material-next': 'ArrowDown',
+  'quality-next': 'ArrowDown',
+  'empty-escape': 'Escape'
+ };
  const rows = [];
  let confirmed = false;
- for (const [state, kind, ...args] of actions) {
-  if (state === 'empty-escape') {
-   assert.deepEqual([kind, ...args], ['key', 'Escape'], state);
-   await page.keyboard.press('Escape');
+ for (const [index, [state, kind, ...args]] of actions.entries()) {
+  if (Object.hasOwn(keys, state)) {
+   assert.deepEqual([kind, ...args], ['key', keys[state]], state);
+   await page.keyboard.press(keys[state]);
   } else {
    await pointer(state, kind, args);
   }
@@ -73,8 +90,13 @@ module.exports = async ({page, mode, tablet, write, route, hash, settle}) => {
    assert.ok(after.equals(expected), state + ' editor ' + layer + ' bytes');
    if (state === 'empty-escape') write(output + '.after-' + layer, after);
   }
+  if (index < captureFrom) {
+   const owner = await page.evaluate(() => window.detailProbe.editor_empty_metrics()[3]);
+   assert.equal(owner, 0, state + ' no simulation owner');
+   continue;
+  }
   const row = await sample();
-  assert.equal(row.values.length, 128, state);
+  assert.equal(row.values.length, input ? 172 : 128, state);
   assert.ok(row.values.every(Number.isFinite), state);
   assert.equal(row.values[3], 0, state + ' no simulation owner');
   assert.equal(row.labels.split('\t').length, 5, state);

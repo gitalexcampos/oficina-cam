@@ -13,7 +13,7 @@ use oficina_ui::{
 
 pub(super) struct Empty {
     pub panel: Inspector,
-    prefs: EmptyPreferences,
+    pub(super) prefs: EmptyPreferences,
     pub bar: Option<EmptyTimelineResponse>,
     pub refused: bool,
     pub top: bool,

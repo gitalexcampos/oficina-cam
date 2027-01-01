@@ -298,7 +298,7 @@ fn live_assembly_switch_and_first_stops() {
         let height = input[14].round() as f32;
         let reopen = matches!(
             env::var("OFICINA_LIVE_PICKER").as_deref(),
-            Ok("reopen" | "editor-legend" | "editor-empty")
+            Ok("reopen" | "editor-legend" | "editor-empty" | "editor-empty-input")
         );
         let full = !tablet
             && matches!(
@@ -310,9 +310,13 @@ fn live_assembly_switch_and_first_stops() {
                     | "editor-zero"
                     | "reopen"
                     | "editor-legend"
-                    | "editor-empty")
+                    | "editor-empty"
+                    | "editor-empty-input")
             );
-        let empty = env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("editor-empty");
+        let empty = matches!(
+            env::var("OFICINA_LIVE_PICKER").as_deref(),
+            Ok("editor-empty" | "editor-empty-input")
+        );
         let mut size = if reopen {
             if tablet {
                 vec2(width + 316., height + 56.)

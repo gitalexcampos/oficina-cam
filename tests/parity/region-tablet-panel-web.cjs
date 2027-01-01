@@ -6,7 +6,7 @@ const {join} = require('node:path');
 const {dir} = require('./region-origin-surface-input.cjs');
 
 module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow}) => {
- if(flow==='editor-empty')return require('./region-editor-empty-web.cjs')({page,mode,tablet,write,route,hash,settle});
+ if(flow==='editor-empty-input'||flow==='editor-empty')return require('./region-editor-empty-web.cjs')({page,mode,tablet,write,route,hash,settle});
  if(flow==='editor-legend')return require('./region-editor-legend-web.cjs')({page,mode,tablet,write,route,hash,settle});
  if(flow==='reopen')return require('./region-editor-reopen-web.cjs')({page,mode,tablet,write,route,hash,settle});
  if(flow==='editor-zero')return require('./region-editor-origin-web.cjs')({page,mode,tablet,write,route,hash,settle});
@@ -116,7 +116,7 @@ module.exports.loadMotion = async (page,mode,route,write,flow) => {
  const stem=(flow==='classic-inspector'||flow==='classic-tree'?flow:mode+'-'+flow)+extra+'.'+route;
  write(stem+'.packed',await loadLayer(page,mode+'-motion.bin','display_motion'));
  const meshInput=mode+'-mesh.f64';
- if(flow==='editor-empty'||flow==='editor-legend'||flow==='reopen'||flow==='exit'||flow==='view'||flow==='machine'||flow==='machine-finish'||flow==='classic-inspector'||flow==='classic-tree'||(flow==='finish-resume'&&fs.existsSync(join(dir,meshInput)))) {
+ if(flow==='editor-empty-input'||flow==='editor-empty'||flow==='editor-legend'||flow==='reopen'||flow==='exit'||flow==='view'||flow==='machine'||flow==='machine-finish'||flow==='classic-inspector'||flow==='classic-tree'||(flow==='finish-resume'&&fs.existsSync(join(dir,meshInput)))) {
   write(stem+'.mesh',await loadLayer(page,meshInput,'display_model'));
  }
 };

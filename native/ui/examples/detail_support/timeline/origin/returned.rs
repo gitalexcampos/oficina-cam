@@ -160,7 +160,7 @@ impl Probe {
 }
 
 impl Editor {
-    fn columns(&mut self, ui: &mut Ui, host: &mut Probe) -> (Rect, Vec<Rect>) {
+    fn columns(&mut self, ui: &mut Ui, host: &mut Probe) -> (Rect, Option<Panels>) {
         let area = host.work_area(ui, self.tablet);
         let l = self.language;
         let inspector_open = self.empty_open(host);
@@ -188,7 +188,7 @@ impl Editor {
                     ui.ctx().request_repaint();
                 }
             }
-            return (rect, vec![]);
+            return (rect, None);
         }
         let mut frame = Panels::layout(area, host.drawer);
         if inspector_open {
@@ -217,12 +217,18 @@ impl Editor {
                 ),
             },
         );
-        if inspector_open {
+        (frame.view, Some(frame))
+    }
+
+    // The wgpu preview covers the entire canvas, including the two vertical
+    // drawer tabs. Register them once, above the preview, before scene input.
+    fn tablet_controls(&self, ui: &mut Ui, host: &mut Probe, frame: Panels) {
+        if self.empty_open(host) {
             if let Some(request) = frame.show(ui) {
                 host.drawer = host.drawer.transition(request, true);
                 ui.ctx().request_repaint();
             }
-            return (frame.view, frame.edges().collect());
+            return;
         }
         tablet_dock::panel_titles(ui, frame.tree, None, "Projeto", "");
         let event = tablet_dock::show(ui, frame.tabs, "Projeto", "", "Recolher painel");
@@ -235,11 +241,11 @@ impl Editor {
             host.drawer = host.drawer.transition(request, false);
             ui.ctx().request_repaint();
         }
-        (frame.view, frame.edges().collect())
     }
 
     pub(super) fn show(&mut self, ui: &mut Ui, host: &mut Probe) {
-        let (outer, mut edges) = self.columns(ui, host);
+        let (outer, tablet_frame) = self.columns(ui, host);
+        let mut edges: Vec<Rect> = tablet_frame.into_iter().flat_map(Panels::edges).collect();
         let picking = host.draft.as_ref().unwrap().picking;
         let mut rect = outer;
         if picking && self.tablet {
@@ -254,6 +260,9 @@ impl Editor {
         self.view.viewport = [rect.width(), rect.height()].map(f64::from);
         let visible = (self.legend.visible_planes(), self.paths);
         self.draw_editor(ui, host.draft.as_ref().unwrap());
+        if let Some(frame) = tablet_frame {
+            self.tablet_controls(ui, host, frame);
+        }
         self.panel.set_unit(self.unit);
         self.panel.dimensions(ui, outer, self.tablet);
         // The tablet disclosure remains actionable over a G54 notification.

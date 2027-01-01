@@ -9,7 +9,12 @@ pub(in super::super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &Re
         _ => panic!("layout {mode}"),
     };
     let tablet = mode != "classic";
-    let stem = format!("{mode}-editor-empty");
+    let input = env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("editor-empty-input");
+    let stem = if input {
+        format!("{mode}-editor-empty-input")
+    } else {
+        format!("{mode}-editor-empty")
+    };
     let output = format!("{stem}.native");
     let counts = fs::read_to_string(dir.join(format!("{stem}.paths-counts"))).unwrap();
     let counts: Vec<u32> = counts
@@ -35,38 +40,54 @@ pub(in super::super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &Re
     let mesh = fs::read(dir.join(format!("{output}.mesh"))).unwrap();
     let paths = fs::read(dir.join(format!("{output}.packed"))).unwrap();
     assert!(!mesh.is_empty() && !paths.is_empty());
-    let order: &[&str] = if tablet {
-        &[
-            "closed",
-            "open-zero",
-            "confirmed",
-            "menu-open",
-            "empty",
-            "empty-close",
-            "menu-reopen",
-            "empty-reopen",
-            "empty-escape",
-        ]
-    } else {
-        &[
-            "closed",
-            "open-zero",
-            "confirmed",
-            "empty",
-            "empty-close",
-            "empty-reopen",
-            "empty-escape",
-        ]
-    };
+    let mut order = vec!["closed", "open-zero", "confirmed"];
+    if tablet {
+        order.push("menu-open");
+    }
+    order.push("empty");
+    let capture_from = if input { order.len() } else { 0 };
+    if input {
+        order.extend([
+            "no-play",
+            "no-reset",
+            "no-progress",
+            "reposition",
+            "speed-focus",
+            "speed-up",
+            "no-view",
+            "no-machine",
+            "paths-on",
+            "material-focus",
+            "material-next",
+            "quality-focus",
+            "quality-next",
+            "no-inspect",
+        ]);
+        if tablet {
+            order.extend(["folded", "restored"]);
+        }
+    }
+    order.push("empty-close");
+    if tablet {
+        order.push("menu-reopen");
+    }
+    order.extend(["empty-reopen", "empty-escape"]);
     assert_eq!(tape.lines().count(), order.len());
     let mut log = File::create_new(dir.join(format!("{output}.txt"))).unwrap();
     let mut confirmed = false;
-    for (line, &state) in tape.lines().zip(order) {
+    for (index, (line, state)) in tape.lines().zip(order).enumerate() {
         let mut words = line.split_whitespace();
         assert_eq!(words.next(), Some(state));
         let args: Vec<_> = words.collect();
-        if state == "empty-escape" {
-            assert_eq!(args.as_slice(), ["key", "Escape"]);
+        let key = match state {
+            "speed-focus" => Some("Shift+Tab"),
+            "material-focus" | "quality-focus" => Some("Tab"),
+            "speed-up" | "material-next" | "quality-next" => Some("ArrowDown"),
+            "empty-escape" => Some("Escape"),
+            _ => None,
+        };
+        if let Some(key) = key {
+            assert_eq!(args.as_slice(), ["key", key]);
             drive(h, &args);
         } else {
             pointer(h, tablet, size, &args);
@@ -98,12 +119,12 @@ pub(in super::super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &Re
                     .write_all(&after_paths)
                     .unwrap();
             }
-            (
-                origin.editor_empty_metrics(slot),
-                origin.editor_empty_labels(),
-            )
+            if index < capture_from {
+                continue;
+            }
+            (metrics(&origin, slot, input), origin.editor_empty_labels())
         };
-        assert_eq!(row.len(), 128, "{state}");
+        assert_eq!(row.len(), if input { 172 } else { 128 }, "{state}");
         assert!(row.iter().all(|v| v.is_finite()), "{state}");
         assert_eq!(row[3], 0., "{state}: no simulation owner");
         assert_eq!(labels.split('\t').count(), 5, "{state}");
@@ -120,7 +141,7 @@ pub(in super::super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &Re
         image.write_to(&mut png, image::ImageFormat::Png).unwrap();
         let origin = probe.borrow();
         assert_eq!(
-            origin.editor_empty_metrics(h.state().as_ref()),
+            metrics(&origin, h.state().as_ref(), input),
             row,
             "{state}: metrics changed during capture"
         );
@@ -129,6 +150,14 @@ pub(in super::super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &Re
             labels,
             "{state}: labels changed during capture"
         );
+    }
+}
+
+fn metrics(probe: &Probe, slot: Option<&Player>, input: bool) -> Vec<f64> {
+    if input {
+        probe.editor_empty_input_metrics(slot)
+    } else {
+        probe.editor_empty_metrics(slot)
     }
 }
 

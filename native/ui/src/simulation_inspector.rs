@@ -202,7 +202,19 @@ impl Inspector {
             "sim-machine",
         ]
         .map(|s| ui.make_persistent_id(s));
-        self.empty = EmptyDisplay::default();
+        // A folded drawer hides its controls without disabling them or
+        // changing the stored preferences. Keep availability, clear geometry.
+        self.empty = if frame.is_none() && self.layout.empty {
+            EmptyDisplay {
+                paths_enabled: self.empty.paths_enabled,
+                tool_enabled: self.empty.tool_enabled,
+                quality_enabled: self.empty.quality_enabled,
+                material_enabled: self.empty.material_enabled,
+                ..Default::default()
+            }
+        } else {
+            EmptyDisplay::default()
+        };
         self.boxes = [None; 7];
         self.holder = [None; 2];
         self.machine.rects = [None; 3];

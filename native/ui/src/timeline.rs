@@ -79,6 +79,11 @@ fn empty_readout(language: Language) -> DetailReadout {
 }
 
 impl Timeline {
+    /// The speed preference survives closing the inspector, even without a player.
+    pub fn multiplier(&self) -> u16 {
+        self.speed.multiplier()
+    }
+
     fn placement(
         &mut self,
         view: Rect,

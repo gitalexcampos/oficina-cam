@@ -72,6 +72,7 @@ pub(super) enum Route {
     Reopen,
     EditorLegend,
     EditorEmpty,
+    EditorEmptyInput,
 }
 
 impl Route {
@@ -95,6 +96,7 @@ impl Route {
             "reopen" => Some(Self::Reopen),
             "editor-legend" => Some(Self::EditorLegend),
             "editor-empty" => Some(Self::EditorEmpty),
+            "editor-empty-input" => Some(Self::EditorEmptyInput),
             _ => None,
         }
     }
@@ -122,6 +124,7 @@ impl Route {
             Self::Reopen => ("reopen", 8, 101),
             Self::EditorLegend => ("editor-legend", 15, 98),
             Self::EditorEmpty => ("editor-empty", 9, 128),
+            Self::EditorEmptyInput => ("editor-empty-input", 20, 172),
         }
     }
 }
@@ -158,6 +161,7 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
             | Route::Reopen
             | Route::EditorLegend
             | Route::EditorEmpty
+            | Route::EditorEmptyInput
     ) || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
     {
         let input = read_floats(dir, &mesh_input);
@@ -187,7 +191,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     if matches!(route, Route::EditorZero) {
         return editor_zero::run(h, dir, mode, probe);
     }
-    if matches!(route, Route::EditorEmpty) {
+    if matches!(route, Route::EditorEmpty | Route::EditorEmptyInput) {
         return editor_empty::run(h, dir, mode, probe);
     }
     if matches!(route, Route::EditorLegend) {
@@ -270,7 +274,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 | Route::EditorZero
                 | Route::Reopen
                 | Route::EditorLegend
-                | Route::EditorEmpty => {
+                | Route::EditorEmpty
+                | Route::EditorEmptyInput => {
                     unreachable!("dedicated driver")
                 }
             };

@@ -100,7 +100,7 @@ function expected(run, prefix, zero, fixture, crop, counts) {
  assert.deepEqual([confirmed.project.revision, confirmed.project.version], [closed.project.revision + 1, closed.project.version + 1]);
 
  return run.states.slice(2).map((row, i) => {
-  const {state, nodes, flags, camera, project, origin, focus, identity} = row;
+  const {state, nodes, flags, camera, project, origin, identity} = row;
   const open = state === 'empty' || state === 'empty-reopen';
   const menu = state === 'menu-open' || state === 'menu-reopen';
   const changed = i >= 2;
@@ -151,24 +151,31 @@ function expected(run, prefix, zero, fixture, crop, counts) {
    assert.deepEqual(camera.view, confirmed.camera.view, state);
    assert.equal(nodes.showlimits.checked, confirmed.nodes.showlimits.checked, state);
   }
-  const values = [
-   +flags.picking, +identity.result, +(identity.result && nodes.showpath.checked && !flags.picking), +flags.owner,
-   project.revision, project.edits, +project.dirty, project.version, Number(origin.point), ...origin.position,
-   ...camera.view, ...camera.samples.flat(), +(focus.control === 'picker'), +(focus.target === 'body'),
-   +nodes.showpath.checked, +nodes.showlimits.checked,
-  ];
-  assert.equal(values.length, 40, state);
-  values.push(+flags.open, +!!flags.saved, flags.savedLimits === null ? -1 : +flags.savedLimits, +row.menu.expanded,
-   +(focus.control === 'command'), +(focus.control === 'trigger'), +(focus.control === 'command' && focus.ring),
-   +(focus.control === 'trigger' && focus.ring), kinds[nodes['calculation-status'].kind], +nodes['sim-timeline'].visible,
-   ...(flags.saved ?? Array(6).fill(-1)), ...rectangles.flatMap(name => rectangle(nodes[name], crop)),
-   ...controls.map(name => !open || nodes[name]?.disabled == null ? -1 : +nodes[name].disabled),
-   nodes.scroll.scroll[1], nodes.scroll.scroll[3], nodes.scroll.scroll[5]);
-  assert.ok(values.length === count && values.every(Number.isFinite), state);
-  const text = labels.map(name => nodes[name]?.visible ? nodes[name].text : '');
-  assert.ok(text.every(label => typeof label === 'string' && !/[\t\n\r|]/.test(label)), state);
-  return {state, values, text};
+  return measurement(row, crop);
  });
+}
+
+// Both the rejection and subsequent input traces use these same metrics.
+function measurement(row, crop) {
+ const {state, nodes, flags, camera, project, origin, focus, identity} = row;
+ const open = flags.open;
+ const values = [
+  +flags.picking, +identity.result, +(identity.result && nodes.showpath.checked && !flags.picking), +flags.owner,
+  project.revision, project.edits, +project.dirty, project.version, Number(origin.point), ...origin.position,
+  ...camera.view, ...camera.samples.flat(), +(focus.control === 'picker'), +(focus.target === 'body'),
+  +nodes.showpath.checked, +nodes.showlimits.checked,
+ ];
+ assert.equal(values.length, 40, state);
+ values.push(+flags.open, +!!flags.saved, flags.savedLimits === null ? -1 : +flags.savedLimits, +row.menu.expanded,
+  +(focus.control === 'command'), +(focus.control === 'trigger'), +(focus.control === 'command' && focus.ring),
+  +(focus.control === 'trigger' && focus.ring), kinds[nodes['calculation-status'].kind], +nodes['sim-timeline'].visible,
+  ...(flags.saved ?? Array(6).fill(-1)), ...rectangles.flatMap(name => rectangle(nodes[name], crop)),
+  ...controls.map(name => !open || nodes[name]?.disabled == null ? -1 : +nodes[name].disabled),
+  nodes.scroll.scroll[1], nodes.scroll.scroll[3], nodes.scroll.scroll[5]);
+ assert.ok(values.length === count && values.every(Number.isFinite), state);
+ const text = labels.map(name => nodes[name]?.visible ? nodes[name].text : '');
+ assert.ok(text.every(label => typeof label === 'string' && !/[\t\n\r|]/.test(label)), state);
+ return {state, values, text};
 }
 
 function compare(line, oracle) {
@@ -178,7 +185,7 @@ function compare(line, oracle) {
  assert.equal(state, oracle.state);
  const tokens = raw.split(' ');
  const values = tokens.map(Number), text = words.split('\t');
- assert.ok(tokens.every(Boolean) && values.length === count && values.every(Number.isFinite), state);
+ assert.ok(tokens.every(Boolean) && values.length === oracle.values.length && values.every(Number.isFinite), state);
  assert.equal(text.length, labels.length, state);
  const differences = oracle.values.flatMap((value, i) => {
   const tolerance = value !== -1 && values[i] !== -1 ? statusTolerance[i - statusBoxStart] ?? 0 : 0;
@@ -191,57 +198,67 @@ function compare(line, oracle) {
  return {state, values, text, differences, textDifferences};
 }
 
-function images(run, stem, route, crop) {
+function images(shots, stem, route, crop, source, title) {
  const {PNG} = require(join(dirname(require.resolve('playwright-core/package.json')), 'lib/utilsBundle.js'));
  const [,, width, height] = crop;
- return run.states.slice(2).map(row => {
-  const full = PNG.sync.read(sealed(flow, row.shot));
+ return shots.map(row => {
+  const full = PNG.sync.read(sealed(source, row.shot));
   assert.deepEqual([full.width, full.height, 1], row.screen);
   const cut = new PNG({width, height});
   PNG.bitblt(full, cut, ...crop, 0, 0);
   const bytes = PNG.sync.write(cut);
-  const result = pair({ref: () => bytes, get, put, hash, PNG}, 'EditorEmpty', stem + '-' + row.state + '.' + route,
+  const result = pair({ref: () => bytes, get, put, hash, PNG}, title, stem + '-' + row.state + '.' + route,
    {file: row.shot.file, hash: hash(bytes)});
   return {...result, differentFraction: result.different / (width * height)};
  });
 }
 
-async function main() {
- assert.equal(process.env.OFICINA_LIVE_PICKER, 'editor-empty');
+async function main(extension) {
+ const scenario = extension?.scenario ?? 'editor-empty';
+ assert.equal(process.env.OFICINA_LIVE_PICKER, scenario);
+ const name = 'region-' + scenario;
+ const title = extension?.title ?? 'EditorEmpty';
  const source = report(flow, digest);
+ const trace = extension ? report(name, extension.digest) : source;
  const exitReport = report(exit, exitDigest);
  const originReport = report(origin, originDigest);
  const machine = report('region-machine-display');
  const {runs, modelRendererMesh, prepare, dry, probe, route} = await options(machine);
  for (const key of ['browser', 'bundle', 'producer']) {
+  assert.equal(source[key], trace[key]);
   assert.equal(source[key], exitReport[key]);
   assert.equal(source[key], originReport[key]);
   assert.equal(source[key], machine[key]);
  }
  assert.deepEqual(source.runs.map(run => run.mode), Object.keys(crops));
+ assert.deepEqual(trace.runs.map(run => run.mode), Object.keys(crops));
  let failed = 0;
  for (const machineRun of runs) {
   const {mode} = machineRun, crop = crops[mode];
   const run = source.runs.find(item => item.mode === mode);
+  const sample = trace.runs.find(item => item.mode === mode);
   const prefix = exitReport.runs.find(item => item.mode === mode && item.route === 'close-button');
   const picker = originReport.runs.find(item => item.mode === mode);
-  for (const data of [run, prefix, picker]) {
+  for (const data of [run, prefix, picker, sample]) {
    assert.ok(data?.passed && !data.errors.length && !data.limits.length && data.op === 'parallel');
    assert.deepEqual([data.width, data.height, data.hasTouch], [machineRun.width, machineRun.height, machineRun.hasTouch]);
   }
   assert.deepEqual(run.references, {[exit]: exitDigest, [origin]: originDigest});
   const fixture = inputs(machineRun, modelRendererMesh);
-  const stem = mode + '-editor-empty';
+  const stem = mode + '-' + scenario;
   const counts = pathCounts(run.states[2], mode);
   const countsFile = stem + '.paths-counts', countsText = counts.join(' ') + '\n';
-  const actions = tape(run, prefix, crop);
-  const rows = expected(run, prefix, picker, fixture, crop, counts);
+  const base = {actions: tape(run, prefix, crop), rows: expected(run, prefix, picker, fixture, crop, counts)};
+  if (extension) assert.deepEqual(sample.references, {[flow]: digest});
+  const {actions, rows} = extension ? extension.extend(sample, crop, run, base) : base;
+  const shots = sample.states.slice(-rows.length);
+  assert.deepEqual(shots.map(item => item.state), rows.map(row => row.state));
   if (prepare) {
    if (!dry) {
     put(stem + '.actions', actions);
     put(countsFile, countsText);
    }
-   console.log(stem, rows.length, 'states,', count, 'fields,', labels.length, 'labels', hash(actions), dry ? 'dry-run' : 'prepared');
+   console.log(stem, rows.length, 'states,', rows[0].values.length, 'fields,', labels.length, 'labels', hash(actions), dry ? 'dry-run' : 'prepared');
    continue;
   }
   const output = stem + '.' + route;
@@ -259,15 +276,16 @@ async function main() {
   failed += failures;
   if (!probe) {
    put(output + '.json', JSON.stringify({sha, crop, route, references: {...digests, [flow]: digest, [exit]: exitDigest,
-    [origin]: originDigest}, mesh: hash(mesh), paths: {before: packedHash, afterBytes: paths.length, afterHash: hash(paths)},
-    statusTolerance, observations, shots: images(run, stem, route, crop)}, null, 2) + '\n');
+    [origin]: originDigest, [name]: extension?.digest ?? digest}, mesh: hash(mesh), paths: {before: packedHash, afterBytes: paths.length, afterHash: hash(paths)},
+    statusTolerance, observations, shots: images(shots, stem, route, crop, name, title)}, null, 2) + '\n');
   }
   console.log(output, observations.length, 'states', failures, 'divergent');
  }
  assert.equal(failed, 0, 'editor empty discrepancies');
 }
 
-main().catch(error => {
+module.exports = {main, measurement, rectangle};
+if (require.main === module) main().catch(error => {
  console.error(error);
  process.exitCode = 1;
 });
