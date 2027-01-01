@@ -7,6 +7,7 @@ use egui_wgpu::RenderState;
 use oficina_parity::{
     cam::{
         assembly_region::Region,
+        detail_seek::{DetailSeek, SeekError, Span},
         region_grid::{Band, Stage},
         whole_grid::Quality,
     },
@@ -23,6 +24,8 @@ struct Source {
     upper: f64,
     resolution: f64,
     prefix: [f64; 40],
+    // Motion input belongs to this one publication, never to its height field.
+    feeds: Box<[Span]>,
 }
 
 pub(super) struct Assembly {
@@ -52,6 +55,7 @@ impl Assembly {
                 upper: v[8],
                 resolution: v[81],
                 prefix: v[41..81].try_into().unwrap(),
+                feeds: Box::default(),
             },
             region: None,
             quality: Quality::Detail,
@@ -67,6 +71,22 @@ impl Assembly {
             ),
             last: FieldsResponse::default(),
         }
+    }
+
+    /// Only the driver with the complete checked linear prefix calls this.
+    /// Keep no old clock, acknowledgment, position or stock when refining.
+    pub(super) fn bind_feeds(
+        &mut self,
+        cursor: DetailSeek,
+        feeds: &[f64],
+    ) -> Result<DetailSeek, SeekError> {
+        if !self.source.feeds.is_empty() || self.region.is_some() {
+            return Err(SeekError::InvalidPrefix);
+        }
+        let spans = pause::linear_feeds(feeds);
+        let extended = cursor.with_linear_feeds(&spans)?;
+        self.source.feeds = spans;
+        Ok(extended)
     }
 
     pub(super) fn first_stop_scroll(&self) -> f32 {
@@ -92,7 +112,7 @@ impl Assembly {
         mounting: &[f64; 17],
         at: f64,
         choice: Choice,
-    ) -> Result<Scene, oficina_parity::cam::detail_seek::SeekError> {
+    ) -> Result<Scene, SeekError> {
         let (id, quality) = match &choice {
             Choice::Region(id) => (id.as_str(), self.quality),
             Choice::Quality(q) => {
@@ -110,6 +130,14 @@ impl Assembly {
             RegionInspector::new_stock(source.size, stage, source.resolution, id, quality)
                 .expect("fixed parallel assembly");
         let mut cursor = pause::decode(0., stage.section_width / 2., &source.prefix);
+        // Region i1 can have the very same dimensions as the whole finish
+        // grid. It does not inherit qualification from the whole-block run.
+        if region.is_none()
+            && matches!(quality, Quality::Detail | Quality::Finish)
+            && !source.feeds.is_empty()
+        {
+            cursor = cursor.with_linear_feeds(&source.feeds)?;
+        }
         cursor.seek(&mut stock, at)?;
 
         let mut camera = buttons.camera();

@@ -1,7 +1,8 @@
 //! Boundary of the isolated replay. Only a stationary dwell above the stock,
 //! then a linear ball plunge and one feed. Inputs contain the complete
 //! proposed movements, never the observed hit, truncated coordinates or time.
-//! No fixture/holder/rotary monitoring, acknowledgement, export or machine IO.
+//! Manual replay can also supply the following straight feeds, up to the
+//! first arc. No fixture/holder/rotary monitoring, export or machine IO.
 #[path = "../fixture/ball_prefix.rs"]
 mod ball_prefix;
 use oficina_parity::cam::{detail_seek::DetailSeek, region_playback::DetailPlayback};
@@ -24,12 +25,9 @@ pub fn paused(cursor: &DetailSeek) -> Option<[f64; 6]> {
     Some([hit.fraction, hit.gap, cursor.time(), x, y, z])
 }
 /// The fixture manifest excludes every non-linear segment before this adapter.
-pub fn extend(cursor: DetailSeek, feeds: &[f64]) -> DetailSeek {
+pub fn linear_feeds(feeds: &[f64]) -> Box<[oficina_parity::cam::detail_seek::Span]> {
     assert_eq!(feeds.len(), 28 * 16);
-    let spans: Vec<_> = feeds.chunks_exact(16).map(ball_prefix::span).collect();
-    cursor
-        .with_linear_feeds(&spans)
-        .expect("continuous XYZ feeds")
+    feeds.chunks_exact(16).map(ball_prefix::span).collect()
 }
 
 pub fn decode(top: f64, radius: f64, values: &[f64]) -> DetailSeek {

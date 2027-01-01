@@ -1,6 +1,9 @@
 //! Only physical inputs and keys from the tablet reference enter the player.
 use super::*;
 
+#[path = "panel/finish_resume.rs"]
+mod finish_resume;
+
 fn drive(h: &mut Live<'_>, args: &[&str]) {
     let point = |x: &str, y: &str| pos2(x.parse().unwrap(), y.parse().unwrap());
     match args {
@@ -42,6 +45,7 @@ pub(super) enum Route {
     Finish,
     View,
     End,
+    FinishResume,
 }
 
 impl Route {
@@ -55,6 +59,7 @@ impl Route {
             "finish" => Some(Self::Finish),
             "view" => Some(Self::View),
             "end" => Some(Self::End),
+            "finish-resume" => Some(Self::FinishResume),
             _ => None,
         }
     }
@@ -72,6 +77,7 @@ impl Route {
             Self::Finish => ("finish", 4, 78),
             Self::View => ("view", 12, 97),
             Self::End => ("end", 10, 88),
+            Self::FinishResume => ("finish-resume", 0, 27), // State count comes from the tape.
         }
     }
 }
@@ -87,8 +93,11 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
     let mut packed = File::create_new(dir.join(format!("{stem}.packed"))).unwrap();
     packed.write_all(player.packed_motion()).unwrap();
 
-    if matches!(route, Route::View) {
-        let input = read_floats(dir, &format!("{mode}-mesh.f64"));
+    let mesh_input = format!("{mode}-mesh.f64");
+    if matches!(route, Route::View)
+        || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
+    {
+        let input = read_floats(dir, &mesh_input);
         assert!(
             !input.is_empty() && input.len() % 9 == 0,
             "complete XYZ triangles"
@@ -110,6 +119,9 @@ fn read_floats(dir: &Path, name: &str) -> Vec<f64> {
 
 pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>, route: Route) {
     assert_ne!(mode, "classic");
+    if matches!(route, Route::FinishResume) {
+        return finish_resume::run(h, dir, mode, probe);
+    }
     let (panel, portrait_states, fields) = route.format();
     let stem = format!("{mode}-{panel}");
     let actions = fs::read_to_string(dir.join(format!("{stem}.actions"))).unwrap();
@@ -162,6 +174,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::Finish => origin.finish_metrics(slot),
                 Route::View => origin.view_metrics(slot),
                 Route::End => origin.end_metrics(slot),
+                Route::FinishResume => unreachable!("dedicated continuation driver"),
             };
             assert_eq!(row.len(), fields, "{state}");
             let labels = if matches!(route, Route::View) {

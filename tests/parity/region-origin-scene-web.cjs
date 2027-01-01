@@ -35,10 +35,12 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
   }
  };
  const flow=process.env.OFICINA_LIVE_PICKER;
- const inspector=['inspector','holder','light','material','finish','view','end'].includes(flow);
+ const finishResume=flow==='finish-resume';
+ const inspector=['inspector','holder','light','material','finish','view','end','finish-resume'].includes(flow);
  const surface=inspector||['surface','motion','dismiss','touch','paused-touch','dock','tree'].includes(flow);
- const continuation=flow==='resume'||surface
+ const continuation=!finishResume&&(flow==='resume'||surface)
   ?await require('./region-origin-resume-web.cjs')({page,mode,tablet,hash,settle,write,route}):null;
+ if(finishResume)await require('./region-tablet-finish-resume-web.cjs').prepare({page,mode,settle});
  if(inspector)await require('./region-tablet-panel-web.cjs').loadMotion(page,mode,route,write,flow);
  const speed=()=>page.evaluate(()=>window.detailProbe.panel()[14]);
  for(let i=0;i<40&&await speed()!==3;i++)await press('Shift+Tab');

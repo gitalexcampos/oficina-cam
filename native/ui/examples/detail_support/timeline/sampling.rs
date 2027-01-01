@@ -10,7 +10,13 @@ impl Player {
         let c = self.scene.cursor.take().unwrap();
         assert_eq!(c.time(), 0.);
         assert_eq!(self.scene.playback.grid().cells, [288, 288]);
-        self.scene.cursor = Some(super::pause::extend(c, feeds));
+        self.scene.cursor = Some(
+            self.assembly
+                .as_mut()
+                .unwrap()
+                .bind_feeds(c, feeds)
+                .expect("checked whole-assembly linear feed sequence"),
+        );
         self.transport.context.request_repaint();
     }
     pub fn control_clock(&mut self, manual: bool) {

@@ -21,6 +21,22 @@ impl Player {
 }
 
 impl Probe {
+    pub fn finish_resume_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
+        let (Some(p), Some(draft)) = (slot, self.draft.as_ref()) else {
+            return vec![];
+        };
+        let mut row = p.playback_metrics();
+        row.push(f64::from(p.scene.cursor.as_ref().unwrap().acknowledged()));
+        row.extend_from_slice(&p.play_boxes()[..4]);
+        row.extend([
+            draft.project.revision as f64,
+            (self.motion_edits + p.buttons.edits()) as f64,
+            draft.calculation_version as f64,
+        ]);
+        row.extend(p.scene.playback.grid().cells.map(|n| n as f64));
+        row
+    }
+
     pub fn end_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
         let mut row = self.finish_metrics(slot);
         if row.is_empty() {

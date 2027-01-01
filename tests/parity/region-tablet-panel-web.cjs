@@ -7,6 +7,7 @@ const {dir} = require('./region-origin-surface-input.cjs');
 
 module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow}) => {
  assert.ok(tablet);
+ if(flow==='finish-resume')return require('./region-tablet-finish-resume-web.cjs')({page,mode,tablet,write,route,hash,settle});
  const [portrait,fields] = {
   tree:[13,182], inspector:[10,200], holder:[22,210], light:[38,232], material:[29,240], finish:[4,78], view:[12,97], end:[10,88]
  }[flow];
@@ -103,5 +104,8 @@ async function loadLayer(page, input, method) {
 module.exports.loadMotion = async (page,mode,route,write,flow) => {
  const stem=mode+'-'+flow+'.'+route;
  write(stem+'.packed',await loadLayer(page,mode+'-motion.bin','display_motion'));
- if(flow==='view')write(stem+'.mesh',await loadLayer(page,mode+'-mesh.f64','display_model'));
+ const meshInput=mode+'-mesh.f64';
+ if(flow==='view'||(flow==='finish-resume'&&fs.existsSync(join(dir,meshInput)))) {
+  write(stem+'.mesh',await loadLayer(page,meshInput,'display_model'));
+ }
 };
