@@ -1,0 +1,59 @@
+[
+  {
+    "paths": 8,
+    "points": 942,
+    "ncBytes": 22946,
+    "segments": 957,
+    "segmentTotal": 957,
+    "sha256": {
+      "input": "4b2f9ff9d4a46b27e1c0bcf50da6fbae404523714b647b7c2783c245b0e7271c",
+      "paths": "da61b5834994709965659cf426501a375ff2661b9a52cb87fc0865e3c7540367",
+      "links": "19b9db270c3dcc71218636e38c1212638860cde6d6eba969849a82da70749243",
+      "motion": "807b15fc9c721f78822bec0e7bfa46dac03d96595ed3dcc40ee7ad8d6903e3aa",
+      "mach3": "ba8ff846fbde402b48d929ebfd1b538c053640b824d102552602a6422ccad170",
+      "display": "47369ff381087f28aa279b2aaa450bae1330a680f415d530d66139e776e9caf9"
+    },
+    "requested": "legacy",
+    "effective": "flow",
+    "cycles": 0,
+    "flowCuts": 700
+  },
+  {
+    "paths": 4,
+    "points": 836,
+    "ncBytes": 22279,
+    "segments": 835,
+    "segmentTotal": 835,
+    "sha256": {
+      "input": "4b27f2c09b43f6923e549ff5203d83f2429c5a3965a0e854e48e27305c9ab133",
+      "paths": "d1fe559875ee87febdc8a338e72bf59840b666f1d35a5367e23cc11271666402",
+      "links": "9ae962de45c6c9b939aa917ab9cf091e9158213a778c8f7818aff57b3b74b19c",
+      "motion": "c837c3bb8314e9ada7c7aa5185c4318596b4438f692ecd44115f02a659b32410",
+      "mach3": "0447067d63ad8f18f2fa952777c3b389a207044561bdf9dbd5b8cc6d08795c2b",
+      "display": "dab50e7431d3e88f4b8b758ab027345d0234c463a9e186849cec187cbc49f2a7"
+    },
+    "requested": "engagement",
+    "effective": "engagement",
+    "cycles": 0,
+    "flowCuts": 0
+  },
+  {
+    "paths": 6,
+    "points": 1623,
+    "ncBytes": 39276,
+    "segments": 1620,
+    "segmentTotal": 1620,
+    "sha256": {
+      "input": "9a4385fba0d324078f0329eecfceefe2a847234e9e42433c4b7e730f142c68a2",
+      "paths": "dd6990b503fa4aaab05f939a5a1c1d9f283f3a2776f3a9261bfbd788a0352122",
+      "links": "e0160868b9fdd0392c1df2d1124dc662ee5d2ecbd0a7ed09f56ec8d7b6c2a863",
+      "motion": "520eaabdd882d68a13046ad510e7df9974970eb52b4e40ff34b58f75131c052c",
+      "mach3": "6fa6975d80eaba4301e18f454df5281ed0f8ddda97bbcab17dee773c21ec7765",
+      "display": "ba501a1ff7f3313f263fec896dc6c79aa2b8f4077a59065d14f5dd945053856b"
+    },
+    "requested": "auto",
+    "effective": "auto",
+    "cycles": 52,
+    "flowCuts": 0
+  }
+]

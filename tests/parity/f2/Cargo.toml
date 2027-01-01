@@ -1,0 +1,20 @@
+[package]
+name = "f2-host"
+edition = "2021"
+version = "0.1.0"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "f2-host"
+path = "host.rs"
+
+[dependencies]
+oficina-parity = { path = "../../../native" }
+oficina-ui = { path = "../../../native/ui", features = ["inspector-reopen"] }
+pollster = "=1.0.3"
+wgpu = { version = "=30.0.2", features = ["webgl"] }
+
+[profile.dev]
+debug = 0
+incremental = false
