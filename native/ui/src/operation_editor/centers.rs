@@ -13,6 +13,14 @@ pub(super) fn fixed(x: f64) -> String {
     format!("{sign}{:.3}", units / 1000.)
 }
 
+pub(crate) fn center_label(i: usize, [x, y]: [f64; 2], diameter: Option<f64>) -> String {
+    let mut text = format!("{} · X {} · Y {}", i + 1, fixed(x), fixed(y));
+    if let Some(d) = diameter {
+        text.push_str(&format!(" · Ø{}", fixed(d)));
+    }
+    text
+}
+
 impl OperationPanel {
     pub(super) fn centers_ui(&mut self, ui: &mut Ui, lang: Language) {
         let label = |s: &'static str| lang.text(s);
@@ -50,10 +58,7 @@ impl OperationPanel {
                 .max_height(100.)
                 .show(ui, |ui| {
                     for (i, ([x, y], diameter)) in rows.into_iter().enumerate() {
-                        let mut text = format!("{} · X {} · Y {}", i + 1, fixed(x), fixed(y));
-                        if let Some(d) = diameter {
-                            text.push_str(&format!(" · Ø{}", fixed(d)));
-                        }
+                        let text = center_label(i, [x, y], diameter);
                         ui.push_id(i, |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(&text);

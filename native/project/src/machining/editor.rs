@@ -2,6 +2,7 @@
 //! belong to the live Program. No serializable operation can carry authority.
 use super::*;
 mod centers;
+pub use centers::{center_rows, manual_center};
 mod cycles;
 mod step;
 pub use step::{StepList, StepReview, StepRims, StepRow, StepView};

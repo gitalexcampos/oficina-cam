@@ -135,6 +135,10 @@ fn assembly_matching() {
     replay("assembly-matching")
 }
 #[test]
+fn assembly_centers() {
+    replay("assembly-centers")
+}
+#[test]
 fn rotary_controls() {
     replay("rotary")
 }

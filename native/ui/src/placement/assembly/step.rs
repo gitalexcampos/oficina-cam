@@ -8,6 +8,7 @@ use oficina_project_probe::machining::{
     indexed_hypot,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
+mod centers;
 
 const LIMIT: &str = "Selecione de 1 a 1000 centros para furar.";
 const MISSING: &str = "assembly.cadUnavailable";
@@ -30,6 +31,8 @@ fn next_generation() -> usize {
 
 #[derive(Default)]
 pub(super) struct Detection {
+    xy: [String; 2],
+    centers: Vec<String>,
     open: bool,
     list: Option<Result<List, String>>,
     error: Option<String>,
@@ -39,12 +42,19 @@ pub(super) struct Detection {
 impl Detection {
     pub(super) fn invalidate(&mut self) {
         self.list = None;
+        self.centers.clear();
         self.error = None;
         self.generation = None;
     }
     pub(super) fn text(&self, key: &str) -> Option<&str> {
         if key == "step-selection-error" {
             return Some(self.error.as_deref().unwrap_or_default());
+        }
+        if let Some(i) = key.strip_prefix("center-") {
+            return self
+                .centers
+                .get(i.parse::<usize>().ok()?)
+                .map(String::as_str);
         }
         let index = key.strip_prefix("step-hole-")?.parse::<usize>().ok()?;
         let list = self.list.as_ref()?.as_ref().ok()?;
@@ -60,7 +70,7 @@ fn xy(h: &Value) -> Option<[f64; 2]> {
 }
 
 impl Assembly {
-    fn step_targets(&self) -> Option<Vec<Value>> {
+    fn center_targets(&self) -> Option<Vec<Value>> {
         let p = &self.state["draft"]["parameters"];
         if !matches!(
             p["operation"].as_str(),
@@ -74,13 +84,6 @@ impl Assembly {
         let ids = p["assemblyIds"].as_array()?;
         // assemblyTargets.read() restores the set in layout order. The active
         // placement and the order of a saved array do not determine the list.
-        let parts = self.state["geometry"]["parts"].as_array()?;
-        if !parts
-            .iter()
-            .any(|part| part["step"] == true && ids.contains(&part["id"]))
-        {
-            return None;
-        }
         Some(
             self.items()
                 .iter()
@@ -218,14 +221,28 @@ impl Assembly {
     }
 
     pub(super) fn step_controls(&mut self, ui: &mut Ui) {
-        let Some(ids) = self.step_targets() else {
+        let Some(ids) = self.center_targets().filter(|v| !v.is_empty()) else {
             self.holes = Detection::default();
             return;
         };
-        self.same_diameter(ui, &ids);
+        let step = self.state["geometry"]["parts"]
+            .as_array()
+            .is_some_and(|parts| {
+                parts
+                    .iter()
+                    .any(|part| part["step"] == true && ids.contains(&part["id"]))
+            });
+        if step {
+            self.same_diameter(ui, &ids);
+            self.detection_list(ui, &ids);
+        }
+        self.manual_controls(ui);
         if let Some(error) = self.holes.error.as_deref() {
             ui.colored_label(ui.visuals().error_fg_color, self.lang.translated(error));
         }
+    }
+
+    fn detection_list(&mut self, ui: &mut Ui, ids: &[Value]) {
         let r = ui.selectable_label(self.holes.open, self.lang.text("Detectar furos no STEP"));
         self.targets
             .insert("step-drill-detection".into(), r.rect.center());
@@ -237,7 +254,7 @@ impl Assembly {
             return;
         }
         if self.holes.list.is_none() {
-            self.holes.list = Some(self.detect(&ids));
+            self.holes.list = Some(self.detect(ids));
         }
         let list = match &self.holes.list {
             Some(Ok(list)) => list,

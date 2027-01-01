@@ -6,6 +6,7 @@ use oficina_project_probe::machining::editor::{Editor, Pending, Reply};
 use std::collections::BTreeMap;
 mod canvas;
 mod centers;
+pub(crate) use centers::center_label;
 #[cfg(test)]
 mod labels;
 mod origin;

@@ -7,6 +7,52 @@ pub(super) fn xy(hole: &Value) -> Option<[f64; 2]> {
     Some([hole["xy"][0].as_f64()?, hole["xy"][1].as_f64()?])
 }
 
+/// G54 display for an XYZ model or the stock frame of a placed assembly.
+pub fn center_rows(model: &Value, p: &Value) -> Option<Vec<([f64; 2], Option<f64>)>> {
+    let (origin, _) = setup::reference(model, p).ok()?;
+    let show_size = matches!(
+        p["operation"].as_str(),
+        Some("tap" | "bore" | "thread" | "screwSeat")
+    ) || (p["operation"] == "drill" && p["tool"] == "flat");
+    p["drillHoles"]
+        .as_array()?
+        .iter()
+        .map(|hole| {
+            let [x, y] = xy(hole)?;
+            let [u, v, _] = origin.to_work([x, y, 0.]);
+            let diameter = hole["radius"]
+                .as_f64()
+                .filter(|r| show_size && *r != 0.)
+                .map(|r| 2. * r);
+            Some(([u, v], diameter))
+        })
+        .collect()
+}
+
+/// Construct one candidate. Only the owner of the active draft may insert it.
+pub fn manual_center(model: &Value, p: &Value, fields: [&str; 2]) -> Result<Value, String> {
+    let (origin, _) = setup::reference(model, p).map_err(|_| INVALID)?;
+    let [Some(u), Some(v)] = fields.map(|s| s.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
+    else {
+        return Err(INVALID.into());
+    };
+    let [x, y, _] = origin.from_work([u, v, 0.]);
+    if !x.is_finite() || !y.is_finite() {
+        return Err(INVALID.into());
+    }
+    let holes = p["drillHoles"].as_array().ok_or(INVALID)?;
+    for hole in holes {
+        let [a, b] = xy(hole).ok_or(INVALID)?;
+        if indexed_hypot(a - x, b - y) < 0.0005 {
+            return Err("Há centros de furação repetidos.".into());
+        }
+    }
+    if holes.len() >= 1000 {
+        return Err("Selecione de 1 a 1000 centros para furar.".into());
+    }
+    Ok(json!({"kind":"manual","xy":[x,y]}))
+}
+
 impl Editor {
     pub fn has_centers(&self) -> bool {
         matches!(
@@ -99,22 +145,7 @@ impl Editor {
         if !self.has_centers() {
             return None;
         }
-        let p = self.parameters()?;
-        let (origin, _) = setup::reference(&self.source["model"], p).ok()?;
-        let show_size = self.hole_milling() || (p["operation"] == "drill" && p["tool"] == "flat");
-        p["drillHoles"]
-            .as_array()?
-            .iter()
-            .map(|hole| {
-                let [x, y] = xy(hole)?;
-                let [u, v, _] = origin.to_work([x, y, 0.]);
-                let diameter = hole["radius"]
-                    .as_f64()
-                    .filter(|r| show_size && *r != 0.)
-                    .map(|r| 2. * r);
-                Some(([u, v], diameter))
-            })
-            .collect()
+        center_rows(&self.source["model"], self.parameters()?)
     }
 
     pub fn pilot_confirmation(&self) -> Option<(&'static str, bool)> {
@@ -154,27 +185,11 @@ impl Editor {
             return Err("INVALID_ARGUMENT".into());
         }
         let mut p = self.parameters().ok_or(INVALID)?.clone();
-        let (origin, _) = setup::reference(&self.source["model"], &p).map_err(|_| INVALID)?;
-        let [Some(u), Some(v)] =
-            fields.map(|s| s.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
-        else {
-            return Err(INVALID.into());
-        };
-        let [x, y, _] = origin.from_work([u, v, 0.]);
-        if !x.is_finite() || !y.is_finite() {
-            return Err(INVALID.into());
-        }
-        let holes = p["drillHoles"].as_array_mut().ok_or(INVALID)?;
-        for hole in holes.iter() {
-            let [a, b] = xy(hole).ok_or(INVALID)?;
-            if indexed_hypot(a - x, b - y) < 0.0005 {
-                return Err("Há centros de furação repetidos.".into());
-            }
-        }
-        if holes.len() >= 1000 {
-            return Err("Selecione de 1 a 1000 centros para furar.".into());
-        }
-        holes.push(json!({"kind":"manual","xy":[x,y]}));
+        let candidate = manual_center(&self.source["model"], &p, fields)?;
+        p["drillHoles"]
+            .as_array_mut()
+            .ok_or(INVALID)?
+            .push(candidate);
         self.replace_centers(p)
     }
 

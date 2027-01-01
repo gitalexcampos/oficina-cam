@@ -137,7 +137,7 @@ try{
    continue;
   }
   const editors=['centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
-  assert(['assembly','assembly-step','assembly-matching','rotary',...editors].includes(name));
+  assert(['assembly','assembly-step','assembly-matching','assembly-centers','rotary',...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
