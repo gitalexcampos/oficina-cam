@@ -1,5 +1,11 @@
 # F5 · Revisão local de origem, rampas e recusas
 
+**Adendo à revisão 1 em `b63a7934`.** [Conferência da nova captura P31](p24-p31-c64a2453/P31-CONFERENCIA-74078b33.md).
+Os registros reextraídos cobrem o bruto nominal da referência nas 876 ligações.
+A prova de 500 µm não reproduz as proteções da grade. Em 66 travessias há
+material intacto a cerca de 500,7 µm da ponta plana. Sem parecer para a
+integração ou para o teste de alturas Rust. Os registros abaixo são históricos.
+
 **Adendo local à revisão 1 em `363d1957`.** [Testemunhas, alturas e
 limites da prova](p24-p31-c64a2453/P31-TESTEMUNHAS-9c409485.md).
 Há 4.194 pontos XYZ de contato e 888 duplas de alturas recuperados na

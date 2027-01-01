@@ -2,6 +2,28 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · conferência das novas evidências P31
+
+Entrada limpa `74078b33f5dceb9fa9cda77f547a62c0d0d8f91e`.
+[Teste e dados](p24-p31-c64a2453/P31-CONFERENCIA-74078b33.md) em
+`b63a7934bee8c0e5b38ad0defea8660173f9fb7b`. Cópia local do pacote
+em `artifacts/131/P31-EVIDENCIAS-74078b33`. Node 24.21.0 no Windows.
+
+- [x] Conferidos os 38 hashes, os 12 pedidos e os seis conjuntos distintos.
+  Reproduzidos os logs de separação, bruto e fatores. As 876 travessias
+  e as 876 entradas atendem ao limite de 500 µm no bruto nominal JS.
+  Os 468 negativos de separação e 6.816 do bruto foram recusados.
+- [x] `node --check` e teste de leitura de `f5-p31-evidence-74078b33.mjs`.
+  Nas 36 ligações que divergiam, limite inferior mínimo de 517 µm.
+  Em outras 66, ponto sob a fresa a cerca de 500,7 µm do topo intacto.
+  Preservar a reserva da grade em cada etapa.
+- [ ] [Revisão 1](p24-p31-c64a2453/REVISAO-1.md) pendente na manutenção CAM.
+  Aguardar decisão sobre a reextração, o contrato de contato e o escopo do
+  primeiro teste de alturas. Sem canal de parecer habilitado ou aprovação.
+
+Nenhuma mudança funcional ou novo caso resolvido. Editor Windows e Edge/WASM
+não executados. Permanecem as 22 divergências, a F5 aberta e a saída bloqueada.
+
 ## F5 em andamento · 01/01/2027 · dados de contato e alturas de P31
 
 Base limpa `9c4094859c0ebe6b0c843e5a3737468bd171dff3`. [Teste, índice

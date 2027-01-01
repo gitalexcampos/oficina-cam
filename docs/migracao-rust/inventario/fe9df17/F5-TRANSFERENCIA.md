@@ -1,5 +1,12 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Checkpoint P31 em `b63a7934`.** A [nova captura](p24-p31-c64a2453/P31-CONFERENCIA-74078b33.md)
+trouxe as testemunhas de separação e cobertura e uma prova do bruto nominal.
+Não é necessário pedir os mesmos registros nem repetir o levantamento.
+A [revisão 1](p24-p31-c64a2453/REVISAO-1.md) precisa decidir a admissibilidade da
+reextração, as responsabilidades e a primeira comparação de alturas. Não há
+parecer. Manter as 22 pendências, as recusas e a saída bloqueada. Abaixo, histórico.
+
 **Checkpoint em `363d1957`.** Os [registros recuperados](p24-p31-c64a2453/P31-TESTEMUNHAS-9c409485.md)
 incluem as alturas de referência de `x+flat` e dos outros onze pedidos.
 Para retomar, obter os dados originais de `cut`, `link` e `cover` por

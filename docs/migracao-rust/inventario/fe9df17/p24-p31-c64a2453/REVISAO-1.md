@@ -1,5 +1,27 @@
 # Revisão 1 · Segunda solicitação para P31
 
+**Adendo em 01/01/2027, evidência `b63a7934`.** A
+[conferência local](P31-CONFERENCIA-74078b33.md) reproduziu os certificados
+reextraídos para os 12 pedidos, com seis conjuntos distintos. O bruto nominal
+está demonstrado a 500 µm para as alturas JS. Nas 36 diferenças, o menor
+limite inferior é 517 µm. Em 66 travessias com ponta plana a folga sobre
+um ponto intacto é de cerca de 500,7 µm. Manter a reserva nas operações da
+grade. Não tomar a prova do bruto como qualificação do cálculo Rust.
+
+**Decisões ainda necessárias da manutenção CAM**
+
+1. Determinar se a reextração posterior vinculada à referência é admissível
+   e definir as responsabilidades separadas pela proposta e pela conferência
+   de contatos, intervalos e testemunhas após arredondamento.
+2. Delimitar os arquivos e o escopo permitido da comparação em teste de
+   `link.rs` com as 88 duplas de `x+flat`. Interromper na primeira diferença.
+   Os negativos novos são de certificados. Falta demonstrar a equivalência
+   das decisões sobre o bruto nos controles Rust e preservar as guardas.
+
+A autorização de produto não decide esses pontos. Não há parecer ou canal
+habilitado para encaminhamento externo. O teste permanece pendente. Preservar
+as negativas e os requisitos de integração abaixo.
+
 **Adendo de evidência da referência, em `363d1957`.**
 [Índice das testemunhas, pares de altura, divergências entre grades e
 material faltante](P31-TESTEMUNHAS-9c409485.md). A conferência identifica os
