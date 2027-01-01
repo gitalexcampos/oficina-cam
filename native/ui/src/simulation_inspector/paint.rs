@@ -4,7 +4,6 @@ use crate::generate::BUTTON_FACE;
 use egui::{
     pos2, vec2, Align2, Color32, FontFamily, FontId, Painter, Rect, Stroke, StrokeKind, Ui,
 };
-use oficina_parity::editor::detail_readout::DetailReadout;
 
 const RGB: fn(u8, u8, u8) -> Color32 = Color32::from_rgb;
 const INK: Color32 = Color32::from_rgb(225, 229, 234);
@@ -19,7 +18,8 @@ pub(super) fn background(
     tab: Rect,
     crop: Rect,
     offset: f32,
-    text: &DetailReadout,
+    scope: &str,
+    state: &str,
     open: bool,
     language: crate::localization::Language,
 ) {
@@ -58,7 +58,7 @@ pub(super) fn background(
     painter.text(
         origin + vec2(0., l.size(53., 66.)),
         Align2::LEFT_TOP,
-        language.text("Operação atual · prévia isolada"),
+        scope,
         bold(12.),
         RGB(214, 233, 246),
     );
@@ -66,7 +66,7 @@ pub(super) fn background(
         &painter,
         origin + vec2(0., l.size(76., 89.)),
         width,
-        &text.state,
+        state,
         11.,
         RGB(182, 216, 238),
     );
@@ -79,7 +79,8 @@ pub(super) fn background(
     );
 
     // The actual collision message is drawn by the playback inspector.
-    paragraph(
+    if !l.empty {
+        paragraph(
         &painter,
         origin + vec2(0., l.extra+l.size(304.390625,361.59375)),
         width,
@@ -87,10 +88,10 @@ pub(super) fn background(
         11.,
         RGB(191, 206, 222),
     );
-
+    }
     let card_bottom = l.card_bottom(open);
     let card = Rect::from_min_max(
-        origin + vec2(0., l.extra + l.size(349.171875, 421.765625)),
+        origin + vec2(0., l.card_top()),
         origin + vec2(width, card_bottom),
     );
     painter.rect(
@@ -103,14 +104,14 @@ pub(super) fn background(
 
     let inset = origin + vec2(13., 0.);
     painter.text(
-        inset + vec2(0., l.extra + l.size(362.171875, 434.765625)),
+        inset + vec2(0., l.card_top() + 13.),
         Align2::LEFT_TOP,
         language.text("Inspeção da superfície"),
         bold(11.),
         RGB(216, 234, 250),
     );
     painter.text(
-        inset + vec2(card_width, l.extra + l.size(365.171875, 437.765625)),
+        inset + vec2(card_width, l.card_top() + 16.),
         Align2::RIGHT_TOP,
         language.text("PREVISUALIZAÇÃO"),
         FontId::proportional(8.),
@@ -118,7 +119,7 @@ pub(super) fn background(
     );
     paragraph(
         &painter,
-        inset + vec2(0., l.extra + l.size(459.171875, 538.765625)),
+        inset + vec2(0., l.card_top() + 110. + l.size(0., 7.)),
         card_width,
         language.text("Altera somente a aparência do material simulado."),
         10.,
@@ -132,7 +133,7 @@ pub(super) fn background(
     if open {
         paragraph(
             &painter,
-            inset + vec2(0., l.extra+l.size(965.171875,1150.765625)),
+            inset + vec2(0., l.lighting() + l.size(241.,311.)),
             card_width,
             language.text("Gire e aproxime a peça com o mouse. A luz rasante ajuda a enxergar degraus e marcas entre passadas."),
             11.,

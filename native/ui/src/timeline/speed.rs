@@ -1,7 +1,7 @@
 //! pt-BR #sim-speed, src/index.html:89 and workspace.css:165-168.
 //! Changing this select never seeks, resumes or acknowledges a safety pause.
 use super::paint::BODY;
-use crate::render::contact::FACE;
+use crate::{localization::Language, render::contact::FACE};
 use egui::{
     pos2, vec2, Align2, Color32 as C, Event, EventFilter, FontFamily, FontId, Frame, Key, Popup,
     Rect, Response, Role, Sense, Shape, Stroke, StrokeKind, Ui, WidgetInfo,
@@ -99,12 +99,14 @@ impl Speed {
         reset: Rect,
         restore: Rect,
         keyboard_focus: bool,
+        language: Language,
     ) -> Response {
         let rect = Rect::from_min_size(
             pos2(restore.left() - 6. - WIDTH, reset.top()),
             vec2(WIDTH, reset.height()),
         );
         let label = pos2(reset.right() + 6., reset.center().y);
+        let caption_label = language.text(LABEL);
         let id = ui.make_persistent_id("sim-speed");
         // The wrapping HTML label activates the same select, with one Tab stop.
         let hit = Rect::from_min_max(pos2(label.x, rect.top()), rect.max);
@@ -146,7 +148,7 @@ impl Speed {
         }
         let text = OPTIONS[self.selected].1;
         response.widget_info(|| {
-            let mut info = WidgetInfo::labeled(Role::ComboBox, ui.is_enabled(), LABEL);
+            let mut info = WidgetInfo::labeled(Role::ComboBox, ui.is_enabled(), caption_label);
             info.current_text_value = Some(text.into());
             info
         });
@@ -158,7 +160,7 @@ impl Speed {
         p.text(
             label,
             Align2::LEFT_CENTER,
-            LABEL,
+            caption_label,
             font,
             C::from_rgb(195, 220, 240),
         );

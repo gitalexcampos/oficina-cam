@@ -15,7 +15,7 @@ pub use tool_row::{tool_row, RowResponse};
 
 #[cfg(feature = "detail-scene")]
 pub mod legend;
-#[cfg(feature = "inspector-time")]
+#[cfg(any(feature = "inspector-time", feature = "detail-scene"))]
 pub mod operation_status;
 #[cfg(feature = "detail-scene")]
 mod panel_scroll;
@@ -37,6 +37,8 @@ pub mod stock_picker;
 pub mod tablet_dock;
 #[cfg(feature = "detail-scene")]
 pub mod tablet_tree;
+#[cfg(all(test, target_os = "windows"))]
+mod test_fonts;
 #[cfg(feature = "detail-scene")]
 pub mod timeline;
 #[cfg(feature = "detail-scene")]

@@ -1,5 +1,6 @@
 //! Authored interface translations shared by the native and WASM UI.
 mod editor_zero;
+mod empty;
 mod end;
 mod exit;
 mod finish;
@@ -30,6 +31,28 @@ pub enum Language {
 }
 
 impl Language {
+    /// Individual Parallel 3D result (app.js:831,839). Excludes adaptive notes.
+    pub fn calculated_status(self, passes: u32, points: u32) -> String {
+        let format = |n: u32| {
+            let digits = n.to_string();
+            let (separator, minimum) = empty::GROUPS[self as usize];
+            if digits.len() < minimum {
+                return digits;
+            }
+            let mut grouped = String::new();
+            for (i, c) in digits.chars().enumerate() {
+                if i > 0 && (digits.len() - i) % 3 == 0 {
+                    grouped.push_str(separator);
+                }
+                grouped.push(c);
+            }
+            grouped
+        };
+        empty::SUCCESS[self as usize]
+            .replace("{passes}", &format(passes))
+            .replace("{points}", &format(points))
+    }
+
     pub fn machine_text(self, key: &str) -> &'static str {
         let rows = machine::ROWS;
         rows.iter()
@@ -53,6 +76,7 @@ impl Language {
             .chain(editor_zero::ROWS)
             .chain(simulation_command::ROWS)
             .chain(legend::ROWS)
+            .chain(empty::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
     }

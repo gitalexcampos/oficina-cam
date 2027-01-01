@@ -41,6 +41,7 @@ pub(super) struct Editor {
     pub last_tip: [f64; 3],
     pub waiting_for_ribbon: bool,
     pub(super) panel: Panel,
+    pub(super) empty: Option<super::empty::Empty>,
     pub(super) reopen: Option<super::super::reopen::Reopen>,
     pub(super) timeline: oficina_ui::timeline::Timeline,
     pub(super) contacts: Contacts,
@@ -128,6 +129,7 @@ impl Probe {
             buttons: player.buttons,
             panel: player.panel,
             reopen,
+            empty: None,
             timeline: player.timeline,
             contacts: Contacts::default(),
             features: info.editor_features,
@@ -161,12 +163,26 @@ impl Editor {
     fn columns(&mut self, ui: &mut Ui, host: &mut Probe) -> (Rect, Vec<Rect>) {
         let area = host.work_area(ui, self.tablet);
         let l = self.language;
+        let inspector_open = self.empty_open(host);
         if !self.tablet {
             let mut rect = area;
             rect.min += vec2(self.tree_width, self.header_height);
+            let side = inspector_open.then(|| {
+                rect.max.x -= 360.;
+                Rect::from_min_max(egui::pos2(rect.right(), rect.top() - 35.), area.max)
+            });
+            if let Some(side) = side {
+                host.panels = Some(Panels {
+                    view: rect,
+                    tree: None,
+                    inspector: Some(side),
+                    tabs: Default::default(),
+                });
+                self.empty_inspector(ui, host);
+            }
             if self.tree_width > 0. {
                 let tree = Rect::from_min_max(area.min, rect.left_bottom());
-                if let Some(unit) = host.project_column(ui, tree, rect, None, self.unit, l) {
+                if let Some(unit) = host.project_column(ui, tree, rect, side, self.unit, l) {
                     self.unit = unit;
                     host.draft.as_mut().unwrap().project.mark();
                     ui.ctx().request_repaint();
@@ -175,7 +191,12 @@ impl Editor {
             return (rect, vec![]);
         }
         let mut frame = Panels::layout(area, host.drawer);
-        frame.tabs.restore = None;
+        if inspector_open {
+            host.panels = Some(frame);
+            self.empty_inspector(ui, host);
+        } else {
+            frame.tabs.restore = None;
+        }
         frame.begin(ui);
         let tool = format!("{} · T2", l.text("Rascunho"));
         host.tree.show(
@@ -196,6 +217,13 @@ impl Editor {
                 ),
             },
         );
+        if inspector_open {
+            if let Some(request) = frame.show(ui) {
+                host.drawer = host.drawer.transition(request, true);
+                ui.ctx().request_repaint();
+            }
+            return (frame.view, frame.edges().collect());
+        }
         tablet_dock::panel_titles(ui, frame.tree, None, "Projeto", "");
         let event = tablet_dock::show(ui, frame.tabs, "Projeto", "", "Recolher painel");
         let command = match event {
@@ -232,19 +260,33 @@ impl Editor {
         if self.tablet {
             self.zero_confirmation(ui, host, outer);
         }
-        self.legend_state = self.legend.show_editor_picking(
-            ui,
-            outer,
-            self.tablet,
-            &mut self.paths,
-            self.language,
-            picking,
-        );
+        let empty = self.empty_open(host);
+        self.legend_state = if empty {
+            self.legend.show(ui, outer, self.tablet)
+        } else {
+            self.legend.show_editor_picking(
+                ui,
+                outer,
+                self.tablet,
+                &mut self.paths,
+                self.language,
+                picking,
+            )
+        };
         if !self.tablet {
             self.zero_confirmation(ui, host, outer);
         }
         edges.extend(self.legend_state.trigger);
-        let hint = mouse_hint(ui, outer, self.tablet);
+        let hint = if empty && self.tablet {
+            None
+        } else {
+            mouse_hint(ui, outer, self.tablet)
+        };
+        let bar_index = empty.then(|| {
+            let index = edges.len();
+            edges.push(self.timeline.empty_rect(outer, self.tablet, self.language));
+            index
+        });
         edges.extend(
             self.panel
                 .occluders(self.legend_state.panel, hint)
@@ -290,6 +332,11 @@ impl Editor {
         let selected = self
             .buttons
             .picker_cube(ui, outer, self.tablet, self.view.rotation, &edges);
+        // On a portrait tablet the floating controls cover the cube and
+        // Home. Paint them last, retaining the actual post-drag bounds.
+        if let Some(index) = bar_index {
+            edges[index] = self.show_empty(ui, host, outer);
+        }
         let handle = |p| {
             self.targets
                 .as_ref()

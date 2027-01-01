@@ -2,6 +2,8 @@
 //! Controls only emit presentation commands. The host owns CAM and clock state.
 mod close;
 pub use close::close_button;
+mod empty;
+pub use empty::{EmptyDisplay, EmptyPreferences};
 mod end;
 mod finish;
 mod layout;
@@ -22,7 +24,16 @@ use egui::{
     pos2, vec2, Align2, Color32, Event, FontId, Key, Rect, Role, Sense, Stroke, StrokeKind, Ui,
     WidgetInfo,
 };
-use oficina_parity::editor::detail_readout::DetailReadout;
+use oficina_parity::editor::{detail_readout::DetailReadout, touch_navigation::Input};
+
+enum Content<'a> {
+    Playback {
+        text: &'a DetailReadout,
+        display: Option<Display>,
+        holder_label: &'a str,
+    },
+    Empty(&'a mut EmptyPreferences),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Change {
@@ -58,6 +69,8 @@ pub struct Inspector {
     pub view: ViewPicker,
     pub lighting: Lighting,
     pub material: Material,
+    pub empty: EmptyDisplay,
+    empty_quality: crate::region_fields::Picker,
     pub material_inputs: u32,
     pub light_inputs: u32,
     pub focused: u8,
@@ -89,10 +102,16 @@ impl Inspector {
             self.scroll.top,
             self.open,
             self.lighting.language,
-            top,
+            Some(top),
             self.layout,
         )
     }
+    /// Opening the inspector from a closed workspace starts at the top.
+    /// Drawer folding is not a close and must preserve this state.
+    pub fn reset_scroll(&mut self) {
+        self.scroll = Default::default();
+    }
+
     pub fn scroll(&self) -> [f32; 3] {
         [self.scroll.top, self.scroll.height, self.scroll.client]
     }
@@ -150,7 +169,30 @@ impl Inspector {
         state: Visibility,
         display: Option<Display>,
         holder_label: &str,
-        contacts: &[oficina_parity::editor::touch_navigation::Input],
+        contacts: &[Input],
+    ) -> Option<Change> {
+        self.show_content(
+            ui,
+            frame,
+            initial_scroll,
+            state,
+            Content::Playback {
+                text,
+                display,
+                holder_label,
+            },
+            contacts,
+        )
+    }
+
+    fn show_content(
+        &mut self,
+        ui: &mut Ui,
+        frame: Option<Rect>,
+        initial_scroll: f32,
+        state: Visibility,
+        content: Content<'_>,
+        contacts: &[Input],
     ) -> Option<Change> {
         let ids = [
             "sim-show-paths",
@@ -160,6 +202,7 @@ impl Inspector {
             "sim-machine",
         ]
         .map(|s| ui.make_persistent_id(s));
+        self.empty = EmptyDisplay::default();
         self.boxes = [None; 7];
         self.holder = [None; 2];
         self.machine.rects = [None; 3];
@@ -168,6 +211,9 @@ impl Inspector {
         self.material_inputs = 0;
         self.ring = false;
         let Some(frame) = frame else {
+            if self.layout.empty {
+                self.clear_empty_quality(ui);
+            }
             self.finish.hide(ui);
             self.end.hide(ui);
             self.view.show(ui, None, self.lighting.language);
@@ -181,9 +227,44 @@ impl Inspector {
         };
         self.layout.unit = self.unit;
         let width = frame.width() - 1. - 2. * self.layout.padding();
-        self.machine.update(self.lighting.language);
-        self.layout.extra = self.machine.offset()
-            + crate::safety_message::inspector_delta(ui, width, &text.alert_hit);
+        let language = self.lighting.language;
+        let (scope, status, display, holder_label, mut empty) = match content {
+            Content::Playback {
+                text,
+                display,
+                holder_label,
+            } => {
+                if self.layout.empty {
+                    self.clear_empty_quality(ui);
+                }
+                self.layout.empty = false;
+                self.machine.update(language);
+                self.layout.extra = self.machine.offset()
+                    + crate::safety_message::inspector_delta(ui, width, &text.alert_hit);
+                (
+                    language.text("Operação atual · prévia isolada"),
+                    text.state.as_str(),
+                    display,
+                    holder_label,
+                    None,
+                )
+            }
+            Content::Empty(preferences) => {
+                self.layout.empty = true;
+                self.layout.extra = 0.;
+                self.machine = Machine::default();
+                self.machine.update(language);
+                self.empty.scope_text = language.text("Operação atual");
+                self.empty.state_text = language.text("Calcule um percurso para simular.");
+                (
+                    self.empty.scope_text,
+                    self.empty.state_text,
+                    Some(preferences.display),
+                    "",
+                    Some(preferences),
+                )
+            }
+        };
         let (tab, crop) = self.bounds(ui, frame, initial_scroll);
         let l = self.layout;
         paint::background(
@@ -193,7 +274,8 @@ impl Inspector {
             tab,
             crop,
             self.scroll.top,
-            text,
+            scope,
+            status,
             self.open,
             self.lighting.language,
         );
@@ -233,7 +315,9 @@ impl Inspector {
             holder.min + vec2(0., l.size(1.890625, 9.)),
             egui::Vec2::splat(l.size(13., 20.)),
         );
-        self.holder = [Some(holder_box), Some(holder)];
+        if !l.empty {
+            self.holder = [Some(holder_box), Some(holder)];
+        }
         let p = ui.painter_at(crop);
         self.machine.paint(&p, machine, check(machine, 16.));
         ui.input(|i| {
@@ -270,10 +354,21 @@ impl Inspector {
         ] {
             let id = ids[index];
             // Immediately after paths in both pointer and keyboard order.
+            if index == 3 && l.empty {
+                ui.memory_mut(|m| m.surrender_focus(id));
+                continue;
+            }
             if index == 4 {
                 let field =
                     display.map(|d| (crop, label(l.padding(), l.size(133., 146.), l.control()), d));
-                if let Some(d) = self.view.show(ui, field, self.lighting.language) {
+                if l.empty {
+                    // Visible but unavailable. Clearing the previous picker also
+                    // discards any uncommitted keyboard choice.
+                    self.view.show(ui, None, language);
+                    let mut disabled =
+                        ui.new_child(egui::UiBuilder::new().max_rect(crop).disabled());
+                    self.view.show(&mut disabled, field, language);
+                } else if let Some(d) = self.view.show(ui, field, language) {
                     change = Some(Change::Display(d));
                     ui.ctx().request_repaint();
                 }
@@ -281,16 +376,12 @@ impl Inspector {
             if index == 1 {
                 self.material_inputs = self.material.show(
                     ui,
-                    Some((
-                        crop,
-                        label(
-                            l.inset(),
-                            l.extra + l.size(412.171875, 484.765625),
-                            l.control(),
-                        ),
-                    )),
+                    Some((crop, label(l.inset(), l.card_top() + 63., l.control()))),
                     self.lighting.language,
                 );
+                if let Some(preferences) = empty.as_deref_mut() {
+                    self.empty_fields(ui, crop, preferences);
+                }
             }
             // Register the fields after their summary and before the tool.
             if index == 2 {
@@ -319,7 +410,7 @@ impl Inspector {
             }
             let enabled = match index {
                 3 => state.tool,
-                4 => self.machine.enabled(),
+                4 => !l.empty && self.machine.enabled(),
                 _ => true,
             };
             if !enabled {

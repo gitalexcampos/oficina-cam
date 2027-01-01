@@ -1,5 +1,5 @@
 //! Styles from workspace.css 100–101,136–140,165–168. Only the wired controls.
-use crate::render::contact::FACE;
+use crate::{localization::Language, render::contact::FACE};
 use egui::{
     vec2, Align2, Color32 as C, FontFamily, FontId, Rect, Role, Sense, Stroke, StrokeKind, Ui,
     WidgetInfo,
@@ -20,7 +20,14 @@ fn stopped_label_offset(label: &str) -> egui::Vec2 {
         egui::Vec2::ZERO
     }
 }
-pub fn panel(ui: &Ui, boxes: &[Rect; 9], text: &DetailReadout, tablet: bool) {
+pub(super) fn panel(
+    ui: &Ui,
+    boxes: &[Rect; 9],
+    text: &DetailReadout,
+    tablet: bool,
+    language: Language,
+    restart_enabled: bool,
+) {
     let [panel, h, home, reset, time, position, volume, _, percent] = *boxes;
     let p = ui.painter();
     let shadow = egui::epaint::Shadow {
@@ -45,17 +52,21 @@ pub fn panel(ui: &Ui, boxes: &[Rect; 9], text: &DetailReadout, tablet: bool) {
         face(17., FACE),
         ink,
     );
-    p.rect(
+    let mut restart = p.clone();
+    if !restart_enabled {
+        restart.multiply_opacity(0.45);
+    }
+    restart.rect(
         reset,
         3.,
         C::from_rgb(52, 69, 84),
         Stroke::new(1., C::from_rgb(96, 121, 141)),
         StrokeKind::Inside,
     );
-    p.text(
+    restart.text(
         reset.center() + stopped_label_offset(text.play),
         Align2::CENTER_CENTER,
-        "↺ Reiniciar",
+        language.text("↺ Reiniciar"),
         face(10., FACE),
         C::from_rgb(216, 234, 250),
     );
@@ -73,14 +84,23 @@ pub fn panel(ui: &Ui, boxes: &[Rect; 9], text: &DetailReadout, tablet: bool) {
         face(16., FACE),
         ink,
     );
+    let title = language.text("Simulação");
     if lines.is_empty() {
         hp.text(
             h.left_center() + vec2(23., 0.),
             Align2::LEFT_CENTER,
-            "Simulação",
+            title,
             face(11., FACE),
             ink,
         );
+    } else if title != "Simulação" {
+        let text = hp.layout(
+            title.to_owned(),
+            face(11., FACE),
+            ink,
+            (h.width() - 8.).max(1.),
+        );
+        hp.galley(h.min + vec2(4., 21.), text, ink);
     } else {
         for (i, line) in lines.iter().enumerate() {
             hp.text(
@@ -96,7 +116,7 @@ pub fn panel(ui: &Ui, boxes: &[Rect; 9], text: &DetailReadout, tablet: bool) {
     p.text(
         egui::pos2(time.left(), percent.center().y),
         Align2::LEFT_CENTER,
-        "Progresso",
+        language.text("Progresso"),
         face(10., BODY),
         progress,
     );
@@ -125,10 +145,13 @@ pub fn panel(ui: &Ui, boxes: &[Rect; 9], text: &DetailReadout, tablet: bool) {
     }
 }
 
-pub(super) fn play(ui: &Ui, rect: Rect, label: &str) {
-    ui.painter()
-        .rect_filled(rect, 3., C::from_rgb(148, 207, 250));
-    ui.painter().text(
+pub(super) fn play(ui: &Ui, rect: Rect, label: &str, enabled: bool) {
+    let mut painter = ui.painter().clone();
+    if !enabled {
+        painter.multiply_opacity(0.45);
+    }
+    painter.rect_filled(rect, 3., C::from_rgb(148, 207, 250));
+    painter.text(
         rect.center() + stopped_label_offset(label),
         Align2::CENTER_CENTER,
         label,

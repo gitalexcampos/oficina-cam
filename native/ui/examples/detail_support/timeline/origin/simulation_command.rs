@@ -14,6 +14,9 @@ impl Probe {
         if self.command.is_some() {
             area.min.y += if tablet { 56. } else { 82. };
         }
+        if self.status.is_some() {
+            area.max.y -= if tablet { 30. } else { 29. };
+        }
         area
     }
 
@@ -35,7 +38,7 @@ impl Probe {
         let Some((tablet, language)) = profile else {
             return;
         };
-        let opened = active.is_some();
+        let opened = active.is_some() || self.empty_open();
         let clicked = self.command.as_mut().unwrap().show(
             ui,
             tablet,
@@ -52,9 +55,11 @@ impl Probe {
             } else {
                 self.command_close = true;
             }
+        } else if self.open_empty() {
+            // A cleared draft keeps the inspector open, with no transport.
+            self.reopen_error = None;
         } else if let Err(error) = self.reopen_editor(ui, slot) {
-            // No owner is installed on refusal. The surrounding application's
-            // empty inspector and status area are outside this isolated route.
+            // Other unsupported inputs must never take the empty-draft branch.
             self.reopen_error = Some(error);
         }
         ui.ctx().request_repaint();

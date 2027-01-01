@@ -28,9 +28,10 @@ async function exercise(browser,mode,route){
  const tablet=mode!=='classic';
  const input=read(mode+'.input').toString('utf8').trim().split(/\s+/).map(Number);
  assert.ok(input.length===88&&input[0]===5&&input.every(Number.isFinite));
- const reopen=['reopen','editor-legend'].includes(process.env.OFICINA_LIVE_PICKER);
- const tree=!tablet&&['classic-tree','machine','machine-finish','exit','editor-zero','reopen','editor-legend'].includes(process.env.OFICINA_LIVE_PICKER);
- const sceneWidth=Math.round(input[13]),height=Math.round(input[14])+(tree?35:0)+(reopen?(tablet?56:82):0);
+ const empty=process.env.OFICINA_LIVE_PICKER==='editor-empty';
+ const reopen=['reopen','editor-legend','editor-empty'].includes(process.env.OFICINA_LIVE_PICKER);
+ const tree=!tablet&&['classic-tree','machine','machine-finish','exit','editor-zero','reopen','editor-legend','editor-empty'].includes(process.env.OFICINA_LIVE_PICKER);
+ const sceneWidth=Math.round(input[13]),height=Math.round(input[14])+(tree?35:0)+(reopen?(tablet?56:82):0)+(empty?(tablet?30:29):0);
  const width=sceneWidth+(tablet?316:360)+(tree?260:0);
  assert.ok(sceneWidth>0&&height>0);
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,
@@ -51,7 +52,7 @@ async function exercise(browser,mode,route){
   // local document. Keep the interaction and selector deadlines unchanged.
   await page.goto(origin,{timeout:60000});
   const picking=!!process.env.OFICINA_LIVE_PICKER;
-  await page.evaluate(async({input,tablet,fonts,route,picking,reopen})=>{
+  await page.evaluate(async({input,tablet,fonts,route,picking,reopen,empty})=>{
    if(route==='gl')Object.defineProperty(navigator,'gpu',{value:undefined});
    if(route==='absent')Object.defineProperty(navigator.gpu,'requestAdapter',{value:()=>Promise.resolve(null)});
    const {default:init,TimelineProbe}=await import('/detail_web.js');
@@ -59,9 +60,10 @@ async function exercise(browser,mode,route){
    const p=window.detailProbe=new TimelineProbe();
    if(picking)p.enable_origin_exercise();
    if(reopen)p.enable_simulation_command();
+   if(empty)p.reserve_status();
    const load=async name=>new Uint8Array(await(await fetch('/'+name)).arrayBuffer());
    await p.start(document.querySelector('canvas'),new Float64Array(input),tablet,await Promise.all(fonts.map(load)));
-  },{input,tablet,fonts,route,picking,reopen});
+  },{input,tablet,fonts,route,picking,reopen,empty});
   await page.waitForFunction(()=>!!window.detailProbe.backend());
   const backend=await page.evaluate(()=>window.detailProbe.backend());
   assert.equal(backend,route==='web'?'BrowserWebGpu':'Gl');

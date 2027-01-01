@@ -51,7 +51,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
             | "exit"
             | "editor-zero"
             | "reopen"
-            | "editor-legend")
+            | "editor-legend"
+            | "editor-empty")
     );
     if continuation || surface {
         // The short seek fixture cannot offer Continue. Supply the same

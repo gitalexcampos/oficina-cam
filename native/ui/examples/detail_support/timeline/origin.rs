@@ -5,6 +5,8 @@ mod classic;
 mod dock;
 mod editor_observation;
 mod editor_origin;
+mod empty;
+mod empty_metrics;
 mod exit_metrics;
 mod finish;
 mod inspector;
@@ -13,6 +15,7 @@ mod machine;
 mod reopen_metrics;
 mod returned;
 mod simulation_command;
+mod status;
 mod surface;
 mod view;
 mod workspace;
@@ -48,6 +51,7 @@ pub struct Probe {
     command_close: bool,
     command_return: bool,
     reopen_error: Option<String>,
+    status: Option<status::Status>,
     close: Option<Rect>,
     motion_edits: u32,
     mouse: Option<Rect>,

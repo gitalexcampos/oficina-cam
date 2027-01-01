@@ -3,6 +3,7 @@
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Layout {
     pub tablet: bool,
+    pub empty: bool,
     pub extra: f32,
     pub unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
 }
@@ -23,12 +24,25 @@ impl Layout {
     pub fn control(self) -> f32 {
         self.size(37., 44.)
     }
+    pub fn card_top(self) -> f32 {
+        if self.empty {
+            // No sim-safety group between the machine and the surface card.
+            self.size(222., 258.)
+        } else {
+            self.extra + self.size(349.171875, 421.765625)
+        }
+    }
     pub fn lighting(self) -> f32 {
-        self.extra + self.size(724.171875, 839.765625)
+        if self.empty {
+            // No assembly-region row. The generic sim-detail occupies two lines.
+            self.size(527., 584.)
+        } else {
+            self.extra + self.size(724.171875, 839.765625)
+        }
     }
     pub fn card_bottom(self, open: bool) -> f32 {
-        self.extra
-            + self.size(751.171875, 896.765625)
+        self.lighting()
+            + self.size(27., 57.)
             + if open {
                 self.size(262.1875, 302.1875)
             } else {

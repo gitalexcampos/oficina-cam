@@ -12,6 +12,9 @@ impl Probe {
         if let Some(mut editor) = self.editor.take() {
             debug_assert!(slot.is_none() && self.player().is_none());
             editor.show(ui, self);
+            if let Some(status) = &mut self.status {
+                status.show(ui, &editor);
+            }
             self.editor = Some(editor);
             return;
         }

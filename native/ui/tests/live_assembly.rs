@@ -298,7 +298,7 @@ fn live_assembly_switch_and_first_stops() {
         let height = input[14].round() as f32;
         let reopen = matches!(
             env::var("OFICINA_LIVE_PICKER").as_deref(),
-            Ok("reopen" | "editor-legend")
+            Ok("reopen" | "editor-legend" | "editor-empty")
         );
         let full = !tablet
             && matches!(
@@ -309,9 +309,11 @@ fn live_assembly_switch_and_first_stops() {
                     | "exit"
                     | "editor-zero"
                     | "reopen"
-                    | "editor-legend")
+                    | "editor-legend"
+                    | "editor-empty")
             );
-        let size = if reopen {
+        let empty = env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("editor-empty");
+        let mut size = if reopen {
             if tablet {
                 vec2(width + 316., height + 56.)
             } else {
@@ -322,6 +324,9 @@ fn live_assembly_switch_and_first_stops() {
         } else {
             vec2(width + if tablet { 316. } else { 360. }, height)
         };
+        if empty {
+            size.y += if tablet { 30. } else { 29. };
+        }
         let park = pos2(width / 2., height / 2.);
         let state = create_render_state(
             default_wgpu_setup(),
@@ -334,6 +339,9 @@ fn live_assembly_switch_and_first_stops() {
                 let mut probe = detail_support::timeline::origin::Probe::default();
                 if reopen {
                     probe.enable_simulation_command();
+                    if empty {
+                        probe.reserve_status();
+                    }
                 }
                 probe
             }))

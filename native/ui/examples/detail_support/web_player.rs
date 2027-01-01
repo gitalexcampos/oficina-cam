@@ -338,6 +338,26 @@ impl TimelineProbe {
             .unwrap()
             .reopen_buffer(self.state.borrow().as_ref(), model)
     }
+    pub fn reserve_status(&self) {
+        self.picker.borrow_mut().as_mut().unwrap().reserve_status();
+    }
+    pub fn enable_status(&self, passes: u32, vertices: u32) {
+        self.picker
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .enable_status(passes, vertices);
+    }
+    pub fn editor_empty_labels(&self) -> String {
+        self.picker.borrow().as_ref().unwrap().editor_empty_labels()
+    }
+    pub fn editor_empty_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .editor_empty_metrics(self.state.borrow().as_ref())
+    }
     pub fn editor_legend_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

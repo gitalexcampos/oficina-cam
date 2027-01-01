@@ -74,7 +74,14 @@ impl Editor {
                     return;
                 };
                 self.preview.invalidate_paths();
-                self.reopen = None;
+                // The previous result, including the motion source, is retired.
+                // The empty inspector only keeps display settings and the last note.
+                if let Some(source) = self.reopen.take() {
+                    self.empty = Some(super::empty::Empty::new(
+                        source.invalidate(self.unit, self.language),
+                        plane == Plane::Top,
+                    ));
+                }
                 host.confirmed = Some(confirmed);
                 button.request_focus();
             } else {

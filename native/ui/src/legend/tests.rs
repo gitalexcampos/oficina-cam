@@ -2,6 +2,7 @@
 //! comparison uses the actual Segoe UI files for typography and pixels.
 #![cfg(target_os = "windows")]
 use super::*;
+use crate::test_fonts::windows_ui_fonts;
 use egui::{pos2, Modifiers, PointerButton, TouchDeviceId, TouchId, TouchPhase};
 use egui_kittest::Harness;
 
@@ -17,24 +18,7 @@ fn editor(width: f32, height: f32, tablet: bool) -> Harness<'static, Editor> {
     let view = Rect::from_min_size(egui::Pos2::ZERO, size);
     let mut h = Harness::builder()
         .with_size(size)
-        .with_context_setup(|ctx| {
-            let mut fonts = egui::FontDefinitions::default();
-            let root = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap()).join("Fonts");
-            let mut body = Vec::new();
-            for name in ["segoeui", "seguisym"] {
-                let font = std::fs::read(root.join(format!("{name}.ttf")))
-                    .expect("Windows reference typeface");
-                fonts
-                    .font_data
-                    .insert(name.into(), egui::FontData::from_owned(font).into());
-                body.push(name.to_owned());
-            }
-            fonts
-                .families
-                .insert(FontFamily::Proportional, body.clone());
-            fonts.families.insert(FontFamily::Name(BODY.into()), body);
-            ctx.set_fonts(fonts);
-        })
+        .with_context_setup(|ctx| windows_ui_fonts(ctx, &[]))
         .build_ui_state(
             move |ui, s: &mut Editor| {
                 s.display = s.legend.show_editor_picking(

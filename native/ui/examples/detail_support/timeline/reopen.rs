@@ -48,7 +48,26 @@ pub(super) struct Reopen {
     source: ReopenSeed,
     setup: Setup,
     preferences: Preferences,
+    last_note: String,
     editor_features: Option<[usize; 3]>,
+}
+
+impl Preferences {
+    fn inspector(&self, tablet: bool, unit: DisplayUnit, language: Language) -> Inspector {
+        let prefs = self;
+        let mut inspector = Inspector::new(tablet);
+        inspector.unit = unit;
+        inspector.open = prefs.lighting_open;
+        inspector.lighting.language = language;
+        inspector.lighting.grazing = prefs.grazing;
+        inspector.lighting.angle = prefs.angle;
+        inspector.lighting.contrast = prefs.contrast;
+        inspector
+            .material
+            .restore_index(prefs.material)
+            .expect("saved inspector material index");
+        inspector
+    }
 }
 
 pub(super) struct Prepared {
@@ -98,8 +117,34 @@ impl Reopen {
                 duration: player.duration,
             },
             preferences,
+            last_note: info.panel.end.note.clone(),
             editor_features: info.editor_features,
         })
+    }
+
+    pub(super) fn duration(&self) -> f64 {
+        self.setup.duration
+    }
+
+    /// Drop the calculation, retaining presentation preferences only.
+    pub(super) fn invalidate(
+        self,
+        unit: DisplayUnit,
+        language: Language,
+    ) -> (
+        Inspector,
+        oficina_ui::simulation_inspector::EmptyPreferences,
+    ) {
+        let p = self.preferences;
+        (
+            p.inspector(self.setup.tablet, unit, language),
+            oficina_ui::simulation_inspector::EmptyPreferences {
+                quality: p.quality,
+                display: p.display,
+                visibility: p.visibility,
+                note: self.last_note,
+            },
+        )
     }
 
     /// Prepare the stock and cursor before consuming any editor display data.
@@ -145,17 +190,7 @@ impl Prepared {
         language: Language,
     ) -> Player {
         let prefs = self.preferences;
-        let mut inspector = Inspector::new(self.setup.tablet);
-        inspector.unit = unit;
-        inspector.open = prefs.lighting_open;
-        inspector.lighting.language = language;
-        inspector.lighting.grazing = prefs.grazing;
-        inspector.lighting.angle = prefs.angle;
-        inspector.lighting.contrast = prefs.contrast;
-        inspector
-            .material
-            .restore_index(prefs.material)
-            .expect("saved inspector material index");
+        let inspector = prefs.inspector(self.setup.tablet, unit, language);
         let scroll_at_stop = if self.setup.tablet {
             self.assembly.first_stop_scroll()
         } else {

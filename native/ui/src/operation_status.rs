@@ -12,6 +12,10 @@ pub fn hours(seconds: f64) -> String {
 }
 
 pub fn show(ui: &mut Ui, tablet: bool, message: &str, total: &str) {
+    show_bounds(ui, tablet, message, total);
+}
+
+pub fn show_bounds(ui: &mut Ui, tablet: bool, message: &str, total: &str) -> Rect {
     let screen = ui.ctx().content_rect();
     let (height, padding) = if tablet { (30., 10.) } else { (29., 14.) };
     let bar = Rect::from_min_max(pos2(screen.left(), screen.bottom() - height), screen.max);
@@ -51,6 +55,7 @@ pub fn show(ui: &mut Ui, tablet: bool, message: &str, total: &str) {
     );
     ui.interact(text, ui.make_persistent_id("status"), Sense::hover())
         .widget_info(|| WidgetInfo::labeled(Role::Label, true, message));
+    text
 }
 
 #[test]

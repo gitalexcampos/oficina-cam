@@ -144,18 +144,23 @@ fn accessible_input(ui: &Ui, response: &Response, value: u16) -> u16 {
     })
 }
 
-fn paint(ui: &Ui, rect: Rect, value: u16, outline: bool) {
+fn paint(ui: &Ui, rect: Rect, value: u16, outline: bool, enabled: bool) {
     // Edge dark range at DPR 1, detail-timeline classic and portrait.
     // Preserve the full 20 px hit target around the eight-pixel track.
     let p = ui.painter();
-    let accent = Color32::from_rgb(146, 208, 250);
+    let accent = if enabled {
+        Color32::from_rgb(146, 208, 250)
+    } else {
+        Color32::from_gray(117)
+    };
     let center = pos2(thumb_x(rect, value), rect.center().y);
     let track = Rect::from_center_size(rect.center(), vec2(rect.width() - 2., 8.));
+    let (track_fill, track_border) = if enabled { (59, 133) } else { (54, 98) };
     p.rect(
         track,
         4.,
-        Color32::from_gray(59),
-        Stroke::new(1., Color32::from_gray(133)),
+        Color32::from_gray(track_fill),
+        Stroke::new(1., Color32::from_gray(track_border)),
         StrokeKind::Inside,
     );
     let mut fill = track.shrink(1.);
@@ -169,6 +174,26 @@ fn paint(ui: &Ui, rect: Rect, value: u16, outline: bool) {
             Stroke::new(1., Color32::WHITE),
             StrokeKind::Outside,
         );
+    }
+}
+
+/// Empty HTML range. Keep its value/role visible but discard former capture.
+pub(super) fn disabled(ui: &Ui, disabled: &Ui, rect: Rect, label: &str) {
+    let id = ui.make_persistent_id("sim-progress");
+    let response = disabled.interact(rect, id, Sense::click_and_drag());
+    response.surrender_focus();
+    ui.data_mut(|d| {
+        d.remove::<bool>(id.with("primary-drag"));
+        d.remove::<egui::Id>(id.with("prior-focus"));
+    });
+    response.widget_info(|| WidgetInfo::slider(false, 0., label));
+    ui.ctx().accesskit_node_builder(id, |node| {
+        node.set_min_numeric_value(0.);
+        node.set_max_numeric_value(f64::from(MAX));
+        node.set_numeric_value_step(1.);
+    });
+    if rect.width() > 2. * INSET {
+        paint(ui, rect, 0, false, false);
     }
 }
 
@@ -235,7 +260,7 @@ pub(super) fn progress(
     }
     let focused = response.has_focus();
     if rect.width() > 2. * INSET {
-        paint(ui, rect, next, focused && keyboard_focus);
+        paint(ui, rect, next, focused && keyboard_focus, enabled);
     }
     response.on_hover_cursor(CursorIcon::PointingHand);
     ((next != value).then_some(next), focused)

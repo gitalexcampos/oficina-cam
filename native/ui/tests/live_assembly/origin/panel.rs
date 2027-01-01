@@ -5,6 +5,8 @@ use super::*;
 mod classic;
 #[path = "panel/classic_tree.rs"]
 mod classic_tree;
+#[path = "panel/editor_empty.rs"]
+mod editor_empty;
 #[path = "panel/editor_legend.rs"]
 mod editor_legend;
 #[path = "panel/editor_zero.rs"]
@@ -69,6 +71,7 @@ pub(super) enum Route {
     EditorZero,
     Reopen,
     EditorLegend,
+    EditorEmpty,
 }
 
 impl Route {
@@ -91,6 +94,7 @@ impl Route {
             "editor-zero" => Some(Self::EditorZero),
             "reopen" => Some(Self::Reopen),
             "editor-legend" => Some(Self::EditorLegend),
+            "editor-empty" => Some(Self::EditorEmpty),
             _ => None,
         }
     }
@@ -117,6 +121,7 @@ impl Route {
             Self::EditorZero => ("editor-zero", 8, 140),
             Self::Reopen => ("reopen", 8, 101),
             Self::EditorLegend => ("editor-legend", 15, 98),
+            Self::EditorEmpty => ("editor-empty", 9, 128),
         }
     }
 }
@@ -152,6 +157,7 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
             | Route::EditorZero
             | Route::Reopen
             | Route::EditorLegend
+            | Route::EditorEmpty
     ) || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
     {
         let input = read_floats(dir, &mesh_input);
@@ -180,6 +186,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     }
     if matches!(route, Route::EditorZero) {
         return editor_zero::run(h, dir, mode, probe);
+    }
+    if matches!(route, Route::EditorEmpty) {
+        return editor_empty::run(h, dir, mode, probe);
     }
     if matches!(route, Route::EditorLegend) {
         return editor_legend::run(h, dir, mode, probe);
@@ -260,7 +269,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 | Route::Exit
                 | Route::EditorZero
                 | Route::Reopen
-                | Route::EditorLegend => {
+                | Route::EditorLegend
+                | Route::EditorEmpty => {
                     unreachable!("dedicated driver")
                 }
             };
