@@ -4,8 +4,11 @@ mod finish;
 mod lighting;
 mod material;
 mod paint;
+mod view;
 pub use lighting::Lighting;
 pub use material::Material;
+use oficina_parity::editor::assembly_region::Display;
+pub use view::ViewPicker;
 
 use crate::panel_scroll::Scroll;
 use egui::{
@@ -16,6 +19,7 @@ use oficina_parity::editor::detail_readout::DetailReadout;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Change {
+    Display(Display),
     Paths,
     Tool,
     Holder,
@@ -41,6 +45,7 @@ impl Default for Visibility {
 pub struct Inspector {
     pub open: bool,
     pub finish: finish::Finish,
+    pub view: ViewPicker,
     pub lighting: Lighting,
     pub material: Material,
     pub material_inputs: u32,
@@ -87,6 +92,7 @@ impl Inspector {
         initial_scroll: f32,
         text: &DetailReadout,
         state: Visibility,
+        display: Option<Display>,
         holder_label: &str,
         contacts: &[oficina_parity::editor::touch_navigation::Input],
     ) -> Option<Change> {
@@ -105,6 +111,7 @@ impl Inspector {
         self.ring = false;
         let Some(frame) = frame else {
             self.finish.hide(ui);
+            self.view.show(ui, None, self.lighting.language);
             self.scroll.input(ui, None);
             self.lighting.show(ui, None, 0., contacts);
             self.material.show(ui, None, self.lighting.language);
@@ -168,6 +175,14 @@ impl Inspector {
             (2, tool, "Mostrar ferramenta", Some(state.tool)),
         ] {
             let id = ids[index];
+            // Immediately after paths in both pointer and keyboard order.
+            if index == 3 {
+                let field = display.map(|d| (crop, label(12., 146., 44.), d));
+                if let Some(d) = self.view.show(ui, field, self.lighting.language) {
+                    change = Some(Change::Display(d));
+                    ui.ctx().request_repaint();
+                }
+            }
             if index == 1 {
                 self.material_inputs = self.material.show(
                     ui,

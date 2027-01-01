@@ -196,7 +196,10 @@ impl Player {
             ) {
                 return self.refuse(transport::Refusal::Material(error));
             }
-            info.paint(&self.scene, ui.ctx(), view, before);
+            let display = self.assembly.as_ref().unwrap().display;
+            if let Err(error) = info.paint(&self.scene, ui.ctx(), view, before, display) {
+                return self.refuse(transport::Refusal::Model(error));
+            }
         } else {
             self.scene.paint_geometry_in(ui.ctx(), view, before);
         }

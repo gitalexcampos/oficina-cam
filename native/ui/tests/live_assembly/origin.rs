@@ -40,7 +40,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
             | "holder"
             | "light"
             | "material"
-            | "finish")
+            | "finish"
+            | "view")
     );
     if continuation || surface {
         // The short seek fixture cannot offer Continue. Supply the same

@@ -8,16 +8,19 @@ const {dir} = require('./region-origin-surface-input.cjs');
 module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow}) => {
  assert.ok(tablet);
  const [portrait,fields] = {
-  tree:[13,182], inspector:[10,200], holder:[22,210], light:[38,232], material:[29,240], finish:[4,78]
+  tree:[13,182], inspector:[10,200], holder:[22,210], light:[38,232], material:[29,240], finish:[4,78], view:[12,97]
  }[flow];
  const finish = flow === 'finish';
+ const view = flow === 'view';
  const stem = mode + '-' + flow;
  const commands = fs.readFileSync(join(dir,stem+'.actions'),'utf8').trim().split('\n');
- assert.equal(commands.length,portrait + Number(mode === 'landscape' && !['light','material','finish'].includes(flow)));
+ const landscapeExtra = {tree:1, inspector:1, holder:1, view:2}[flow] ?? 0;
+ assert.equal(commands.length,portrait + (mode === 'landscape' ? landscapeExtra : 0));
  const sample = () => page.evaluate(flow => {
   const p = window.detailProbe;
   if(p.playing() || p.playback_refusal())throw Error('unexpected playback transition');
-  return {values: Array.from(p[flow+'_metrics']()),labels: flow === 'finish' ? p.finish_labels() : p.labels()};
+  const labels = {finish:'finish_labels',view:'view_labels'}[flow] ?? 'labels';
+  return {values: Array.from(p[flow+'_metrics']()),labels: p[labels]()};
  },flow);
  const rows=[];
  for(const [i, command] of commands.entries()) {
@@ -61,13 +64,17 @@ module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow})
    assert.deepEqual(v.slice(4,6),[paused,0],name+' pause and acknowledgment');
    const side = i === 1 || i === 2 ? 576 : 288;
    write(stem+'-'+name+'.'+route+'.sha256',await hash(side));
+  } else if(view) {
+   assert.deepEqual(v.slice(2,5),[0,1,0],name+' play, pause and acknowledgment');
+   assert.equal(v[9],1,name+' collision');
+   assert.equal(await hash(),initial,name+' stock heights');
   } else {
    assert.deepEqual(v.slice(144,146),[1,0]);
    assert.equal(v[152],1);
    assert.equal(await hash(),initial);
   }
   rows.push([name,v.join(' '),next.labels].join('|'));
-  console.log(mode,route,name,finish?v.slice(0,6):v.slice(153,162));
+  console.log(mode,route,name,view?v.slice(0,10):finish?v.slice(0,6):v.slice(153,162));
   write(stem+'-'+name+'.'+route+'.png',await page.screenshot());
   assert.deepEqual(await sample(),next);
  }
@@ -77,14 +84,23 @@ module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow})
 
 
 // No projection, colors, tool visibility or expected vertices in the input.
-module.exports.loadMotion = async (page,mode,route,write,flow) => {
- const data=fs.readFileSync(join(dir,mode+'-motion.bin')).toString('base64');
- const encoded=await page.evaluate(str=>{
-  const bytes=Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
-  const packed=window.detailProbe.display_motion(new Float64Array(bytes.buffer));
+async function loadLayer(page, input, method) {
+ const data=fs.readFileSync(join(dir,input));
+ const alignment=method==='display_model'?72:8;
+ assert.ok(data.length>0&&data.length%alignment===0,input);
+ const encoded=await page.evaluate(({data,method})=>{
+  const bytes=Uint8Array.from(atob(data),ch=>ch.charCodeAt(0));
+  const packed=window.detailProbe[method](new Float64Array(bytes.buffer));
+  if(!(packed instanceof Uint8Array)||!packed.length)throw Error('missing prepared '+method+' data');
   let text='';
   for(let i=0;i<packed.length;i+=8192)text+=String.fromCharCode(...packed.subarray(i,i+8192));
   return btoa(text);
- },data);
- write(mode+'-'+flow+'.'+route+'.packed',Buffer.from(encoded,'base64'));
+ },{data:data.toString('base64'),method});
+ return Buffer.from(encoded,'base64');
+}
+
+module.exports.loadMotion = async (page,mode,route,write,flow) => {
+ const stem=mode+'-'+flow+'.'+route;
+ write(stem+'.packed',await loadLayer(page,mode+'-motion.bin','display_motion'));
+ if(flow==='view')write(stem+'.mesh',await loadLayer(page,mode+'-mesh.f64','display_model'));
 };

@@ -168,13 +168,19 @@ impl DetailLayer {
         &self.fills
     }
 
-    pub fn paint(&self, painter: &Painter, rect: Rect) {
+    /// Grade and backdrop common to sim-view stock and model.
+    pub fn paint_grid(&self, painter: &Painter, rect: Rect) {
         let paint = painter.with_clip_rect(rect);
         let uv = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
         paint.image(self.backdrop.id(), rect, uv, Color32::WHITE);
         for line in &self.guides.grid {
             line.paint(&paint, rect.min);
         }
+    }
+
+    pub fn paint(&self, painter: &Painter, rect: Rect) {
+        self.paint_grid(painter, rect);
+        let paint = painter.with_clip_rect(rect);
         if let Some(layer) = &self.gpu {
             layer.paint(&paint, rect);
         }
@@ -218,6 +224,11 @@ impl DetailLayer {
                 egui::Stroke::NONE,
             ));
         }
+        self.paint_edges(painter, rect);
+    }
+
+    pub fn paint_edges(&self, painter: &Painter, rect: Rect) {
+        let paint = painter.with_clip_rect(rect);
         for line in &self.guides.edges {
             line.paint(&paint, rect.min);
         }

@@ -40,6 +40,7 @@ pub(super) enum Route {
     Light,
     Material,
     Finish,
+    View,
 }
 
 impl Route {
@@ -51,6 +52,7 @@ impl Route {
             "light" => Some(Self::Light),
             "material" => Some(Self::Material),
             "finish" => Some(Self::Finish),
+            "view" => Some(Self::View),
             _ => None,
         }
     }
@@ -66,24 +68,41 @@ impl Route {
             Self::Light => ("light", 38, 232),
             Self::Material => ("material", 29, 240),
             Self::Finish => ("finish", 4, 78),
+            Self::View => ("view", 12, 97),
         }
     }
 }
 
 pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route) {
     let (panel, ..) = route.format();
-    let raw = fs::read(dir.join(format!("{mode}-motion.bin"))).unwrap();
-    assert_eq!(raw.len() % 8, 0);
-    let input: Vec<_> = raw
-        .chunks_exact(8)
-        .map(|b| f64::from_le_bytes(b.try_into().unwrap()))
-        .collect();
+    let input = read_floats(dir, &format!("{mode}-motion.bin"));
     let player = h.state_mut().as_mut().unwrap();
     player
         .display_motion(&input)
         .expect("full simulation motion");
-    let mut packed = File::create_new(dir.join(format!("{mode}-{panel}.native.packed"))).unwrap();
+    let stem = format!("{mode}-{panel}.native");
+    let mut packed = File::create_new(dir.join(format!("{stem}.packed"))).unwrap();
     packed.write_all(player.packed_motion()).unwrap();
+
+    if matches!(route, Route::View) {
+        let input = read_floats(dir, &format!("{mode}-mesh.f64"));
+        assert!(
+            !input.is_empty() && input.len() % 9 == 0,
+            "complete XYZ triangles"
+        );
+        let mesh = player.display_model(&input).expect("simulation STL");
+        assert!(!mesh.is_empty());
+        let mut out = File::create_new(dir.join(format!("{stem}.mesh"))).unwrap();
+        out.write_all(&mesh).unwrap();
+    }
+}
+
+fn read_floats(dir: &Path, name: &str) -> Vec<f64> {
+    let raw = fs::read(dir.join(name)).unwrap();
+    assert_eq!(raw.len() % 8, 0, "{name}");
+    raw.chunks_exact(8)
+        .map(|b| f64::from_le_bytes(b.try_into().unwrap()))
+        .collect()
 }
 
 pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>, route: Route) {
@@ -94,12 +113,16 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     let finish = matches!(route, Route::Finish);
     let stock = (!finish).then(|| h.state().as_ref().unwrap().heights().to_vec());
     let mut file = File::create_new(dir.join(format!("{stem}.native.txt"))).unwrap();
-    let extra =
-        mode == "landscape" && matches!(route, Route::Tree | Route::Inspector | Route::Holder);
-    assert_eq!(
-        actions.lines().count(),
-        portrait_states + usize::from(extra)
-    );
+    let extra = if mode == "landscape" {
+        match route {
+            Route::View => 2,
+            Route::Tree | Route::Inspector | Route::Holder => 1,
+            _ => 0,
+        }
+    } else {
+        0
+    };
+    assert_eq!(actions.lines().count(), portrait_states + extra);
     for (i, line) in actions.lines().enumerate() {
         let mut tokens = line.split_whitespace();
         let state = tokens.next().unwrap();
@@ -133,9 +156,28 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::Light => origin.light_metrics(slot),
                 Route::Material => origin.material_metrics(slot),
                 Route::Finish => origin.finish_metrics(slot),
+                Route::View => origin.view_metrics(slot),
             };
             assert_eq!(row.len(), fields, "{state}");
-            let labels = if let Some(stock) = &stock {
+            let labels = if matches!(route, Route::View) {
+                let stock = stock.as_ref().unwrap();
+                assert!(
+                    player
+                        .heights()
+                        .iter()
+                        .map(|h| h.to_bits())
+                        .eq(stock.iter().map(|h| h.to_bits())),
+                    "{state}: material bits"
+                );
+                assert_eq!(
+                    &row[2..5],
+                    &[0., 1., 0.],
+                    "{state}: play, pause, acknowledgment"
+                );
+                assert_eq!(row[9], 1., "{state}: collision");
+                println!("{stem} {state} {:?}", &row[..10]);
+                player.view_labels()
+            } else if let Some(stock) = &stock {
                 assert!(player.heights() == stock.as_slice());
                 assert_eq!(&row[144..146], &[1., 0.]);
                 assert_eq!(row[152], 1.);

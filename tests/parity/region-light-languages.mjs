@@ -61,6 +61,15 @@ for (const label of materialLabels) {
  assert.ok(html.includes(label), 'Missing material text in the frozen inspector: ' + label);
 }
 
+const viewSelect = html.match(/<label>([^<]+)<select id="sim-view"[^>]*>([^]*?)<\/select><\/label>/u);
+assert.ok(viewSelect, 'Missing visualization select in the frozen inspector');
+const [, viewLabel, viewBody] = viewSelect;
+const viewOptions = Array.from(viewBody.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/gu),
+ ([, value, label]) => [value, label]);
+assert.equal(viewLabel, 'Visualização');
+assert.deepEqual(viewOptions, [['stock', 'Material simulado'], ['model', 'Modelo STL']]);
+const viewKeys = [viewLabel, ...viewOptions.map(([, label]) => label)];
+
 // Run only the frozen inspector readout with an isolated DOM slot. These
 // fixtures cover the observed whole-stock settings and the optional suffixes.
 const app = git(['show', BASE + ':src/app/app.js']);
@@ -138,6 +147,7 @@ const groups = [
  ['lighting', LIGHTING],
  ['material', [...materialLabels, ...options]],
  ['finish', FINISH],
+ ['view', viewKeys],
 ];
 // Validate all groups before replacing a generated file.
 const tables = groups.map(([name, keys]) => ({

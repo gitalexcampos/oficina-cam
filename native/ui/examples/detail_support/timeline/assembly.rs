@@ -30,6 +30,7 @@ pub(super) struct Assembly {
     pub(super) region: Option<Region<'static>>,
     pub(super) quality: Quality,
     whole: Option<View>,
+    pub(super) display: Display,
     fields: RegionFields,
     origin: Pos2,
     width: f32,
@@ -55,6 +56,7 @@ impl Assembly {
             region: None,
             quality: Quality::Detail,
             whole: None,
+            display: Display::Stock,
             fields: RegionFields::default(),
             origin: pos2(v[82] as f32, v[83] as f32),
             width: v[84] as f32,
@@ -114,7 +116,7 @@ impl Assembly {
         let restored = RegionView {
             active: View {
                 projection: camera.projection,
-                display: Display::Stock,
+                display: self.display,
             },
             whole: self.whole,
         }
@@ -140,6 +142,7 @@ impl Assembly {
         let scene = Scene::new_live(ctx, renderer, view, stock, cursor, mounting);
         camera.projection = p;
         buttons.set_camera(camera);
+        self.display = restored.active.display;
         self.whole = restored.whole;
         self.region = region;
         self.quality = quality;
@@ -301,6 +304,7 @@ impl Player {
             if let Some(info) = &mut self.inspection {
                 info.edits += 1;
                 if finish {
+                    assembly.display = Display::Stock;
                     self.legend.set_visible_planes(false);
                     info.inspect_finish();
                 }

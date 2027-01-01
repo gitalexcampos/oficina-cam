@@ -165,6 +165,19 @@ impl TimelineProbe {
         v
     }
 
+    pub fn display_model(&self, input: Vec<f64>) -> Result<Vec<u8>, JsValue> {
+        self.playback_mut(|p| p.display_model(&input).map_err(JsValue::from_str))
+    }
+    pub fn view_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .view_metrics(self.state.borrow().as_ref())
+    }
+    pub fn view_labels(&self) -> String {
+        self.playback(Player::view_labels)
+    }
     pub fn display_motion(&self, input: Vec<f64>) -> Result<Vec<u8>, JsValue> {
         self.playback_mut(|p| {
             p.display_motion(&input).map_err(JsValue::from_str)?;

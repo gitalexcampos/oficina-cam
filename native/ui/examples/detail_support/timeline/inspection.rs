@@ -3,7 +3,9 @@
 //! never supplies a point, feed, collision flag or time to the solver.
 use super::{super::Scene, Player};
 use egui::{Context, LayerId, Rect, Ui};
+use oficina_parity::editor::assembly_region::Display;
 use oficina_parity::render::path_preview::{sample, Category, Envelope, Motion};
+use oficina_ui::render::simulation_model::SimulationModel;
 use oficina_ui::{
     render::simulation_paths::SimulationPaths,
     simulation_inspector::{Change, Inspector, Visibility},
@@ -13,6 +15,8 @@ pub(super) struct Inspection {
     pub panel: Inspector,
     pub state: Visibility,
     pub paths: SimulationPaths,
+    pub model: Option<SimulationModel>,
+    pub painted: Option<Display>,
     pub rendered: [bool; 3],
     holder_label: String,
     pub edits: u32,
@@ -68,6 +72,8 @@ impl Player {
             panel: Inspector::default(),
             state: Visibility::default(),
             paths,
+            model: None,
+            painted: None,
             rendered: [false; 3],
             holder_label: format!(
                 "Porta-ferramentas translúcido · Ø{} × {} mm",
@@ -82,6 +88,21 @@ impl Player {
         });
         Ok(())
     }
+    /// Receive the actual oriented triangles, independent of the removal grid.
+    pub fn display_model(&mut self, input: &[f64]) -> Result<Vec<u8>, &'static str> {
+        let info = self
+            .inspection
+            .as_mut()
+            .ok_or("model requires the active assembly")?;
+        if info.model.is_some() {
+            return Err("assembly model already bound");
+        }
+        let model = SimulationModel::new(&self.renderer, input)?;
+        let packed = model.packed();
+        info.model = Some(model);
+        Ok(packed)
+    }
+
     pub fn packed_motion(&self) -> &[u8] {
         self.inspection.as_ref().unwrap().paths.packed()
     }
@@ -104,11 +125,17 @@ impl Player {
             info.scroll_at_stop,
             &self.readout,
             info.state,
+            info.model
+                .as_ref()
+                .map(|_| self.assembly.as_ref().unwrap().display),
             &info.holder_label,
             self.contacts.browser.as_deref().unwrap_or_default(),
         ) {
             info.edits += 1;
             match change {
+                Change::Display(display) => {
+                    self.assembly.as_mut().unwrap().display = display;
+                }
                 Change::Holder => info.state.transparent = !info.state.transparent,
                 Change::Paths => info.state.paths = !info.state.paths,
                 Change::Tool => {
@@ -153,12 +180,33 @@ impl Inspection {
     pub fn shift(&self) -> f32 {
         self.scroll_at_stop - self.panel.scroll()[0]
     }
-    pub fn paint(&mut self, scene: &Scene, ctx: &Context, view: Rect, planes: bool) {
+    pub fn paint(
+        &mut self,
+        scene: &Scene,
+        ctx: &Context,
+        view: Rect,
+        planes: bool,
+        display: Display,
+    ) -> Result<(), &'static str> {
         let p = ctx
             .layer_painter(LayerId::background())
             .with_clip_rect(view);
         let overlay = scene.overlays.as_ref().unwrap();
-        scene.paint_stock(&p, view);
+        self.painted = None;
+        match display {
+            Display::Stock => scene.paint_stock(&p, view),
+            Display::Model => {
+                let model = self
+                    .model
+                    .as_mut()
+                    .ok_or("missing XYZ assembly triangles")?;
+                p.rect_filled(view, 0., egui::Color32::BLACK);
+                scene.layer.paint_grid(&p, view);
+                model.paint(&p, view, &overlay.view.camera().unwrap())?;
+                scene.layer.paint_edges(&p, view);
+            }
+        }
+        self.painted = Some(display);
         self.rendered = [false; 3];
         if self.state.paths {
             self.paths
@@ -175,5 +223,6 @@ impl Inspection {
         );
         self.rendered[1] = tool;
         self.rendered[2] = holder;
+        Ok(())
     }
 }

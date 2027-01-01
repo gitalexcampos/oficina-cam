@@ -18,6 +18,7 @@ pub(super) enum Refusal {
     InactiveClock,
     Lighting(&'static str),
     Material(&'static str),
+    Model(&'static str),
     Seek(SeekError),
     Clock(PlayError),
 }
@@ -27,6 +28,7 @@ impl Refusal {
             Self::Seek(e) => format!("seek: {e:?}"),
             Self::Clock(e) => format!("clock: {e:?}"),
             Self::UnverifiedContinuation => "unverified continuation".into(),
+            Self::Model(e) => format!("STL display: {e}"),
             Self::Material(e) => format!("stock material: {e}"),
             Self::Lighting(e) => format!("stock lighting: {e}"),
             Self::InactiveClock => "inactive clock".into(),

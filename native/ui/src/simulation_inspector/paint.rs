@@ -72,7 +72,7 @@ pub(super) fn background(
     painter.text(
         origin + vec2(0., 111.),
         Align2::LEFT_TOP,
-        "Visualização",
+        language.text("Visualização"),
         FontId::proportional(12.),
         INK,
     );
