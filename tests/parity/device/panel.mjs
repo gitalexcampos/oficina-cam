@@ -28,6 +28,16 @@ export async function panels(rows){
  assert.deepEqual(panel.input,{...input,events:[...input.events,'on','off']});
  assert.deepEqual(panel.expected.slice(0,expected.length),expected);
  const sources=await panelSources();
+ const states=new Map();
+ for(const {input,expected} of rows){
+  for(const [i,state] of expected.entries()){
+   if(!states.has(state.message)){
+    const request={case:{...input,events:input.events.slice(0,i)}};
+    states.set(state.message,{request,state});
+   }
+  }
+ }
+ assert.equal(states.size,12);
  assert.equal(INTERFACE_LANGUAGES.length,10);
  return INTERFACE_LANGUAGES.map(code=>{
   const text=source=>translateText(source,code);
@@ -39,6 +49,9 @@ export async function panels(rows){
   steps.splice(input.events.indexOf('disconnect')+1,0,step('credits',move),step('license',move),step('credits',move));
   for(const state of panel.expected.slice(expected.length))steps.push(step('auto',state));
   assert.equal(steps.length,12);
-  return {code,input,labels,steps};
+  const announcements=Array.from(states.values(),({request,state})=>({
+   request,text:text(state.message),notice:state.manual?labels[3]:null
+  }));
+  return {code,input,labels,steps,announcements};
  });
 }

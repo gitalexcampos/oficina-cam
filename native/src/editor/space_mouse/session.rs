@@ -103,7 +103,8 @@ impl Status {
                 Failure::Lost=>"A conexão com o 3DxWare foi encerrada. Clique em Conectar para tentar novamente.",
                 Failure::Timeout=>concat!("Não foi possível conectar ao 3DxWare. Verifique se o driver 10.8.12 ",
                     "ou superior está em execução e se o navegador permite acesso à rede local."),
-                Failure::Refused=>"O navegador não conseguiu iniciar a conexão local com o 3DxWare. Confira as permissões e tente novamente.",
+                Failure::Refused=>concat!("O navegador não conseguiu iniciar a conexão local com o 3DxWare. ",
+                    "Confira as permissões e tente novamente."),
                 Failure::Transport=>"Não foi possível conectar ao 3DxWare. Verifique o driver e a permissão de acesso à rede local.",
             },
         }

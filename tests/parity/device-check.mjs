@@ -6,7 +6,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {compareDevice} from './device/verify.mjs';
 const base='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const entry='d6f203627073e862ee705fd1a22f4f8a3638c2dd';
-const file='docs/migracao-rust/inventario/fe9df17/DISPOSITIVO-DADOS.json';
+const file='docs/migracao-rust/inventario/fe9df17/DISPOSITIVO-PAINEL-DADOS.json';
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
 const record=process.argv[2]==='--record';
 const expected=record?null:JSON.parse(readFileSync(file,'utf8'));

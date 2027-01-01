@@ -89,7 +89,7 @@ function harness(input){
   Driver:input.available?Driver:null,viewport,window:win,document:doc,canNavigate:()=>allowed,
   connectionTimeout:input.timeout,setTimeout:connection.setTimeout,clearTimeout:connection.clearTimeout,
   navigation:{
-   getViewMatrix:()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
+   getViewMatrix:()=>input.failure==='frame'?[]:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
    getViewExtents:()=>[-20,-15,-100,20,15,100],
    getModelExtents:()=>[0,0,-10,12,9,0],
    setViewMatrix(){},
@@ -220,6 +220,7 @@ export async function scenarios(){
  await sample('desktop-opt-in','start on opened created move off move',{pref:'false'}, {enabled:false,moves:2,state:'connected'});
  await sample('desktop-not-ready','start start focus ready online '+complete,{ready:false}, {attempts:1,moves:1});
  await sample('desktop-no-driver','start connect online disconnect',{available:false},{attempts:0,state:'unsupported'});
+ await sample('invalid-frame','start connect online',{failure:'frame'}, {attempts:0,state:'error',created:0,timeout:null});
  await sample('desktop-disconnect',cycle+' disconnect online focus move created',{}, {...stopped,moves:1,attempts:1,closed:2});
  await sample('desktop-abort-connect','start opened disconnect created move',{}, {...stopped,moves:0,closed:2});
  await sample('desktop-reconnect',cycle+' lost retry opened created staleMove staleCreated move',{}, {attempts:2,moves:2,closed:2});

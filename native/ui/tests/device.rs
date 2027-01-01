@@ -98,6 +98,11 @@ fn settings_actions_and_status_in_all_languages() {
                 }
             }
             assert_eq!(screen["text"], step["text"], "{lang} {key}");
+            if state["manual"] == true {
+                assert_eq!(screen["notice"], row["labels"][3], "{lang} {key}");
+            } else {
+                assert!(screen["notice"].is_null());
+            }
             assert_eq!(screen["labels"], row["labels"], "{lang}");
             assert_eq!(screen["credits"], credits);
             assert_eq!(screen["licenses"], licenses);
@@ -113,5 +118,14 @@ fn settings_actions_and_status_in_all_languages() {
             }
         }
         assert_eq!(licenses, 1);
+        let messages = row["announcements"].as_array().unwrap();
+        assert_eq!(messages.len(), 12);
+        for sample in messages {
+            h.state_mut().event(&sample["request"]).unwrap();
+            h.run_steps(3);
+            let screen = h.state().screen();
+            assert_eq!(screen["text"], sample["text"], "{lang}");
+            assert_eq!(screen["notice"], sample["notice"], "{lang}");
+        }
     }
 }

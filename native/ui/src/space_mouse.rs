@@ -50,6 +50,8 @@ pub enum Action {
 #[derive(Default)]
 pub struct Panel {
     credits: bool,
+    status: &'static str,
+    notice: Option<&'static str>,
     targets: BTreeMap<&'static str, Pos2>,
 }
 
@@ -62,6 +64,10 @@ fn announce(ui: &mut Ui, text: &str) {
 }
 
 impl Panel {
+    pub fn announcements(&self) -> (&'static str, Option<&'static str>) {
+        (self.status, self.notice)
+    }
+
     pub fn credits(&self) -> bool {
         self.credits
     }
@@ -100,8 +106,10 @@ impl Panel {
         if self.clicked("auto", &toggle) {
             action = Some(Action::Automatic(checked));
         }
-        announce(ui, lang.text(status));
-        if manual {
+        self.status = lang.text(status);
+        self.notice = manual.then_some(notice);
+        announce(ui, self.status);
+        if let Some(notice) = self.notice {
             announce(ui, notice);
         }
         ui.horizontal_wrapped(|ui| {

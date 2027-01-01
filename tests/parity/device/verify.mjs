@@ -12,7 +12,7 @@ import {resume} from './resume.mjs';
 
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const digest=data=>createHash('sha256').update(data).digest('hex');
-const root='artifacts/131/device-02';
+const root='artifacts/131/device-03';
 const exe='native/ui/target/debug/examples/device_probe.exe';
 const js=join(root,'device_web.js');
 const wasm=join(root,'device_web_bg.wasm');
@@ -40,7 +40,7 @@ function checkResults(rows,outputs){
   }
   events+=input.events.length;
  }
- assert.deepEqual([rows.length,events,snapshots],[38,269,307]);
+ assert.deepEqual([rows.length,events,snapshots],[39,272,311]);
  return {events,snapshots,fields:13};
 }
 
@@ -90,7 +90,8 @@ async function canvas(page,rows){
  const width=860;
  const height=600;
  await page.setViewportSize({width,height});
- for(const {input,code,labels,steps} of rows){
+ let messages=0;
+ for(const {input,code,labels,steps,announcements} of rows){
   await page.evaluate(async({input,code})=>{
    const canvas=document.createElement('canvas');
    document.body.replaceChildren(canvas);
@@ -121,11 +122,20 @@ async function canvas(page,rows){
    assert.deepEqual(view.snapshot,expected,at);
    assert.deepEqual(view.labels,labels,at);
    assert.equal(view.text,text,at);
+   assert.equal(view.notice,expected.manual?labels[3]:null,at);
    assert.equal(view.credits,credits,at);
    assert.equal(view.licenses,licenses,at);
    const busy=['connected','connecting'].includes(expected.state);
    const actions={auto:true,connect:!busy,disconnect:busy,credits:true,license:credits};
    for(const [button,active] of Object.entries(actions))assert.equal(!!view.targets[button],active,at+' '+button);
+  }
+  for(const {request,text,notice} of announcements){
+   await page.evaluate(e=>globalThis.view.event(globalThis.encode(e)),request);
+   await page.waitForFunction(()=>JSON.parse(globalThis.view.screen()).text!=='',undefined,{timeout:3000});
+   const drawn=await screen();
+   assert.equal(drawn.text,text,code);
+   assert.equal(drawn.notice,notice,code);
+   messages++;
   }
   await page.evaluate(()=>{
    globalThis.view.stop();
@@ -133,7 +143,8 @@ async function canvas(page,rows){
   });
  }
  assert.deepEqual([rows.length,clicks,events],[10,70,40]);
- return {languages:rows.map(r=>r.code),clicks,events};
+ assert.equal(messages,120);
+ return {languages:rows.map(r=>r.code),clicks,events,messages};
 }
 
 export async function compareDevice(){

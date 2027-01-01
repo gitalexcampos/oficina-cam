@@ -13,9 +13,13 @@ use oficina_ui::space_mouse::{labels, Action as Click, Panel as Settings};
 type Checked<T> = Result<T, &'static str>;
 const BAD: &str = "invalid device probe event";
 
-fn frame() -> Preflight<'static> {
+fn frame(failure: Option<&str>) -> Preflight<'static> {
     Preflight {
-        matrix: &IDENTITY,
+        matrix: if failure == Some("frame") {
+            &[]
+        } else {
+            &IDENTITY
+        },
         view: &[-20., -15., -100., 20., 15., 100.],
         model: &[0., 0., -10., 12., 9., 0.],
     }
@@ -90,10 +94,15 @@ impl Panel {
             }
             for action in actions {
                 match action {
-                    Action::Inspect(id) => {
-                        self.control.resolve(&id, Some(self.permission), frame())
+                    Action::Inspect(id) => self.control.resolve(
+                        &id,
+                        Some(self.permission),
+                        frame(self.failure.as_deref()),
+                    ),
+                    Action::Deferred(id) => {
+                        self.control
+                            .resolve(&id, None, frame(self.failure.as_deref()))
                     }
-                    Action::Deferred(id) => self.control.resolve(&id, None, frame()),
                     Action::Preference(value) => {
                         assert_eq!(KEY, "oficina-cam.spacemouse-auto.v1");
                         self.stored = Some(value.to_string());
@@ -148,6 +157,18 @@ impl Panel {
     }
 
     pub fn event(&mut self, value: &Value) -> Checked<Value> {
+        // The isolated test can start a new case, given only its original inputs.
+        if let Some(input) = value.get("case") {
+            let mut panel = Self::new(input, Language::from(self.lang).code())?;
+            for step in input["events"].as_array().ok_or(BAD)? {
+                if !step.is_string() {
+                    return Err(BAD);
+                }
+                panel.event(step)?;
+            }
+            *self = panel;
+            return Ok(self.snapshot());
+        }
         let key = value.as_str().ok_or(BAD)?;
         let c = &mut self.control;
         match key {
@@ -160,7 +181,7 @@ impl Panel {
                     c.destroy();
                 }
             }
-            "connect" => c.connect(frame()),
+            "connect" => c.connect(frame(self.failure.as_deref())),
             "disconnect" => c.disconnect(),
             "on" | "off" => c.set_enabled(key == "on", self.ready),
             "online" => c.automatic(self.ready),
@@ -228,7 +249,7 @@ impl Panel {
         {
             match click {
                 Click::Automatic(on) => c.set_enabled(on, self.ready),
-                Click::Connect => c.connect(frame()),
+                Click::Connect => c.connect(frame(self.failure.as_deref())),
                 Click::Disconnect => c.disconnect(),
                 Click::License => self.licenses += 1,
             }
@@ -241,7 +262,8 @@ impl Panel {
     }
     pub fn screen(&self) -> Value {
         let pos = |key| self.target(key).map(|p| [p.x, p.y]);
-        json!({"labels":labels(self.lang),"text":self.lang.text(self.control.status().key()),
+        let (text, notice) = self.ui.announcements();
+        json!({"labels":labels(self.lang),"text":text,"notice":notice,
             "snapshot":self.snapshot(),"credits":self.ui.credits(),"licenses":self.licenses,
             "targets":{"auto":pos("auto"),"connect":pos("connect"),"disconnect":pos("disconnect"),
                 "credits":pos("credits"),"license":pos("license")}})
