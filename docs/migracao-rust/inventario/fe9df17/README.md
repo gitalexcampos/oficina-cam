@@ -1,8 +1,8 @@
-**Estado vigente da #131** · [Execução, evidências e limites](EXECUCAO.md). O conteúdo a seguir preserva a etapa documental anterior à autorização de execução.
+**Estado vigente da #131, 01/01/2027** · [F0 encerrada e critérios F1–F12](FASES.md) · [Execução, evidências e limites](EXECUCAO.md). A paridade integral segue aberta. As seções abaixo preservam o planejamento histórico, anterior à autorização do porte.
 
 # Oficina CAM · Inventário de paridade estrita
 
-**Referência documental de 31/12/2026 · Auditoria aberta · Migração bloqueada**
+**Referência histórica de 31/12/2026 · Situação da proposta original**
 
 A primeira verificação cobre os arquivos da [main congelada](https://github.com/gitalexcampos/oficina-cam/tree/fe9df17bdc9875d3366f924650b79fb10d4da0c5) e reúne evidências estáticas. A equivalência funcional, visual e por aparelho ainda não foi certificada. Nenhum porte, otimização, publicação do aplicativo ou alteração de formato foi autorizado. O plano revisado anterior permanece intacto. Este anexo registra a proposta de correção da sequência para a decisão do mantenedor.
 
@@ -54,7 +54,7 @@ Os índices técnicos apontam ao arquivo e à linha do trecho. A coluna de conte
 
 ## Barreira anterior à primeira linha do porte
 
-Nenhuma tarefa de implementação pode começar enquanto qualquer condição abaixo permanecer pendente. A fase 0 só pode executar auditoria do produto de referência, em escopo autorizado. Não instalar, publicar ou iniciar uma máquina por causa deste documento.
+**Barreira histórica substituída.** Os itens abaixo são a proposta original. A regra de 01/01 divide a comprovação entre a [F0 revisada e as fases funcionais](FASES.md). As caixas ainda abertas preservam os requisitos de qualificação de produto. Não instalar, publicar ou iniciar uma máquina por causa deste documento.
 
 - [ ] **G0.1** · Registrar SHA, árvore, manifesto, pacotes derivados, ambiente e perfis isolados. Conferir as revisões posteriores e separar regressões da referência.
 - [ ] **G0.2** · Conciliar cada arquivo, ponto de entrada e regra com requisito identificável ou exclusão justificada e revisada. Incluir código gerado, listas por dados, scripts de empacotamento e ativos. Revisar os 549 registros de triagem, com prioridade para os 114 remanescentes.

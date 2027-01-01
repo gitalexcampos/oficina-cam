@@ -29,6 +29,13 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
 
 ### Escopo e aceite
 
+- Prioridade da #131 em 01/01/2027. Porte o JavaScript restante em blocos funcionais e reutilize o Rust existente.
+  F0 termina com inventário rastreável, referência congelada e provas representativas da arquitetura.
+  Siga os [critérios por fase](docs/migracao-rust/inventario/fe9df17/FASES.md). Cada módulo responde por suas
+  opções, comandos, recusas e testes. F11 exige reconciliação e validação integrais antes de qualquer liberação.
+  Deixe o acabamento para depois. Não repita testes por cosmética, pixel, foco ou gesto incidental.
+  Verifique já qualquer alteração que afete acesso, comportamento, dados ou segurança.
+
 - Converta o aplicativo com paridade funcional estrita e organização visual familiar à de
   [fe9df17](https://github.com/gitalexcampos/oficina-cam/tree/fe9df17bdc9875d3366f924650b79fb10d4da0c5).
   Preserve as operações, campos, valores iniciais, validações, estados condicionais, traduções, atalhos, gestos e restrições de cada edição.
@@ -62,14 +69,16 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
 
 - Agrupe controles e estados de baixo risco em lotes funcionais substanciais, mesmo com dezenas de controles.
   Sem cota fixa, prefira conjuntos coesos que economizem trabalho e permitam isolar regressões.
-  Reutilize a referência congelada e compile e compare o conjunto uma vez por alvo pertinente, visual e funcionalmente.
+  Reutilize a referência congelada e compile e compare o conjunto uma vez por alvo pertinente.
+  Confira a interface quando afetada e nas integrações, sem exigir todas as variantes de tela a cada bloco.
   Reteste apenas o bloco afetado pela correção e reduza o lote se a falha for estrutural.
 - Teste imediatamente riscos de geometria, percursos, colisões, estoque, simulação numérica, persistência, G-code ou segurança.
-  Preserve toda a cobertura e os critérios de paridade ao fechar cada lote e fase.
+  Preserve a cobertura e os critérios funcionais e numéricos do escopo de cada lote e fase.
 - Para cada incremento do porte, execute testes dirigidos à funcionalidade implementada ou alterada,
   às dependências e aos riscos diretamente afetados. Inclua a entrada real do fluxo e os testes de segurança pertinentes.
   Não repita a suíte completa nem todas as combinações de plataformas a cada alteração pequena.
-- Execute a bateria integral e as comparações abrangentes nos marcos de integração, no fechamento de cada fase,
+- No fechamento de cada fase execute a bateria do seu escopo. F0 audita índices, hashes e provas da bancada.
+  Execute a bateria integral do produto e as comparações abrangentes nos marcos de integração pertinentes,
   antes de aceitar a candidata e antes de liberar uma versão. Amplie a cobertura também quando uma mudança transversal
   ou evidência de regressão exigir. Documente o motivo. Preserve tolerâncias, critérios de paridade e segurança de usinagem.
   Nunca marque um teste não executado como aprovado.

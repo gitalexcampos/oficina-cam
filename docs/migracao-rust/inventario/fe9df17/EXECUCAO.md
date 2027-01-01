@@ -2,16 +2,35 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
-**Decisão vigente após REG-ZERO-24.** Aplicar o [critério visual da #131](../../../../AGENTS.md#escopo-e-aceite)
-a todos os lotes. Os totais RGBA históricos são diagnósticos. Não exigir zero pixels diferentes,
-nem refazer um componente só pelo acabamento. Usar o modo de medição nos comparadores históricos,
-sem mudar seus oráculos. Para cada fluxo, anexar capturas equivalentes, localizar controles, conferir
-leitura, áreas de interação, foco, recortes, acesso aos estados e consistência nos três layouts.
-Registrar separadamente cosmética admissível, regressão concreta e recurso ainda ausente.
-Uma captura ou diferença numérica de pixels por si só não aprova nem reprova o lote.
-Todas as exigências funcionais, de compatibilidade, de precisão e de segurança continuam integrais.
+## F0 encerrada · 01/01/2027 · próxima F1
 
-**F0 global em aberto.** A instrução posterior do mantenedor permite avançar nos módulos independentes cuja referência e critérios foram comprovados, inclusive quando faltam dispositivos físicos para outros ensaios. A autorização de execução não certifica equivalência. Cada linha só fecha com todas as variantes pertinentes, revisão e evidência. Manter o produto atual, sem alterar main, formato, distribuição, instalação ou perfis do operador. Proibidos merge, PR de integração e publicação de versão. A restrição inicial de planejamento permanece no histórico para rastreabilidade.
+**Ordem vigente do mantenedor às 00h40 BRT.** [Fases e critérios](FASES.md) prevalecem sobre a cobrança histórica de paridade integral na F0. Converter o JavaScript restante e reutilizar o Rust. Acabamento não essencial fica para depois. Marco de inventário, referência e viabilidade encerrado. Inventário semântico, implementação e homologação do produto continuam parciais. Aberturas antigas de F0 abaixo são fotografias históricas. Cada lacuna mantém ID e prova na [fase responsável](FASES.md). Os testes de segurança e de integridade continuam obrigatórios. Sem distribuição, merge ou alteração da main.
+
+- [x] Reconfirmar `fe9df17bdc9875d3366f924650b79fb10d4da0c5` no GitHub, a árvore e os 1.898 blobs. 75.880 IDs únicos, 549 classificações de arquivos, 164 sinais de controle, 55 rotas, 8 estados e 12 variações. Duas revisões independentes, documental e de atribuição de fases. Permanecem pendentes os vínculos semânticos por consumidor, inclusive 1.349 associações iniciais, e os requisitos físicos e de produto.
+- [x] [Faceamento encadeado](FACE-REABERTURA-RUST.md), núcleo `257bb8eed4871a43a74d53ceff96befc4da40c7c`, início da UI `da985752719d8a5b01f379b2e63f12d1ba46ad4e`, **código integrado testado `fc48115a6b577c16b512be69497e3226dec30a3c`**. 17 testes dirigidos de projeto. Na rodada 3 o Windows DX12 e o Edge WASM geraram e reabriram seis cópias iguais nos três layouts. Três releituras IndexedDB conferidas. 46 estados de reabertura sem divergências nas medições definidas, inclusive no WebGL2 em retrato. Abertura e cancelamento mediados, salvamento Windows em memória. Sem NC ou evidência física. Relatório local `artifacts/131/face-reopen/run-3/measure.json` · SHA-256 `b675f92781ac268dfa18d8ce1e1ea217f0be8e313a25523bd7095ae4cd65d1f4`.
+- [x] Verificador de marco `3c4c94cb42d44e01ab03b75f7eca400534e6191e`. Os seis comandos abaixo passaram sem regravar controles. Índice de testes com 3.907 registros e zero órfãos na extração. Cobertura acumulada com 3.456 hashes e zero colisões. O seguimento dos 43 confirma 40 centros atingíveis, um seletor oculto e duas integrações ainda abertas. Dez idiomas, 40 rótulos e 14 modelos da reabertura. Esta bateria é a do marco F0 revisado. A suíte integral do aplicativo e a qualificação dos aparelhos são exigidas nos marcos de integração e em F11.
+- [x] Tempos observados da rodada 3. Inícios das duas compilações entre 00h40m58 e 00h40m59. Cargo informou 4,21 e 6,77 s, em paralelo. A execução DX12 levou 20,56 s, terminou às 00h41m26. Edge iniciou às 00h41m31 e a comparação começou às 00h42m20. O intervalo inclui coordenação e verificações simultâneas, sem duração isolada de Edge ou tempo exclusivo de edição para inferir nova porcentagem.
+
+```powershell
+node tests/parity/f0-check.cjs
+node tests/parity/test-inventory.mjs
+node tests/parity/coverage.mjs
+node tests/parity/reconcile-conditions.cjs
+node tests/parity/conditions-followup.cjs
+node tests/parity/face-reopen-languages.mjs
+```
+
+Usar o ambiente isolado descrito neste registro e os artefatos locais preservados. O coletor histórico `reconcile.mjs` exige cam-core idêntico ao da main. Manter essa exigência para a referência. Na experimental existem as interfaces condicionais rust-timing e rust-playback. Não regenerar DOM ou capturas nessa árvore para substituir os oráculos.
+
+### Primeiro lote F1 · P20, FRT-09 e ESTADO-*
+
+- [ ] Usar `src/app/app.js` em setOperationSelected, renderProgram e recalculateProgram, `src/ui/operation-state.js`, `src/ui/draft-tree.js`, [FRT-09](FACE-ROTAS-F0.md) e `tree-pending/reference`. A partir da operação pendente e pronta reaberta, registrar também os efeitos de desmarcar e remarcar no controle real. Comparar os comandos aplicáveis nos dois alvos.
+- [ ] Portar em bloco a autoridade de edição, inclusão, revisão, resultado e habilitação, em `native/src/editor/` e `native/project/`. Reaproveitar OperationFacts e separar identidade da linha ativa de inclusão. Não duplicar estado em egui. Hoje a amostra de recálculo em `native/project/src/face_host/reopened.rs` admite só a operação selecionada. Provar o caso desmarcado antes de ampliar a admissão, preservando as demais recusas. Conferir dirty, revisão, descarte de resposta obsoleta e seleção sem perda do resultado. Persistência geral em F4 e emissão só depois de F6.
+- [ ] Ao modificar o bloco executar `cargo test --locked --offline --manifest-path native/Cargo.toml --test editor`, os testes novos do contrato, `node tests/parity/native.mjs --captures --web` para as decisões afetadas e, se alterar a admissão ou projeção, os [testes dirigidos do projeto e da UI](FACE-REABERTURA-RUST.md#reprodução-dirigida) em pasta nova. Não repetir a rodada 3 nem recompilar por alteração só documental. Manter os testes originais, ligar ID → sucessor e registrar lacunas.
+
+### Histórico até REG-ZERO-42
+
+Os números de pixels e os estados de fase descritos a seguir não substituem os critérios atuais. Preservar as provas e o histórico de decisões.
 
 > Durante desenvolvimento futuro, o objetivo é SOMENTE converter o código e interface atuais para Rust nativo mantendo a paridade; sem otimizações oportunistas, mudanças de design, novas funções nem correções de defeitos preexistentes. Registre tudo que encontrar no backlog, com evidência, e continue as demais tarefas. Corrija somente regressões causadas pelo porte. Proibido liberar risco crítico sem revisão; escale o ponto específico sem desviar o restante.
 
