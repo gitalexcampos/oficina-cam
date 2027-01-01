@@ -167,3 +167,93 @@ node tests/parity/f5/panels.mjs assembly-step step-holes
 Este bloco não cobre a revisão de alturas de montagem, a escolha de aros pelo desenho
 na montagem, a montagem rotativa ou o executável instalado. O painel de montagem não
 recebeu comandos de cálculo, autorização de descida ou liberação de revisão.
+
+## Aros de mesmo diâmetro e centros manuais na montagem
+
+| Etapa em 01/01/2027 | Revisão |
+|---|---|
+| Referência JS | `fe9df17bdc9875d3366f924650b79fb10d4da0c5` |
+| Entrada limpa | `5e71e828243fcea1e78a01c52f00518580527498` |
+| Correspondência entre instâncias | `7617655d8da0b34898f187a24334311e76941b4a` |
+| Edição manual e integração | `e3e026ae9141b194a60ec5bcfb84421871615afb` |
+
+### Escopo e correção do porte
+
+O teste anterior do painel passava o vetor salvo diretamente a `assemblyCAD.profiles`.
+Isso confere o serviço, mas omite a restauração da seleção da interface. O controle
+`createAssemblyTargets` reconstrói um conjunto de IDs e o lê na ordem da montagem.
+O [teste corrigido](../../../../tests/parity/f5/assembly-step-panel.mjs) usa o próprio
+`restore` e `read` do JS. Com `[i2,i1]`, o painel deve mostrar primeiro o furo de
+`i1`, mesmo que a peça destacada seja outra. O Rust corrigiu essa ordem na leitura
+do painel. O serviço continua respeitando a ordem recebida. Não se altera o arquivo.
+
+O [controle de diâmetro](../../../../native/ui/src/placement/assembly/step.rs) usa
+`assemblyCAD.profiles(ids)` como referência. Lê os aros de todas as instâncias STEP
+escolhidas e chama a correspondência Rust existente. A lista de detecção continua a
+exigir os critérios específicos de `profiles(ids,true)`. Uma seleção por diâmetro
+não confirma a profundidade nem a preparação.
+
+- O botão pertence a mandrilamento, rosca fresada, alojamento e macho. Só fica ativo
+  com um círculo STEP válido no fim da seleção. O raio é comparado com diferença
+  estritamente menor que 0,000001 mm. A ordem de inclusão é por Z decrescente e,
+  em empate, pela ordem dos aros. Preserva-se a seleção anterior, inclusive um aro
+  inferior. Um centro a menos de 0,0005 mm em XY é repetido.
+- Mesmo sem novos centros, uma correspondência bem-sucedida revoga a confirmação
+  correspondente e descarta o resultado do rascunho. Se o limite de mil for excedido,
+  inclusive na segunda inclusão da mesma ação, o rascunho permanece inteiro.
+- A [edição manual](../../../../native/ui/src/placement/assembly/step/centers.rs)
+  compartilha com a peça única a conversão entre G54 e o modelo, a validação de
+  duplicatas e a apresentação da lista. O trabalho ficou restrito a rascunhos XYZ
+  com alvos presentes. A remoção do último centro manual permite voltar à comparação
+  pelo raio do círculo anterior. Sem importação de autorizações, aprovação de alturas
+  ou comandos de cálculo na montagem.
+
+### Prova pela interface
+
+Os grupos de montagem abaixo foram exercitados no egui nativo e no canvas WASM do
+Edge. São 47 cenários, 96 cliques, 24 edições e 99 comparações completas de estado
+por alvo, nos dez idiomas. As recusas de entrada manual e de excesso de centros foram
+conferidas pelo texto de erro e pelo estado preservado.
+
+| Grupo de montagem | Casos | Estados | SHA-256 dos cenários |
+|---|---:|---:|---|
+| [assembly-matching](../../../../tests/parity/f5/assembly-matching-panel.mjs) | 22 | 23 | `478e3a7c635d3861c1eaa734537e58f907d84bba6f6b0148b6b70517ea429253` |
+| [assembly-step](../../../../tests/parity/f5/assembly-step-panel.mjs) | 15 | 37 | `5901854b2ff14b9a6bbf14ba36476a1fe4c5bd61263b769a98dd6eba2baa07f6` |
+| [assembly-centers](../../../../tests/parity/f5/assembly-centers-panel.mjs) | 10 | 39 | `f9ee9f8a79fb8231ac6ecd398a3fa4a7cfe595b2ca725a79b95b691b0132a755` |
+
+Incluídos alvos em ordem inversa, rotação de uma cópia, alturas distintas, exclusão
+de uma terceira cópia e de malha sem STEP, dois lados da tolerância XY, seleção com
+mil centros e nova tentativa sem repetição parcial. Os testes de edição incluem as
+quatro direções, os nove pontos de origem, fresa plana, broca e montagem só de malha.
+Passaram ainda três testes Rust do leitor e proteções de furação. No código final,
+passaram seis testes do painel nativo, inclusive os controles gerais de montagem.
+No Edge, o controle de peça única `step-matching` passou em dez casos na primeira
+revisão e `centers` em onze casos na segunda, com 25 recusas e 24 saídas de controle
+no último grupo.
+
+Com as opções e variáveis de [F5-EDITOR](F5-EDITOR.md#reprodução), usar as pastas
+preservadas nos comandos de comparação. A compilação abaixo identifica a origem dos
+artefatos e deve usar um destino de saída novo se repetida.
+
+```powershell
+$env:OFICINA_REGION_FIELDS=Join-Path $PWD 'artifacts/131/selection-geometry-01'
+# Para recompilar, escolher uma pasta nova em $destino.
+cargo build @ui --example operation_web --target wasm32-unknown-unknown
+& $bind native/ui/target/wasm32-unknown-unknown/debug/examples/operation_web.wasm --target web --no-typescript --out-dir $destino
+# Primeira revisão
+$env:OFICINA_F5_PANEL=Join-Path $PWD 'artifacts/131/step-assembly-ui-02'
+cargo test @project --lib -- machining::assembly machining::holes
+cargo test @ui --test operation_editor -- placement::assembly centers::xyz_step_matching --test-threads=1
+node tests/parity/f5/panels.mjs assembly-matching assembly-step step-matching
+# Segunda revisão
+$env:OFICINA_F5_PANEL=Join-Path $PWD 'artifacts/131/step-assembly-ui-03'
+cargo test @ui --test operation_editor -- placement::assembly centers::xyz_centers centers::xyz_step_matching --test-threads=1
+node tests/parity/f5/panels.mjs assembly-centers assembly-matching assembly-step centers
+```
+
+| Artefato sob `artifacts/131` | SHA-256 |
+|---|---|
+| step-assembly-ui-02/operation_web.js | `dedd9cc3c27fdf5fd4221ba9cfcb939ec9efdf671091adf91071ade54e6359db` |
+| step-assembly-ui-02/operation_web_bg.wasm | `128fbb9f100bd124e20225ac08dc48858aefd9aac6adafa7df3275890a53e9c2` |
+| step-assembly-ui-03/operation_web.js | `6b9786d30657566cf7458ed10fd2760147b78cf537a6d66c06ce9e73b71d0ad5` |
+| step-assembly-ui-03/operation_web_bg.wasm | `f821770a1de17bdcfd5f52b07c5b7f0fb98a4b8e700f8d5239b6ac9347cf49c9` |

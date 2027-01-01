@@ -2,6 +2,26 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · mesmo diâmetro e centros G54 em montagem
+
+Entrada limpa `5e71e828243fcea1e78a01c52f00518580527498` em `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Código testado
+`7617655d8da0b34898f187a24334311e76941b4a` e `e3e026ae9141b194a60ec5bcfb84421871615afb`.
+
+- [x] [Aros por instância, inclusão e remoção manual](F5-FUROS-STEP.md#aros-de-mesmo-diâmetro-e-centros-manuais-na-montagem).
+  Corrigida a ordem da lista do painel após restaurar alvos em ordem inversa.
+  O egui nativo e o Edge com WASM passaram em 47 cenários de montagem e 99 comparações
+  de estado por alvo nos dez idiomas. Cobertos cancelamento de confirmações ao editar,
+  recusa de duplicatas, limite sem edição parcial e preservação das operações salvas.
+- [ ] **0/33 cálculos resolvidos por inteiro.** A revisão das evidências não encontrou
+  uma nova forma de qualificar os resultados com as APIs disponíveis. Os 19 pares
+  precisam da decisão entre vizinhos, os 12 desbastes da cobertura e verificação após
+  arredondamento e as duas hélices da folga por nível. Mantidas as [cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
+  e B20. Sem nova consulta ao Claude ou repetição dos pedidos recusados.
+- [ ] Próximo bloco independente é a revisão de alturas STEP de montagem com descarte
+  por mudança de modelo ou seleção. Não houve teste do instalador, tablet ou equipamento.
+  Sem publicação, habilitação de cálculo em montagem ou início formal da F6.
+
 ## F5 em andamento · 01/01/2027 · seleção STEP no painel de montagem
 
 Entrada limpa `8fd18bd2bb887eea2a62ecd745d13b1226b5be1d`. Código testado
