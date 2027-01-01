@@ -112,3 +112,58 @@ cargo test @ui --test operation_editor -- centers::xyz_step --test-threads=1
 | step_holes.exe | `89f266f84d7da26ba78ce371b681c3801a83325902b6d37c6df66cfc63a209b1` |
 | step-assembly-02/step_holes_web.js | `db3be157e44fe0ce9246bc5df243878eb6c8ceebdf0f8f4762ff15b9aeb01962` |
 | step-assembly-02/step_holes_web_bg.wasm | `052224e1e25f19a5246277ad94104e07923847808700745d96502a55067e6b54` |
+
+## Seleção gráfica no rascunho de montagem
+
+Entrada `8fd18bd2bb887eea2a62ecd745d13b1226b5be1d`, código testado
+`caf718d0ada7fa39e0cf5fdd79941380d27895ce`. O [painel Rust](../../../../native/ui/src/placement/assembly/step.rs)
+porta o controle de detecção de furos de `app.js` para o rascunho no painel de montagem.
+Usa os alvos da operação, independentemente da linha destacada na árvore. Reutiliza
+a apresentação das coordenadas, do diâmetro e da profundidade da peça única.
+
+O clique inclui ou remove o primeiro centro coincidente em XY e desmarca a confirmação
+da preparação, do macho ou do material, conforme a operação. O resultado anterior do
+rascunho é descartado. A seleção local mantém as referências de altura da montagem e
+preserva a exigência de revisão. As operações salvas não recebem a seleção do rascunho.
+Quando a cena muda, o módulo de montagem existente continua a revisar as operações.
+A lista anterior perde a validade. Cada nova lista recebe um identificador
+local para separar os eventos do ponteiro, inclusive na reabertura do painel.
+
+O [teste de interface](../../../../tests/parity/f5/assembly-step-panel.mjs) usa a importação
+OCCT e calcula as expectativas no JS congelado. O cliente recebe a montagem, as operações
+e o rascunho iniciais. A lista é gerada no Rust em resposta ao clique.
+
+- Windows egui e Edge com WASM passaram em 15 cenários de montagem nos dez idiomas.
+  Foram 36 cliques, duas edições, 49 verificações de texto e 37 comparações do estado
+  completo por alvo. Exercitados furação, mandrilamento, rosca fresada, alojamento e macho.
+- Em duas edições, o clique na linha antiga confirmou o novo X da instância. A lista
+  reconstruída permaneceu sem seleção até o próximo clique. Cobertos o movimento de um
+  alvo e o de uma peça fora dos alvos. Em ambos, o resultado salvo perdeu a validade.
+- Sem alvos, com alvo inexistente, em faceamento ou com ângulo rotativo, o controle de
+  montagem não apareceu. A tentativa de incluir o 1.001º centro preservou o estado inteiro.
+- Passaram também os controles de montagem no egui e os dez casos de detecção de peça
+  única no egui e no Edge. Neste último grupo foram 45 cliques, quatro edições e cinco
+  recusas esperadas. Não houve execução de cálculo pelas novas ações do painel.
+
+Usar o ambiente de [F5-EDITOR](F5-EDITOR.md#reprodução). O destino do painel é novo
+e o worker é o preservado sem `geometry-review`. O Edge usou o canvas da bancada local.
+
+```powershell
+$env:OFICINA_REGION_FIELDS=Join-Path $PWD 'artifacts/131/selection-geometry-01'
+$env:OFICINA_F5_PANEL=Join-Path $PWD 'artifacts/131/step-assembly-ui-01'
+cargo build @ui --example operation_web --target wasm32-unknown-unknown
+& $bind native/ui/target/wasm32-unknown-unknown/debug/examples/operation_web.wasm --target web --no-typescript --out-dir $env:OFICINA_F5_PANEL
+cargo test @ui --test operation_editor -- placement::assembly centers::xyz_step_holes --test-threads=1
+node tests/parity/f5/panels.mjs assembly-step step-holes
+```
+
+| Evidência | SHA-256 |
+|---|---|
+| assembly-step | `b3c5069071f980c52a345514c6debfa8a06dc114f068055beeebca40c9c59b38` |
+| step-holes | `be80cc53cbee899cfaa3403da9b0ac089bf34df21c0ef669ac1dedfab456a15b` |
+| operation_web.js | `4af4fac520f16b0fbec666de704d6f0ef28681651786965ee8060bab9cf1454f` |
+| operation_web_bg.wasm | `ab5c2bea26b383b9ae0460cb013db00fb92244d38662ff2f90e190e88894a7d0` |
+
+Este bloco não cobre a revisão de alturas de montagem, a escolha de aros pelo desenho
+na montagem, a montagem rotativa ou o executável instalado. O painel de montagem não
+recebeu comandos de cálculo, autorização de descida ou liberação de revisão.

@@ -2,6 +2,24 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · seleção STEP no painel de montagem
+
+Entrada limpa `8fd18bd2bb887eea2a62ecd745d13b1226b5be1d`. Código testado
+`caf718d0ada7fa39e0cf5fdd79941380d27895ce` na branch local `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+
+- [x] [Lista e edição do rascunho](F5-FUROS-STEP.md#seleção-gráfica-no-rascunho-de-montagem)
+  em 15 cenários no egui e no Edge com WASM. Dez idiomas, cinco operações, 37 estados
+  completos por alvo. Descarte do clique antigo ao mover uma peça dentro ou fora dos
+  alvos, limite de mil centros e desmarcação das confirmações. Controles de montagem
+  no egui e seleção STEP de peça única nos dois alvos também passaram.
+- [ ] Próxima frente independente é conferir a correspondência dos aros de mesmo
+  diâmetro entre instâncias. O painel edita somente o rascunho. Não habilita cálculo
+  ou revisão de alturas de montagem. F5 aberta, sem início formal da F6.
+- [ ] [Componentes dos 33 casos](F5-GEOMETRIA-DA-SELECAO.md) validados em separado.
+  **0/33 operações resolvidas por inteiro.** Mantidas as cinco negativas de revisão
+  e B20. Nenhuma publicação na issue.
+
 ## F5 em andamento · 01/01/2027 · furos STEP por instância
 
 Entrada limpa `6d5b17f37ac68240b5038f0af9f2731dae72e0c1` na branch local
