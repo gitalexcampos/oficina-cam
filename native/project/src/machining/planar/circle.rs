@@ -3,6 +3,8 @@
 use super::lines::{check_ramp, RESOLUTION};
 use super::pocket::circle;
 use super::*;
+#[path = "neighbor_diagnosis.rs"]
+mod neighbor_diagnosis;
 #[path = "tabs.rs"]
 mod tabs;
 #[path = "vertical.rs"]
@@ -565,7 +567,8 @@ pub(super) fn generate(
                     j != index && distance(center, b.center) <= r + b.radius + o.radius + 0.0015
                 })
             {
-                return Err(UNSUPPORTED.into());
+                // P24: unconditional refusal. Only refine the error message.
+                return Err(neighbor_diagnosis::refusal(&sources, compensation, o.radius, cancelled));
             }
             if o.reverse {
                 xy.reverse();

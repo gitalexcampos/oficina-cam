@@ -153,7 +153,6 @@ impl OperationPanel {
                     }
                     Ok(()) => {
                         self.failure = None;
-                        self.profile_note = None;
                         self.step = step::State::default();
                         self.picker.restore(&self.editor);
                         let old = std::mem::take(&mut self.fields);

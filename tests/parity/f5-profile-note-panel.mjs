@@ -1,6 +1,6 @@
 // @ts-check
-// Independent view-only test for a supplemental message. Keep the original
-// refusal, UI state, and both positive and negative controls unchanged.
+// The primary worker error must reach the panel in all ten languages.
+// Retain independent verification of the three former supplemental notices.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -71,26 +71,26 @@ export function scenarios(){
  assert.equal(controls.length,19);
  const result=[];
  for(const row of controls){
-  const example=inputs.find(v=>v.id===row.id);
-  if(!example){
+  const example=rows.find(v=>v.id===row.id);
+  assert.deepEqual(row.request,example.input);
+  if(!example.error){
+   assert.equal(row.steps[1].error,'unsupported planar context');
    result.push({...row,steps:[...row.steps,...hidden]});
    continue;
   }
-  verify(example);
-  assert.deepEqual(row.request,example.input);
+  const observation=observations.find(o=>o.id===row.id);
+  assert(observation.first);
+  if(inputs.includes(example))verify(example);
   for(const locale of ['pt','en','es','de','it','fr','ru','tr','pl','zh-TW']){
    const text=translateText(example.error,locale);
    if(locale!=='pt')assert.notEqual(text,example.error);
-   const shown=[{field:label,text},{visible:label}];
-   const steps=[...hidden,{click:'calculate',interrupt:locale==='pt'},...row.steps.slice(1),...shown];
-   if(locale==='pt'){
-    const edit=type=>({key:'feed',type});
-    steps.push(edit('1199'),...hidden,...noOutput,...row.steps,...hidden,
-     edit('1200'),...hidden,...noOutput,...row.steps,...shown);
-   }
+   const reject=[{error:text},{visible:'operation-error'},...hidden,...noOutput];
+   const steps=[...hidden,{click:'calculate',interrupt:true},...reject,
+    {key:'feed',type:'1199'},...noOutput,{click:'calculate'},...reject,
+    {restart:true},...noOutput,{click:'calculate'},...reject];
    result.push({...row,id:example.id+'-'+locale,locale,steps});
   }
  }
- assert.equal(result.length,46);
+ assert.equal(result.length,100);
  return result;
 }

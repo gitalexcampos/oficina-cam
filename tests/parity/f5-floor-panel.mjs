@@ -36,8 +36,8 @@ export async function original(){
  });
 }
 
-// Preserve the original 31 refusals and both B20 controls, including their
-// error strings. For the two closed entries, replay the same user edits,
+// Preserve all 31 refusals and both B20 controls. Nine P24 errors now
+// describe the first failed chord. For the two helices, replay the same edits,
 // a neighboring rejected edit, restoration, save, reopen and recalculation.
 export async function scenarios(){
  const history=blocked();

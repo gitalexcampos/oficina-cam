@@ -116,6 +116,8 @@ fn replay(group: &str) {
                 .unwrap();
         }
         let view = View { panel, work: None };
+        let hold = std::rc::Rc::new(std::cell::Cell::new(false));
+        let defer = hold.clone();
         let mut h = Harness::builder()
             .with_context_setup(fonts)
             .with_size(size)
@@ -123,7 +125,11 @@ fn replay(group: &str) {
                 move |ui, s: &mut View| {
                     if let Some(job) = s.panel.ui(ui) {
                         assert!(!step_review, "STEP review must not request a calculation");
-                        s.panel.receive(job.run(|| false));
+                        if defer.get() {
+                            s.work = Some(job);
+                        } else {
+                            s.panel.receive(job.run(|| false));
+                        }
                     }
                 },
                 view,
@@ -153,7 +159,7 @@ fn replay(group: &str) {
                 .events
                 .extend([Event::PointerMoved(pos), button(true)]);
             h.run_steps(2);
-            let next = Editor::open(row["request"].clone(), target, None, 3, lang).unwrap();
+            let next = Editor::open(row["request"].clone(), target.clone(), None, 3, lang).unwrap();
             let mut panel = OperationPanel::new(next);
             panel
                 .bind_step_canvas(renderer.as_ref().unwrap(), f64::sin_cos, f64::exp)
@@ -166,7 +172,24 @@ fn replay(group: &str) {
         }
         for (i, step) in row["steps"].as_array().unwrap().iter().enumerate() {
             let at = format!("{id}.{i}");
-            if let Some(key) = step["click"].as_str() {
+            if step["restart"] == true {
+                let next = Editor::open(row["request"].clone(), target.clone(), None, 3, lang).unwrap();
+                h.state_mut().panel = OperationPanel::new(next);
+                h.run_steps(5);
+            } else if let Some(key) = step["click"].as_str() {
+                if group == "profile-note" && step["interrupt"] == true {
+                    hold.set(true);
+                    click(&mut h, "calculate");
+                    h.run_steps(3);
+                    let pending = h.state_mut().work.take().unwrap();
+                    click(&mut h, "cancel");
+                    hold.set(false);
+                    h.state_mut().panel.receive(pending.run(|| false));
+                    h.run_steps(3);
+                    let panel = &h.state().panel;
+                    assert!(!panel.editor().busy() && panel.editor().result().is_none(), "{at}");
+                    assert!(panel.target("save").is_none() && panel.failure().is_none(), "{at}");
+                }
                 click(&mut h, key);
                 h.run_steps(3);
             } else if let Some(coords) = step["canvas"].as_array() {

@@ -11,7 +11,7 @@ const {scenarios}=await import(notes?'./f5-profile-note-panel.mjs':'./f5-floor-p
 
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const root=notes||process.argv.includes('--profile-regression')
- ?'artifacts/131/profile-inclusion-02':'artifacts/131/floor-editor-01';
+ ?'artifacts/131/p24-diagnostic-01':'artifacts/131/floor-editor-01';
 const origin='http://127.0.0.1:18453';
 const html='<!doctype html><meta charset="utf-8"><style>*{margin:0}canvas{width:100vw;height:100vh}</style>';
 const assets=new Map([
@@ -116,7 +116,10 @@ try{
   try{
    for(const [i,s] of steps.entries()){
     at=id+'.'+i;
-    if(s.click){
+    if(s.restart){
+     await stop();
+     await start(request,locale,saved);
+    }else if(s.click){
      if(s.interrupt){
       blocks=1;
       await action('calculate');
@@ -175,9 +178,10 @@ try{
  }
  assert.equal(languages.size,10);
  if(notes){
-  assert.equal(stats.interruptions,3);
-  assert.equal(stats.refusals,52);
-  assert.equal(labels,33);
+  assert.equal(stats.interruptions,90);
+  assert.equal(stats.edits,90);
+  assert.equal(stats.refusals,280);
+  assert.equal(labels,270);
   assert.equal(stats.results,0);
  }else{
   assert.equal(stats.interruptions,2);

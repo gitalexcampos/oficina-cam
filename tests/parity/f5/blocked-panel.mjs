@@ -3,6 +3,7 @@
 // The Rust errors below describe unresolved differences in the stored proofs.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {translateText} from '../../../src/i18n/i18n.js';
 import {cases as profiles} from './profile-extra.mjs';
 import {cases as surface} from './surface.mjs';
 import {cases as trace} from './trace-review.mjs';
@@ -50,8 +51,10 @@ export function scenarios(){
  assert.equal(rows.length,14);
  const circles=profiles();
  for(const [i,{id,actual}] of read('F5-PREPARACAO-DADOS.json').profile.pending.entries()){
-  const {input:request}=circles.find(r=>r.id===id);
-  rows.push({id,request,locale:locales[i%10],steps:refused(actual),blocked:true});
+  const {input:request,error}=circles.find(r=>r.id===id);
+  const locale=locales[i%10];
+  assert.equal(actual,'unsupported planar context');
+  rows.push({id,request,locale,steps:refused(error?translateText(error,locale):actual),blocked:true});
  }
  assert.equal(rows.length,33);
  const samples=trace();
