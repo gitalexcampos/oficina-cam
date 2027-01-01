@@ -64,6 +64,8 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
 
 - [x] **REG-ZERO-40** [Legenda do editor](LEGENDA-EDITOR-RUST.md), estados de percurso e limites, foco e toque com seleção G54. 80 estados × 98 campos, 42 estados de regressão de toque.
 
+- [x] **REG-ZERO-41** [Simulação sem percurso](SIMULACAO-VAZIA-RUST.md) após novo zero, rodapé, controle desabilitado, retorno, sem proprietário. 50 estados × 128 campos e 5 textos, 13 de regressão. Ver B18.
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.

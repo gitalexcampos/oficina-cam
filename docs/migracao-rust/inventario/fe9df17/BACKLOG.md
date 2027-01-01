@@ -40,5 +40,12 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
 - B17 · Baixa, legibilidade na referência fe9df17. Em retrato 768 × 1024, DPR 1, pt-BR,
   sair da simulação, Topo, Definir zero e centro da base. O botão Legenda cobre o começo
   da confirmação de XY. Evidência em region-editor-origin/reference/portrait-applied.png,
-  estado applied de [REG-ZERO-38](ZERO-EDITOR-RUST.md). Avaliar fora da migração. A bancada
-  ainda não integra essa legenda de toque, não considerar a falta de sobreposição uma correção.
+  estado applied de [REG-ZERO-38](ZERO-EDITOR-RUST.md). Avaliar fora da migração. A partir de
+  [REG-ZERO-40](LEGENDA-EDITOR-RUST.md) o botão permanece acessível como na referência.
+- B18 · Média, possível interpretação incorreta na referência fe9df17. Abrir Simular após
+  invalidar o rascunho pelo centro da base. Mesmo sem percurso e com o transporte desabilitado,
+  a nota conserva “Topo inicial: G54 Z0.000 mm.” da simulação anterior. O plano superior
+  atual está em Z14.530. Não usar a nota como validação de estoque ou de coordenadas. Ver
+  `src/app/app.js` em clearSimulation, estado empty de region-editor-empty/reference/report.json
+  e [REG-ZERO-41](SIMULACAO-VAZIA-RUST.md). Não se observou cálculo, avanço ou saída de NC.
+  Avaliar a comunicação da referência separadamente. Não alterar o comportamento no porte.
