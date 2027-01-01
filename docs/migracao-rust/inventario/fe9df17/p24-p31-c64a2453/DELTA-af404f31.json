@@ -1,0 +1,134 @@
+{
+  "base": "af404f31d41c517c845fb214e8357366dcfba8ea",
+  "frozenJS": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "node": "24.21.0",
+  "scripts": {
+    "tests/parity/f5-cone-proof-check.mjs": "a7f0961b946871962d46f4d3f014d97649b64a524315cf85fbf131f9446e0a4a",
+    "tests/parity/f5-circle-cap-check.mjs": "39aefc811edeb82cdad828570bb5b3738bd30df878bc39970a45869a45cb59c0"
+  },
+  "cone": {
+    "archive": "6b578edd4ce1ea22b39144a6ea2ae33503b5666f6a33c9f5b34f2d2be8e08ea8",
+    "corrected": "7baa70d758083b0f6ad195059662fd5f09a8684f13a6f8dbf81e6f838741a771",
+    "samples": 1999,
+    "previous": {
+      "sin": 0,
+      "cos": 0,
+      "tip": 0,
+      "join": 0,
+      "enclosure": 0,
+      "lowerAboveNominal": 1999,
+      "undersizedRim": 0,
+      "minSignedNominalUm": 1.4545134789965438e-8,
+      "maxSignedNominalUm": 0.00008840461661211167,
+      "maxAbsNominalVsJsUm": 0.00008840461661211167,
+      "maxAbsRimVsJsUm": 0.00008940461761211268,
+      "maxWidthIncludingContactUm": 0.000001000259191771447
+    },
+    "revised": {
+      "sin": 1999,
+      "cos": 1999,
+      "tip": 1999,
+      "join": 1999,
+      "enclosure": 1999,
+      "lowerAboveNominal": 0,
+      "undersizedRim": 0,
+      "minSignedNominalUm": 8.917818711183344e-12,
+      "maxSignedNominalUm": 1.4493597423131065e-10,
+      "maxAbsNominalVsJsUm": 1.4493597423131065e-10,
+      "maxAbsRimVsJsUm": 0.0000010001459359752312,
+      "maxWidthIncludingContactUm": 0.0000010002591917709781
+    },
+    "contactUm": 0.000001000001000001,
+    "cones": 4,
+    "otherTools": 8,
+    "probe": {
+      "oldLowerExcessUm": 7.757189480499683e-7,
+      "lowerShiftUm": 7.757285714887838e-7,
+      "oldUpperVsJsUm": 7.757382898177334e-7,
+      "newUpperVsJsUm": 9.718328947886282e-12
+    }
+  },
+  "cap": {
+    "differentXYByOwner": 179,
+    "rows": [
+      {
+        "name": "multiple",
+        "points": 1272,
+        "rawChanged": 416,
+        "rawAboveBoth": 0,
+        "gridAbove": 0,
+        "index": [
+          4,
+          153
+        ],
+        "excess21": "3350617",
+        "maxGridStock21": "4664108650116827554"
+      },
+      {
+        "name": "single",
+        "points": 952,
+        "rawChanged": 312,
+        "rawAboveBoth": 0,
+        "gridAbove": 0,
+        "index": [
+          2,
+          153
+        ],
+        "excess21": "3350617",
+        "maxGridStock21": "4664108650116827554"
+      },
+      {
+        "name": "steep",
+        "points": 692,
+        "rawChanged": 227,
+        "rawAboveBoth": 0,
+        "gridAbove": 0,
+        "index": [
+          5,
+          142
+        ],
+        "excess21": "3350617",
+        "maxGridStock21": "4664108650116827554"
+      },
+      {
+        "name": "directed",
+        "points": 1272,
+        "rawChanged": 416,
+        "rawAboveBoth": 0,
+        "gridAbove": 0,
+        "index": [
+          4,
+          153
+        ],
+        "excess21": "3350617",
+        "maxGridStock21": "4664108650116827554"
+      },
+      {
+        "name": "continuous",
+        "points": 1584,
+        "rawChanged": 540,
+        "rawAboveBoth": 0,
+        "gridAbove": 0,
+        "index": [
+          2,
+          11
+        ],
+        "excess21": "3365941",
+        "maxGridStock21": "4664108650116827554"
+      },
+      {
+        "name": "tabs",
+        "points": 1292,
+        "rawChanged": 416,
+        "rawAboveBoth": 0,
+        "gridAbove": 0,
+        "index": [
+          4,
+          153
+        ],
+        "excess21": "3350617",
+        "maxGridStock21": "4664108650116827554"
+      }
+    ]
+  }
+}
