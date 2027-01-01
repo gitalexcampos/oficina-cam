@@ -2,6 +2,25 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · painel de furos STEP e clique projetado
+
+Branch local `experiment/131-rust-paridade`, entrada limpa `6c49895e3d2377c063c237c7f5e85d39ccafbaa1`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Ver [reprodução, hashes e limites](F5-PAINEL-STEP.md).
+
+- [x] `214f64931710a32d8eba50160c1845b7c6ac09e2` integra a lista G54 e a revisão de altura em egui.
+- [x] `9ab4a86af74ad39c01b1217d771d963cc8573613` compara diâmetros e preserva a recusa de altura incerta.
+- [x] `2ac41fc9585ba0217e9e1696aa439e230173bb7b` integra o clique no serviço de edição e compartilha
+  o descarte de seleções antigas. Prova de 101 eventos por alvo contra os três manipuladores JS,
+  com 50 mudanças e 51 recusas em Windows e WASM no Node. Nessa revisão passaram também os dois
+  grupos de painel juntos, 20 cenários por alvo no egui nativo e no Edge, 177 chaves em dez
+  idiomas e seis testes de serviço. Nenhuma solicitação de cálculo ou gravação.
+- [ ] Próximo recorte independente de V-IMP é vincular a seleção à projeção ao vivo do canvas
+  do cliente. Testar troca da peça, câmera e origem antes de ligar o clique. Montagem por
+  instância, 3+1 e B21 continuam fora desse lote.
+- [ ] **0/33 resolvidos no editor.** [Parecer e limites dos dados](F5-ALTERNATIVAS.md#revisão-independente-do-alcance-das-provas).
+  A nova consulta máxima ao Claude não foi enviada. Mantidas as [cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
+  e o bloqueio B20. Sem alteração de autorização, núcleo, fontes JS ou issue pública. F5 continua aberta.
+
 ## F5 em andamento · 01/01/2027 · alternativas para os 33 casos
 
 Branch local `experiment/131-rust-paridade`, referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.

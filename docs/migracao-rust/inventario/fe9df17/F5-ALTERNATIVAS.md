@@ -102,6 +102,30 @@ Uma API por nível precisaria de estado próprio e limites de consultas. A viabi
 para `geometry.rs` requer revisão separada. A revisão 2 permanece negada. Nenhum símbolo privado
 foi chamado por outra via, nenhum caminho substituto foi ligado e não houve nova execução dessas entradas.
 
+## Revisão independente do alcance das provas
+
+Em 01/01, o revisor Codex `gpt-6.3-astra` com raciocínio `ultra` examinou as conclusões
+em leitura conceitual. Os pontos abaixo delimitam o que já foi medido. Não houve nova
+execução dos 33 casos, alteração de guarda ou pedido repetido de aprovação.
+
+- Nos nove pares, ambos recusam e há testemunhas geométricas nas amostras. A causa da recusa
+  do Rust continua diferente. O editor para antes do teste de vizinhança. Para o JS,
+  [F5-PARES](F5-PARES.md) já mediu o valor retornado por `segmentClearance` e o comparador
+  estrito antes de gerar o percurso, inclusive a igualdade de `boundary`.
+- Para B22 é necessário definir se a margem de 1,0015 mm também se aplica às linhas finais,
+  à circunferência ideal e ao intervalo de Z medido. Os três resultados abaixo da margem
+  nessa comparação não estabelecem violação física nem autorizam liberar as linhas.
+- Nas oito reaberturas, os pontos das 14.504 consultas vieram da referência. A seleção
+  independente dos pontos, os contatos entre eles e os certificados de faixa ainda não
+  estão comprovados. Continuam pendentes as quatro cônicas e as duas hélices.
+
+Os pareceres anteriores do Claude estão em [F5-PARES](F5-PARES.md) e [F5-CONSULTAS](F5-CONSULTAS.md).
+Na nova tentativa, o Claude Code 2.1.358 indicou `--effort max` na ajuda local. A disponibilidade
+desse nível na sessão não foi confirmada. O controle de janelas falhou ao iniciar com erro 3,
+inclusive após a abertura de uma sessão isolada. O terminal anterior pediu confiança na pasta
+pessoal inteira. A permissão foi recusada e nenhuma consulta nova foi enviada. Falta identificar
+a pasta vazia previamente autorizada para a consulta conceitual. Nenhuma permissão foi concedida.
+
 ## Reprodução
 
 Usar Node 24.21.0, Cargo 1.101.0 e wasm-bindgen 0.2.131, no ambiente de [F5-EDITOR](F5-EDITOR.md#reprodução).
