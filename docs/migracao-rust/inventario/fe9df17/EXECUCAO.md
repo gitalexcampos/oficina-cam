@@ -2,6 +2,23 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · retorno às 33 divergências
+
+Entrada limpa `0e5e32cd85e3174cfe3d257ce2bee5ff497c6761`. Código testado `e3aa17c358a1708fb562994193619cf67161f9fc`
+na branch local `experiment/131-rust-paridade`. Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+
+- [x] P31 · [Comparação das amostras de arco](F5-ALTERNATIVAS.md#p31--uma-consulta-de-segmento-a-mais-por-camada).
+  Nas duas entradas, o último arco de cada contorno usa 11 ou 10 cordas conforme a edição.
+  A prova isolada de raio e contagem em Windows e WASM conferiu os 32 arcos, 96 controles
+  de fronteira e quatro entradas inválidas por alvo. Nenhuma trajetória foi entregue ao editor.
+- [ ] **0/33 resolvidos no editor.** Dependem das revisões 1, 2 e 5 de [F5-REVISAO](F5-REVISAO.md).
+  Ainda faltam as provas de projeção por nível, vizinhança e faixa completa. B20 segue bloqueado.
+  As cinco negativas continuam vigentes. Sem alteração de código de produção neste recorte.
+- [ ] Consulta conceitual ao Claude na pasta isolada. Confirmado Max no terminal, com login expirado.
+  Aguardar autenticação pessoal antes da consulta. Só avaliar implementação em High após proposta
+  genuinamente nova, escopo e revisões aplicáveis. Nenhum acesso adicional autorizado.
+  Permanece independente a integração do clique do bloco anterior ao canvas do cliente.
+
 ## F5 em andamento · 01/01/2027 · painel de furos STEP e clique projetado
 
 Branch local `experiment/131-rust-paridade`, entrada limpa `6c49895e3d2377c063c237c7f5e85d39ccafbaa1`.

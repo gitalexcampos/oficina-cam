@@ -41,6 +41,9 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Consultas nos arcos de P31](F5-ALTERNATIVAS.md#p31--uma-consulta-de-segmento-a-mais-por-camada)
+  em `e3aa17c358a1708fb562994193619cf67161f9fc`. Conferidos 32 arcos e 96 controles escalares por alvo.
+  A diferença de duas consultas ficou localizada. Ambas as hélices continuam bloqueadas.
 - [x] [Painel STEP em peça única e serviço de clique](F5-PAINEL-STEP.md) em `2ac41fc9585ba0217e9e1696aa439e230173bb7b`.
   Windows e WASM conferiram 20 cenários gráficos por alvo nos dez idiomas e, em separado,
   101 eventos no serviço de seleção. Inclui limites de mil centros e recusa de profundidade incerta.

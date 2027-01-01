@@ -126,6 +126,67 @@ inclusive após a abertura de uma sessão isolada. O terminal anterior pediu con
 pessoal inteira. A permissão foi recusada e nenhuma consulta nova foi enviada. Falta identificar
 a pasta vazia previamente autorizada para a consulta conceitual. Nenhuma permissão foi concedida.
 
+**Atualização do teste de acesso.** A pasta isolada indicada depois foi confirmada como diretório
+vazio. O terminal abriu ali sem pedir confiança, com ferramentas desativadas, modo de planejamento,
+Opus 5.6 e esforço máximo. O próprio Claude informou `Login expired` e `Not logged in`.
+A consulta conceitual depende do login pessoal do titular. Nenhum arquivo, código ou pergunta
+foi transmitido. O processo de diagnóstico foi encerrado sem alterar a janela do titular.
+
+## P31 · Uma consulta de segmento a mais por camada
+
+**Revisão `e3aa17c358a1708fb562994193619cf67161f9fc`**, após `0e5e32cd85e3174cfe3d257ce2bee5ff497c6761`.
+O [comparador](../../../../tests/parity/f5-arc-evidence.mjs) identifica a parcela que variou
+nas duas entradas helicoidais de [F5-CONSULTAS](F5-CONSULTAS.md). A hipótese inicial era
+uma diferença de verificação do acesso ao contorno. A observação dos chamadores apontou
+a conferência do ajuste de arcos de `adaptive-3d.js`, linhas 467 a 470. O teste reproduzível
+confere os operandos em ordem, sem depender de nomes de funções da pilha.
+
+Com a mesma origem ou margem de cada caso, `generate()` reproduziu os hashes XYZ da prova
+anterior. A referência contém quatro linhas por operação, com 193, 426, 161 e 426 pontos.
+As linhas de 426 pontos têm oito arcos cada. Para cada arco retornado, `mach3ArcSamples`
+recompõe as cordas em XY. No próprio nível, os quatro operandos de cada corda aparecem
+em sequência contínua, na ordem original e em posição única no registro de consultas.
+Os intervalos de arcos sucessivos não se sobrepõem.
+
+| Edição | Z das camadas em mm | Consultas por nível | Das quais nos oito arcos | Quociente no último arco | Cordas finais |
+|---|---|---:|---:|---:|---:|
+| Zero personalizado | −1,5005 e −2,6715 | 1.413 | 94 | 10,02922900348222 | 11 |
+| Margens do bruto | −1,5 e −2,798 | 1.412 | 93 | 9,982188637155467 | 10 |
+
+Os primeiros sete arcos têm 16, 14, 6, 14, 10, 9 e 14 cordas, respectivamente. O último
+vai dos índices 325 a 331 do contorno e começa na consulta de índice 1.402, contando do zero.
+A referência divide a varredura angular pelo passo determinado pelo raio e a flecha de
+0,001 mm e arredonda a quantidade para cima. A diferença de uma corda por camada explica
+o saldo de duas chamadas. Restam 1.319 consultas por nível fora desses oito arcos. A mesma
+contagem não demonstra que seus operandos ou suas causas sejam idênticos.
+
+A [sonda Rust](../../../../native/project/examples/arc_evidence.rs) recebe só dois componentes
+radiais relativos e a varredura angular. Reutiliza `indexed_hypot` e porta o cálculo da
+quantidade de cordas da referência para esses arcos planos. Em Windows e WASM no Node, por alvo,
+coincidiram os raios binários e as contagens inteiras dos 32 arcos e de 96 controles adicionais.
+Para cada arco, esses três controles usam dez vezes o passo angular e os dois vizinhos binários
+imediatos. Quatro entradas de controle inválidas retornam nulo na sonda. A prova não compara
+cada valor intermediário de `acos` nem reconstrói os arcos em Rust. Não contém aprovação
+de contorno, piloto ou ligação. As duas operações permanecem recusadas no editor.
+
+Usar as opções de [F5-EDITOR](F5-EDITOR.md#reprodução) no código indicado, sem sobrescrever
+artefatos preservados. Para repetir a prova com os binários existentes basta a última linha.
+
+```powershell
+cargo build @project --example arc_evidence
+cargo build @project --target wasm32-unknown-unknown --example arc_evidence_web
+$ex='native/ui/target/wasm32-unknown-unknown/debug/examples'
+& $bind "$ex/arc_evidence_web.wasm" --target web --out-dir artifacts/131/arc-evidence-01
+node tests/parity/f5-arc-evidence.mjs
+```
+
+| Evidência | SHA-256 |
+|---|---|
+| Entradas, respostas e resumos dos quatro níveis | `443f3f1224dbb25b130a68acee385df69ab3d196f127e472732f6a620d2af98e` |
+| native/ui/target/debug/examples/arc_evidence.exe | `6d2fe7a42ae174fc108ac66dde870ea5ca394d1e896a2c15c0da499eefbb8901` |
+| artifacts/131/arc-evidence-01/arc_evidence_web.js | `c643e063189316488dcc59478fa822ee44ea6b797308c617551ac9e68031aaa3` |
+| artifacts/131/arc-evidence-01/arc_evidence_web_bg.wasm | `281d962a6e1a4bb78f946c1da982fdd42ab2857ae5c21ebd3554dec257f3af39` |
+
 ## Reprodução
 
 Usar Node 24.21.0, Cargo 1.101.0 e wasm-bindgen 0.2.131, no ambiente de [F5-EDITOR](F5-EDITOR.md#reprodução).
