@@ -45,7 +45,7 @@ pub fn same_mesh_geometry(a: &Value, b: &Value) -> bool {
 }
 
 /// Exclude labels and comments, including fake references inside them.
-fn stripped(bytes: &[u8]) -> Option<String> {
+pub(crate) fn stripped(bytes: &[u8]) -> Option<String> {
     let mut out = String::new();
     let mut i = 0;
     while i < bytes.len() {
@@ -73,7 +73,7 @@ fn stripped(bytes: &[u8]) -> Option<String> {
     Some(out)
 }
 
-fn fields(body: &str) -> Option<Vec<&str>> {
+pub(crate) fn fields(body: &str) -> Option<Vec<&str>> {
     let (_, s) = body.split_once('(')?;
     let s = s.strip_suffix(')')?;
     let mut out = Vec::new();

@@ -2,11 +2,12 @@
 use crate::imports::{decode_base64, encode_base64, orient_mesh, trig};
 use serde_json::{json, Value};
 use std::f64::consts::PI;
-mod angle;
+pub(super) mod angle;
 mod batch;
 mod editor;
 mod session;
 pub(super) use editor::poses;
+pub use session::indexed_stock;
 
 type Checked<T> = Result<T, String>;
 fn poll(stopped: &dyn Fn() -> bool) -> Checked<()> {
@@ -65,7 +66,7 @@ fn axes([x, y, z]: Point, a: f64) -> Point {
     ]
     .map(|v| v / RAD)
 }
-fn hypot(x: f64, y: f64) -> f64 {
+pub fn hypot(x: f64, y: f64) -> f64 {
     let m = x.abs().max(y.abs());
     if m == 0. {
         return 0.;

@@ -1,6 +1,8 @@
 //! Adapter from an isolated editor operation to the F5 worker. All choices
 //! belong to the live Program. No serializable operation can carry authority.
 use super::*;
+mod centers;
+mod cycles;
 use crate::{
     drafts::plunge::{Intent, PlungeChoices, Selection as Choice},
     program::{Failure as JobFailure, Guards, Job, Outcome, Program, Refusal},
@@ -31,6 +33,43 @@ pub struct Pending {
 pub struct Reply {
     output: Delivery,
     job: Job,
+}
+
+/// For the existing unprivileged worker only. The local job owns the
+/// selection and its cancellation signal. Never send a reviewed plunge.
+#[cfg(target_arch = "wasm32")]
+pub struct OrdinaryJob(Pending);
+
+#[cfg(target_arch = "wasm32")]
+impl OrdinaryJob {
+    pub fn separate(job: Pending) -> Result<Self, Pending> {
+        if job.work.authority.is_some()
+            || Intent::for_parameters(&job.work.input["p"]).is_some()
+            || job.work.input.get("probe").is_some()
+        {
+            return Err(job);
+        }
+        Ok(Self(job))
+    }
+    pub fn request(&self) -> Result<String, String> {
+        serde_json::to_string(&self.0.work.input).map_err(|_| "INVALID_ARGUMENT".into())
+    }
+    pub fn complete(self, answer: Result<String, String>) -> Reply {
+        let Pending { work, job } = self.0;
+        let result = if work.signal.load(Ordering::Acquire) {
+            Err("cancelled".into())
+        } else {
+            answer.and_then(|v| serde_json::from_str(&v).map_err(|_| "INVALID_PATH".to_string()))
+        };
+        Reply {
+            output: Delivery {
+                selection: work.selection,
+                signal: work.signal,
+                result,
+            },
+            job,
+        }
+    }
 }
 impl Pending {
     pub fn run(self, interrupted: impl Fn() -> bool) -> Reply {

@@ -7,10 +7,9 @@ pub(super) fn origin_json(o: &Origin) -> Value {
         "zLabel":o.z_label,"axisLabel":o.axis_label})
 }
 
-pub(super) fn setup(input: &Value) -> Result<(Origin, Value), String> {
-    let p = &input["p"];
-    let size: [f64; 3] = serde_json::from_value(input["model"]["size"].clone())
-        .map_err(|_| "Invalid model dimensions")?;
+pub(super) fn reference(model: &Value, p: &Value) -> Result<(Origin, [f64; 3]), String> {
+    let size: [f64; 3] =
+        serde_json::from_value(model["size"].clone()).map_err(|_| "Invalid model dimensions")?;
     let num = |key: &str| p[key].as_f64();
     let text = |key: &str| (!p[key].is_null()).then(|| p[key].as_str().unwrap_or(""));
     let param = Parameters {
@@ -28,10 +27,19 @@ pub(super) fn setup(input: &Value) -> Result<(Origin, Value), String> {
         bottom_margin: num("bottomMargin"),
     };
     let origin = resolve_origin(size, &param).map_err(|e| e.to_string())?;
+    Ok((origin, size))
+}
+
+pub(super) fn setup(input: &Value) -> Result<(Origin, Value), String> {
+    let p = &input["p"];
+    let (origin, size) = reference(&input["model"], p)?;
+    let num = |key: &str| p[key].as_f64();
+    let text = |key: &str| (!p[key].is_null()).then(|| p[key].as_str().unwrap_or(""));
     let oz = origin.position[2];
     let stock = num("top").ok_or("Missing stock top")?;
     let base = -size[2];
-    let floor = base - param.bottom_margin.unwrap_or_default();
+    let bottom = num("bottomMargin").unwrap_or_default();
+    let floor = base - bottom;
     let indexed = p.get("rotaryAngle").is_some();
     let op = text("operation").ok_or("Missing operation")?;
     let flat_drill = op == "drill" && p["tool"] == "flat";
@@ -120,7 +128,7 @@ pub(super) fn setup(input: &Value) -> Result<(Origin, Value), String> {
         base
     };
     if !upper.is_finite() || !lower.is_finite() || !spoil && op != "drill" && lower < min - 1e-9 {
-        return Err(if !dxf && param.bottom_margin.unwrap_or_default() > 0. {
+        return Err(if !dxf && bottom > 0. {
             concat!(
                 "O limite inferior não pode ficar abaixo da base do modelo STL. ",
                 "A margem inferior do bloco não altera o limite de usinagem."

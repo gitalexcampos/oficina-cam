@@ -98,7 +98,7 @@ mod cad;
 mod drawing;
 pub(crate) use drawing::{drawing_segment, trig};
 mod export;
-mod identity;
+pub(crate) mod identity;
 mod obj;
 mod stl;
 pub use export::{binary_stl, stl_filename};

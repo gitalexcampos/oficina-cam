@@ -17,6 +17,9 @@ const origin='http://127.0.0.1:18452';
 const assets=new Map([
  ['/', ['text/html','<!doctype html><meta charset="utf-8"><style>*{margin:0}canvas{width:100vw;height:100vh}</style>']],
  ['/operation_web.js',['text/javascript',readFileSync(join(root,'operation_web.js'))]],
+ ['/operation_worker.js',['text/javascript',readFileSync('native/ui/examples/operation_worker.js')]],
+ ['/machining_web.js',['text/javascript',readFileSync(join(root,'machining_web.js'))]],
+ ['/machining_web_bg.wasm',['application/wasm',readFileSync(join(root,'machining_web_bg.wasm'))]],
  ['/cjk',['application/octet-stream',readFileSync(join(process.env.WINDIR,'Fonts','msjh.ttc'))]],
  ['/operation_web_bg.wasm',['application/wasm',readFileSync(join(root,'operation_web_bg.wasm'))]]
 ]);
@@ -100,6 +103,7 @@ try{
     continue;
    }
    const actual=await output();
+   assert.equal(await page.evaluate(()=>globalThis.app.polls()),0);
    for(const [key,value] of Object.entries(row.expected))assert.deepEqual(actual[key],value,row.id+'.'+key);
    paths+=actual.paths.length;
    points+=actual.paths.reduce((n,p)=>n+p.length,0);
@@ -154,6 +158,7 @@ try{
    await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
    assert.equal(await page.evaluate(()=>globalThis.app.error()),'',expected.operation);
    const actual=await output();
+   assert.ok(await page.evaluate(()=>globalThis.app.polls())>=2,expected.operation);
    for(const k of ['paths','origin','limits']){
     assert.deepEqual(JSON.parse(JSON.stringify([actual[k]])),JSON.parse(JSON.stringify([expected[k]])),expected.operation+'.'+k);
    }

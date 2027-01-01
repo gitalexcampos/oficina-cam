@@ -5,6 +5,8 @@ mod assembly;
 pub mod editor;
 pub mod holes;
 mod indexed;
+pub use indexed::hypot as indexed_hypot;
+pub use indexed::indexed_stock;
 mod planar;
 mod pockets;
 mod rotary;
@@ -20,7 +22,11 @@ use oficina_parity::{
         commands::{Ticket, FAMILIES},
     },
 };
-use serde_json::{json, Value};
+pub use serde_json::{json, Value};
+
+pub fn read_input(bytes: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice(bytes).map_err(|_| "INVALID_ARGUMENT".into())
+}
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,

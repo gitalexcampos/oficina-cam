@@ -6,9 +6,13 @@ use oficina_project_probe::machining::editor::{Editor, Pending};
 use oficina_ui::operation_editor::OperationPanel;
 use std::process::Command;
 
+#[path = "operation_editor/centers.rs"]
+mod centers;
 #[path = "../examples/command_support/mod.rs"]
 #[allow(dead_code)]
 mod command_support;
+#[path = "operation_editor/placement.rs"]
+mod placement;
 
 fn fonts(ctx: &egui::Context) {
     let dir = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap()).join("Fonts");

@@ -1,7 +1,11 @@
 //! updateAssemblyParameters and the editor's result invalidation on geometry
 //! changes. Instance selection for positioning is independent of cutting IDs.
 use super::*;
+mod cad;
 mod edges;
+mod part21;
+mod step;
+mod wires;
 const UNSUPPORTED: &str = "UNSUPPORTED_OPERATION";
 type Check<T> = Result<T, String>;
 
@@ -158,7 +162,7 @@ impl Scene<'_> {
         Ok((param, review))
     }
 
-    // Keep the siblings of an explicitly selected mesh edge only when
+    // Keep the siblings of an explicitly selected mesh or STEP edge only when
     // each can be resolved in its own original instance. A review remains
     // mandatory after a partial loss, even with a valid surviving sibling.
     fn chamfer(&self, mut p: Value) -> Check<Option<(Value, bool)>> {
@@ -196,11 +200,10 @@ impl Scene<'_> {
             }
             return Ok(None);
         }
-        if !p["cadProfile"].is_null() || nonempty(&p["cadProfiles"]) {
-            return Err(UNSUPPORTED.into());
-        }
         if !changed.is_empty() {
-            p["areaMode"] = json!("model-lines");
+            if cad::prune(&mut p, &changed).is_none() {
+                return Ok(None);
+            }
             for key in ["profileLines", "chamferSides"] {
                 if let Some(rows) = p.get_mut(key).and_then(Value::as_array_mut) {
                     rows.retain(|r| {
@@ -214,13 +217,21 @@ impl Scene<'_> {
                 }
             }
         }
-        if !nonempty(&p["profileLines"]) {
+        let Some(profiles) = cad::selected(&p).map(|rows| !rows.is_empty()) else {
+            return Ok(None);
+        };
+        if !nonempty(&p["profileLines"]) && !profiles {
             return Ok(None);
         }
         let mut lines = Vec::new();
         let mut accepted = HashSet::new();
         let mut pools = HashMap::new();
-        for line in p["profileLines"].as_array().ok_or(BAD)? {
+        let selected = match p.get("profileLines") {
+            Some(Value::Array(rows)) => rows.as_slice(),
+            Some(Value::Null) | None => &[],
+            _ => return Ok(None),
+        };
+        for line in selected {
             let Some((id, _)) = line["id"].as_str().and_then(|k| k.split_once(':')) else {
                 return Ok(None);
             };
@@ -228,16 +239,33 @@ impl Scene<'_> {
                 return Ok(None);
             };
             if !pools.contains_key(id) {
-                pools.insert(id, edges::pool(self, id)?);
+                pools.insert(id, edges::pool(self, id, selected)?);
             }
             let Some(edge) = pools[id].get(line["id"].as_str().ok_or(BAD)?) else {
                 return Ok(None);
             };
-            if !line["arc"].is_null() || !edges::translated(line, edge, *delta) {
+            if !edges::translated(line, edge, *delta) {
                 return Ok(None);
             }
             accepted.insert(line["id"].clone());
             lines.push(edge.clone());
+        }
+        if profiles {
+            // Mixed operations with additional CAD selections require the
+            // corresponding floor, face or drilling resolver as well.
+            if nonempty(&p["cadFaces"])
+                || nonempty(&p["cadParallelFaces"])
+                || !p["cadPocket"].is_null()
+                || p.get("cadPockets").is_some()
+                || p["drillHoles"]
+                    .as_array()
+                    .is_some_and(|holes| holes.iter().any(|h| h["kind"] == "step"))
+            {
+                return Err(UNSUPPORTED.into());
+            }
+            if cad::remap(self, &mut p, &moves, &mut accepted).is_none() {
+                return Ok(None);
+            }
         }
         if let Some(sides) = p.get_mut("chamferSides").and_then(Value::as_array_mut) {
             for side in sides {
@@ -247,7 +275,9 @@ impl Scene<'_> {
                 *side = json!({"id":side["id"],"side":side["side"]});
             }
         }
-        p["profileLines"] = Value::Array(lines);
+        if !lines.is_empty() {
+            p["profileLines"] = Value::Array(lines);
+        }
         Ok(Some((p, !changed.is_empty())))
     }
 }

@@ -5,6 +5,8 @@ pub mod generate;
 pub mod localization;
 #[cfg(feature = "client")]
 pub mod operation_editor;
+#[cfg(feature = "client")]
+pub mod placement;
 mod spinner;
 mod tool_row;
 #[cfg(feature = "inspector-project")]

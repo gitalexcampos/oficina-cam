@@ -1,0 +1,199 @@
+// @ts-check
+// Drive the same Rust panels through a real canvas. Only input snapshots
+// and pointer/keyboard events enter the application. The oracle stays here.
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {cases as setup} from './setup.mjs';
+
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+const root=process.env.OFICINA_REGION_FIELDS;
+assert(root);
+const origin='http://127.0.0.1:18453';
+const html='<!doctype html><meta charset="utf-8"><style>*{margin:0}canvas{width:100vw;height:100vh}</style>';
+const assets=new Map([
+ ['/', ['text/html',html]],
+ ['/cjk',['application/octet-stream',readFileSync(join(process.env.WINDIR,'Fonts','msjh.ttc'))]]
+]);
+for(const id of ['operation_web','machining_web']){
+ assets.set('/'+id+'.js',['text/javascript',readFileSync(join(root,id+'.js'))]);
+ assets.set('/'+id+'_bg.wasm',['application/wasm',readFileSync(join(root,id+'_bg.wasm'))]);
+}
+const worker=readFileSync('native/ui/examples/operation_worker.js','utf8');
+// A deterministic observation point inside cancellation polling. The real
+// worker remains blocked here until the panel terminates it or timeout fails.
+const barrier=`
+const emit=postMessage.bind(self);
+self.postMessage=value=>{
+ emit(value);
+ if(value===80){
+  const flag=new Int32Array(new SharedArrayBuffer(4));
+  Atomics.wait(flag,0,0,15000);
+  emit('!TIMEOUT');
+ }
+};
+`;
+let blocks=0;
+const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
+try{
+ const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1180,height:820}});
+ await context.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==origin)return route.abort();
+  const headers={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'};
+  if(url.pathname==='/operation_worker.js'){
+   const body=blocks>0?barrier+worker:worker;
+   if(blocks>0)blocks--;
+   return route.fulfill({body,headers,contentType:'text/javascript'});
+  }
+  const asset=assets.get(url.pathname);
+  if(!asset)return route.abort();
+  return route.fulfill({contentType:asset[0],body:asset[1],headers});
+ });
+ const page=await context.newPage();
+ const pageErrors=[];
+ page.on('pageerror',e=>pageErrors.push(String(e).slice(0,300)));
+ await page.goto(origin);
+ await page.evaluate(async()=>{
+  const mod=await import('/operation_web.js');
+  await mod.default();
+  globalThis.Open=mod.BrowserOperation;
+ });
+ const settle=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
+ const start=async(request,locale)=>{
+  await page.evaluate(async({request,locale})=>{
+   const canvas=document.createElement('canvas');
+   document.body.replaceChildren(canvas);
+   globalThis.app=new globalThis.Open(new TextEncoder().encode(JSON.stringify(request)),locale,undefined,3);
+   const font=locale==='zh-TW'?new Uint8Array(await (await fetch('/cjk')).arrayBuffer()):undefined;
+   await globalThis.app.start(canvas,font);
+  },{request,locale});
+  await settle();
+  await settle();
+ };
+ const stop=()=>page.evaluate(()=>{
+  globalThis.app.stop();
+  globalThis.app.free();
+ });
+ const action=async key=>{
+  await page.waitForFunction(k=>globalThis.app.action(k).length===2,key,{timeout:3000});
+  const [x,y]=await page.evaluate(k=>Array.from(globalThis.app.action(k)),key);
+  assert(x>=0&&x<1180&&y>=0&&y<820,key+' offscreen');
+  await page.mouse.click(x,y);
+  await settle();
+ };
+ const input=async(key,text,enter=false)=>{
+  await action(key);
+  await page.keyboard.press('Control+a');
+  if(text)await page.keyboard.insertText(text);
+  else await page.keyboard.press('Backspace');
+  await settle();
+  await page.keyboard.press(enter?'Enter':'Tab');
+  await settle();
+ };
+ const output=async()=>JSON.parse(await page.evaluate(()=>new TextDecoder().decode(globalThis.app.output())));
+ const deep=(a,b,at)=>{
+  if(a!==null&&b!==null&&typeof a==='object'&&typeof b==='object'){
+   assert.equal(Array.isArray(a),Array.isArray(b),at);
+   assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort(),at);
+   for(const k of Object.keys(b))deep(a[k],b[k],at+'.'+k);
+  }else assert.equal(a,b,at);
+ };
+ const modules=process.argv.slice(2);
+ for(const name of modules.length?modules:['interrupt','assembly','rotary','centers','cycles']){
+  if(name==='interrupt'){
+   const {input:request,expected}=setup().find(c=>!c.input.probe&&c.expected?.paths?.length);
+   await start(request,'pt');
+   try{
+    blocks=2;
+    await input('step','0.001');
+    for(const i of [1,2]){
+     await action('calculate');
+     await page.waitForFunction(()=>globalThis.app.polls()===80,null,{timeout:5000});
+     if(i===1)await action('cancel');
+     else await input('step',String(request.p.step));
+     await page.waitForFunction(n=>globalThis.app.cancelled()===n,i,{timeout:3000});
+     assert.equal(await page.evaluate(()=>globalThis.app.output().length),0);
+     assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0);
+    }
+    assert.equal(blocks,0);
+    await action('calculate');
+    await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
+    assert.equal(await page.evaluate(()=>globalThis.app.error()),'');
+    const result=await output();
+    for(const k of Object.keys(expected))deep(JSON.parse(JSON.stringify(result[k])),expected[k],k);
+    console.log(JSON.stringify({name,interruptions:2,poll:80,retry:result.paths.length,edge:browser.version()}));
+   }finally{await stop()}
+   continue;
+  }
+  assert(['assembly','rotary','centers','cycles'].includes(name));
+  const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
+  const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
+  const languages=new Set();
+  for(const {id,request,locale,steps} of rows){
+   languages.add(locale);
+   await start(request,locale);
+   let at=id;
+   try{
+    for(const [i,s] of steps.entries()){
+     at=id+'.'+i;
+     if(s.click){
+      at+='.'+s.click;
+      if(id.startsWith('rotary-panel-batch-twenty-')&&s.click==='calculate'){
+       blocks=1;
+       await action('calculate');
+       await page.waitForFunction(()=>globalThis.app.polls()===80,null,{timeout:5000});
+       await action('cancel-calculation');
+       await page.waitForFunction(()=>globalThis.app.cancelled()===1,null,{timeout:3000});
+       assert.equal(await page.evaluate(()=>globalThis.app.text('positions')),'',at);
+       assert.equal((await output()).results,undefined,at);
+       assert.equal(blocks,0);
+       counts.interruptions++;
+      }
+      await action(s.click);
+      if((name==='centers'||name==='cycles')&&s.click==='calculate'){
+       await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
+      }
+      if(name==='rotary'&&s.click==='calculate'){
+       await page.waitForFunction(()=>globalThis.app.action('calculate').length>0&&!globalThis.app.action('cancel-calculation').length,
+        null,{timeout:5000});
+       await settle();
+      }
+      counts.clicks++;
+     }else if(s.key){
+      at+='.'+s.key;
+      await input(s.key,s.type,s.enter);
+      counts.edits++;
+     }else if(s.field){
+      assert.equal(await page.evaluate(k=>globalThis.app.text(k),s.field),s.text,at+'.'+s.field);
+      counts.fields++;
+     }else if('error' in s){
+      assert.equal(await page.evaluate(()=>globalThis.app.error()),s.error,at);
+      counts.refusals++;
+     }else if(s.invalidated){
+      assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0,at);
+      assert.equal(await page.evaluate(()=>globalThis.app.output().length),0,at);
+     }else if(s.result){
+      assert.equal(await page.evaluate(()=>globalThis.app.error()),'',at);
+      const value=JSON.parse(JSON.stringify(await output()));
+      for(const [key,want] of Object.entries(s.result))deep(value[key],want,at+'.'+key);
+      counts.outputs++;
+     }else{
+      deep(JSON.parse(JSON.stringify(await output())),s.expected,at);
+      counts.outputs++;
+     }
+    }
+   }catch(e){
+    console.error(at,await page.evaluate(()=>globalThis.app.error()),pageErrors);
+    throw e;
+   }finally{await stop()}
+  }
+  assert.equal(languages.size,10);
+  if(name==='rotary')assert.equal(counts.interruptions,2);
+  const sha256=createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+  console.log(JSON.stringify({name,...counts,languages:Array.from(languages),sha256}));
+ }
+ assert.deepEqual(pageErrors,[]);
+}finally{await browser.close()}

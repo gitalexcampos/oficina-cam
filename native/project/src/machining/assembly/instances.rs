@@ -1,6 +1,8 @@
 //! Detached assembly editor transactions. Geometry is always re-read from the
 //! layout. A replacement is a new source revision even for equal mesh bytes.
 use super::*;
+mod duplicate;
+mod stock;
 type Edit<T> = Result<T, String>;
 const LIMIT: &str = "assembly.limit";
 const PATTERN: &str = "assembly.pattern";
@@ -104,6 +106,15 @@ fn replace(next: &mut Value, cmd: &Value) -> Edit<()> {
     Ok(())
 }
 
+fn copy_of(original: &Value, seq: usize, position: Point) -> Edit<Value> {
+    let mut item = original.clone();
+    let base = name_prefix(original["name"].as_str().ok_or(BAD)?, 246)?;
+    item["name"] = json!(format!("{base} ({seq})"));
+    item["id"] = json!(format!("i{seq}"));
+    item["position"] = json!(position);
+    Ok(item)
+}
+
 fn pattern(next: &mut Value, index: usize, cmd: &Value, span: Point, size: Point) -> Edit<()> {
     let count = |k: &str| {
         cmd[k]
@@ -144,16 +155,12 @@ fn pattern(next: &mut Value, index: usize, cmd: &Value, span: Point, size: Point
             while !used.insert(json!(format!("i{seq}"))) {
                 seq += 1;
             }
-            let mut item = original.clone();
-            let base = name_prefix(original["name"].as_str().ok_or(BAD)?, 246)?;
-            item["name"] = json!(format!("{base} ({seq})"));
-            item["id"] = json!(format!("i{seq}"));
-            item["position"] = json!([
+            let position = [
                 x + i as f64 * (span[0] + gx),
                 y + j as f64 * (span[1] + gy),
-                z
-            ]);
-            instances.push(item);
+                z,
+            ];
+            instances.push(copy_of(&original, seq, position)?);
         }
     }
     next["selectedId"] = original["id"].clone();
@@ -194,6 +201,8 @@ fn mutate(next: &mut Value, cmd: &Value, before: &Value) -> Edit<()> {
     };
     match kind {
         "select" => next["selectedId"] = json!(id),
+        "size" => next["size"][axis()?] = cmd["value"].clone(),
+        "duplicate" => duplicate::apply(next, index, before, span, size)?,
         "rename" => {
             next["instances"][index]["name"] = json!(cmd["name"].as_str().ok_or(BAD)?.trim())
         }
@@ -271,7 +280,8 @@ fn changed(old: &Value, next: &Value, replaced: bool) -> bool {
     let (Some(a), Some(b)) = (old["instances"].as_array(), next["instances"].as_array()) else {
         return true;
     };
-    a.len() != b.len()
+    (0..3).any(|i| old["size"][i].as_f64() != next["size"][i].as_f64())
+        || a.len() != b.len()
         || a.iter().zip(b).any(|(u, v)| {
             u["id"] != v["id"]
                 || u["sourceId"] != v["sourceId"]
@@ -291,6 +301,20 @@ pub fn edit(input: &Value) -> Edit<Value> {
         Some(rows) => rows.as_array().ok_or(BAD)?.as_slice(),
         None => &[],
     };
+    if matches!(
+        cmd["kind"].as_str(),
+        Some("margins" | "fixed" | "single" | "margin")
+    ) {
+        return stock::transition(input, entries);
+    }
+    // app.js addLayoutSource replaces the built-in sample only while it is
+    // the sole model and has no stored operations. Retain the fixed stock.
+    let adding = cmd["kind"] == "add";
+    let placeholder = adding
+        && entries.is_empty()
+        && old["instances"].as_array().is_some_and(|a| a.len() == 1)
+        && old["sources"][0]["source"].is_null()
+        && old["sources"][0]["name"] == "Superfície de exemplo";
     let layout = if creating {
         if !old.is_null() {
             return Err(BAD.into());
@@ -299,16 +323,34 @@ pub fn edit(input: &Value) -> Edit<Value> {
     } else {
         let original = placed(old, &Value::Null)?;
         let mut next = old.clone();
-        mutate(&mut next, cmd, &original)?;
+        if placeholder {
+            if !cmd["source"]["solidcraft"].is_null() {
+                return Err("assembly.unsupported".into());
+            }
+            next = create(
+                &json!({"size":old["size"], "name":cmd["name"], "source":cmd["source"], "model":cmd["model"]}),
+            )?;
+            if let Some(saved) = old.get("margins") {
+                next["margins"] = saved.clone();
+            }
+        } else if adding {
+            duplicate::add(&mut next, &original, cmd)?;
+        } else {
+            mutate(&mut next, cmd, &original)?;
+        }
         next
     };
     let mut geometry = placed(&layout, &Value::Null)?;
     if !creating && old["sources"][0]["id"] != layout["sources"][0]["id"] && !entries.is_empty() {
         return Err("cannotDelete".into());
     }
-    let replaced = (cmd["kind"] == "replace")
-        .then(|| cmd["sourceId"].as_str())
-        .flatten();
+    let replaced = if placeholder {
+        old["sources"][0]["id"].as_str()
+    } else if cmd["kind"] == "replace" {
+        cmd["sourceId"].as_str()
+    } else {
+        None
+    };
     let changed = creating || changed(old, &layout, replaced.is_some());
     let scene = targets::Scene {
         layout: &layout,

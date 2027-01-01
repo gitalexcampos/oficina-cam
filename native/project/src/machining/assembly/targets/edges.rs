@@ -1,4 +1,4 @@
-//! Reconstruct the source-local, horizontal STL lines in the oriented
+//! Reconstruct the source-local, horizontal STL and STEP lines in the oriented
 //! instance. Exact vertex identity, no welding or nearest-neighbor fallback.
 use super::*;
 use crate::machining::rotary::norm;
@@ -22,14 +22,14 @@ fn normal(t: &[f64; 9]) -> Option<Point> {
 fn key(p: Point) -> [u64; 3] {
     p.map(|n| if n == 0. { 0 } else { n.to_bits() })
 }
-fn order(a: Point, b: Point) -> f64 {
+pub(super) fn order(a: Point, b: Point) -> f64 {
     if (a[0] - b[0]).abs() > EPS {
         a[0] - b[0]
     } else {
         a[1] - b[1]
     }
 }
-fn inside(q: Point, size: Point) -> bool {
+pub(super) fn inside(q: Point, size: Point) -> bool {
     q[0] >= -0.06
         && q[0] <= size[0] + 0.06
         && q[1] >= -0.06
@@ -37,7 +37,13 @@ fn inside(q: Point, size: Point) -> bool {
         && q[2] >= -size[2] - 0.06
         && q[2] <= 0.06
 }
-pub(super) fn pool(scene: &Scene, id: &str) -> Check<HashMap<String, Value>> {
+pub(super) struct View<'a> {
+    pub source: &'a Value,
+    pub item: &'a Value,
+    pub rows: &'a [Value],
+    pub size: Point,
+}
+pub(super) fn view<'a>(scene: &'a Scene, id: &str) -> Check<View<'a>> {
     let part = scene.geometry["parts"]
         .as_array()
         .ok_or(BAD)?
@@ -50,9 +56,6 @@ pub(super) fn pool(scene: &Scene, id: &str) -> Check<HashMap<String, Value>> {
         .iter()
         .find(|s| s["id"] == part["sourceId"])
         .ok_or(BAD)?;
-    if part["step"] == true || source["source"]["format"] == "step" {
-        return Err(UNSUPPORTED.into());
-    }
     let start = part["start"].as_u64().ok_or(BAD)? as usize;
     let count = part["count"].as_u64().ok_or(BAD)? as usize;
     let size = vector(&scene.layout["size"], 0.001, 100000., "assembly.size")?;
@@ -61,6 +64,21 @@ pub(super) fn pool(scene: &Scene, id: &str) -> Check<HashMap<String, Value>> {
         .ok_or(MODEL)?
         .get(start..start + count)
         .ok_or(MODEL)?;
+    let item = find(scene.layout, id).ok_or(BAD)?;
+    Ok(View {
+        source,
+        item,
+        rows,
+        size,
+    })
+}
+pub(super) fn pool(scene: &Scene, id: &str, selected: &[Value]) -> Check<HashMap<String, Value>> {
+    let view = view(scene, id)?;
+    let source = &view.source["source"];
+    if !source["step"].is_null() || source["format"] == "step" {
+        return Ok(step::pool(&view, selected).unwrap_or_default());
+    }
+    let View { rows, size, .. } = view;
     let mut edges = HashMap::new();
     let crease = trig(20. * PI / 180.).1;
     let read = |i: usize| -> Check<[f64; 9]> {
@@ -116,15 +134,36 @@ pub(super) fn pool(scene: &Scene, id: &str) -> Check<HashMap<String, Value>> {
 }
 
 pub(super) fn translated(line: &Value, edge: &Value, delta: [f64; 2]) -> bool {
-    ["a", "b"].iter().all(|&k| {
-        let Ok(p) = serde_json::from_value::<Point>(line[k].clone()) else {
+    let same = |before: &Value, after: &Value| {
+        let Ok(p) = serde_json::from_value::<Point>(before.clone()) else {
             return false;
         };
-        let Ok(q) = serde_json::from_value::<Point>(edge[k].clone()) else {
+        let Ok(q) = serde_json::from_value::<Point>(after.clone()) else {
             return false;
         };
         (p[0] + delta[0] - q[0]).abs() <= EPS
             && (p[1] + delta[1] - q[1]).abs() <= EPS
             && (p[2] - q[2]).abs() <= EPS
-    })
+    };
+    if !same(&line["a"], &edge["a"]) || !same(&line["b"], &edge["b"]) {
+        return false;
+    }
+    let (old, new) = (&line["arc"], &edge["arc"]);
+    if old.is_null() || new.is_null() {
+        return old.is_null() && new.is_null();
+    }
+    // remapChamfer requires exact radius and signed sweep, unlike a fresh
+    // single-model pick. Recheck all polyline samples in the translated frame.
+    let center = |c: &Value| serde_json::from_value::<[f64; 2]>(c.clone()).ok();
+    let Some((a, b)) = center(&old["center"]).zip(center(&new["center"])) else {
+        return false;
+    };
+    (0..2).all(|i| (a[i] + delta[i] - b[i]).abs() <= EPS)
+        && ["radius", "sweep"]
+            .iter()
+            .all(|&k| old[k].as_f64() == new[k].as_f64())
+        && line["points"]
+            .as_array()
+            .zip(edge["points"].as_array())
+            .is_some_and(|(s, t)| s.len() == t.len() && s.iter().zip(t).all(|(x, y)| same(x, y)))
 }

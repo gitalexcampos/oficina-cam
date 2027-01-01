@@ -56,7 +56,7 @@ fn atan(v: f64) -> f64 {
     }
 }
 
-pub(super) fn atan2(y: f64, x: f64) -> f64 {
+pub(in crate::machining) fn atan2(y: f64, x: f64) -> f64 {
     if y == 0. {
         return if x.is_sign_negative() {
             PI.copysign(y)

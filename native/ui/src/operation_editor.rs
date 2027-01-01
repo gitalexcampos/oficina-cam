@@ -4,6 +4,9 @@ use crate::localization::Language;
 use egui::{Button, Pos2, Ui};
 use oficina_project_probe::machining::editor::{Editor, Pending, Reply};
 use std::collections::BTreeMap;
+mod centers;
+#[cfg(test)]
+mod labels;
 
 const ANGLE: &str = "profileRampAngle";
 struct Field {
@@ -16,7 +19,9 @@ struct Field {
 pub struct OperationPanel {
     editor: Editor,
     fields: Vec<Field>,
-    targets: BTreeMap<&'static str, Pos2>,
+    targets: BTreeMap<String, Pos2>,
+    xy: [String; 2],
+    centers: Vec<String>,
     failure: Option<String>,
 }
 
@@ -26,6 +31,8 @@ impl OperationPanel {
             editor,
             fields: vec![],
             targets: BTreeMap::new(),
+            xy: Default::default(),
+            centers: vec![],
             failure: None,
         };
         panel.reload();
@@ -50,7 +57,35 @@ impl OperationPanel {
             ("originX", "Zero X no modelo · mm"),
             ("originY", "Zero Y no modelo · mm"),
             ("originZValue", "Zero Z no modelo · mm"),
-        ] {
+        ]
+        .into_iter()
+        .chain(self.editor.cycle_fields())
+        {
+            let op = self.editor.setting("operation");
+            let mut label = label;
+            if self.editor.has_centers() {
+                if matches!(op, Some("tap" | "thread" | "drill")) && matches!(key, "step" | "depth")
+                    || op == Some("screwSeat")
+                        && self.editor.setting("seatType") == Some("countersink")
+                        && key == "step"
+                    || (op == Some("tap")
+                        || op == Some("drill") && self.editor.setting("tool") == Some("drill"))
+                        && key == "plunge"
+                {
+                    continue;
+                }
+                label = match (op, key) {
+                    (Some("drill"), "feed") => "Avanço de furação · mm/min",
+                    (Some("tap"), "feed") => "Avanço sincronizado · mm/min",
+                    (Some("bore"), "depth")
+                        if self.editor.setting("boreMode") == Some("helical") =>
+                    {
+                        "Descida por volta · mm"
+                    }
+                    (Some("bore" | "screwSeat"), "depth") => "Passo vertical · mm",
+                    _ => label,
+                };
+            }
             if matches!(
                 key,
                 "marginX"
@@ -102,6 +137,23 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        match key {
+            "drill-x" => return Some(&self.xy[0]),
+            "drill-y" => return Some(&self.xy[1]),
+            "pilot" => {
+                return self
+                    .editor
+                    .pilot_confirmation()
+                    .map(|(_, v)| if v { "true" } else { "false" })
+            }
+            _ => (),
+        }
+        if let Some(i) = key.strip_prefix("center-") {
+            return self
+                .centers
+                .get(i.parse::<usize>().ok()?)
+                .map(String::as_str);
+        }
         self.fields
             .iter()
             .find(|f| f.key == key)
@@ -127,7 +179,7 @@ impl OperationPanel {
         let lang = Language::from(self.editor.language());
         let r = ui.add_enabled(enabled, Button::new(lang.text(label)));
         if r.enabled() {
-            self.targets.insert(id, r.rect.center());
+            self.targets.insert(id.into(), r.rect.center());
         }
         r.clicked()
     }
@@ -141,13 +193,38 @@ impl OperationPanel {
             .ok()
             .filter(|v| v.is_finite());
         let was_vertical = self.editor.setting("profilePassMode") == Some("vertical");
-        let result = match number {
+        let centers = self.editor.has_centers();
+        let op = self.editor.setting("operation");
+        let tapping = centers && op == Some("tap");
+        let cycle = centers
+            && (self.editor.cycle_fields().iter().any(|(k, _)| key == *k)
+                || tapping && key == "rpm"
+                || op == Some("drill")
+                    && self.editor.setting("tool") == Some("drill")
+                    && key == "feed"
+                || op == Some("screwSeat") && matches!(key, "step" | "depth"));
+        let reset_pilot = centers
+            && (key == "top" && op != Some("drill")
+                || key == "originZValue" && matches!(op, Some("bore" | "thread" | "screwSeat")));
+        let mut result = match number {
+            _ if cycle => self.editor.edit_cycle(key, number),
             None => self.editor.incomplete(key),
             Some(angle) if key == ANGLE => self.editor.contour_angle(angle),
             Some(n) => self.editor.set_number(key, n),
         };
+        if result.is_ok() && reset_pilot && self.editor.pilot_confirmation().is_some_and(|(_, v)| v)
+        {
+            result = self.editor.set_pilot_confirmation(false);
+        }
         field.valid = result.is_ok() && number.is_some();
         self.failure = result.err();
+        if tapping && key == "rpm" {
+            let speed = self.editor.field("feed");
+            if let Some(feed) = self.fields.iter_mut().find(|f| f.key == "feed") {
+                feed.text = speed.map(|v| v.to_string()).unwrap_or_default();
+                feed.valid = speed.is_some();
+            }
+        }
         if !was_vertical && self.editor.setting("profilePassMode") == Some("vertical") {
             if let Some(feed) = self.fields.iter_mut().find(|f| f.key == "plunge") {
                 feed.text.clear();
@@ -158,6 +235,7 @@ impl OperationPanel {
 
     pub fn ui(&mut self, ui: &mut Ui) -> Option<Pending> {
         self.targets.clear();
+        self.centers.clear();
         let lang = Language::from(self.editor.language());
         ui.heading(self.editor.family_label());
         let draft = self.editor.parameters().is_some();
@@ -168,6 +246,11 @@ impl OperationPanel {
                     for i in 0..self.fields.len() {
                         let field = &mut self.fields[i];
                         let label = ui.label(lang.text(field.label));
+                        if field.key == "feed" && self.editor.setting("operation") == Some("tap") {
+                            ui.label(&field.text);
+                            ui.end_row();
+                            continue;
+                        }
                         let response = ui
                             .add(
                                 egui::TextEdit::singleline(&mut field.text)
@@ -175,13 +258,17 @@ impl OperationPanel {
                                     .desired_width(110.),
                             )
                             .labelled_by(label.id);
-                        self.targets.insert(field.key, response.rect.center());
+                        self.targets
+                            .insert(field.key.into(), response.rect.center());
                         if response.changed() {
                             self.update(i);
                         }
                         ui.end_row();
                     }
                 });
+        }
+        if self.editor.has_centers() {
+            self.centers_ui(ui, lang);
         }
         if self.editor.busy() {
             if self.button(ui, "cancel", "Cancelar", true) {

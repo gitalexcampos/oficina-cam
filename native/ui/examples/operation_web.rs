@@ -3,11 +3,19 @@
 #![cfg(target_arch = "wasm32")]
 use oficina_parity::editor::{calculation::Target, preferences::Language};
 use oficina_project_probe::machining::editor::{Editor, Pending};
-use oficina_ui::operation_editor::OperationPanel;
+use oficina_project_probe::machining::read_input;
+use oficina_ui::{operation_editor::OperationPanel, placement::Placement};
+#[path = "operation_web/dispatch.rs"]
+mod dispatch;
+use dispatch::{Flight, Stats};
 use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::prelude::*;
 
-type Shared = Rc<RefCell<OperationPanel>>;
+enum Screen {
+    Operation(Box<OperationPanel>),
+    Placement(Box<Placement>),
+}
+type Shared = Rc<RefCell<Screen>>;
 
 // Egui text edits no longer carry Event.isTrusted. Preserve that distinction
 // at the browser boundary, including the hidden input owned by eframe.
@@ -72,25 +80,32 @@ pub struct BrowserOperation {
     runner: eframe::WebRunner,
     panel: Shared,
     input: RefCell<Option<InputGuard>>,
+    stats: Rc<Stats>,
 }
 struct App {
     panel: Shared,
-    pending: Option<Pending>,
+    pending: Option<Flight>,
+    indexed: Option<dispatch::Running>,
+    stats: Rc<Stats>,
 }
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
-        let mut panel = self.panel.borrow_mut();
-        let job = panel.ui(ui);
-        if let Some(work) = self.pending.take() {
-            if panel.editor().busy() {
-                panel.receive(work.run(|| false));
-                ui.ctx().request_repaint();
+        let mut screen = self.panel.borrow_mut();
+        let panel = match &mut *screen {
+            Screen::Placement(view) => {
+                view.ui(ui);
+                dispatch::indexed(&mut self.indexed, view, ui.ctx(), &self.stats);
+                return;
             }
-        }
-        if job.is_some() {
+            Screen::Operation(panel) => panel,
+        };
+        let job = panel.ui(ui);
+        if let Some(job) = job {
+            self.pending = Flight::start(job, panel, ui.ctx(), self.stats.clone());
             ui.ctx().request_repaint();
+        } else if let Some(work) = self.pending.take() {
+            self.pending = work.poll(panel, ui.ctx(), &self.stats);
         }
-        self.pending = job;
     }
 }
 #[wasm_bindgen]
@@ -108,12 +123,18 @@ impl BrowserOperation {
             setup: "1".into(),
             revision: 1,
         };
-        let editor =
-            Editor::from_request(&request, target, id.map(u64::from), number.into(), lang)?;
+        let request = read_input(&request)?;
+        let screen = if matches!(request["probe"].as_str(), Some("instances" | "poses")) {
+            Screen::Placement(Box::new(Placement::new(request, lang.into())?))
+        } else {
+            let editor = Editor::open(request, target, id.map(u64::from), number.into(), lang)?;
+            Screen::Operation(Box::new(OperationPanel::new(editor)))
+        };
         Ok(Self {
             runner: eframe::WebRunner::new(),
             input: RefCell::default(),
-            panel: Rc::new(RefCell::new(OperationPanel::new(editor))),
+            panel: Rc::new(RefCell::new(screen)),
+            stats: Rc::default(),
         })
     }
     pub async fn start(
@@ -123,6 +144,7 @@ impl BrowserOperation {
     ) -> Result<(), JsValue> {
         let input = InputGuard::attach(canvas.clone())?;
         let panel = self.panel.clone();
+        let stats = self.stats.clone();
         let mut options = eframe::WebOptions::default();
         let eframe::egui_wgpu::WgpuSetup::CreateNew(cfg) = &mut options.wgpu_options.wgpu_setup
         else {
@@ -148,6 +170,8 @@ impl BrowserOperation {
                     Ok(Box::new(App {
                         panel,
                         pending: None,
+                        indexed: None,
+                        stats,
                     }))
                 }),
             )
@@ -156,24 +180,36 @@ impl BrowserOperation {
         Ok(())
     }
     pub fn action(&self, id: &str) -> Vec<f32> {
-        self.panel
-            .borrow()
-            .target(id)
-            .map(|p| vec![p.x, p.y])
-            .unwrap_or_default()
+        match &*self.panel.borrow() {
+            Screen::Operation(p) => p.target(id),
+            Screen::Placement(p) => p.target(id),
+        }
+        .map(|p| vec![p.x, p.y])
+        .unwrap_or_default()
     }
     pub fn text(&self, key: &str) -> String {
-        self.panel.borrow().text(key).unwrap_or_default().to_owned()
+        match &*self.panel.borrow() {
+            Screen::Operation(p) => p.text(key).unwrap_or_default().to_owned(),
+            Screen::Placement(p) => p.text(key),
+        }
     }
     pub fn error(&self) -> String {
-        self.panel.borrow().failure().unwrap_or_default().to_owned()
+        match &*self.panel.borrow() {
+            Screen::Operation(p) => p.failure().unwrap_or_default().to_owned(),
+            Screen::Placement(p) => p.error(),
+        }
     }
     pub fn output(&self) -> Vec<u8> {
-        self.panel
-            .borrow()
-            .editor()
-            .result_bytes()
-            .unwrap_or_default()
+        match &*self.panel.borrow() {
+            Screen::Operation(p) => p.editor().result_bytes().unwrap_or_default(),
+            Screen::Placement(p) => p.output().to_string().into_bytes(),
+        }
+    }
+    pub fn polls(&self) -> u32 {
+        self.stats.polls.get()
+    }
+    pub fn cancelled(&self) -> u32 {
+        self.stats.cancelled.get()
     }
     pub fn stop(&self) {
         self.runner.destroy();

@@ -28,7 +28,7 @@ pub(super) fn fit(model: &Value, rotation: Point, axis: &Value, cylinder: bool) 
 
 // Only the factory example adjusts its grip to fit the stock. Operator
 // measurements are fixed and must pass the same jaw and gap tests as grip().
-fn effective(config: &Value, axis: &Value) -> Checked<Value> {
+fn effective(config: &Value, axis: &Value) -> Checked<(Value, Value)> {
     let mut adjusted = axis.clone();
     let j = &axis["jaws"];
     let diameter = |v: &Value| -> Checked<f64> {
@@ -74,7 +74,13 @@ fn effective(config: &Value, axis: &Value) -> Checked<Value> {
             c["clearance"] = json!(number(&config["clearance"])?.max(margin + 0.002));
         }
     }
-    Ok(c)
+    Ok((c, adjusted))
+}
+
+/// Live readout for the indexed editor. Do not change the machine snapshot.
+pub fn indexed_stock(config: &Value, machine: &Value) -> Checked<(Value, Value)> {
+    crate::document::machine(machine).map_err(|_| "invalid")?;
+    effective(config, &machine["rotaryA"])
 }
 
 pub(super) struct Session<'a> {
@@ -98,9 +104,8 @@ impl<'a> Session<'a> {
         stop: &dyn Fn() -> bool,
     ) -> Checked<Self> {
         poll(stop)?;
-        crate::document::machine(machine).map_err(|_| "invalid")?;
         let axis = &machine["rotaryA"];
-        let effective = effective(&config, axis)?;
+        let (effective, _) = indexed_stock(&config, machine)?;
         if !axis.is_null() {
             travel(axis, angle)?;
         }
