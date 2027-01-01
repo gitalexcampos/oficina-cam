@@ -99,6 +99,8 @@ as decisões ainda necessárias são distintos para cada grupo.
 - **Recusa de integração.** A exposição de `ProjectedRegion` ampliava a API pública
   fora do escopo e referia um módulo ausente. A negativa diz respeito àquela proposta.
 - **Prova técnica.** Os 136 recortes e a ordem das caixas coincidiram nos quatro níveis.
+  A [grade retangular](F5-GRADE-HELICES.md) reproduziu também a seleção discreta,
+  a inicialização, as máscaras, os componentes e os 1.704 pontos das isolinhas brutas.
   Os dois pedidos produzem percurso no JS e param no Rust. Não há reprovação de um
   cálculo de folga já portado. Falta comprovar a própria consulta por ponto e segmento.
 - **Decisão.** A revisão precisa estabelecer um contrato admissível para consultar

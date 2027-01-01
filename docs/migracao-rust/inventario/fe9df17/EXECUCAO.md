@@ -2,6 +2,24 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · grade das duas entradas helicoidais
+
+Entrada limpa `d974de88eb170bcb2d60178af9382e4c1be0c78d` em `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Código testado
+`411aabcc380ff4dc36a79e0d6e09d0a48ca4f0cd`.
+
+- [x] [Grade das duas edições P31](F5-GRADE-HELICES.md). Implementação isolada
+  para piso retangular alinhado. Seis testes Rust e comparação direta em Windows
+  e WASM no Node. Nas quatro camadas coincidiram alturas iniciais, máscaras, campos,
+  componentes e os 1.704 pontos XY das oito isolinhas antes do refinamento.
+- [x] Isolamento pelo painel nativo e em 35 cenários no Edge, com as 39 recusas e
+  três resultados de controle preservados. Sem alteração do núcleo ou do legado.
+- [ ] **0/2 hélices completas e 0/33 operações completas.** A validação contínua
+  por ponto e segmento precisa do contrato da revisão 2. Não há resultado para
+  gravar, simular ou exportar. Mantidas as cinco negativas, B20 e B22. Sem nova
+  consulta repetida, publicação, F6 ou máquina. A edição dos alvos de montagem
+  continua independente do contrato geométrico.
+
 ## F5 em andamento · 01/01/2027 · aros STEP no desenho de montagem fixa
 
 Entrada limpa `db2323a816702db5a1aa5303213359c79237faa6` em `experiment/131-rust-paridade`.
