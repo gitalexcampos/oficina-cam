@@ -365,7 +365,7 @@ impl<T> Program<T> {
 }
 
 // Persisted authored defaults from ncDefaultNames, translated only at presentation.
-fn default_name(family: &Value) -> &'static str {
+pub(super) fn default_name(family: &Value) -> &'static str {
     match family.as_str().unwrap() {
         "screwSeat" => "Alojamentos de parafusos",
         "bore" => "Fresamento de furos",

@@ -76,3 +76,8 @@ crate-type = ["cdylib"]
 [[example]]
 name = "client_windows"
 required-features = ["client"]
+
+[[example]]
+name = "operation_web"
+required-features = ["client"]
+crate-type = ["cdylib"]

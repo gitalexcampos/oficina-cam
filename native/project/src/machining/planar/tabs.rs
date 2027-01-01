@@ -57,6 +57,7 @@ struct Piece {
 }
 
 struct Tab {
+    order: usize,
     loc: Location,
     pieces: Vec<Piece>,
 }
@@ -93,6 +94,7 @@ impl Set {
         &mut self,
         metric: &Metric,
         item: Location,
+        order: usize,
         inside: bool,
         remaining: &mut usize,
     ) -> Plan<()> {
@@ -127,6 +129,7 @@ impl Set {
             })
             .collect();
         self.tabs.push(Tab {
+            order,
             loc: orient(item),
             pieces,
         });
@@ -197,19 +200,26 @@ pub(super) fn prepare(
         .collect::<Vec<_>>();
     let mut remaining = BUDGET;
     if p["profileTabPosition"] == "manual" {
-        // Preserve insertion order of the manual marks in profile2d.tabPositions.
-        if sources.len() != 1 {
-            return Err(UNSUPPORTED.into());
-        }
-        for point in p["profileTabPoints"].as_array().ok_or(MANUAL)? {
-            check(cancelled)?;
-            let (loc, _) = nearest(&metrics[0], finite::<2>(point, MANUAL)?);
-            if !sets[0]
-                .tabs
+        // The planner groups pieces by loop, but tabPositions follows the
+        // operator's insertion order. An exact tie belongs to the first loop.
+        let points = p["profileTabPoints"].as_array().ok_or(MANUAL)?;
+        for (order, point) in points.iter().enumerate() {
+            let point = finite::<2>(point, MANUAL)?;
+            let mut hit: Option<(usize, Location, f64)> = None;
+            for (index, metric) in metrics.iter().enumerate() {
+                check(cancelled)?;
+                let (loc, error) = nearest(metric, point);
+                if hit.is_none_or(|(_, _, best)| error < best) {
+                    hit = Some((index, loc, error));
+                }
+            }
+            let (index, loc, _) = hit.ok_or(MANUAL)?;
+            if !sets
                 .iter()
+                .flat_map(|set| &set.tabs)
                 .any(|t| distance(t.loc.point, loc.point) < 0.001)
             {
-                sets[0].add(&metrics[0], loc, o.inside, &mut remaining)?;
+                sets[index].add(&metrics[index], loc, order, o.inside, &mut remaining)?;
             }
         }
     } else {
@@ -232,6 +242,7 @@ pub(super) fn prepare(
                 set.add(
                     metric,
                     metric.at((i as f64 + 0.5) * metric.length / count),
+                    0,
                     o.inside,
                     &mut remaining,
                 )?;
@@ -272,9 +283,16 @@ pub(super) fn report(
             if invalid {
                 unsupported += 1;
             }
-            positions.push(json!({"point":tab.loc.point,"tangent":tab.loc.tangent,"normal":tab.loc.normal,
-                "width":set.width,"height":set.height,"shape":if set.triangular{"triangular"}else{"rectangular"}}));
+            let position = json!({"point":tab.loc.point,"tangent":tab.loc.tangent,"normal":tab.loc.normal,
+                "width":set.width,"height":set.height,"shape":if set.triangular{"triangular"}else{"rectangular"}});
+            positions.push((tab.order, position));
         }
     }
-    Ok((positions, unsupported))
+    if p["profileTabPosition"] == "manual" {
+        positions.sort_by_key(|(order, _)| *order);
+    }
+    Ok((
+        positions.into_iter().map(|(_, tab)| tab).collect(),
+        unsupported,
+    ))
 }

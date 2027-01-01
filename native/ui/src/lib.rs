@@ -3,6 +3,8 @@
 pub mod add_operation;
 pub mod generate;
 pub mod localization;
+#[cfg(feature = "client")]
+pub mod operation_editor;
 mod spinner;
 mod tool_row;
 #[cfg(feature = "inspector-project")]

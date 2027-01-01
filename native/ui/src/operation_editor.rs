@@ -1,0 +1,225 @@
+//! One resolved operation. The host schedules the opaque work item and hands
+//! the reply back to the same editor. No program export or machine controls.
+use crate::localization::Language;
+use egui::{Button, Pos2, Ui};
+use oficina_project_probe::machining::editor::{Editor, Pending, Reply};
+use std::collections::BTreeMap;
+
+const ANGLE: &str = "profileRampAngle";
+struct Field {
+    key: &'static str,
+    label: &'static str,
+    text: String,
+    valid: bool,
+}
+
+pub struct OperationPanel {
+    editor: Editor,
+    fields: Vec<Field>,
+    targets: BTreeMap<&'static str, Pos2>,
+    failure: Option<String>,
+}
+
+impl OperationPanel {
+    pub fn new(editor: Editor) -> Self {
+        let mut panel = Self {
+            editor,
+            fields: vec![],
+            targets: BTreeMap::new(),
+            failure: None,
+        };
+        panel.reload();
+        panel
+    }
+
+    fn reload(&mut self) {
+        self.fields.clear();
+        let profile = self.editor.setting("operation") == Some("profile2d");
+        let mode = self.editor.setting("profilePassMode");
+        for (key, label) in [
+            (ANGLE, "Ângulo da rampa · °"),
+            ("depth", "Camada máxima · mm"),
+            ("step", "Passo lateral · mm"),
+            ("feed", "Avanço · mm/min"),
+            ("plunge", "Mergulho · mm/min"),
+            ("rpm", "Rotação · rpm"),
+            ("marginX", "Margem X · mm"),
+            ("marginY", "Margem Y · mm"),
+            ("top", "Margem superior · mm"),
+            ("bottomMargin", "Margem inferior · mm"),
+            ("originX", "Zero X no modelo · mm"),
+            ("originY", "Zero Y no modelo · mm"),
+            ("originZValue", "Zero Z no modelo · mm"),
+        ] {
+            if matches!(
+                key,
+                "marginX"
+                    | "marginY"
+                    | "top"
+                    | "bottomMargin"
+                    | "originX"
+                    | "originY"
+                    | "originZValue"
+            ) && !self.editor.setup_available()
+            {
+                continue;
+            }
+            if matches!(key, "originX" | "originY")
+                && self.editor.setting("originRef") != Some("custom")
+                || key == "originZValue" && self.editor.setting("originZ") != Some("custom")
+            {
+                continue;
+            }
+            let mut value = self.editor.field(key);
+            if key == ANGLE {
+                if !profile || !matches!(mode, Some("multiple" | "vertical")) {
+                    continue;
+                }
+                if mode == Some("vertical") {
+                    value = Some(90.)
+                }
+            }
+            if profile
+                && ((key == "step" && self.editor.field("profileWidth").unwrap_or(0.) <= 0.)
+                    || (key == "depth" && !matches!(mode, Some("multiple" | "vertical"))))
+            {
+                continue;
+            }
+            if value.is_some() || (profile && key == "plunge" && mode == Some("vertical")) {
+                self.fields.push(Field {
+                    key,
+                    label,
+                    text: value.map(|v| v.to_string()).unwrap_or_default(),
+                    valid: value.is_some(),
+                });
+            }
+        }
+    }
+    pub fn editor(&self) -> &Editor {
+        &self.editor
+    }
+    pub fn target(&self, key: &str) -> Option<Pos2> {
+        self.targets.get(key).copied()
+    }
+    pub fn text(&self, key: &str) -> Option<&str> {
+        self.fields
+            .iter()
+            .find(|f| f.key == key)
+            .map(|f| f.text.as_str())
+    }
+    pub fn failure(&self) -> Option<&str> {
+        self.failure.as_deref()
+    }
+
+    pub fn receive(&mut self, reply: Reply) {
+        match self.editor.finish(reply) {
+            Err(e) if e == "REQUEST_EXPIRED" => {}
+            result => self.failure = result.err(),
+        }
+    }
+    fn button(
+        &mut self,
+        ui: &mut Ui,
+        id: &'static str,
+        label: &'static str,
+        enabled: bool,
+    ) -> bool {
+        let lang = Language::from(self.editor.language());
+        let r = ui.add_enabled(enabled, Button::new(lang.text(label)));
+        if r.enabled() {
+            self.targets.insert(id, r.rect.center());
+        }
+        r.clicked()
+    }
+    fn update(&mut self, index: usize) {
+        let field = &mut self.fields[index];
+        let key = field.key;
+        let number = field
+            .text
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite());
+        let was_vertical = self.editor.setting("profilePassMode") == Some("vertical");
+        let result = match number {
+            None => self.editor.incomplete(key),
+            Some(angle) if key == ANGLE => self.editor.contour_angle(angle),
+            Some(n) => self.editor.set_number(key, n),
+        };
+        field.valid = result.is_ok() && number.is_some();
+        self.failure = result.err();
+        if !was_vertical && self.editor.setting("profilePassMode") == Some("vertical") {
+            if let Some(feed) = self.fields.iter_mut().find(|f| f.key == "plunge") {
+                feed.text.clear();
+                feed.valid = false;
+            }
+        }
+    }
+
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<Pending> {
+        self.targets.clear();
+        let lang = Language::from(self.editor.language());
+        ui.heading(self.editor.family_label());
+        let draft = self.editor.parameters().is_some();
+        if draft {
+            egui::Grid::new("operation-parameters")
+                .num_columns(2)
+                .show(ui, |ui| {
+                    for i in 0..self.fields.len() {
+                        let field = &mut self.fields[i];
+                        let label = ui.label(lang.text(field.label));
+                        let response = ui
+                            .add(
+                                egui::TextEdit::singleline(&mut field.text)
+                                    .id_salt(field.key)
+                                    .desired_width(110.),
+                            )
+                            .labelled_by(label.id);
+                        self.targets.insert(field.key, response.rect.center());
+                        if response.changed() {
+                            self.update(i);
+                        }
+                        ui.end_row();
+                    }
+                });
+        }
+        if self.editor.busy() {
+            if self.button(ui, "cancel", "Cancelar", true) {
+                self.editor.cancel();
+            }
+            return None;
+        }
+        if let Some(error) = self.failure() {
+            ui.colored_label(ui.visuals().error_fg_color, lang.translated(error));
+        }
+        let valid = self.fields.iter().all(|f| f.valid);
+        if valid {
+            if let Some((n, m)) = self.editor.counts() {
+                ui.label(lang.calculated_status(n as u32, m as u32));
+            }
+        }
+        if draft {
+            if self.button(ui, "calculate", "Calcular percurso →", valid) {
+                self.failure = None;
+                match self.editor.begin() {
+                    Ok(job) => return Some(job),
+                    Err(e) => self.failure = Some(e),
+                }
+            }
+            let label = if self.editor.editing_id().is_some() {
+                "✓ Atualizar operação"
+            } else {
+                "+ Adicionar operação"
+            };
+            if self.button(ui, "save", label, valid && self.editor.preview().is_some()) {
+                self.failure = self.editor.commit().err();
+            }
+        } else if self.button(ui, "edit", "Editar", true) {
+            self.failure = self.editor.edit().err();
+            if self.failure.is_none() {
+                self.reload();
+            }
+        }
+        None
+    }
+}

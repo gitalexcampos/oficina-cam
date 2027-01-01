@@ -4,6 +4,10 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
+mod instances;
+mod targets;
+pub use instances::edit;
+
 type Point = [f64; 3];
 type Matrix = [Point; 3];
 const EPS: f64 = 1e-7;
@@ -164,7 +168,10 @@ fn heights(p: &Value, size: Point, parts: &[Value]) -> Result<Value, String> {
 }
 
 pub(super) fn place(input: &Value) -> Result<Value, String> {
-    let a = &input["layout"];
+    placed(&input["layout"], &input["p"])
+}
+
+fn placed(a: &Value, p: &Value) -> Result<Value, String> {
     let sources = a["sources"]
         .as_array()
         .filter(|s| !s.is_empty())
@@ -265,10 +272,17 @@ pub(super) fn place(input: &Value) -> Result<Value, String> {
     if !ids.contains(a["selectedId"].as_str().ok_or(BAD)?) || used.len() != models.len() {
         return Err(BAD.into());
     }
-    let parameters = heights(&input["p"], size, &parts)?;
+    let (parameters, selected) = target(p, size, &parts)?;
+    Ok(
+        json!({"parts":parts,"faces":faces,"transforms":transforms,"triangles":triangles,"parameters":parameters,"selected":selected}),
+    )
+}
+
+fn target(p: &Value, size: Point, parts: &[Value]) -> Result<(Value, Vec<u64>), String> {
+    let parameters = heights(p, size, parts)?;
     let mut selected = vec![];
-    for part in &parts {
-        if input["p"]["assemblyIds"]
+    for part in parts {
+        if p["assemblyIds"]
             .as_array()
             .is_some_and(|v| v.contains(&part["id"]))
         {
@@ -276,7 +290,5 @@ pub(super) fn place(input: &Value) -> Result<Value, String> {
             selected.extend(start..start + part["count"].as_u64().ok_or(BAD)?);
         }
     }
-    Ok(
-        json!({"parts":parts,"faces":faces,"transforms":transforms,"triangles":triangles,"parameters":parameters,"selected":selected}),
-    )
+    Ok((parameters, selected))
 }

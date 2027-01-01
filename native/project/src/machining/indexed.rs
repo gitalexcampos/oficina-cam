@@ -3,6 +3,38 @@ use crate::imports::{decode_base64, encode_base64, orient_mesh, trig};
 use serde_json::{json, Value};
 use std::f64::consts::PI;
 mod angle;
+mod batch;
+mod editor;
+mod session;
+pub(super) use editor::poses;
+
+type Checked<T> = Result<T, String>;
+fn poll(stopped: &dyn Fn() -> bool) -> Checked<()> {
+    if stopped() {
+        return Err("cancelled".into());
+    }
+    Ok(())
+}
+fn number(value: &Value) -> Checked<f64> {
+    value.as_f64().ok_or_else(|| "invalid".into())
+}
+fn encoded_mesh(source: &Value) -> Checked<Value> {
+    let triangles: Vec<[f64; 9]> =
+        serde_json::from_value(source["triangles"].clone()).map_err(|_| "invalid")?;
+    let bytes: Vec<_> = triangles
+        .iter()
+        .flatten()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    let mut mesh = json!({"encoding":"triangles-f64le-base64","triangleCount":triangles.len(),"size":source["size"],
+        "data":encode_base64(&bytes)});
+    for k in ["cadFaceRanges", "cadTessellationToleranceMM"] {
+        if let Some(v) = source.get(k) {
+            mesh[k] = v.clone();
+        }
+    }
+    Ok(mesh)
+}
 use angle::atan2;
 type Point = [f64; 3];
 const RAD: f64 = PI / 180.;
@@ -67,6 +99,16 @@ pub(super) fn pose(input: &Value) -> Result<Value, String> {
     let p = &input["p"];
     let rotation: Point =
         serde_json::from_value(input["rotation"].clone()).map_err(|_| "invalid")?;
+    resolve(source, c, p, rotation, &|| false)
+}
+
+fn resolve(
+    source: &Value,
+    c: &Value,
+    p: &Value,
+    rotation: Point,
+    stop: &dyn Fn() -> bool,
+) -> Checked<Value> {
     if !source["dxf"].is_null()
         || !source["assemblyParts"].is_null()
         || source["triangles"].as_array().is_none_or(Vec::is_empty)
@@ -94,21 +136,11 @@ pub(super) fn pose(input: &Value) -> Result<Value, String> {
     {
         return Err("invalid".into());
     }
-    let triangles: Vec<[f64; 9]> =
-        serde_json::from_value(source["triangles"].clone()).map_err(|_| "invalid")?;
-    let bytes: Vec<_> = triangles
-        .iter()
-        .flatten()
-        .flat_map(|v| v.to_le_bytes())
-        .collect();
-    let mut mesh = json!({"encoding":"triangles-f64le-base64","triangleCount":triangles.len(),"size":source["size"],
-        "data":encode_base64(&bytes)});
-    for k in ["cadFaceRanges", "cadTessellationToleranceMM"] {
-        if let Some(v) = source.get(k) {
-            mesh[k] = v.clone();
-        }
-    }
+    poll(stop)?;
+    let mesh = encoded_mesh(source)?;
+    poll(stop)?;
     let base = rotate(&mesh, rotation)?;
+    poll(stop)?;
     let [length, depth, height] = size(&base)?;
     let (py, pz) = (depth / 2. + dy, -height / 2. + dz);
     if l + 1e-7 < length {
@@ -117,6 +149,7 @@ pub(super) fn pose(input: &Value) -> Result<Value, String> {
     let mut radius = 0_f64;
     let mut first = None;
     for row in base["triangles"].as_array().ok_or("invalid")? {
+        poll(stop)?;
         for i in [0usize, 3, 6] {
             let y = row[i + 1].as_f64().ok_or("invalid")? - py;
             let z = row[i + 2].as_f64().ok_or("invalid")? - pz;
@@ -143,6 +176,7 @@ pub(super) fn pose(input: &Value) -> Result<Value, String> {
     }
     let a = if reverse { -angle } else { angle };
     let model = rotate(&mesh, axes(rotation, a))?;
+    poll(stop)?;
     let [sx, sy, sz] = size(&model)?;
     let (sin, cos) = trig(a * RAD);
     let (hy, hz) = if rectangular {
@@ -197,12 +231,21 @@ pub(super) fn grip(input: &Value) -> Result<Value, String> {
     let c = &input["config"];
     let a = &input["axis"];
     let angle = input["angle"].as_f64().ok_or("badAngle")?;
+    travel(a, angle)?;
+    jaws(c, a)
+}
+
+fn travel(a: &Value, angle: f64) -> Checked<()> {
     let min = a["minAngle"].as_f64().ok_or("invalid")?;
     let max = a["maxAngle"].as_f64().ok_or("invalid")?;
     let axis = a["orientation"].as_str().unwrap_or("A");
     if angle < min || angle > max {
         return Err(format!("travel · {axis}{angle}° ({min}° … {max}°)"));
     }
+    Ok(())
+}
+
+fn jaws(c: &Value, a: &Value) -> Checked<Value> {
     let j = &a["jaws"];
     if j.is_null() {
         return Ok(Value::Null);

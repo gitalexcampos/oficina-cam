@@ -2,6 +2,7 @@
 //! The coordinator owns the identity and the cancellation signal. Workers never
 //! receive a mutable document or decide whether their output is still current.
 mod assembly;
+pub mod editor;
 pub mod holes;
 mod indexed;
 mod planar;
@@ -53,6 +54,7 @@ pub struct Work {
     selection: Selection,
     signal: Arc<AtomicBool>,
     input: Value,
+    authority: Option<editor::CutterChoice>,
 }
 
 pub struct Delivery {
@@ -86,6 +88,7 @@ impl Executor {
             selection,
             signal,
             input,
+            authority: None,
         })
     }
 
@@ -120,12 +123,12 @@ impl Drop for Executor {
 }
 
 impl Work {
-    pub fn run(self, interrupted: impl Fn() -> bool) -> Delivery {
+    pub fn run(mut self, interrupted: impl Fn() -> bool) -> Delivery {
         let cancelled = || self.signal.load(Ordering::Acquire) || interrupted();
         let result = if cancelled() {
             Err("cancelled".into())
         } else {
-            calculate(&self.input, &cancelled)
+            calculate(&self.input, &cancelled, self.authority.as_mut())
         };
         let result = if cancelled() {
             Err("cancelled".into())
@@ -150,7 +153,11 @@ fn active(value: &Value) -> bool {
     }
 }
 
-fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Result<Value, String> {
+fn calculate(
+    input: &Value,
+    cancelled: &dyn Fn() -> bool,
+    authority: Option<&mut editor::CutterChoice>,
+) -> Result<Value, String> {
     let p = &input["p"];
     if active(&p["rotaryFinish"]) {
         return Err("X/Z/A · Mach3 · G93".into());
@@ -188,6 +195,21 @@ fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Result<Value, Strin
         return Err("UNSUPPORTED_OPERATION".into());
     }
     match p["operation"].as_str() {
+        Some("drill" | "profile2d") if authority.is_some() => {
+            let approved = authority.ok_or("INVALID_ARGUMENT")?;
+            let run = if p["operation"] == "drill" {
+                holes::calculate_with_choice
+            } else {
+                planar::calculate_with_choice
+            };
+            run(
+                input,
+                cancelled,
+                &mut approved.choices,
+                approved.number,
+                approved.operation,
+            )
+        }
         Some("rough" | "parallel" | "zContour" | "scallop" | "photo" | "adaptive3d") => {
             surface::calculate(input, cancelled)
         }
@@ -240,6 +262,9 @@ pub fn compare(mut input: Value, interrupted: impl Fn() -> bool) -> Result<Value
         Some("trim") => return rotary::trim(&input, &interrupted),
         Some("link") => return rotary::air_link(&input, &interrupted),
         Some("assembly") => return assembly::place(&input),
+        Some("instances") => return assembly::edit(&input),
+        Some("poses") => return indexed::poses(&input, &interrupted),
+        Some("editor") => return editor::compare(&input, &interrupted),
         Some("pose") => return indexed::pose(&input),
         Some("grip") => return indexed::grip(&input),
         Some("holes") => return holes::probe(&input, &interrupted),

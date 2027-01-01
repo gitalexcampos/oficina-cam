@@ -79,6 +79,16 @@ impl<T> Program<T> {
     pub fn running(&self) -> Option<&Job> {
         self.job.as_ref()
     }
+
+    /// Only the operator job that passed this program's own checks can
+    /// transfer a cutter choice. The document has no representation for it.
+    pub(crate) fn worker_choices(&self, job: &Job) -> Result<PlungeChoices, Refusal> {
+        let current = self.running().ok_or(Refusal::Stale)?;
+        if !current.token.matches(&job.token) || current.lease.is_some() {
+            return Err(Refusal::Stale);
+        }
+        Ok(self.choices.clone())
+    }
     pub fn cancel(&mut self) -> bool {
         self.staged = None;
         self.job.take().is_some()

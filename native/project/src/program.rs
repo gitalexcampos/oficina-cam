@@ -8,6 +8,10 @@ mod undo;
 pub use jobs::{Failure, Job, Outcome};
 pub use undo::{Journal, UndoError};
 
+pub(crate) fn operation_label(family: &Value) -> &'static str {
+    edit::default_name(family)
+}
+
 use crate::drafts::{self, plunge::PlungeChoices, Shelf};
 use oficina_parity::editor::{
     commands::{Action, Context, Lease, Model, Origin, Ticket, FAMILIES},

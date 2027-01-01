@@ -306,6 +306,29 @@ pub(super) fn check_reach(p: &Value, result: &Value, cancelled: &dyn Fn() -> boo
 }
 
 pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
+    run(input, cancelled, false)
+}
+
+/// Called by the host dispatcher after validating the job context. A worker
+/// request, project or tool snapshot can never supply this choice.
+#[cfg(feature = "host")]
+pub(super) fn calculate_with_choice(
+    input: &Value,
+    cancelled: &dyn Fn() -> bool,
+    choices: &mut crate::drafts::plunge::PlungeChoices,
+    number: u64,
+    operation: Option<u64>,
+) -> Plan<Value> {
+    use crate::drafts::plunge::Intent;
+    use oficina_parity::editor::preferences::Language;
+    check(cancelled)?;
+    let intent = choices
+        .authorize(&input["p"], number, operation)
+        .map_err(|denied| denied.message(Language::Pt))?;
+    run(input, cancelled, intent == Some(Intent::VerticalProfile))
+}
+
+fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Value> {
     check(cancelled)?;
     let (m, p) = (&input["model"], &input["p"]);
     let op = p["operation"].as_str().ok_or(INVALID)?;
@@ -315,9 +338,16 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
         return Err(INVALID.into());
     }
     if op == "profile2d" && p["profilePassMode"] == "vertical" {
-        // No editor-issued vertical choice reaches this worker yet. Serialized
-        // job fields can never authorize a plunge.
-        return Err("Para descer na vertical, escolha esse modo com a fresa plana ou reaplique a fresa da biblioteca.".into());
+        if !authorized {
+            return Err("Para descer na vertical, escolha esse modo com a fresa plana ou reaplique a fresa da biblioteca.".into());
+        }
+        if m.get("assemblyParts").is_some() || m.get("assemblyIssues").is_some() {
+            return Err(concat!(
+                "A descida vertical exige um perfil fechado, fresa de topo plana e uma peça XYZ, ",
+                "sem largura adicional nem entradas e saídas."
+            )
+            .into());
+        }
     }
     if !input["job"]["fixtures"].is_null()
         && !input["job"]["fixtures"]
@@ -325,7 +355,7 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
             .is_some_and(Vec::is_empty)
         || input["job"]["assemblyProfile"] == true
         || !input["job"]["machine"].is_null()
-        || !p["leads"].is_null()
+        || !p["leads"].is_null() && !(authorized && p["leads"]["enabled"] == false)
         || p["smoothPath"] == true
         || p["restMachining"] == true
         || p["rotaryFinish"] == true

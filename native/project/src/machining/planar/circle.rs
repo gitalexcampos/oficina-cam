@@ -5,6 +5,8 @@ use super::pocket::circle;
 use super::*;
 #[path = "tabs.rs"]
 mod tabs;
+#[path = "vertical.rs"]
+mod vertical;
 const SIZE:&str="A combinação de passagens laterais e alturas é muito grande. Revise largura, passo lateral e descida máxima.";
 const PITCH:&str="A rampa contínua excede o limite de cálculo. Aumente a descida por volta ou o ângulo da rampa.";
 const DIRECTION: &str = "Confira a direção de corte do Contorno 2D.";
@@ -22,6 +24,7 @@ struct Options<'a> {
     slope: f64,
     angle: f64,
     continuous: bool,
+    vertical: bool,
     partial: bool,
     step: f64,
     finish: usize,
@@ -39,7 +42,7 @@ struct Options<'a> {
 }
 
 impl<'a> Options<'a> {
-    fn new(input: &'a Value, limits: &Value) -> Plan<Self> {
+    fn new(input: &'a Value, limits: &Value, oz: f64) -> Plan<Self> {
         let (p, job) = (&input["p"], &input["job"]);
         let direction = p.get("profileDirection");
         if direction.is_some_and(|v| {
@@ -49,6 +52,7 @@ impl<'a> Options<'a> {
         }
         let mode = &p["profilePassMode"];
         let continuous = mode == "continuous";
+        let vertical = mode == "vertical";
         let mut step = 0.;
         let mut ramp_feed = num(&p["plunge"])?;
         let mut finish = 1;
@@ -93,14 +97,21 @@ impl<'a> Options<'a> {
             0.
         };
         let inside = p["silhouetteSide"] == "inside";
-        if !mode.is_null() && !matches!(mode.as_str(), Some("continuous" | "multiple" | "single")) {
+        if !mode.is_null()
+            && !vertical
+            && !matches!(mode.as_str(), Some("continuous" | "multiple" | "single"))
+        {
             return Err("Escolha passagem única, múltiplas passagens ou rampa contínua.".into());
         }
         let width = value(p, "profileWidth", 0.);
         if !(0.0..=10000.).contains(&width) {
             return Err("Largura adicional fora da faixa permitida.".into());
         }
-        let angle = value(p, "profileRampAngle", 2.);
+        let angle = if vertical {
+            0.
+        } else {
+            value(p, "profileRampAngle", 2.)
+        };
         let max = if continuous {
             45.
         } else if mode == "multiple" {
@@ -108,13 +119,16 @@ impl<'a> Options<'a> {
         } else {
             10.
         };
-        if !(0.1..=max).contains(&angle) {
+        if !vertical && !(0.1..=max).contains(&angle) {
             return Err("Ângulo da rampa fora da faixa permitida.".into());
         }
         tabs::validate(p)?;
         let stock = num(&limits["stockTop"])?;
         let bottom = num(&limits["bottom"])?;
         let thickness = stock - bottom;
+        if vertical {
+            vertical::check_depth(p, limits, stock, thickness)?;
+        }
         let full = mode == "single" || continuous;
         let down = if full { thickness } else { num(&p["depth"])? };
         if down.min(thickness) > num(&p["flute"])? + 1e-9 {
@@ -148,13 +162,17 @@ impl<'a> Options<'a> {
             spindle.is_some_and(|s| ((p["profileDirection"] == "climb") != inside) == (s == "cw"));
         let radial_step = if width > 0. { num(&p["step"])? } else { 1. };
         let passes = (width / radial_step).ceil() + 1.;
-        let count = if full { 1. } else { (thickness / down).ceil() };
-        if count < 1. || count * passes > 100_000. {
-            return Err(SIZE.into());
-        }
-        let levels = (1..=count as usize)
-            .map(|i| bottom.max(stock - i as f64 * down))
-            .collect();
+        let levels = if vertical {
+            vertical::levels(stock, bottom, down, oz)?
+        } else {
+            let count = if full { 1. } else { (thickness / down).ceil() };
+            if count < 1. || count * passes > 100_000. {
+                return Err(SIZE.into());
+            }
+            (1..=count as usize)
+                .map(|i| bottom.max(stock - i as f64 * down))
+                .collect()
+        };
         let offsets = (0..passes as usize)
             .map(|i| 0_f64.max(width - i as f64 * radial_step))
             .collect();
@@ -168,8 +186,13 @@ impl<'a> Options<'a> {
             step,
             finish,
             continuous,
+            vertical,
             partial: mode == "multiple" && angle > 10.,
-            slope: slope_for_angle(2. * angle),
+            slope: if vertical {
+                0.
+            } else {
+                slope_for_angle(2. * angle)
+            },
             angle,
             ramp_feed,
             width,
@@ -415,13 +438,14 @@ impl Paths {
         o: &Options,
         row: Vec<Pose>,
         arcs: Vec<Value>,
-        ramp: bool,
+        entry: bool,
         continuation: bool,
     ) -> Plan<()> {
         let row = if arcs.is_empty() { compact(row) } else { row };
         if row.len() < 2 {
             return Ok(());
         }
+        let ramp = entry && !o.vertical;
         if ramp && o.angle > 10. {
             for ab in row.windows(2) {
                 check_ramp(origin, o.angle, ab[0], ab[1])?;
@@ -438,14 +462,14 @@ impl Paths {
             return Err(SIZE.into());
         }
         self.feeds
-            .push(if ramp { o.ramp_feed } else { num(&p["feed"])? });
+            .push(if entry { o.ramp_feed } else { num(&p["feed"])? });
         self.ends.push(if ramp { row.len() - 1 } else { 0 });
         self.continuations.push(continuation);
         self.entry.push(if continuation { safe } else { rapid });
         self.retract.push(safe);
         self.arcs.push(arcs);
         self.rows.push(row);
-        if !ramp {
+        if !entry {
             self.cuts += 1;
         }
         Ok(())
@@ -505,9 +529,9 @@ pub(super) fn generate(
     cancelled: &dyn Fn() -> bool,
 ) -> Plan<Value> {
     let p = &input["p"];
-    let o = Options::new(input, limits)?;
-    let sources = sources(input, &o)?;
     let oz = origin.position[2];
+    let o = Options::new(input, limits, oz)?;
+    let sources = sources(input, &o)?;
     let top = num(&limits["stockTop"])?;
     let allowance = num(&p["allowance"])?;
     let step = 0.25_f64
@@ -518,6 +542,11 @@ pub(super) fn generate(
             f64::INFINITY
         });
     let tabs = tabs::prepare(p, &o, &sources, limits, cancelled)?;
+    let entry_top = ceil_z(top + 0.002, oz);
+    if o.vertical && num(&p["safe"])? < entry_top - 1e-9 {
+        return Err(vertical::DEPTH.into());
+    }
+    let mut vertical_samples = 0.;
     let mut paths = Paths::default();
     let mut remaining = BUDGET;
     for &offset in &o.offsets {
@@ -529,7 +558,9 @@ pub(super) fn generate(
             let mut xy = circle(center, r)?;
             // For separate circles a strict bounding disk proves independence.
             // Otherwise require the full neighbor query before admitting the cut.
-            if !o.inside
+            if o.vertical {
+                vertical::neighbors(&xy, &sources, index, o.radius, cancelled)?;
+            } else if !o.inside
                 && sources.iter().enumerate().any(|(j, b)| {
                     j != index && distance(center, b.center) <= r + b.radius + o.radius + 0.0015
                 })
@@ -540,8 +571,28 @@ pub(super) fn generate(
                 xy.reverse();
             }
             let metric = Metric::new(&xy);
+            if o.vertical {
+                if metric.length < 0.001 || distance(xy[0], xy[xy.len() - 1]) > 1e-8 {
+                    return Err(vertical::CLEARANCE.into());
+                }
+                vertical_samples +=
+                    (metric.length / step + xy.len() as f64 + 3.) * o.levels.len() as f64;
+                if !vertical_samples.is_finite() || vertical_samples > BUDGET as f64 {
+                    return Err(SIZE.into());
+                }
+            }
             let row = samples(&metric, step, &tabs[index], oz, cancelled)?;
-            let mut previous = ceil_z(if o.continuous { top } else { top + 0.002 }, oz);
+            if o.vertical
+                && (row[0].floor > num(&limits["bottom"])? + 1e-9
+                    || row.iter().any(|s| s.floor > entry_top))
+            {
+                return Err(vertical::CLEARANCE.into());
+            }
+            let mut previous = if o.continuous {
+                ceil_z(top, oz)
+            } else {
+                entry_top
+            };
             let mut ramp_start = 0.;
             for (layer, &level) in o.levels.iter().enumerate() {
                 check(cancelled)?;
@@ -549,7 +600,15 @@ pub(super) fn generate(
                 let start = previous.max(row[0].floor);
                 let drop = (start - depth).max(0.);
                 let mut arcs = Vec::new();
-                let (ramp, cut) = if o.partial {
+                let (ramp, cut) = if o.vertical {
+                    if previous <= depth {
+                        return Err(vertical::DEPTH.into());
+                    }
+                    (
+                        vec![row[0].pose(previous), row[0].pose(depth)],
+                        row.iter().map(|s| s.pose(depth.max(s.floor))).collect(),
+                    )
+                } else if o.partial {
                     let (ramp, cut, end) = partial(
                         &row, ramp_start, start, depth, o.slope, remaining, cancelled,
                     )?;
@@ -625,6 +684,9 @@ pub(super) fn generate(
         return Err("O Contorno 2D não gerou passagens.".into());
     }
     let (positions, unsupported) = tabs::report(&tabs, input, &o, &sources)?;
+    if o.vertical && unsupported > 0 {
+        return Err(vertical::CLEARANCE.into());
+    }
     let original = sources.iter().map(|s| &s.original).collect::<Vec<_>>();
     let targets = sources.iter().map(|s| &s.target).collect::<Vec<_>>();
     let circles = sources
@@ -640,7 +702,12 @@ pub(super) fn generate(
         "targetCircle":if circles.len()==1{circles[0].clone()}else{Value::Null},
         "tabPositions":positions,"tabs":positions.len(),"unsupportedTabs":unsupported,"tabsBelowModelBase":below,
         "layers":o.levels.len(),"levels":o.levels,"radialPasses":o.offsets.len(),"radialOffsets":o.offsets,"width":o.width,
-        "cutLoops":paths.cuts,"rampAngle":o.angle});
+        "cutLoops":paths.cuts});
+    if o.vertical {
+        report["vertical"] = json!(true);
+    } else {
+        report["rampAngle"] = json!(o.angle);
+    }
     if let Some(spindle) = o.spindle {
         report["spindle"] = json!(spindle);
     }
