@@ -30,15 +30,13 @@ impl Ring {
 
     // Only a single closed component is in scope. Keep the first edge and
     // its orientation in scan order, even at exact sample/level coincidences.
-    fn summarize(&self, level: f64, cancelled: &dyn Fn() -> bool) -> Checked<Value> {
+    fn cycle(&self, cancelled: &dyn Fn() -> bool) -> Checked<Vec<[f64; 2]>> {
         let [start, first] = self.first.ok_or(OUTSIDE)?;
         let n = self.neighbors.len();
         if n < 3 || self.neighbors.values().any(|v| v.len() != 2) {
             return Err(OUTSIDE.into());
         }
-        let mut bytes = Sha256::new();
-        // Conventional grid encodes a closed line as a positive point count.
-        bytes.update(((n + 1) as f64).to_le_bytes());
+        let mut points = Vec::with_capacity(n + 1);
         let (mut here, mut next) = (start, first);
         for i in 0..=n {
             if i % 256 == 0 {
@@ -47,14 +45,12 @@ impl Ring {
             if (here == start) != (i == 0 || i == n) {
                 return Err(OUTSIDE.into());
             }
-            for v in self.points[&here] {
-                bytes.update(v.to_le_bytes());
-            }
+            points.push(self.points[&here]);
             let pair = &self.neighbors[&next];
             let other = if pair[0] == here { pair[1] } else { pair[0] };
             (here, next) = (next, other);
         }
-        Ok(json!({"level":level,"points":n+1,"ordered":format!("{:x}",bytes.finalize())}))
+        Ok(points)
     }
 }
 
@@ -64,6 +60,21 @@ pub(super) fn summary(
     level: f64,
     cancelled: &dyn Fn() -> bool,
 ) -> Checked<Value> {
+    let points = trace(g, field, level, cancelled)?;
+    let mut bytes = Sha256::new();
+    bytes.update((points.len() as f64).to_le_bytes());
+    for v in points.iter().flatten() {
+        bytes.update(v.to_le_bytes());
+    }
+    Ok(json!({"level":level,"points":points.len(),"ordered":format!("{:x}",bytes.finalize())}))
+}
+
+pub(super) fn trace(
+    g: &Grid,
+    field: &[f64],
+    level: f64,
+    cancelled: &dyn Fn() -> bool,
+) -> Checked<Vec<[f64; 2]>> {
     let mut ring = Ring::default();
     for y in 0..g.ny - 1 {
         check(cancelled)?;
@@ -105,5 +116,5 @@ pub(super) fn summary(
             }
         }
     }
-    ring.summarize(level, cancelled)
+    ring.cycle(cancelled)
 }

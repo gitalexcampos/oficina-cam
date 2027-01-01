@@ -10,6 +10,15 @@ mod shapes;
 
 #[path = "level_grid.rs"]
 mod grid;
+pub(super) fn inspect(
+    model: &Value,
+    p: &Value,
+    origin: &Origin,
+    schedule: &Value,
+    cancelled: &dyn Fn() -> bool,
+) -> Checked<Value> {
+    grid::inspect(model, p, origin, schedule, cancelled)
+}
 
 pub(super) fn replay(
     model: &Value,

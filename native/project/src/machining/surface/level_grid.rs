@@ -5,6 +5,9 @@ use super::*;
 #[path = "floor_selection.rs"]
 mod selection;
 pub(super) use selection::replay;
+#[path = "floor_plan.rs"]
+mod plan;
+pub(super) use plan::inspect;
 #[path = "level_front.rs"]
 mod front;
 
@@ -117,7 +120,7 @@ impl Grid {
         p: &Value,
         limits: &Value,
         cancelled: &dyn Fn() -> bool,
-    ) -> Checked<String> {
+    ) -> Checked<Vec<f64>> {
         let [w, d, _] = size(model)?;
         let [mx, my] = margins(p);
         let top = number(&limits["stockTop"]);
@@ -142,7 +145,7 @@ impl Grid {
                 }
             }
         }
-        Ok(reals(&initial))
+        Ok(initial)
     }
 
     fn layer(&self, p: &Value, z: f64, cancelled: &dyn Fn() -> bool) -> Checked<Value> {
@@ -270,7 +273,7 @@ pub(super) fn review(
         return Err(OUTSIDE.into());
     }
     let g = Grid::new(model, p, cancelled)?;
-    let initial = g.initial(model, p, &schedule["limits"], cancelled)?;
+    let initial = reals(&g.initial(model, p, &schedule["limits"], cancelled)?);
     let mut layers = Vec::new();
     for level in levels {
         layers.push(g.layer(p, number(&level["z"]), cancelled)?);

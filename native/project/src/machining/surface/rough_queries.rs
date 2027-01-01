@@ -149,7 +149,10 @@ pub fn review_surface(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Va
     if let Some(mode) = input.get("geometry") {
         let valid = match p["operation"].as_str() {
             Some("adaptive3d") => {
-                mode == "layer-shapes" || mode == "layer-grid" || mode == "floor-distances"
+                mode == "layer-shapes"
+                    || mode == "layer-grid"
+                    || mode == "floor-distances"
+                    || mode == "floor-plan"
             }
             Some("rough") => mode == "facet-inputs",
             _ => false,
@@ -161,6 +164,12 @@ pub fn review_surface(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Va
     if p["operation"] == "adaptive3d" {
         let shapes = input["geometry"] == "layer-shapes";
         let result = levels::review(model, p, &origin, &limits, shapes, cancelled)?;
+        if input["geometry"] == "floor-plan" {
+            if input.get("queries").is_some() {
+                return Err(OUTSIDE.into());
+            }
+            return levels::inspect(model, p, &origin, &result, cancelled);
+        }
         if input["geometry"] == "floor-distances" {
             return levels::replay(model, p, &result, &input["queries"], cancelled);
         }

@@ -9,14 +9,14 @@ import {generate} from '../../src/cam/engine.js';
 import {adaptiveClearanceBound} from '../../src/cam/adaptive/adaptive-fronts.js';
 import {updateSetupParameters} from '../../src/projects/setup-update.js';
 import {cases} from './f5/surface.mjs';
-import {initSync,inspect} from '../../artifacts/131/selection-geometry-07/selection_geometry_web.js';
+import {initSync,inspect} from '../../artifacts/131/selection-geometry-08/selection_geometry_web.js';
 
 const base='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const docs='docs/migracao-rust/inventario/fe9df17';
 execFileSync('git',['diff','--quiet',base,'--','src','tests/fixtures','tests/helpers']);
 execFileSync('git',['diff','--quiet','28a766e5','--','cam-core','native/src','native/project/src/machining/planar',
  'tests/parity/f5','tests/parity/f5-reference',docs+'/F5-*-DADOS.json']);
-initSync({module:readFileSync('artifacts/131/selection-geometry-07/selection_geometry_web_bg.wasm')});
+initSync({module:readFileSync('artifacts/131/selection-geometry-08/selection_geometry_web_bg.wasm')});
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 function both(input){
@@ -25,6 +25,39 @@ function both(input){
  const result=JSON.parse(answer);
  assert.deepEqual(JSON.parse(inspect(raw)),result,'WASM vs Windows');
  return result;
+}
+
+// Hash binary64 values and sorted field names. The WASM and Windows
+// probes return no coordinates that could be loaded into an operation.
+function digest(value){
+ const h=createHash('sha256');
+ function visit(v){
+  assert(v!==null&&v!==undefined);
+  if(typeof v==='number'){
+   assert(Number.isFinite(v));
+   const bytes=Buffer.alloc(8);
+   bytes.writeDoubleLE(v===0?0:v);
+   h.update('n').update(bytes);
+  }else if(typeof v==='string'){
+   h.update('s').update(v).update('\0');
+  }else if(typeof v==='boolean'){
+   h.update(v?'t':'f');
+  }else if(Array.isArray(v)||ArrayBuffer.isView(v)){
+   h.update('[');
+   for(const item of v)visit(item);
+   h.update(']');
+  }else{
+   h.update('{');
+   for(const key of Object.keys(v).sort()){
+    if(v[key]===undefined)continue;
+    h.update(key).update('\0');
+    visit(v[key]);
+   }
+   h.update('}');
+  }
+ }
+ visit(value);
+ return h.digest('hex');
 }
 
 function capture(run){
@@ -101,6 +134,16 @@ for(const {id,sha256,error} of edits){
   ?'328ddcf36ca2194a0f6a1ec74b7c8f635e9969f467be0f76310f40827899017c'
   :'ca2658cbabbe7c20898cf261adf53cf0f08eb99ed5e5a7cdae836c48d865236e';
  assert.equal(hash({layers:ordered,grid,initial,selected,tiles,heights}),gridHash);
+ const independent={...input,geometry:'floor-plan'};
+ const report=both(independent);
+ assert(report,id+' independent');
+ const target={...plan,trace:layers.map(layer=>layer.inputs)};
+ const proof=Object.fromEntries(Object.entries(target).filter(([,v])=>v!==undefined).map(([key,v])=>[key,digest(v)]));
+ const {stats:measured,...actualDigests}=report;
+ assert.deepEqual(measured,plan.adaptive3d);
+ assert.deepEqual(actualDigests,proof);
+ assert.equal(both({...independent,queries:[]}),null);
+ console.log(JSON.stringify({id,fields:Object.keys(proof).length,points:paths.flat().length,sha256:hash(proof)}));
  const replay={...input,geometry:'floor-distances',queries:layers.map(layer=>layer.inputs)};
  const actual=both(replay);
  assert(actual,id);
@@ -127,7 +170,18 @@ for(const {id,sha256,error} of edits){
   const bad=structuredClone(replay);
   bad.request.model.triangles.push(intrusion);
   assert.equal(both(bad),null);
+  assert.equal(both({...independent,request:bad.request}),null);
  }
+ for(const delta of [-1e-10,1e-10]){
+  const shifted=structuredClone(independent);
+  for(const face of shifted.request.model.triangles){
+   for(const j of [0,3,6])if(face[j]===6)face[j]+=delta;
+  }
+  assert.equal(both(shifted),null);
+ }
+ const floorOnly=structuredClone(independent);
+ floorOnly.request.model.triangles.push([9,10,-2.8,10,10,-2.8,10,11,-2.8]);
+ assert.equal(both(floorOnly),null);
  const wrong=structuredClone(replay);
  wrong.queries[0][0]=[10,8,14,9];
  assert.equal(both(wrong),null);
