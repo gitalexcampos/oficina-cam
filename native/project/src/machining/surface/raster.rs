@@ -459,6 +459,17 @@ pub(super) fn calculate(
     Ok(paths)
 }
 
+// Only the unmodified heightGrid cells, without a cutter or motion query.
+#[cfg(feature = "geometry-review")]
+pub(super) fn model_cells(
+    model: &Value,
+    h: f64,
+    cancelled: &dyn Fn() -> bool,
+) -> Checked<(usize, usize, Vec<f64>)> {
+    let grid = Grid::new(model, h, cancelled)?;
+    Ok((grid.nx, grid.ny, grid.cells))
+}
+
 pub(super) fn unobstructed(
     model: &Value,
     h: f64,

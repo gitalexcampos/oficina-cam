@@ -5,6 +5,18 @@ use super::*;
 #[path = "layer_shapes.rs"]
 mod shapes;
 
+#[path = "level_grid.rs"]
+mod grid;
+
+pub(super) fn review_grid(
+    model: &Value,
+    p: &Value,
+    schedule: &Value,
+    cancelled: &dyn Fn() -> bool,
+) -> Checked<Value> {
+    grid::review(model, p, schedule, cancelled)
+}
+
 fn membership(heights: &[f64], cutoff: f64) -> Vec<u8> {
     heights
         .iter()
