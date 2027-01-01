@@ -2,6 +2,15 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · direção de produto para B22
+
+Entrada limpa `bde044876ee9aa5279602b05e0e177e871b666b4`. Alex definiu a proteção
+da [geometria nominal e do movimento completo](F5-TRANSFERENCIA.md#geometria-nominal-e-movimento-completo),
+inclusive após o arredondamento. O parecer relatado não demonstra a segurança dos
+dez aceites nem oferece mudança funcional admissível. Apenas registro documental,
+sem recálculo ou reabertura dos 31 casos. B22 e revisão 5 continuam pendentes.
+Prosseguir somente nos recortes independentes, com a exportação bloqueada.
+
 ## F5 em andamento · 01/01/2027 · seletor da operação e controles de furação
 
 Por decisão de Alex, retomados os recortes independentes a partir de

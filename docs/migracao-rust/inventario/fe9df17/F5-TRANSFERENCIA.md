@@ -32,6 +32,41 @@ restante do porte mantêm os critérios anteriores.
   comprovar a primeira falha, sua causa e a mensagem, e o bloqueio de saída.
   O aviso de inclusão em três casos continua sendo evidência parcial.
 
+## Geometria nominal e movimento completo
+
+Em 01/01/2027 Alex definiu para B22 a proteção da **geometria nominal da peça**.
+A decisão abrange os 19 pares P24. Continua dispensada a identidade ponto a ponto
+com o JS, condicionada à equivalência da peça, às condições de usinagem e à segurança.
+Todas as margens e verificações existentes continuam obrigatórias.
+
+Segundo o parecer independente do Claude comunicado por Alex, a reprodução das 19
+medições distinguiu os polígonos aproximados do JS dos círculos nominais do Rust.
+O contraexemplo apresentado mostra que satisfazer a regra sobre o polígono não
+garante a proteção do nominal. Nos dez aceites observados não se constatou contato
+em XY. Essa observação não demonstra a margem exigida nem cobre o movimento completo.
+Este registro atribui o relato à sua fonte. Não houve nova medição, consulta ou
+tentativa de implementação.
+
+Para revisão técnica, exigir separadamente as seguintes provas.
+
+1. Identificar a geometria nominal protegida, os referenciais, as alturas, a
+   ferramenta e a montagem. Demonstrar a proteção em todo o movimento relativo,
+   inclusive entre pontos, nas entradas, rampas, cortes, ligações e retrações.
+2. Demonstrar a mesma proteção após o arredondamento aplicável, incluindo a
+   interpolação entre posições arredondadas. Registrar os limites conservadores de
+   erro, as margens vigentes e a situação mais próxima em cada etapa. Um limite
+   inconclusivo mantém o bloqueio. Não deduzir tolerâncias dos resultados observados.
+3. Com saídas legítimas, comprovar a [equivalência de material e condições de usinagem](F5-VERIFICACAO-MATERIAL.md)
+   nos dez aceites. Faltam as trajetórias correspondentes do Rust e uma especificação
+   dimensional de produto que permita julgar diferenças. Nas nove recusas, preservar
+   a primeira falha, causa e mensagem. Manter os controles fora da matriz.
+
+A definição do nominal resolve a direção de produto. A manutenção CAM ainda precisa
+examinar a prova, a igualdade nos limites, a discretização e o arredondamento sem
+reduzir as proteções. Não há proposta funcional inédita admissível neste parecer.
+B22 e [revisão 5](F5-REVISAO.md) permanecem pendentes. As negativas anteriores e
+o bloqueio de exportação permanecem em vigor.
+
 ## Bloqueio anterior à geração do percurso
 
 A [proposta de validação de entrada](F5-VALIDACAO-CIRCULOS.md) detalha as três etapas,

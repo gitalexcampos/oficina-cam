@@ -86,3 +86,6 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   da fresa. [Medição exata de 12.080 segmentos](F5-ALTERNATIVAS.md). Não foi demonstrada
   colisão. Manutenção CAM deve avaliar a margem e a geometria às quais ela se aplica.
   São três dos 33 casos já bloqueados. Legado e guardas inalterados.
+  Em 01/01/2027 Alex definiu a [geometria nominal como referência obrigatória](F5-TRANSFERENCIA.md#geometria-nominal-e-movimento-completo)
+  para os 19 pares. Proteger o movimento completo, inclusive após arredondamento.
+  B22 continua aberta. A decisão de produto não aprova a revisão 5.
