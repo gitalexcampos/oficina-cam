@@ -48,6 +48,8 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
 
 - [x] **REG-ZERO-32, retomada em 576².** [Segundo contato com o relógio registrado](RETOMADA-ACABAMENTO-RUST.md), `640036c6b55b2f761486f585414f1a67656fd516`. Retomada a 1× nos dois tablets emulados e regressão de volta a 288². Quatro coordenadas transitórias sem oráculo. Próximo grupo REG-ZERO-33 no layout clássico. [Registro de 29 a 31](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8270229146).
 
+- [x] **REG-ZERO-33** · [Inspetor clássico](INSPETOR-CLASSICO-RUST.md) em `1159741`. 38 estados em DX12/WebGPU, 20 de regressão do tablet em DX12/WebGL2. Recorte da cena e coluna direita. Seguem árvore clássica, máquina e fluxos externos. F0 aberto.
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.
