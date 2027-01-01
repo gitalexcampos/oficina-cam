@@ -131,6 +131,10 @@ fn assembly_step() {
     replay("assembly-step")
 }
 #[test]
+fn assembly_matching() {
+    replay("assembly-matching")
+}
+#[test]
 fn rotary_controls() {
     replay("rotary")
 }

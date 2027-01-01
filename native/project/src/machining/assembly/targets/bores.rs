@@ -276,11 +276,12 @@ pub(in crate::machining) fn step_profiles_for_model(
     read_part(source, original, model, wires::profiles)
 }
 
-/// assemblyCAD(layout, model).profiles(ids, true). The placement, source IDs
+/// assemblyCAD(layout, model).profiles(ids, drilling). The placement, source IDs
 /// and triangle ranges all come from the same layout. Keep the stock frame.
-pub(in crate::machining) fn assembly_step_holes(
+pub(in crate::machining) fn assembly_step_profiles(
     layout: &Value,
     ids: &[Value],
+    drilling: bool,
     cancelled: &dyn Fn() -> bool,
 ) -> Check<Vec<Value>> {
     let stopped = std::cell::Cell::new(false);
@@ -310,21 +311,28 @@ pub(in crate::machining) fn assembly_step_holes(
             continue;
         }
         let view = edges::view(&scene, id)?;
-        let holes = step::read_source(
+        let local_profiles = step::read_source(
             &view.source["source"]["step"],
             &view.source["model"],
             view.item,
             view.rows,
             view.size,
-            |reader| detect(reader, &stop),
+            |reader| -> Check<Vec<Value>> {
+                if !drilling {
+                    return Ok(wires::profiles(reader));
+                }
+                Ok(detect(reader, &stop)?
+                    .into_iter()
+                    .map(|h| h.profile)
+                    .collect())
+            },
         )??;
-        for hole in holes {
+        for mut profile in local_profiles {
             if stop() {
                 return Err("cancelled".into());
             }
             // Tag the copied profile only. Source-local face references
             // are not assembly face identifiers.
-            let mut profile = hole.profile;
             let local = profile["matchKey"]
                 .as_str()
                 .ok_or("assembly.cadUnavailable")?;

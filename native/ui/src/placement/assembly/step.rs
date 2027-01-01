@@ -3,7 +3,10 @@
 use super::*;
 use crate::operation_editor::step_label;
 use egui::{Button, ScrollArea, Ui};
-use oficina_project_probe::machining::{holes::assembly_step_drill_list, indexed_hypot};
+use oficina_project_probe::machining::{
+    holes::{assembly_matching_centers, assembly_step_drill_list},
+    indexed_hypot,
+};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const LIMIT: &str = "Selecione de 1 a 1000 centros para furar.";
@@ -20,19 +23,29 @@ struct List {
     truncated: bool,
 }
 
+fn next_generation() -> usize {
+    static NEXT: AtomicUsize = AtomicUsize::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 #[derive(Default)]
 pub(super) struct Detection {
     open: bool,
     list: Option<Result<List, String>>,
-    limit: bool,
+    error: Option<String>,
+    generation: Option<usize>,
 }
 
 impl Detection {
     pub(super) fn invalidate(&mut self) {
         self.list = None;
-        self.limit = false;
+        self.error = None;
+        self.generation = None;
     }
     pub(super) fn text(&self, key: &str) -> Option<&str> {
+        if key == "step-selection-error" {
+            return Some(self.error.as_deref().unwrap_or_default());
+        }
         let index = key.strip_prefix("step-hole-")?.parse::<usize>().ok()?;
         let list = self.list.as_ref()?.as_ref().ok()?;
         Some(&list.rows.get(index)?.text)
@@ -47,7 +60,7 @@ fn xy(h: &Value) -> Option<[f64; 2]> {
 }
 
 impl Assembly {
-    fn step_targets(&self) -> Option<&[Value]> {
+    fn step_targets(&self) -> Option<Vec<Value>> {
         let p = &self.state["draft"]["parameters"];
         if !matches!(
             p["operation"].as_str(),
@@ -59,16 +72,26 @@ impl Assembly {
             return None;
         }
         let ids = p["assemblyIds"].as_array()?;
-        self.state["geometry"]["parts"]
-            .as_array()?
+        // assemblyTargets.read() restores the set in layout order. The active
+        // placement and the order of a saved array do not determine the list.
+        let parts = self.state["geometry"]["parts"].as_array()?;
+        if !parts
             .iter()
             .any(|part| part["step"] == true && ids.contains(&part["id"]))
-            .then_some(ids.as_slice())
+        {
+            return None;
+        }
+        Some(
+            self.items()
+                .iter()
+                .filter(|item| ids.contains(&item["id"]))
+                .map(|item| item["id"].clone())
+                .collect(),
+        )
     }
 
-    fn detect(&self) -> Result<List, String> {
+    fn detect(&self, ids: &[Value]) -> Result<List, String> {
         let p = &self.state["draft"]["parameters"];
-        let ids = self.step_targets().ok_or(MISSING)?;
         let selected = p["drillHoles"].as_array().ok_or(MISSING)?;
         let (profiles, entries) =
             assembly_step_drill_list(self.layout(), ids, p, selected, &|| false)?;
@@ -102,9 +125,8 @@ impl Assembly {
         }
         // Never reuse the button identity across a scene edit or panel reopen,
         // even if the same owner and row number still exist on mouse release.
-        static NEXT: AtomicUsize = AtomicUsize::new(1);
         Ok(List {
-            generation: NEXT.fetch_add(1, Ordering::Relaxed),
+            generation: next_generation(),
             rows,
             truncated,
         })
@@ -132,11 +154,15 @@ impl Assembly {
             holes.remove(pos);
         } else {
             if holes.len() >= 1000 {
-                self.holes.limit = true;
+                self.holes.error = Some(LIMIT.into());
                 return;
             }
             holes.push(row.hole.clone());
         }
+        self.replace_centers(params);
+    }
+
+    fn replace_centers(&mut self, mut params: Value) {
         let flag = match params["operation"].as_str() {
             Some("drill") => "drillPrepared",
             Some("tap") => "tapConfirmed",
@@ -155,10 +181,50 @@ impl Assembly {
         self.holes.invalidate();
     }
 
+    fn same_diameter(&mut self, ui: &mut Ui, ids: &[Value]) {
+        let p = &self.state["draft"]["parameters"];
+        if p["operation"] == "drill" {
+            return;
+        }
+        let Some(selected) = p["drillHoles"].as_array() else {
+            return;
+        };
+        let enabled = selected
+            .last()
+            .is_some_and(|h| h["kind"] == "step" && h["radius"].as_f64().is_some_and(|r| r > 0.));
+        let generation = *self.holes.generation.get_or_insert_with(next_generation);
+        let action = ui
+            .push_id(("pick-same-holes", generation), |ui| {
+                ui.add_enabled(
+                    enabled,
+                    Button::new(self.lang.text("Selecionar mesmo diâmetro")),
+                )
+            })
+            .inner;
+        if action.enabled() {
+            self.targets
+                .insert("pick-same-holes".into(), action.rect.center());
+        }
+        if action.clicked() {
+            match assembly_matching_centers(self.layout(), ids, selected, &|| false) {
+                Ok(holes) => {
+                    let mut params = p.clone();
+                    params["drillHoles"] = holes;
+                    self.replace_centers(params);
+                }
+                Err(error) => self.holes.error = Some(error),
+            }
+        }
+    }
+
     pub(super) fn step_controls(&mut self, ui: &mut Ui) {
-        if self.step_targets().is_none() {
+        let Some(ids) = self.step_targets() else {
             self.holes = Detection::default();
             return;
+        };
+        self.same_diameter(ui, &ids);
+        if let Some(error) = self.holes.error.as_deref() {
+            ui.colored_label(ui.visuals().error_fg_color, self.lang.translated(error));
         }
         let r = ui.selectable_label(self.holes.open, self.lang.text("Detectar furos no STEP"));
         self.targets
@@ -171,7 +237,7 @@ impl Assembly {
             return;
         }
         if self.holes.list.is_none() {
-            self.holes.list = Some(self.detect());
+            self.holes.list = Some(self.detect(&ids));
         }
         let list = match &self.holes.list {
             Some(Ok(list)) => list,
@@ -190,9 +256,6 @@ impl Assembly {
                 self.lang
                     .text("A lista mostra apenas os primeiros 1000 furos."),
             );
-        }
-        if self.holes.limit {
-            ui.colored_label(ui.visuals().error_fg_color, self.lang.text(LIMIT));
         }
         let mut toggle = None;
         ScrollArea::vertical()

@@ -13,7 +13,7 @@ mod milling;
 mod seat;
 mod selection;
 pub use super::assembly::{matched_step_centers, step_holes_for_model, StepHole};
-pub use selection::{assembly_step_drill_list, step_drill_list};
+pub use selection::{assembly_matching_centers, assembly_step_drill_list, step_drill_list};
 mod tap;
 mod thread;
 mod tool_math;

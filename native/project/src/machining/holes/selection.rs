@@ -77,9 +77,35 @@ pub fn assembly_step_drill_list(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Vec<Value>, Vec<Value>)> {
     let (origin, _) = crate::machining::setup::reference(layout, parameters)?;
-    let profiles = crate::machining::assembly::assembly_step_holes(layout, ids, cancelled)?;
+    let profiles =
+        crate::machining::assembly::assembly_step_profiles(layout, ids, true, cancelled)?;
     let rows = drill_rows(profiles.iter(), &origin, selected, cancelled)?;
     Ok((profiles, rows))
+}
+
+/// pick-same-holes reads all STEP rims on the machining targets. A successful
+/// match conveys neither a cylindrical wall nor a depth for height review.
+pub fn assembly_matching_centers(
+    layout: &Value,
+    ids: &[Value],
+    selected: &[Value],
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Value> {
+    check(selected.len() <= 1000, HOLES)?;
+    check(selected.iter().all(|h| pair(&h["xy"]).is_some()), CIRCLE)?;
+    check(
+        selected
+            .last()
+            .is_some_and(|h| h["kind"] == "step" && n(h, "radius") > 0.),
+        "Selecione primeiro um círculo para comparar os diâmetros.",
+    )?;
+    let profiles =
+        crate::machining::assembly::assembly_step_profiles(layout, ids, false, cancelled)?;
+    let mut request = json!({"kind":"step","holes":selected,"maxHoles":1000});
+    request["profiles"] = Value::Array(profiles);
+    let result = matching(&request, cancelled)?;
+    check(!cancelled(), "cancelled")?;
+    Ok(result)
 }
 
 fn drill_rows<'a>(

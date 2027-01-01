@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {createAssembly,patternInstances,validateAssembly} from '../../../src/assembly/assembly.js';
 import {assemblyCamModel} from '../../../src/assembly/assembly-cam.js';
 import {assemblyCAD} from '../../../src/assembly/assembly-cad.js';
+import {createAssemblyTargets} from '../../../src/assembly/assembly-targets.js';
 import {resolveOrigin} from '../../../src/cam/engine.js';
 import {stepDrillCandidate} from '../../../src/application/selection-service.js';
 import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
@@ -14,11 +15,21 @@ import {cases} from './step-holes.mjs';
 const click=click=>({click});
 const disabled=disabled=>({disabled});
 const open=click('step-drill-detection');
+// Use the actual panel restore/read sequence, including the order of tied rims.
+export function targetIds(layout,p){
+ const element=()=>({dataset:{},classList:{toggle(){}},setAttribute(){},append(){},prepend(){},replaceChildren(){},remove(){}});
+ const doc={createElement:element,getElementById:id=>id==='panel-area'?element():null};
+ const picker=createAssemblyTargets({doc,getAssembly:()=>layout,getOperation:()=>p.operation,onChange(){}});
+ try{
+  picker.restore(p.assemblyIds);
+  return picker.read();
+ }finally{picker.destroy()}
+}
 function rows(state,locale){
  const {layout,draft:{parameters:p}}=state;
  const model=assemblyCamModel(layout);
  const origin=resolveOrigin(model.size,p);
- return assemblyCAD(layout,model).profiles(p.assemblyIds,true).map(profile=>{
+ return assemblyCAD(layout,model).profiles(targetIds(layout,p),true).map(profile=>{
   const {hole,work:[x,y,z]}=stepDrillCandidate(profile,origin);
   const d=profile.drilling;
   const kind=translateText(d.type==='blind'?'Furo cego':'Furo passante',locale);
@@ -62,7 +73,7 @@ export async function scenarios(){
   }
   check();
   toggle(0);
-  assert(state.draft.parameters.drillHoles[0].matchKey.startsWith('i2:'));
+  assert(state.draft.parameters.drillHoles[0].matchKey.startsWith(i%2?'i2:':'i1:'));
   if(i<2){
    toggle(0);
    toggle(0);
