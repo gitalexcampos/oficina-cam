@@ -4,6 +4,7 @@ mod dependencies;
 mod edit;
 mod jobs;
 mod tools;
+pub use tools::{ToolNumberPreview, ToolNumberRequest};
 mod undo;
 pub use jobs::{Failure, Job, Outcome};
 pub use undo::{Journal, UndoError};

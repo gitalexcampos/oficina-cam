@@ -3,6 +3,8 @@
 use super::*;
 use crate::tooling::{Library, PresetPreview};
 use drafts::plunge::Selection;
+mod numbers;
+pub use numbers::{ToolNumberPreview, ToolNumberRequest};
 
 impl<T> Program<T> {
     pub fn editor_ticket(&self) -> Option<Ticket> {

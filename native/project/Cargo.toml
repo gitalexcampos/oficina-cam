@@ -45,6 +45,15 @@ crate-type = ["cdylib"]
 required-features = ["host"]
 
 [[example]]
+name = "tool_numbers"
+required-features = ["host"]
+
+[[example]]
+name = "tool_numbers_web"
+crate-type = ["cdylib"]
+required-features = ["host"]
+
+[[example]]
 name = "step_holes"
 required-features = ["host"]
 
