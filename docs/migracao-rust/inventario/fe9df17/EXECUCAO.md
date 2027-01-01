@@ -2,6 +2,27 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · parecer sobre os 19 pares após os avisos
+
+Entrada limpa `62adaecbff101e0c594831e7f0b1107ad4ba1bfc`. Uma consulta em texto ao
+Claude Opus 5.6 Máx, com resposta às 15h14 (UTC−3). O parecer retirou a hipótese de
+distância inferior a 1 mm nas nove recusas. A [prova exata](F5-HELICES-EDITOR.md)
+encontrou cinco. O Rust ainda recusa os 19 pares antes da verificação de vizinhos.
+Não foi identificada alternativa independente que resolva a divergência de causa
+nas nove recusas ou de resultado nos dez aceites.
+
+| Grupo P24 | O que falta para retomar |
+|---|---|
+| 3 recusas por inclusão | A manutenção CAM precisa definir em que etapa avaliar a inclusão. O [aviso no painel](F5-AVISO-CIRCULOS.md) explica o primeiro ponto. A recusa bruta ainda tem causa diferente. |
+| 6 recusas por distância positiva | A manutenção CAM precisa definir geometria, etapa e margem. Nas cordas medidas, os mínimos de `width`, `offset` e `allowance` ficam abaixo de 1 mm. Os de `below`, `diagonal-below` e `oblique-below` ficam acima. |
+| 10 aceites da referência | Além da definição da manutenção em [B22](BACKLOG.md), a revisão de segurança precisa confirmar cada aceite. Conflito com a referência mantém o caso bloqueado e o resultado esperado intacto. |
+
+A decisão da manutenção não revoga a negativa da [revisão 5](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes).
+Continuam exigidos o primeiro segmento, a causa e a mensagem das nove recusas.
+Só após as decisões aplicáveis cabe repetir a [comparação integral no editor](F5-TRANSFERENCIA.md)
+em Windows e WASM. Nenhuma nova tentativa de alteração, execução de testes ou liberação.
+Registro documental apenas. F5 aberta com 19 pares e 12 desbastes pendentes e exportação bloqueada.
+
 ## F5 em andamento · 01/01/2027 · diagnóstico independente dos círculos
 
 Entrada limpa `52e4a6812079b80f614dc27ef89e4b9a237e8394` em `experiment/131-rust-paridade`.
