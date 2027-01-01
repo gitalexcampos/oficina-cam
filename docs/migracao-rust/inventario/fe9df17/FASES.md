@@ -41,6 +41,13 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Provas independentes P24 e P31](F5-ALTERNATIVAS.md) em `05b955e0348f9230a8df85f32efbf3a6bfd4894e`.
+  Nove testemunhas de recusa em amostras do JS e 14.504 varreduras reproduzidas por alvo.
+- [ ] As 33 divergências continuam abertas. Avaliar as [revisões pendentes](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes),
+  as projeções por nível e a margem de [B22](BACKLOG.md). A exceção de estratégia registrada em
+  `AGENTS.md` não libera resultados. B20 segue bloqueado.
+- [x] [Detecção STEP e lista em G54](F5-FUROS-STEP.md) em `0aaae41ec33ca6760a078a2a080f5483628bceb3`.
+  35 casos e 50 controles de montagem por alvo. B21 excluído. Revisão gráfica de altura pendente.
 - [x] [Comparação de consultas de P24 e P31](F5-CONSULTAS.md) · [dados](F5-CONSULTAS-DADOS.json).
   Prova `7be79511eb366d759400ef68748015eb2b5fcc5d` com as sondas de cálculo preservadas.
   As duas implementações da referência coincidem nas consultas observadas. As 33

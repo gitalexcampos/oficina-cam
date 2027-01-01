@@ -1,0 +1,82 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "fcdcfca83071087163b847e24915a9396f1f2fc6",
+  "tested": "0aaae41ec33ca6760a078a2a080f5483628bceb3",
+  "holes": {
+    "total": 35,
+    "sha256": "0f37bffbef513c9aaabae6796bfadd8d9a9bc42c4abf48cb22bae7357d00c039"
+  },
+  "summary": {
+    "profiles": 26,
+    "points": 4477,
+    "through": 20,
+    "blind": 1,
+    "unknown": 5,
+    "empty": 12,
+    "heights": 7,
+    "refusedHeights": 10,
+    "invalid": 2,
+    "cancelled": 4
+  },
+  "regression": {
+    "total": 50,
+    "sha256": "b4b78f16b883345c8b601ae520a7b5b9062ddb1886a0a95e9dc5349516ccc558"
+  },
+  "artifacts": {
+    "windows": "90fb47de26ceff520fc4eb6d0f45ce1bf4b6e59146073c1ffb37facd33b583b9",
+    "js": "db3be157e44fe0ce9246bc5df243878eb6c8ceebdf0f8f4762ff15b9aeb01962",
+    "wasm": "922811948fdbf5b6fbc8e07949f1c78684c6aa32c97544d3d5e6777bf18a935d"
+  },
+  "origin": {
+    "id": "B21",
+    "drilling": {
+      "type": "through",
+      "entryZ": 0,
+      "bottomZ": -8
+    },
+    "request": "a75066b21c1c054fd883fb7c37b998300841b7ae3946150c39dd16ccca9b7a1f",
+    "port": {
+      "profiles": [],
+      "faces": [],
+      "rows": [],
+      "suggestion": null
+    }
+  },
+  "ids": [
+    "through",
+    "blind",
+    "removed",
+    "edited",
+    "no-source",
+    "z90",
+    "x15",
+    "x180",
+    "stale-rim",
+    "manual-center",
+    "outside-toggle",
+    "mesh-mismatch",
+    "outer-cylinder",
+    "exit-absent",
+    "exit-inverted",
+    "exit-doubled",
+    "wall-doubled",
+    "bad-seam",
+    "unknown-edge",
+    "radius-in",
+    "radius-out",
+    "no-inner-rim",
+    "units",
+    "split",
+    "split-incomplete",
+    "split-overlap",
+    "coincident-exit",
+    "wall-unresolved",
+    "p01",
+    "p01-selected",
+    "p01-exit",
+    "cancel-1",
+    "cancel-4",
+    "cancel-20",
+    "cancel-40"
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "0aaae41ec33ca6760a078a2a080f5483628bceb3",
+  "tested": "05b955e0348f9230a8df85f32efbf3a6bfd4894e",
+  "artifacts": {
+    "windows": "45c192080ef078e9b159f27c5d88c76e8646835327892007bba864bffbee67e8",
+    "web": "e373b75ae2a99fdd754a4e1b153773c503df0d4a53e388a61379efb9f897157c",
+    "wasm": "2aada89d3d9426aa9c942cec9e1b4396617f0b1d30c437d864d6342b96491ff6"
+  },
+  "total": 14504,
+  "positive": 5426,
+  "rows": [
+    {
+      "id": "surface-rough-x+ball",
+      "kind": 1,
+      "queries": 740,
+      "positive": 307,
+      "input": "55379fd98bbcc20c12a7bfed28ba3a19a945d0555d51a2e93b38206a2381ced2",
+      "values": "42c2ab9a6c179135262ae9d7e6cc7a9a43567265a463547c2f4c15486713a0a1"
+    },
+    {
+      "id": "surface-rough-x+flat",
+      "kind": 0,
+      "queries": 890,
+      "positive": 406,
+      "input": "504700e85085453403be9b4169a2cee870902c7f7ab6298be23da7ca742abf5a",
+      "values": "50a578fa15f9561ab8bf2fd5918cd087bf7a654d4816a12f8d02722f1855faee"
+    },
+    {
+      "id": "surface-rough-x+tapered-ball",
+      "kind": 2,
+      "excluded": true
+    },
+    {
+      "id": "surface-rough-y+ball",
+      "kind": 1,
+      "queries": 2562,
+      "positive": 908,
+      "input": "5fc5df077c52d7e825d75c37bf6619ea33dd3d99f8f4fcb3b547ecaf2ad40928",
+      "values": "3cd9c913c142749e482f9da20147ff14555403cc5e384c25468c2d0974071e98"
+    },
+    {
+      "id": "surface-rough-y+flat",
+      "kind": 0,
+      "queries": 3060,
+      "positive": 1092,
+      "input": "f2b005e7b3b48744b992e4c88f76c73c8f0e9af6348983bb96be09a8854ec52d",
+      "values": "36487bf7c4bfd30ea272377d723cd35c32063700f9661ae1abba9db1c5e57e07"
+    },
+    {
+      "id": "surface-rough-y+tapered-ball",
+      "kind": 2,
+      "excluded": true
+    },
+    {
+      "id": "surface-rough-x-ball",
+      "kind": 1,
+      "queries": 740,
+      "positive": 307,
+      "input": "55379fd98bbcc20c12a7bfed28ba3a19a945d0555d51a2e93b38206a2381ced2",
+      "values": "42c2ab9a6c179135262ae9d7e6cc7a9a43567265a463547c2f4c15486713a0a1"
+    },
+    {
+      "id": "surface-rough-x-flat",
+      "kind": 0,
+      "queries": 890,
+      "positive": 406,
+      "input": "504700e85085453403be9b4169a2cee870902c7f7ab6298be23da7ca742abf5a",
+      "values": "50a578fa15f9561ab8bf2fd5918cd087bf7a654d4816a12f8d02722f1855faee"
+    },
+    {
+      "id": "surface-rough-x-tapered-ball",
+      "kind": 2,
+      "excluded": true
+    },
+    {
+      "id": "surface-rough-y-ball",
+      "kind": 1,
+      "queries": 2562,
+      "positive": 908,
+      "input": "5fc5df077c52d7e825d75c37bf6619ea33dd3d99f8f4fcb3b547ecaf2ad40928",
+      "values": "3cd9c913c142749e482f9da20147ff14555403cc5e384c25468c2d0974071e98"
+    },
+    {
+      "id": "surface-rough-y-flat",
+      "kind": 0,
+      "queries": 3060,
+      "positive": 1092,
+      "input": "f2b005e7b3b48744b992e4c88f76c73c8f0e9af6348983bb96be09a8854ec52d",
+      "values": "36487bf7c4bfd30ea272377d723cd35c32063700f9661ae1abba9db1c5e57e07"
+    },
+    {
+      "id": "surface-rough-y-tapered-ball",
+      "kind": 2,
+      "excluded": true
+    }
+  ]
+}

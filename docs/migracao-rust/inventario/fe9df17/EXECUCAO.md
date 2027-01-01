@@ -2,6 +2,41 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · alternativas para os 33 casos
+
+Branch local `experiment/131-rust-paridade`, referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+Entrada de código `0aaae41ec33ca6760a078a2a080f5483628bceb3` após o lote independente STEP.
+**Sondas testadas em `05b955e0348f9230a8df85f32efbf3a6bfd4894e`.** Ver
+[conclusões, limites e reprodução](F5-ALTERNATIVAS.md).
+
+- [x] P24 · [Evidências de recusa](F5-TESTEMUNHAS-DADOS.json). A sonda Rust encontrou
+  nove testemunhas nos contornos amostrados, seis por distância e três por inclusão,
+  em Windows e WASM. Os dez demais resultados são inconclusivos. O confronto independente
+  de 12.080 segmentos com círculos ideais registrou [B22](BACKLOG.md).
+- [x] P31 · [Varreduras](F5-VARREDURAS-DADOS.json). O leitor público coincidiu exatamente
+  em 14.504 medições por alvo em oito reaberturas. Excluídas quatro cônicas esféricas.
+- [ ] **0/33 resolvidos no editor.** As sondas são isoladas. Faltam as decisões 1, 2 e 5
+  das [cinco revisões](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes), inclusive avaliar
+  o contrato de projeção por nível de `geometry.rs` nas duas hélices. Em P24, avaliar
+  a vinculação da causa de recusa à entrada real e a diferença de margem antes de integrar.
+  Manter B20, entalhe V e interrupção protegida pendentes. Não repetir propostas negadas.
+  A autorização da estratégia nos 33 casos foi registrada em `AGENTS.md`. Para outros desvios
+  do porte direto, apresentar motivo e impacto e esperar aprovação explícita de Alex.
+  Nenhuma alteração pública da #131, do núcleo, da main ou de autorizações. Sem F6.
+
+## F5 em andamento · 01/01/2027 · candidatos STEP em peça única
+
+Entrada limpa `fcdcfca83071087163b847e24915a9396f1f2fc6`.
+**Código testado em `0aaae41ec33ca6760a078a2a080f5483628bceb3`.**
+
+- [x] [P27–29 · detecção e lista em G54](F5-FUROS-STEP.md) ·
+  [dados](F5-FUROS-STEP-DADOS.json). 31 confrontos com o JS, quatro interrupções e
+  50 controles de montagem por alvo. Passaram três testes Rust. A divergência conservadora
+  de raio ausente [B21](BACKLOG.md) ficou fora da contagem. Corrigida no porte a
+  classificação de uma parede com segundo proprietário sem raio válido.
+- [ ] Frente pausada a pedido de Alex para priorizar P24 e P31. Permanecem o diálogo de
+  revisão da altura com descarte tardio, instâncias de montagem e 3+1. Sem liberação de cálculo.
+
 ## F5 em andamento · 01/01/2027 · confronto das consultas de P24 e P31
 
 Entrada limpa `52b11906808bb60448a2e6e4f4d87d6b2d118e20` na branch experimental.

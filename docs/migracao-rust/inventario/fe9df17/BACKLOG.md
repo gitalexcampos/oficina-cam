@@ -68,3 +68,21 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   Manutenção CAM deve avaliar o caso. Nenhuma saída foi autorizada, gerada para máquina ou enviada.
   O JS ficou intacto. O [candidato Rust](F5-OPERACOES.md) recusa essa saída com a mensagem de
   profundidade, divergência conservadora registrada fora da contagem de paridade.
+
+- B21 · Alta potencial, leitura de STEP inválido. Em 01/01/2027, Windows, Node 24.21.0,
+  `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Em memória, em `closed-profile-hole.step`,
+  substituir o raio cilíndrico de #253 por `$` mantendo a malha original. A chamada de
+  `stepHolesForModel` ainda devolve um passante de 0 a −8 mm. O JS compara o erro de raio
+  com uma tolerância após uma conversão que resulta em NaN. A importação integral desse
+  arquivo malformado e seu alcance a partir da interface não foram demonstrados.
+  [Prova B21 e controle com duas paredes](F5-FUROS-STEP.md). Manutenção CAD deve avaliar
+  a entrada inválida. Legado intacto. A sonda Rust não fornece candidato em B21, diferença
+  conservadora excluída da contagem de paridade e independente dos 33 casos.
+
+- B22 · Alta potencial, interpretação da margem em pares DXF. Em 01/01/2027, Windows,
+  Node 24.21.0, `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nos casos `diagonal-above`,
+  `oblique-above` e `y-axis` o JS aceita os contornos discretizados. A distância mínima
+  das linhas de saída ao círculo ideal fica abaixo de 1,0015 mm e acima do raio de 1 mm
+  da fresa. [Medição exata de 12.080 segmentos](F5-ALTERNATIVAS.md). Não foi demonstrada
+  colisão. Manutenção CAM deve avaliar a margem e a geometria às quais ela se aplica.
+  São três dos 33 casos já bloqueados. Legado e guardas inalterados.

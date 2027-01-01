@@ -1,0 +1,290 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "0aaae41ec33ca6760a078a2a080f5483628bceb3",
+  "tested": "05b955e0348f9230a8df85f32efbf3a6bfd4894e",
+  "artifacts": {
+    "windows": "052b9f5e64d70038419411dd17b45a8b64e1e740b9141947b173a85a6e30c89f",
+    "web": "048047ac4484cb2280562de1d3aff88f90c74253bf6459ca0f4a82b2ccc1374b",
+    "wasm": "bab15f2a05384e1962cb8b43dc2dd54f27709253962e50154af1f8dbbc4eede9"
+  },
+  "chords": 12080,
+  "below": [
+    "diagonal-above",
+    "oblique-above",
+    "y-axis"
+  ],
+  "rows": [
+    {
+      "id": "profile-extra-below",
+      "reference": "refusal",
+      "geometry": "5ec9ae255d3e1a30edc7c4cf34861e6b246ff9694a8d7c4f14267ff84a5d2945",
+      "proof": {
+        "kind": "pair",
+        "owner": 1,
+        "edge": 79,
+        "mid": false,
+        "vertex": 0
+      }
+    },
+    {
+      "id": "profile-extra-boundary",
+      "reference": "accepted",
+      "geometry": "eb1b3bedf122cd656fd8b0bbd8612d39d34cf016d65b63ea8610e32357438295",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 0,
+        "edge": 0,
+        "owner": 0,
+        "chords": 1264,
+        "binary": 0,
+        "decimal": 1,
+        "gapMM": 1.0015
+      }
+    },
+    {
+      "id": "profile-extra-crossing",
+      "reference": "refusal",
+      "geometry": "49d92e3480843c9415c4d073c1084003e5876af8bf68436c1a0ade4049e2d575",
+      "proof": {
+        "kind": "inside",
+        "owner": 0,
+        "edge": 0
+      }
+    },
+    {
+      "id": "profile-extra-tangent",
+      "reference": "refusal",
+      "geometry": "dfd1f918627150aab20959abf1fc6b73329f64e637e2a6a50add734025ae5e6e",
+      "proof": {
+        "kind": "inside",
+        "owner": 0,
+        "edge": 0
+      }
+    },
+    {
+      "id": "profile-extra-nested",
+      "reference": "refusal",
+      "geometry": "cdf20267c9bc99ac4cc49dddde279127756871f765ee2fc11651683457129e86",
+      "proof": {
+        "kind": "inside",
+        "owner": 1,
+        "edge": 0
+      }
+    },
+    {
+      "id": "profile-extra-diagonal-below",
+      "reference": "refusal",
+      "geometry": "44458111a85c07d63f219a97a3f88319f4ccb6259a334efffd840b574f31baf7",
+      "proof": {
+        "kind": "pair",
+        "owner": 0,
+        "edge": 20,
+        "mid": false,
+        "vertex": 88
+      }
+    },
+    {
+      "id": "profile-extra-diagonal-above",
+      "reference": "accepted",
+      "geometry": "e6601c63fd83fb51bd50b5c86409bdfa6191e9744ede4e9df441a0d9d944b5dd",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 4,
+        "edge": 98,
+        "owner": 1,
+        "chords": 1264,
+        "binary": -1,
+        "decimal": -1,
+        "gapMM": 1.0014947069507834
+      }
+    },
+    {
+      "id": "profile-extra-oblique-below",
+      "reference": "refusal",
+      "geometry": "aab4129f4b616753d162a15742d37e5fb575acd60203086847d9cda5bc843667",
+      "proof": {
+        "kind": "pair",
+        "owner": 0,
+        "edge": 7,
+        "mid": true,
+        "vertex": 77
+      }
+    },
+    {
+      "id": "profile-extra-oblique-above",
+      "reference": "accepted",
+      "geometry": "0cdf9bf34d29b2bbe5239dd7c4675bfc6c4d1b6706d1ed00a73307a5c1c2bab3",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 0,
+        "edge": 7,
+        "owner": 0,
+        "chords": 1264,
+        "binary": -1,
+        "decimal": -1,
+        "gapMM": 1.0014771782290781
+      }
+    },
+    {
+      "id": "profile-extra-y-axis",
+      "reference": "accepted",
+      "geometry": "50a626d0bfb17202dff14f222d6a99cc12bc13c2519424eb665550dd853dafb1",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 0,
+        "edge": 39,
+        "owner": 0,
+        "chords": 1264,
+        "binary": -1,
+        "decimal": -1,
+        "gapMM": 1.001489141830593
+      }
+    },
+    {
+      "id": "profile-extra-multiple",
+      "reference": "accepted",
+      "geometry": "9e33a7f90f0c8d8ed563c5e5eeb5117d8315c33a33e79641948335f67a44b1e1",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 0,
+        "edge": 7,
+        "owner": 0,
+        "chords": 1264,
+        "binary": 1,
+        "decimal": 1,
+        "gapMM": 1.00237717715284
+      }
+    },
+    {
+      "id": "profile-extra-single",
+      "reference": "accepted",
+      "geometry": "9e33a7f90f0c8d8ed563c5e5eeb5117d8315c33a33e79641948335f67a44b1e1",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 0,
+        "edge": 7,
+        "owner": 0,
+        "chords": 948,
+        "binary": 1,
+        "decimal": 1,
+        "gapMM": 1.00237717715284
+      }
+    },
+    {
+      "id": "profile-extra-steep",
+      "reference": "accepted",
+      "geometry": "9e33a7f90f0c8d8ed563c5e5eeb5117d8315c33a33e79641948335f67a44b1e1",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 0,
+        "edge": 7,
+        "owner": 0,
+        "chords": 684,
+        "binary": 1,
+        "decimal": 1,
+        "gapMM": 1.00237717715284
+      }
+    },
+    {
+      "id": "profile-extra-directed",
+      "reference": "accepted",
+      "geometry": "9e33a7f90f0c8d8ed563c5e5eeb5117d8315c33a33e79641948335f67a44b1e1",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 0,
+        "edge": 7,
+        "owner": 0,
+        "chords": 1264,
+        "binary": 1,
+        "decimal": 1,
+        "gapMM": 1.00237717715284
+      }
+    },
+    {
+      "id": "profile-extra-continuous",
+      "reference": "accepted",
+      "geometry": "9e33a7f90f0c8d8ed563c5e5eeb5117d8315c33a33e79641948335f67a44b1e1",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 2,
+        "edge": 71,
+        "owner": 1,
+        "chords": 1580,
+        "binary": 1,
+        "decimal": 1,
+        "gapMM": 1.00237717715284
+      }
+    },
+    {
+      "id": "profile-extra-tabs",
+      "reference": "accepted",
+      "geometry": "9e33a7f90f0c8d8ed563c5e5eeb5117d8315c33a33e79641948335f67a44b1e1",
+      "proof": {
+        "kind": "inconclusive"
+      },
+      "ideal": {
+        "path": 0,
+        "edge": 7,
+        "owner": 0,
+        "chords": 1284,
+        "binary": 1,
+        "decimal": 1,
+        "gapMM": 1.00237717715284
+      }
+    },
+    {
+      "id": "profile-extra-width",
+      "reference": "refusal",
+      "geometry": "1ad9b113504e93c7c85fbe600aa340ae6809b652db92bc84e778be80f6defe84",
+      "proof": {
+        "kind": "pair",
+        "owner": 0,
+        "edge": 5,
+        "mid": false,
+        "vertex": 78
+      }
+    },
+    {
+      "id": "profile-extra-offset",
+      "reference": "refusal",
+      "geometry": "4848d612d3d765d5b132ffc08c6711f1db40a765652e827eaed7c21fe4add962",
+      "proof": {
+        "kind": "pair",
+        "owner": 0,
+        "edge": 3,
+        "mid": false,
+        "vertex": 81
+      }
+    },
+    {
+      "id": "profile-extra-allowance",
+      "reference": "refusal",
+      "geometry": "1ad9b113504e93c7c85fbe600aa340ae6809b652db92bc84e778be80f6defe84",
+      "proof": {
+        "kind": "pair",
+        "owner": 0,
+        "edge": 5,
+        "mid": false,
+        "vertex": 78
+      }
+    }
+  ]
+}
