@@ -41,14 +41,20 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Seletor da operação e controles de furação](F5-FERRAMENTAS.md).
+  Seletor em `dc97871f`, ciclos com fresa plana e Z seguro em `e5c35e39`, reconfirmação
+  de pré-furo em `04dbaabd`. Conferência dirigida em Windows e Edge, dez idiomas.
+- [ ] Próximos controles do editor com substituição automática da ferramenta.
+  Conferir disponibilidade de T no programa e na biblioteca. As 31 divergências
+  permanecem pausadas. Não reabrir diagnósticos sem orientação e evidência nova.
+
 - [x] [Clique nas peças da montagem fixa](F5-FUROS-STEP.md#clique-nas-peças-da-montagem-fixa)
   em `c54b5448c461dba32e787168dd9a7a7fedf47eac`. Doze cenários nos dois alvos e dez idiomas.
   Entrada do portátil e destaque das faces no Edge. Sem cálculo de montagem.
-  Próxima prioridade de Alex são os 19 círculos, nos limites da revisão 5 e de B22.
+  Após este lote, Alex autorizou prosseguir nos controles independentes da F5.
 
 - [ ] [31 casos pausados e transferência de contexto](F5-PAUSA-31.md).
-  Preservar as duas hélices comprovadas no editor. Retomar o trabalho independente
-  em nova sessão após verificação da Dot. F5 permanece aberta e a exportação bloqueada.
+  Preservar as duas hélices comprovadas no editor. F5 permanece aberta e a exportação bloqueada.
 
 - [ ] [Equivalência dos 19 pares P24](F5-TRANSFERENCIA.md#critério-de-produto-para-os-19-pares-p24).
   Alex autorizou percursos diferentes com peça e condições de usinagem equivalentes
@@ -104,7 +110,7 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   Revisão testada `895d9c576d305eb74ef8f3855864666b5dfe57d4`. Windows e WASM no Edge
   conferiram 39 cenários, 311 estados e quatro giros com interrupção e retomada
   por alvo. Painel em dez idiomas com driver simulado. A integração real continua
-  pendente. Prioridade às 31 divergências restantes da F5. P14 mantém gestos e redesenho independentes.
+  pendente. As 31 divergências estão pausadas. P14 mantém gestos e redesenho independentes.
 - [x] [Prova de leitura de P24](F5-PARES.md) · [dados](F5-PARES-DADOS.json).
   Os 19 pares mantiveram suas decisões. As 6.086 consultas em cada ordem e os três
   limites exatos explicam as diferenças da amostragem nos casos angulares medidos.

@@ -2,6 +2,28 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · seletor da operação e controles de furação
+
+Por decisão de Alex, retomados os recortes independentes a partir de
+`8c446a3b140413eafd0eabbb1e4da30caa92e23d`. Ordem aplicada após a seleção de peças
+já entregue, com [provas, comandos e limites](F5-FERRAMENTAS.md).
+
+- [x] `dc97871f4d96c663513cd727a586fb53fcb18aa4` · seletor de ferramentas da operação.
+  Escolha pendente, filtro por contexto, vínculo por ID, validação do registro e montagem de faceamento.
+- [x] `e5c35e39313254d18b04611393f2153b1954ae4c` · furação simples e profunda com
+  fresa plana, Z seguro, retração e avanço axial. Escolha protegida local.
+- [x] `04dbaabdf5c6563579805df9c2934e0e89c9875b` · reconfirmação após trocar
+  macho, alargador ou escareador. O macho requer nova profundidade medida.
+  Conferidos 162 cenários do componente Windows e 172 no Edge, incluindo regressões,
+  dez idiomas. A comparação direta com o seletor do portátil cobriu 495 leituras.
+- [ ] Próximo bloco de variantes com troca automática de ferramenta. Verificar a
+  numeração T de exemplos e conflitos com as demais operações antes de integrar
+  os outros tipos de broca e o alojamento cônico. O gerenciador completo continua pendente.
+
+A pausa dos 19 círculos e dos 12 desbastes substitui a prioridade histórica indicada
+abaixo. Preservar as duas hélices somente no editor, B20, B22, revisão 5 e todas as
+negativas. F5 segue aberta e a exportação bloqueada. Sem atualização externa da issue.
+
 ## F5 em andamento · 01/01/2027 · verificação independente do material em P24
 
 Entrada limpa `3540878524c4c6a22c2f86295146d251d28815ba` em `experiment/131-rust-paridade`.

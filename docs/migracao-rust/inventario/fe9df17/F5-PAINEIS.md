@@ -68,7 +68,8 @@ sem somar às 3.183 comparações. As interrupções foram exercitadas à parte.
   usam a origem de cálculo. Os testes incluem mudança de piloto, reconfirmação, erros corrigidos,
   avanço sincronizado do macho e perda de prévia. A seleção por diâmetro usa os perfis do desenho
   atual. Não cobre SVG, lista de furos STEP, montagem ou 3+1. Os campos numéricos partem do ciclo
-  e da ferramenta já resolvidos. Faltam o seletor geral de ferramentas e as demais combinações.
+  e da ferramenta já resolvidos neste lote. O [lote do seletor](F5-FERRAMENTAS.md)
+  cobre a escolha na operação e detalha as combinações que ainda dependem do programa.
 - **Idiomas.** O teste Rust de catálogo confere 55 chaves contra `translateText` nos dez idiomas.
   No Edge, as 17 famílias do painel anterior e os 30 perfis verticais conservaram os resultados,
   incluindo as três recusas, 27 atualizações e recuperação após alterar a margem.
