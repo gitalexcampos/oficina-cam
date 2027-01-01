@@ -9,6 +9,7 @@ mod machine;
 mod mouse_drag;
 pub mod origin;
 mod panel;
+mod reopen;
 mod sampling;
 mod touch;
 mod transport;
@@ -83,7 +84,7 @@ impl Player {
         let duration = input[23];
         let mounting: [f64; 17] = input[24..41].try_into().unwrap();
         let mut buttons = Buttons::new(input);
-        let (mut scene, assembly) = if input[0] == 5. {
+        let (scene, assembly) = if input[0] == 5. {
             let mut model = assembly::Assembly::new(input);
             let start = oficina_ui::region_fields::Choice::Region(String::new());
             let scene = model
@@ -97,38 +98,20 @@ impl Player {
             v[0] = 4.; // interactive, do not run the automatic replay adapter
             (Scene::prepare(ctx, renderer, &v), None)
         };
-        let mut readout = readouts::values(
-            &scene.playback,
-            duration,
-            mounting[9..12].try_into().unwrap(),
-            scene.contact,
-        );
-        if assembly.is_some() {
-            readout
-                .set_whole_volume(scene.playback.material().removed())
-                .unwrap();
-        }
-        scene.report.message = readout.contact.clone();
-        Self {
-            scene,
-            inspection: None,
-            transport: transport::Transport::new(ctx),
-            contacts: Default::default(),
-            buttons,
-            assembly,
-            panel: panel::Panel::single_instance(input),
-            legend: Default::default(),
-            legend_state: Default::default(),
+        let setup = reopen::Setup {
             renderer: renderer.clone(),
-            timeline: Timeline::default(),
             tablet,
             mounting,
             duration,
-            readout,
-            saved: None,
-            requested: None,
-            values: vec![],
-        }
+        };
+        Self::from_built(
+            ctx,
+            setup,
+            scene,
+            assembly,
+            buttons,
+            panel::Panel::single_instance(input),
+        )
     }
     fn update(&mut self, ctx: &Context, request: Option<u16>) {
         let scene = &mut self.scene;
@@ -262,7 +245,17 @@ impl Player {
             // Keep registering the timeline in this same egui pass.
             ui.ctx().request_repaint();
         }
-        self.show_timeline(ui, view, None);
+        if self.show_timeline(ui, view, None) {
+            // The original session is bound after its first pause. A newly
+            // opened inspector already belongs to the current draft.
+            if let Some(info) = self
+                .inspection
+                .as_mut()
+                .filter(|i| i.initial_scroll.is_some())
+            {
+                info.edits += 1;
+            }
+        }
     }
 
     /// The picker changes the outer viewport, not ownership of the clock.

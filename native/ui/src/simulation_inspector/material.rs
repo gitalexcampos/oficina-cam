@@ -33,6 +33,13 @@ impl Material {
     pub fn index(&self) -> usize {
         self.selected
     }
+    /// Apply a previously selected material to a fresh inspector.
+    pub fn restore_index(&mut self, index: usize) -> Result<(), &'static str> {
+        OPTIONS.get(index).ok_or("invalid stock material index")?;
+        self.selected = index;
+        Ok(())
+    }
+
     pub fn key(&self) -> &'static str {
         OPTIONS[self.selected].0
     }

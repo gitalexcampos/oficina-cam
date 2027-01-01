@@ -9,7 +9,9 @@ mod exit_metrics;
 mod finish;
 mod inspector;
 mod machine;
+mod reopen_metrics;
 mod returned;
+mod simulation_command;
 mod surface;
 mod view;
 mod workspace;
@@ -41,6 +43,10 @@ pub struct Probe {
     saved: Option<SavedView>,
     restored: Option<surface::Returned>,
     editor: Option<returned::Editor>,
+    command: Option<oficina_ui::simulation_command::Command>,
+    command_close: bool,
+    command_return: bool,
+    reopen_error: Option<String>,
     close: Option<Rect>,
     motion_edits: u32,
     mouse: Option<Rect>,
@@ -257,7 +263,13 @@ impl Probe {
             let moved = player.buttons.motion_edits;
             player.ui_with_origin(ui, true, self.panels);
             // The exercise has a single fixed XYZ block, no region editor.
-            let pick = player.can_pick_origin();
+            let pick = player.can_pick_origin()
+                || (self.command.is_some()
+                    && player
+                        .inspection
+                        .as_ref()
+                        .is_some_and(|i| i.initial_scroll.is_some())
+                    && !player.playing());
             if !pick && (self.draft.is_none() || player.inspection.is_none()) {
                 self.toggle = None;
                 return;

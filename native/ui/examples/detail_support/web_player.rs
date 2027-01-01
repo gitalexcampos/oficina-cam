@@ -317,6 +317,27 @@ impl TimelineProbe {
             .as_ref()
             .is_some_and(Probe::continuation_available)
     }
+    pub fn enable_simulation_command(&self) {
+        self.picker
+            .borrow_mut()
+            .as_mut()
+            .expect("origin workspace")
+            .enable_simulation_command();
+    }
+    pub fn reopen_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .reopen_metrics(self.state.borrow().as_ref())
+    }
+    pub fn reopen_buffer(&self, model: bool) -> Vec<u8> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .reopen_buffer(self.state.borrow().as_ref(), model)
+    }
     pub fn editor_zero_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

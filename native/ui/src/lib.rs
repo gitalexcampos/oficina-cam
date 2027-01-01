@@ -28,6 +28,8 @@ pub mod render;
 #[cfg(feature = "detail-scene")]
 pub mod safety_message;
 #[cfg(feature = "detail-scene")]
+pub mod simulation_command;
+#[cfg(feature = "detail-scene")]
 pub mod simulation_inspector;
 #[cfg(feature = "detail-scene")]
 pub mod stock_picker;

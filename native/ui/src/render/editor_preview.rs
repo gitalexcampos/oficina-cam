@@ -110,6 +110,11 @@ impl EditorPreview {
         Ok(frame)
     }
 
+    /// Transfer the same calculated buffers back to a fresh simulation.
+    pub fn into_parts(self) -> (SimulationModel, Option<SimulationPaths>) {
+        (self.model, self.paths)
+    }
+
     pub fn model(&self) -> &SimulationModel {
         &self.model
     }

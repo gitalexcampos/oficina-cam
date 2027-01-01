@@ -69,6 +69,7 @@ impl Editor {
                     return;
                 };
                 self.preview.invalidate_paths();
+                self.reopen = None;
                 host.confirmed = Some(confirmed);
                 button.request_focus();
             } else {

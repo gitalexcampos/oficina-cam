@@ -18,6 +18,7 @@ use oficina_parity::{
 };
 use oficina_ui::region_fields::{Choice, FieldsResponse, RegionFields};
 
+#[derive(Clone)]
 struct Source {
     size: [f64; 3],
     viewport: [f64; 2],
@@ -28,6 +29,25 @@ struct Source {
     feeds: Box<[Span]>,
 }
 
+#[derive(Clone, Copy)]
+struct InspectorLayout {
+    origin: Pos2,
+    width: f32,
+    warning: [f32; 3],
+}
+
+impl InspectorLayout {
+    fn message(self) -> oficina_ui::safety_message::Message {
+        let [clip_top, padding, initial_top] = self.warning;
+        oficina_ui::safety_message::Message::new(clip_top, padding, initial_top)
+    }
+}
+
+pub(super) struct ReopenSeed {
+    source: Source,
+    layout: InspectorLayout,
+}
+
 pub(super) struct Assembly {
     source: Source,
     pub(super) region: Option<Region<'static>>,
@@ -35,8 +55,7 @@ pub(super) struct Assembly {
     whole: Option<View>,
     pub(super) display: Display,
     fields: RegionFields,
-    origin: Pos2,
-    width: f32,
+    layout: InspectorLayout,
     pub(super) last: FieldsResponse,
     pub(super) message: oficina_ui::safety_message::Message,
 }
@@ -48,29 +67,47 @@ impl Assembly {
         assert_eq!(v[9..13], [0., v[1], 0., v[2]]);
         assert_eq!(v[21..23], [4., 1.]);
         assert_eq!(v[40], 14.);
+        let source = Source {
+            size: v[1..4].try_into().unwrap(),
+            viewport: [v[13], v[14]],
+            upper: v[8],
+            resolution: v[81],
+            prefix: v[41..81].try_into().unwrap(),
+            feeds: Box::default(),
+        };
+        let layout = InspectorLayout {
+            origin: pos2(v[82] as f32, v[83] as f32),
+            width: v[84] as f32,
+            warning: [v[85], v[86], v[87]].map(|n| n as f32),
+        };
+        Self::from_source(source, layout)
+    }
+
+    fn from_source(source: Source, layout: InspectorLayout) -> Self {
         Self {
-            source: Source {
-                size: v[1..4].try_into().unwrap(),
-                viewport: [v[13], v[14]],
-                upper: v[8],
-                resolution: v[81],
-                prefix: v[41..81].try_into().unwrap(),
-                feeds: Box::default(),
-            },
+            source,
             region: None,
             quality: Quality::Detail,
             whole: None,
             display: Display::Stock,
             fields: RegionFields::default(),
-            origin: pos2(v[82] as f32, v[83] as f32),
-            width: v[84] as f32,
-            message: oficina_ui::safety_message::Message::new(
-                v[85] as f32,
-                v[86] as f32,
-                v[87] as f32,
-            ),
+            layout,
+            message: layout.message(),
             last: FieldsResponse::default(),
         }
+    }
+
+    pub(super) fn into_reopen_seed(self) -> ReopenSeed {
+        ReopenSeed {
+            source: self.source,
+            layout: self.layout,
+        }
+    }
+
+    pub(super) fn from_reopen_seed(seed: &ReopenSeed) -> Self {
+        let mut assembly = Self::from_source(seed.source.clone(), seed.layout);
+        assembly.message.use_inspector_anchor();
+        assembly
     }
 
     /// Only the driver with the complete checked linear prefix calls this.
@@ -94,13 +131,16 @@ impl Assembly {
     fn classic_inspector(&mut self, frame: super::dock::Frame) {
         let side = frame.inspector.expect("classic inspector");
         let scroll_top = side.top() + 43. + 35.390625;
-        self.message = oficina_ui::safety_message::Message::new(scroll_top, 0., scroll_top + 222.);
-        self.width = side.width() - 1. - 2. * (15. + 13.);
-        // Message adds one contact row (line height and gap) at presentation.
-        self.origin = pos2(
-            side.left() + 1. + 15. + 13.,
-            scroll_top + 484.171875 - 19.796875,
-        );
+        self.layout = InspectorLayout {
+            warning: [scroll_top, 0., scroll_top + 222.],
+            width: side.width() - 1. - 2. * (15. + 13.),
+            // Message adds one contact row (line height and gap) at presentation.
+            origin: pos2(
+                side.left() + 1. + 15. + 13.,
+                scroll_top + 484.171875 - 19.796875,
+            ),
+        };
+        self.message = self.layout.message();
     }
 
     pub(super) fn first_stop_scroll(&self) -> f32 {
@@ -213,16 +253,16 @@ impl Assembly {
         let selector = update(true, sim, &parts, labels).unwrap().selector.unwrap();
         let dy = self.message.show_scrolled(
             ui,
-            self.origin.x - 13.,
-            self.width + 26.,
+            self.layout.origin.x - 13.,
+            self.layout.width + 26.,
             text,
             paused,
             shift,
         );
         self.last = self.fields.show(
             ui,
-            self.origin + vec2(0., dy),
-            self.width,
+            self.layout.origin + vec2(0., dy),
+            self.layout.width,
             tablet,
             &selector,
             self.quality,
@@ -280,7 +320,9 @@ impl Player {
         if let Some(info) = self.inspection.as_ref().filter(|_| panels.is_some()) {
             let crop = info.panel.boxes[0]?;
             ui.set_clip_rect(crop.intersect(previous_clip));
-            shift = info.shift();
+            // Tablet field positions originate in the detached viewport.
+            // The classic column is anchored to the actual inspector already.
+            shift = info.shift() + if self.tablet { view.top() } else { 0. };
         } else {
             ui.painter()
                 .rect_filled(side, 0., Color32::from_rgb(39, 50, 62));

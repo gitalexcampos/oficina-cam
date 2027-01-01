@@ -296,12 +296,24 @@ fn live_assembly_switch_and_first_stops() {
         let tablet = mode != "classic";
         let width = input[13].round() as f32;
         let height = input[14].round() as f32;
+        let reopen = env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("reopen");
         let full = !tablet
             && matches!(
                 env::var("OFICINA_LIVE_PICKER").as_deref(),
-                Ok("classic-tree" | "machine" | "machine-finish" | "exit" | "editor-zero")
+                Ok("classic-tree"
+                    | "machine"
+                    | "machine-finish"
+                    | "exit"
+                    | "editor-zero"
+                    | "reopen")
             );
-        let size = if full {
+        let size = if reopen {
+            if tablet {
+                vec2(width + 316., height + 56.)
+            } else {
+                vec2(width + 620., height + 117.)
+            }
+        } else if full {
             vec2(width + 260. + 360., height + 35.)
         } else {
             vec2(width + if tablet { 316. } else { 360. }, height)
@@ -314,9 +326,13 @@ fn live_assembly_switch_and_first_stops() {
         assert_eq!(state.adapter.get_info().backend, wgpu::Backend::Dx12);
         let renderer = WgpuTestRenderer::from_render_state(state.clone());
         let origin = env::var_os("OFICINA_LIVE_PICKER").is_some().then(|| {
-            std::rc::Rc::new(std::cell::RefCell::new(
-                detail_support::timeline::origin::Probe::default(),
-            ))
+            std::rc::Rc::new(std::cell::RefCell::new({
+                let mut probe = detail_support::timeline::origin::Probe::default();
+                if reopen {
+                    probe.enable_simulation_command();
+                }
+                probe
+            }))
         });
         let probe = origin.clone();
         let mut h = Harness::builder()

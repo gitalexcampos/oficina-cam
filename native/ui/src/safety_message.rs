@@ -19,6 +19,15 @@ pub(crate) fn wrapped_extra(ui: &Ui, width: f32, hit: &str) -> f32 {
     );
     galley.rows.len().saturating_sub(1) as f32 * LINE
 }
+/// Inspector rows below the alert were measured with one contact line.
+pub(crate) fn inspector_delta(ui: &Ui, width: f32, hit: &str) -> f32 {
+    if hit.is_empty() {
+        -(LINE + GAP)
+    } else {
+        wrapped_extra(ui, width, hit)
+    }
+}
+
 pub struct Message {
     clip_top: f32,
     padding: f32,
@@ -51,6 +60,14 @@ impl Message {
             vec2(width, 16. + LINE + extra),
         );
         self.offset + extra
+    }
+
+    /// The integrated inspector starts with its own scroll position. Reuse
+    /// the fixed panel coordinates without requiring a collision to align them.
+    pub fn use_inspector_anchor(&mut self) {
+        self.offset = (self.clip_top + self.padding - self.initial_top)
+            .round()
+            .max(0.);
     }
 
     pub fn first_stop_top(&self) -> f32 {

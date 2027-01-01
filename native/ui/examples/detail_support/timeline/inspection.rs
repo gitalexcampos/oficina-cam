@@ -21,7 +21,8 @@ pub(super) struct Inspection {
     pub rendered: [bool; 3],
     pub edits: u32,
     pub finish_edits: u32,
-    scroll_at_stop: f32,
+    pub(super) scroll_at_stop: f32,
+    pub(super) initial_scroll: Option<f32>,
     pub(super) upper: f64,
     pub(super) router: Option<super::machine::Router>,
     pub(super) drawn_machine: bool,
@@ -81,6 +82,7 @@ impl Player {
             upper,
             router: None,
             drawn_machine: false,
+            initial_scroll: None,
             scroll_at_stop: if self.tablet {
                 assembly.first_stop_scroll()
             } else {
@@ -142,7 +144,7 @@ impl Player {
         if let Some(change) = info.panel.show(
             ui,
             side,
-            info.scroll_at_stop,
+            info.initial_scroll.unwrap_or(info.scroll_at_stop),
             &self.readout,
             info.state,
             info.model

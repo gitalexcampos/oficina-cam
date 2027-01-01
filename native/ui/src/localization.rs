@@ -6,6 +6,7 @@ mod finish;
 mod lighting;
 mod machine;
 mod material;
+mod simulation_command;
 mod view;
 mod workspace;
 
@@ -49,6 +50,7 @@ impl Language {
             .chain(workspace::ROWS)
             .chain(exit::ROWS)
             .chain(editor_zero::ROWS)
+            .chain(simulation_command::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
     }

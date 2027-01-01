@@ -183,7 +183,7 @@ impl Inspector {
         let width = frame.width() - 1. - 2. * self.layout.padding();
         self.machine.update(self.lighting.language);
         self.layout.extra = self.machine.offset()
-            + crate::safety_message::wrapped_extra(ui, width, &text.alert_hit);
+            + crate::safety_message::inspector_delta(ui, width, &text.alert_hit);
         let (tab, crop) = self.bounds(ui, frame, initial_scroll);
         let l = self.layout;
         paint::background(

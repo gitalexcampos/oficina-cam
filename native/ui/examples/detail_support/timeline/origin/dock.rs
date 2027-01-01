@@ -8,6 +8,7 @@ use oficina_parity::editor::tablet_dock::{Drawer, Request};
 impl Probe {
     pub fn ui(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
         self.close = None;
+        self.handle_command(ui, slot);
         if let Some(mut editor) = self.editor.take() {
             debug_assert!(slot.is_none() && self.player().is_none());
             editor.show(ui, self);
@@ -21,9 +22,13 @@ impl Probe {
             !p.tablet
                 && p.inspection.is_some()
                 && self.layer.is_none()
-                && (self.panels.is_some() || p.scene.cursor.as_ref().is_some_and(|c| c.paused()))
+                && (self.panels.is_some()
+                    || p.inspection
+                        .as_ref()
+                        .is_some_and(|i| i.initial_scroll.is_some())
+                    || p.scene.cursor.as_ref().is_some_and(|c| c.paused()))
         }) {
-            let area = ui.ctx().content_rect();
+            let area = self.work_area(ui, false);
             let [w, h] = p.scene.overlays.as_ref().unwrap().view.viewport;
             let tree_width = (area.width() - w as f32 - 360.).max(0.);
             let view = Rect::from_min_size(
@@ -55,11 +60,14 @@ impl Probe {
             p.tablet
                 && ui.ctx().content_rect().width() >= 600.
                 && (self.panels.is_some()
+                    || p.inspection
+                        .as_ref()
+                        .is_some_and(|i| i.initial_scroll.is_some())
                     || (p.scene.cursor.as_ref().is_some_and(|c| c.paused())
                         && p.assembly.as_ref().is_some_and(|a| a.region.is_none())))
         });
         let picking = self.layer.is_some();
-        self.panels = qualified.then(|| Frame::layout(ui.ctx().content_rect(), self.drawer));
+        self.panels = qualified.then(|| Frame::layout(self.work_area(ui, true), self.drawer));
         let panels = self.panels;
         if let Some(frame) = panels {
             frame.begin(ui);

@@ -40,12 +40,14 @@ pub(super) struct Editor {
     pub tablet: bool,
     pub last_tip: [f64; 3],
     pub waiting_for_ribbon: bool,
-    panel: Panel,
+    pub(super) panel: Panel,
+    pub(super) reopen: Option<super::super::reopen::Reopen>,
+    pub(super) timeline: oficina_ui::timeline::Timeline,
     pub(super) contacts: Contacts,
     pub(super) features: Option<[usize; 3]>,
     pub(super) targets: Option<oficina_ui::stock_picker::Targets>,
     planes: [f64; 3],
-    unit: DisplayUnit,
+    pub(super) unit: DisplayUnit,
     pub(super) language: Language,
 }
 impl Probe {
@@ -86,7 +88,7 @@ impl Probe {
                 )
             })
         });
-        if !pressed && !escape {
+        if !pressed && !escape && !self.command_close {
             return;
         }
         // As in the existing picker exercise, this known draft has no blocking
@@ -102,6 +104,12 @@ impl Probe {
         };
         let mut player = slot.take().unwrap();
         let mut info = player.inspection.take().unwrap();
+        let reopen = if self.command.is_some() {
+            super::super::reopen::Reopen::take(&mut player, &mut info)
+        } else {
+            None
+        };
+        self.command_return = self.command.is_some() && !player.tablet;
         let mut view = player.scene.overlays.take().unwrap().view;
         view.machine_bounds = None;
         view.holder_extent = 0.;
@@ -116,9 +124,11 @@ impl Probe {
             canvas: Rect::NOTHING,
             tablet: player.tablet,
             tree_width: layout.tree.map_or(0., |r| r.width()),
-            header_height: layout.view.top() - ui.ctx().content_rect().top(),
+            header_height: layout.view.top() - self.work_area(ui, player.tablet).top(),
             buttons: player.buttons,
             panel: player.panel,
+            reopen,
+            timeline: player.timeline,
             contacts: Contacts::default(),
             features: info.editor_features,
             targets: None,
@@ -130,7 +140,7 @@ impl Probe {
             legend: player.legend,
             legend_state: Default::default(),
             // The classic return target is outside this workspace crop.
-            waiting_for_ribbon: !player.tablet,
+            waiting_for_ribbon: !player.tablet && self.command.is_none(),
         });
         self.drawer = Drawer::Folded;
         self.panels = None;
@@ -149,7 +159,7 @@ impl Probe {
 
 impl Editor {
     fn columns(&mut self, ui: &mut Ui, host: &mut Probe) -> (Rect, Vec<Rect>) {
-        let area = ui.ctx().content_rect();
+        let area = host.work_area(ui, self.tablet);
         let l = self.language;
         if !self.tablet {
             let mut rect = area;

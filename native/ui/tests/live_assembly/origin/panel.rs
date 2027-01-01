@@ -11,6 +11,8 @@ mod editor_zero;
 mod exit;
 #[path = "panel/machine.rs"]
 mod machine;
+#[path = "panel/reopen.rs"]
+mod reopen;
 
 #[path = "panel/finish_resume.rs"]
 mod finish_resume;
@@ -63,6 +65,7 @@ pub(super) enum Route {
     MachineFinish,
     Exit,
     EditorZero,
+    Reopen,
 }
 
 impl Route {
@@ -83,6 +86,7 @@ impl Route {
             "machine-finish" => Some(Self::MachineFinish),
             "exit" => Some(Self::Exit),
             "editor-zero" => Some(Self::EditorZero),
+            "reopen" => Some(Self::Reopen),
             _ => None,
         }
     }
@@ -107,6 +111,7 @@ impl Route {
             Self::MachineFinish => ("machine-finish", 0, 214),
             Self::Exit => ("exit", 0, 69),
             Self::EditorZero => ("editor-zero", 8, 140),
+            Self::Reopen => ("reopen", 8, 101),
         }
     }
 }
@@ -140,6 +145,7 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
             | Route::MachineFinish
             | Route::Exit
             | Route::EditorZero
+            | Route::Reopen
     ) || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
     {
         let input = read_floats(dir, &mesh_input);
@@ -168,6 +174,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     }
     if matches!(route, Route::EditorZero) {
         return editor_zero::run(h, dir, mode, probe);
+    }
+    if matches!(route, Route::Reopen) {
+        return reopen::run(h, dir, mode, probe);
     }
     if matches!(route, Route::Machine | Route::MachineFinish) {
         return machine::run(h, dir, mode, probe, matches!(route, Route::MachineFinish));
@@ -240,7 +249,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 | Route::Machine
                 | Route::MachineFinish
                 | Route::Exit
-                | Route::EditorZero => {
+                | Route::EditorZero
+                | Route::Reopen => {
                     unreachable!("dedicated driver")
                 }
             };
