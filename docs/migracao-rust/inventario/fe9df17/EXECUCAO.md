@@ -46,6 +46,8 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
 
 - [x] **REG-ZERO-31, busca final.** [Botão, nota, segurança e rolagem](RESULTADO-FINAL-PAUSA-RUST.md), `016e03c777e62b6caf9432547d4f6e0bd8b48016`. Quarenta estados, inclusive proximidade seguida de novo contato. Próximo teste REG-ZERO-32, retomada a 1× após inspeção de acabamento.
 
+- [x] **REG-ZERO-32, retomada em 576².** [Segundo contato com o relógio registrado](RETOMADA-ACABAMENTO-RUST.md), `640036c6b55b2f761486f585414f1a67656fd516`. Retomada a 1× nos dois tablets emulados e regressão de volta a 288². Quatro coordenadas transitórias sem oráculo. Próximo grupo REG-ZERO-33 no layout clássico. [Registro de 29 a 31](https://github.com/gitalexcampos/oficina-cam/issues/131#issuecomment-8270229146).
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.
