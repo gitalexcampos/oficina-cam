@@ -2,6 +2,26 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · confronto das consultas de P24 e P31
+
+Entrada limpa `52b11906808bb60448a2e6e4f4d87d6b2d118e20` na branch experimental.
+**Verificador em `7be79511eb366d759400ef68748015eb2b5fcc5d`.** Referência
+`fe9df17bdc9875d3366f924650b79fb10d4da0c5`, sondas de cálculo preservadas
+de `6c4481cdb851be69969f6cecc4239dfc09dd212c`.
+
+- [x] [Comparação das duas implementações da referência](F5-CONSULTAS.md) ·
+  [dados](F5-CONSULTAS-DADOS.json). `node tests/parity/f5-reference-check.mjs`
+  conferiu 6.086 folgas entre cordas, 222 faixas, 5.582 contatos e 21.108 varreduras.
+  Nas hélices foram 3.460 pontos consultados e 5.650 segmentos, separados por nível.
+  O parecer conceitual do Claude orientou a separação e o ensaio na altura do piso.
+- [ ] Windows e WASM continuam com 33 divergências. O desbaste precisa das verificações
+  por faixa. Nas hélices a referência consulta a projeção de `geometry.rs` por nível.
+  Revisar a disponibilidade de uma interface segura separadamente do escopo planar.
+  Nos pares a igualdade das consultas não autoriza trocar a guarda. Permanecem as
+  [cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes) e B20.
+  Próxima frente independente de F5 em P27–29 com a identificação de furos STEP
+  e a revisão das alturas pelo operador. Sem habilitar cálculo ou saída.
+
 ## F5 em andamento · 01/01/2027 · sessão e painel do SpaceMouse
 
 Entrada limpa em `experiment/131-rust-paridade`, `d6f203627073e862ee705fd1a22f4f8a3638c2dd`.

@@ -41,6 +41,11 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Comparação de consultas de P24 e P31](F5-CONSULTAS.md) · [dados](F5-CONSULTAS-DADOS.json).
+  Prova `7be79511eb366d759400ef68748015eb2b5fcc5d` com as sondas de cálculo preservadas.
+  As duas implementações da referência coincidem nas consultas observadas. As 33
+  divergências nos dois alvos ficam fora das contagens de paridade. Revisar a interface
+  de projeção de `geometry.rs` por nível, sem alterar a revisão planar pendente.
 - [x] [Componente independente de P15](DISPOSITIVO.md) · [dados](DISPOSITIVO-PAINEL-DADOS.json).
   Revisão testada `895d9c576d305eb74ef8f3855864666b5dfe57d4`. Windows e WASM no Edge
   conferiram 39 cenários, 311 estados e quatro giros com interrupção e retomada

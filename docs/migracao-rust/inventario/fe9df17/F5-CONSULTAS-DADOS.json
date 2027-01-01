@@ -1,0 +1,509 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "52b11906808bb60448a2e6e4f4d87d6b2d118e20",
+  "tested": "7be79511eb366d759400ef68748015eb2b5fcc5d",
+  "rust": "6c4481cdb851be69969f6cecc4239dfc09dd212c",
+  "blockedPerTarget": 33,
+  "totals": {
+    "rows": 222,
+    "contacts": 5582,
+    "witnesses": 4194,
+    "sweeps": 21108,
+    "intervals": 1130,
+    "facets": 924
+  },
+  "rough": [
+    {
+      "id": "surface-rough-x+ball",
+      "paths": "0331bdfa6b638ac75114b20c357da25e2047d980c25e91fff6858dc550750939",
+      "kind": 1,
+      "tool": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 22,
+        "contacts": 226,
+        "witnesses": 176,
+        "sweeps": 740,
+        "intervals": 84,
+        "facets": 60
+      },
+      "trace": "4159ddc56540e10cec225099e3b78d88ae7a6dde123f9ce8daf95efb3d5f9f86"
+    },
+    {
+      "id": "surface-rough-x+flat",
+      "paths": "a5ebaa8ef579dfcad0f282f8b0287efd2d5ea28aa43dc8f117bdbdeb8d762af7",
+      "kind": 0,
+      "tool": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 22,
+        "contacts": 246,
+        "witnesses": 204,
+        "sweeps": 890,
+        "intervals": 84,
+        "facets": 60
+      },
+      "trace": "aeaa26b37ec51175c9574b04bde2d62ccf439276759d679161bddaa46819fae5"
+    },
+    {
+      "id": "surface-rough-x+tapered-ball",
+      "paths": "0331bdfa6b638ac75114b20c357da25e2047d980c25e91fff6858dc550750939",
+      "kind": 2,
+      "tool": [
+        1.6604273458145544,
+        1,
+        0.997339981417629,
+        0.9271099357533321,
+        0.07308447029573727,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 22,
+        "contacts": 226,
+        "witnesses": 176,
+        "sweeps": 740,
+        "intervals": 94,
+        "facets": 72
+      },
+      "trace": "492d75f7d9b3cb897fb62c9a432275e8eae0eff90cb4a7aaa806fd34be6cd440"
+    },
+    {
+      "id": "surface-rough-y+ball",
+      "paths": "4e31d27b465b08e2e62a9a9487a02abad8f031c8fff73b8050c272d8af5ff0e4",
+      "kind": 1,
+      "tool": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 15,
+        "contacts": 675,
+        "witnesses": 487,
+        "sweeps": 2562,
+        "intervals": 99,
+        "facets": 90
+      },
+      "trace": "32e0ebb166f3e7c900a5dde961e9bc9bb89fd5b77ff9646e6249483ebffb4dc0"
+    },
+    {
+      "id": "surface-rough-y+flat",
+      "paths": "2eeaa0f81bfe6bf11d35a7d9ae802ca91bfc3485af31a32259f0ed50138bb94e",
+      "kind": 0,
+      "tool": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 15,
+        "contacts": 743,
+        "witnesses": 567,
+        "sweeps": 3060,
+        "intervals": 99,
+        "facets": 90
+      },
+      "trace": "b3d53789e09945eca2de2ff22deb5ddc486c4399889904e22edea209d57000c9"
+    },
+    {
+      "id": "surface-rough-y+tapered-ball",
+      "paths": "4e31d27b465b08e2e62a9a9487a02abad8f031c8fff73b8050c272d8af5ff0e4",
+      "kind": 2,
+      "tool": [
+        1.6604273458145544,
+        1,
+        0.997339981417629,
+        0.9271099357533321,
+        0.07308447029573727,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 15,
+        "contacts": 675,
+        "witnesses": 487,
+        "sweeps": 2562,
+        "intervals": 105,
+        "facets": 90
+      },
+      "trace": "19148a80c4216979221feef5632acfadbd21eb23b9fbb88550e285e60e0c8b04"
+    },
+    {
+      "id": "surface-rough-x-ball",
+      "paths": "0331bdfa6b638ac75114b20c357da25e2047d980c25e91fff6858dc550750939",
+      "kind": 1,
+      "tool": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 22,
+        "contacts": 226,
+        "witnesses": 176,
+        "sweeps": 740,
+        "intervals": 84,
+        "facets": 60
+      },
+      "trace": "4159ddc56540e10cec225099e3b78d88ae7a6dde123f9ce8daf95efb3d5f9f86"
+    },
+    {
+      "id": "surface-rough-x-flat",
+      "paths": "a5ebaa8ef579dfcad0f282f8b0287efd2d5ea28aa43dc8f117bdbdeb8d762af7",
+      "kind": 0,
+      "tool": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 22,
+        "contacts": 246,
+        "witnesses": 204,
+        "sweeps": 890,
+        "intervals": 84,
+        "facets": 60
+      },
+      "trace": "aeaa26b37ec51175c9574b04bde2d62ccf439276759d679161bddaa46819fae5"
+    },
+    {
+      "id": "surface-rough-x-tapered-ball",
+      "paths": "0331bdfa6b638ac75114b20c357da25e2047d980c25e91fff6858dc550750939",
+      "kind": 2,
+      "tool": [
+        1.6604273458145544,
+        1,
+        0.997339981417629,
+        0.9271099357533321,
+        0.07308447029573727,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 22,
+        "contacts": 226,
+        "witnesses": 176,
+        "sweeps": 740,
+        "intervals": 94,
+        "facets": 72
+      },
+      "trace": "492d75f7d9b3cb897fb62c9a432275e8eae0eff90cb4a7aaa806fd34be6cd440"
+    },
+    {
+      "id": "surface-rough-y-ball",
+      "paths": "4e31d27b465b08e2e62a9a9487a02abad8f031c8fff73b8050c272d8af5ff0e4",
+      "kind": 1,
+      "tool": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 15,
+        "contacts": 675,
+        "witnesses": 487,
+        "sweeps": 2562,
+        "intervals": 99,
+        "facets": 90
+      },
+      "trace": "32e0ebb166f3e7c900a5dde961e9bc9bb89fd5b77ff9646e6249483ebffb4dc0"
+    },
+    {
+      "id": "surface-rough-y-flat",
+      "paths": "2eeaa0f81bfe6bf11d35a7d9ae802ca91bfc3485af31a32259f0ed50138bb94e",
+      "kind": 0,
+      "tool": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 15,
+        "contacts": 743,
+        "witnesses": 567,
+        "sweeps": 3060,
+        "intervals": 99,
+        "facets": 90
+      },
+      "trace": "b3d53789e09945eca2de2ff22deb5ddc486c4399889904e22edea209d57000c9"
+    },
+    {
+      "id": "surface-rough-y-tapered-ball",
+      "paths": "4e31d27b465b08e2e62a9a9487a02abad8f031c8fff73b8050c272d8af5ff0e4",
+      "kind": 2,
+      "tool": [
+        1.6604273458145544,
+        1,
+        0.997339981417629,
+        0.9271099357533321,
+        0.07308447029573727,
+        -4,
+        0.10400000000000001
+      ],
+      "counts": {
+        "rows": 15,
+        "contacts": 675,
+        "witnesses": 487,
+        "sweeps": 2562,
+        "intervals": 105,
+        "facets": 90
+      },
+      "trace": "19148a80c4216979221feef5632acfadbd21eb23b9fbb88550e285e60e0c8b04"
+    }
+  ],
+  "adaptive": [
+    {
+      "id": "stock-edit-adaptive3d-2",
+      "paths": "d84d7e241df7c782ba927acb6d897462d8e86085bf038acba27c846c97882bd8",
+      "top": -0.0005000000000000004,
+      "bottom": -2.8735,
+      "levels": [
+        {
+          "z": -1.5005,
+          "cutoff": -1.7025,
+          "active": 34,
+          "points": 865,
+          "segments": 1413,
+          "trace": "f88831dbc5078dbf08ba4f25975f652ccf18469189b0b4b7894d4de1f6be86be"
+        },
+        {
+          "z": -2.6715,
+          "cutoff": -2.8735,
+          "active": 34,
+          "points": 865,
+          "segments": 1413,
+          "trace": "883cbf190b662e4b093f9fc06871b2df80b84512d29af81da92cc84b65f86d55"
+        }
+      ]
+    },
+    {
+      "id": "stock-edit-adaptive3d-5",
+      "paths": "210b5ca340ee1251cc378e49635668707f0ba0ba3be23cf277f8e7486d0441f8",
+      "top": 0,
+      "bottom": -3,
+      "levels": [
+        {
+          "z": -1.5,
+          "cutoff": -1.702,
+          "active": 34,
+          "points": 865,
+          "segments": 1412,
+          "trace": "dd2b1060b0dd9fc2a61b2e5ba27ea002e8374b7a0246ea755cdceb0cc70a3fc6"
+        },
+        {
+          "z": -2.798,
+          "cutoff": -3,
+          "active": 34,
+          "points": 865,
+          "segments": 1412,
+          "trace": "82cf773d5a21e02bbe7d5064ea82b47083b5b71c73d94e69b0a9300dd17c886e"
+        }
+      ],
+      "floor": [
+        {
+          "delta": -2e-9,
+          "cutoff": -3.000000002,
+          "active": 38,
+          "distance": 0
+        },
+        {
+          "delta": -5e-10,
+          "cutoff": -3.0000000005,
+          "active": 34,
+          "distance": 2.666666666666666
+        },
+        {
+          "delta": 0,
+          "cutoff": -3,
+          "active": 34,
+          "distance": 2.666666666666666
+        },
+        {
+          "delta": 2e-9,
+          "cutoff": -2.999999998,
+          "active": 34,
+          "distance": 2.666666666666666
+        }
+      ]
+    }
+  ],
+  "profiles": {
+    "shapes": 13,
+    "queries": 6086,
+    "refused": 9,
+    "decisions": [
+      {
+        "id": "profile-extra-below",
+        "count": 316,
+        "below": 2,
+        "at": 0,
+        "trace": "059d3d3c633f3b7932f67d5b2254ce3584b81c4fc74349d836acd7e6c8e0eb3f"
+      },
+      {
+        "id": "profile-extra-boundary",
+        "count": 316,
+        "below": 0,
+        "at": 2,
+        "trace": "70cdb053fb14d795816ff873c4292b1d5c104ad94e69ed12a0412aa1c16e62b5"
+      },
+      {
+        "id": "profile-extra-crossing",
+        "count": 316,
+        "below": 84,
+        "at": 0,
+        "trace": "a70e45d2dff71db86c4e6c62ceeca02b7c1854f804e99a9e84e32cfa1b8b106a"
+      },
+      {
+        "id": "profile-extra-tangent",
+        "count": 316,
+        "below": 68,
+        "at": 0,
+        "trace": "ff8ddeae66c1a6746c7bd1e56590be8588c2ca081c0bc4d15789e1825b5a88e2"
+      },
+      {
+        "id": "profile-extra-nested",
+        "count": 392,
+        "below": 158,
+        "at": 0,
+        "trace": "2098d1283f3fb00f2c295a07e3e47d5a9278493927899a1ba8018ff1e88bc391"
+      },
+      {
+        "id": "profile-extra-diagonal-below",
+        "count": 316,
+        "below": 2,
+        "at": 0,
+        "trace": "0c68eb48b0d84645e335ca2102dfa13c8161afa37e2237b5bf95c70b074a5260"
+      },
+      {
+        "id": "profile-extra-diagonal-above",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "49e872607464161b3bb8f93abdbf8b262152845708bb05db529642589b8a9f9f"
+      },
+      {
+        "id": "profile-extra-oblique-below",
+        "count": 316,
+        "below": 2,
+        "at": 0,
+        "trace": "b2011a0d0b04a499cfd4d21c93c3075a9e669d2ed7387d9610981e631668dfb5"
+      },
+      {
+        "id": "profile-extra-oblique-above",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "0e3de1cd14564e37c1fe2bbdbe6ad35f5cc0edcb112f646511625c461c4a4e9e"
+      },
+      {
+        "id": "profile-extra-y-axis",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "0226d8275666b8cf697244a33a2a9c6b19b96957bfa3509a282eb4634f21d7c8"
+      },
+      {
+        "id": "profile-extra-multiple",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "c462c2322490ba6c1a33a444a14eafb41ba8213cdf1de6af5a16bd12b46e9612"
+      },
+      {
+        "id": "profile-extra-single",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "c462c2322490ba6c1a33a444a14eafb41ba8213cdf1de6af5a16bd12b46e9612"
+      },
+      {
+        "id": "profile-extra-steep",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "c462c2322490ba6c1a33a444a14eafb41ba8213cdf1de6af5a16bd12b46e9612"
+      },
+      {
+        "id": "profile-extra-directed",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "c462c2322490ba6c1a33a444a14eafb41ba8213cdf1de6af5a16bd12b46e9612"
+      },
+      {
+        "id": "profile-extra-continuous",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "c462c2322490ba6c1a33a444a14eafb41ba8213cdf1de6af5a16bd12b46e9612"
+      },
+      {
+        "id": "profile-extra-tabs",
+        "count": 316,
+        "below": 0,
+        "at": 0,
+        "trace": "c462c2322490ba6c1a33a444a14eafb41ba8213cdf1de6af5a16bd12b46e9612"
+      },
+      {
+        "id": "profile-extra-width",
+        "count": 318,
+        "below": 17,
+        "at": 0,
+        "trace": "fc0d4f8420ec4f1783e45ad9577b4111d3216e799cecca172050853ee0604590"
+      },
+      {
+        "id": "profile-extra-offset",
+        "count": 318,
+        "below": 23,
+        "at": 0,
+        "trace": "9779ba9a6394c6bd6f5f58eb943346dc2fd1b7f149292f67f0e56ad5321cad54"
+      },
+      {
+        "id": "profile-extra-allowance",
+        "count": 318,
+        "below": 17,
+        "at": 0,
+        "trace": "fc0d4f8420ec4f1783e45ad9577b4111d3216e799cecca172050853ee0604590"
+      }
+    ]
+  }
+}
