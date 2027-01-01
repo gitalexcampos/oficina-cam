@@ -42,6 +42,8 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
 
 - [x] **REG-ZERO-29, recorte de inspeção.** [Acabamento, foco e retorno](ACABAMENTO-PAUSA-RUST.md), `2e82d90db3a1a494ddf743fb5827ddd1740f4289`. Dezesseis estados do primeiro contato XYZ em tablets emulados e alturas verificadas em DX12, WebGPU e WebGL2. Pendente continuação integral, clássico e aparelhos. Próximo fluxo em REG-ZERO-30, Visualização de estoque e STL.
 
+- [x] **REG-ZERO-30, recorte do seletor.** [Alternância de material e STL](VISUALIZACAO-PAUSA-RUST.md), `5109ff205365125ca5d41d05e571a887cb38758d`. 52 estados, malha, trajetória, câmera, estoque e desenho verificados nas duas orientações. Pendente Mostrar máquina e combinação com outros modos. Próximo teste REG-ZERO-31, Ver resultado final.
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.
