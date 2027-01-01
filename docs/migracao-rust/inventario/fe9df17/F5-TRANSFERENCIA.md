@@ -1,0 +1,129 @@
+# F5 aberta · transferência dos 33 casos · 01/01/2027
+
+**0/33 casos completos no editor.** A troca excepcional de contexto autorizada por
+Alex mantém a fase, o checkout, as recusas e as revisões. A prioridade é o grupo
+das duas entradas helicoidais. Não há solicitação de implementação em andamento
+com o Claude. O [plano recebido e a revisão técnica](F5-ENTRADAS-GEOMETRICAS.md#plano-de-implementação-e-revisão)
+já estão registrados. Evitar repetir consultas, diagnósticos e provas sem fato novo.
+
+## Retomada no mesmo checkout
+
+- Diretório `C:\Users\Alex\Documents\Codex\oficina-cam-131`, branch
+  `experiment/131-rust-paridade`, referência congelada `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+  Conferir o HEAD documental comunicado na transferência, árvore limpa e ausência
+  de outro escritor antes de editar. Ler [AGENTS](../../../../AGENTS.md),
+  [FASES](FASES.md) e [EXECUCAO](EXECUCAO.md). Não refazer F0–F4.
+- Último código testado `7ecea66892ee9c2a5c5c918f2b3a68216a898025`, [lista de alvos](F5-FUROS-STEP.md#lista-de-peças-a-usinar-na-montagem-fixa).
+  Sete testes nativos e 91 cenários em Edge. Esse lote independente termina na
+  edição da lista. A seleção pelo clique na vista não foi iniciada.
+- Último avanço nas hélices `411aabcc380ff4dc36a79e0d6e09d0a48ca4f0cd`,
+  [prova, comandos e hashes](F5-GRADE-HELICES.md). A bancada `geometry-review`
+  continua isolada. O painel normal preservou as recusas em Windows e no Edge.
+  Conferir o espaço livre e reaproveitar os destinos de [F5-EDITOR](F5-EDITOR.md#reprodução).
+  Preservar caches, dados, evidências e binários anteriores.
+- Alex autorizou uma estratégia alternativa em Rust exclusivamente nesses 33 casos,
+  quando o porte direto for inviável e desde que preserve resultados e segurança.
+  Uma ideia precisa ser genuinamente nova e passar pelas revisões aplicáveis.
+  Não repetir, disfarçar, contornar ou delegar mudanças negadas. Fora dos 33,
+  qualquer desvio do porte direto depende de proposta, motivo, impacto e aprovação
+  prévia específica de Alex. Sem alteração do núcleo, do legado ou de suas falhas.
+- O parecer do Claude Max já foi avaliado. Para dificuldade persistente com informação
+  nova, usar somente a sessão isolada autorizada, Max para análise e High para eventual
+  implementação permitida se disponível. Sem escrita concorrente, custos adicionais,
+  arquivos ou código compartilhados sem autorização. O Codex decide, revisa e testa.
+
+## Matriz de divergências
+
+Fontes por ID e SHA-256 em [pending de P31](F5-PAINEIS-DADOS.json) e
+[profile.pending de P24](F5-PREPARACAO-DADOS.json). A [revisão](F5-REVISAO.md)
+e as [consultas nos dois alvos](F5-CONSULTAS.md) documentam os resultados medidos.
+Em 24 pedidos o JS entrega 968 trajetórias com 21.590 pontos. Nos outros nove,
+o JS identifica invasão e o Rust recusa antes de examinar a vizinha.
+A coluna de revisão usa a numeração das [cinco decisões](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes).
+
+| ID do caso | Revisão | Trajetórias JS | Pontos JS | Resposta Rust |
+|---|---:|---:|---:|---|
+| `stock-edit-adaptive3d-2` | 2 | 4 | 1206 | `UNSUPPORTED_OPERATION` |
+| `stock-edit-adaptive3d-5` | 2 | 4 | 1206 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-x+ball` | 1 | 88 | 344 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-x+flat` | 1 | 88 | 396 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-x+tapered-ball` | 1 | 88 | 344 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-y+ball` | 1 | 60 | 751 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-y+flat` | 1 | 60 | 927 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-y+tapered-ball` | 1 | 60 | 751 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-x-ball` | 1 | 88 | 344 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-x-flat` | 1 | 88 | 396 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-x-tapered-ball` | 1 | 88 | 344 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-y-ball` | 1 | 60 | 751 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-y-flat` | 1 | 60 | 927 | `UNSUPPORTED_OPERATION` |
+| `surface-rough-y-tapered-ball` | 1 | 60 | 751 | `UNSUPPORTED_OPERATION` |
+| `profile-extra-below` | 5 | recusa por invasão | — | `unsupported planar context` |
+| `profile-extra-boundary` | 5 | 8 | 1272 | `unsupported planar context` |
+| `profile-extra-crossing` | 5 | recusa por invasão | — | `unsupported planar context` |
+| `profile-extra-tangent` | 5 | recusa por invasão | — | `unsupported planar context` |
+| `profile-extra-nested` | 5 | recusa por invasão | — | `unsupported planar context` |
+| `profile-extra-diagonal-below` | 5 | recusa por invasão | — | `unsupported planar context` |
+| `profile-extra-diagonal-above` | 5 | 8 | 1272 | `unsupported planar context` |
+| `profile-extra-oblique-below` | 5 | recusa por invasão | — | `unsupported planar context` |
+| `profile-extra-oblique-above` | 5 | 8 | 1272 | `unsupported planar context` |
+| `profile-extra-y-axis` | 5 | 8 | 1272 | `unsupported planar context` |
+| `profile-extra-multiple` | 5 | 8 | 1272 | `unsupported planar context` |
+| `profile-extra-single` | 5 | 4 | 952 | `unsupported planar context` |
+| `profile-extra-steep` | 5 | 8 | 692 | `unsupported planar context` |
+| `profile-extra-directed` | 5 | 8 | 1272 | `unsupported planar context` |
+| `profile-extra-continuous` | 5 | 4 | 1584 | `unsupported planar context` |
+| `profile-extra-tabs` | 5 | 8 | 1292 | `unsupported planar context` |
+| `profile-extra-width` | 5 | recusa por invasão | — | `unsupported planar context` |
+| `profile-extra-offset` | 5 | recusa por invasão | — | `unsupported planar context` |
+| `profile-extra-allowance` | 5 | recusa por invasão | — | `unsupported planar context` |
+
+## Decisões e critérios de aceite
+
+A [revisão automática obrigatória](F5-ENTRADAS-GEOMETRICAS.md#natureza-dos-três-bloqueios)
+recusou as propostas de integração. Elas não foram aplicadas. Não houve teste integral
+de uma integração que tenha recebido aprovação. As lacunas técnicas permanecem.
+
+1. **Duas hélices P31, revisão 2.** Negada a exposição de `ProjectedRegion` fora do
+   escopo com referência a módulo ausente. Comprovados 136 recortes, ordem das caixas,
+   inicialização com zero fracionário e margens, máscaras e componentes nas quatro
+   camadas. Oito isolinhas brutas com 1.704 pontos XY idênticos em Windows e WASM.
+   A grade discreta não certifica a distância contínua. A próxima decisão é sobre
+   uma consulta admissível de folga por ponto, ponto mais próximo e segmentos, tanto
+   na seleção planar como na projeção de cada nível, inclusive no piso. Exigir
+   isolamento por nível, cancelamento e limites de trabalho. Só depois da revisão
+   favorável confrontar a ordem das consultas, o piloto, refinamento, ligações,
+   oito percursos finais, 2.412 pontos e todos os metadados. Não somar ou subtrair
+   os pontos de etapas distintas.
+2. **Doze desbastes P31, revisão 1.** Negados os adaptadores em `parallel.rs`
+   e `parallel/grid.rs` fora do escopo atribuído. A contagem coincidiu em 222
+   faixas reais e falhou como critério no controle simétrico. É preciso estabelecer
+   uma fonte permitida de altura, contato e cobertura entre amostras das três
+   ferramentas. Exigir 5.582 consultas de contato, 1.130 intervalos e 21.108
+   varreduras, inclusive após arredondamento, 888 percursos e 7.026 pontos.
+3. **Dezenove pares P24, revisão 5.** Negada a mudança conjunta de `segment_gap`,
+   `vertical.rs` e da guarda de vizinhos em `circle.rs`. Coincidiram 6.086 cordas
+   em 38 anéis. [B22](BACKLOG.md) exige decisão da manutenção CAM sobre a geometria,
+   a etapa e a margem garantida. Nas saídas de `diagonal-above`, `oblique-above`
+   e `y-axis`, a distância ao círculo ideal fica abaixo da margem de 1,0015 mm.
+   Isso não comprova colisão nem autoriza o aceite. Conferir o primeiro segmento
+   e o diagnóstico das nove recusas, os 72 percursos e 12.152 pontos dos dez
+   aceites, rampas, direção, guias e metadados. Ver [pares](F5-PARES.md) e
+   [alternativas e contraexemplos](F5-ALTERNATIVAS.md).
+
+Em cada grupo, testar a entrada normal do editor com pedidos intactos nos dois alvos,
+incluindo resultados, recusas, cancelamento, retorno tardio, recálculo e bloqueio
+de gravação após falha. Manter os dez idiomas e os controles válidos e inválidos.
+Os testes de isolamento e as sondas parciais não substituem esses critérios.
+
+## Outras pendências obrigatórias
+
+- Revisão 3 sobre o compartilhamento do entalhe em V em `cam-core/src/vcarve.rs`.
+  Revisão 4 sobre interrupção web de operações protegidas. O cálculo protegido
+  segue síncrono e `PlungeChoices` continua vinculado à sessão, operação e ferramenta.
+  Arquivo, parâmetro serializado e mensagem de worker não conferem autorização.
+- [B20](F5-REVISAO.md#b20--duas-entradas-distintas) segue bloqueado. O recorte isolado
+  produziu dois pontos com seis coordenadas não finitas na referência. A recusa
+  anterior em outra rota não qualifica o recorte.
+- Encerrar os 33 ainda deixa os demais [critérios F5](F5-OPERACOES.md) sujeitos
+  a verificação. Sem início formal de F6, trajetórias não qualificadas, simulação,
+  NC, máquina, CAD/ERP, edição da issue, publicação, push, PR, release ou alteração de main.

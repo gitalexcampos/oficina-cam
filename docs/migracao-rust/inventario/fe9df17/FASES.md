@@ -67,6 +67,12 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 - [x] [Grade das duas edições de P31](F5-GRADE-HELICES.md) em `411aabcc380ff4dc36a79e0d6e09d0a48ca4f0cd`.
   Quatro camadas e oito isolinhas comparadas por alvo. A revisão 2 continua pendente
   para as consultas contínuas do piloto e dos segmentos. Nenhuma operação liberada.
+- [x] [Lista de peças e cópias em montagem fixa](F5-FUROS-STEP.md#lista-de-peças-a-usinar-na-montagem-fixa)
+  em `7ecea66892ee9c2a5c5c918f2b3a68216a898025`. Sete testes nativos e 91 cenários
+  em Edge, dez idiomas. Cobertura da lista das cinco operações de furo, sem cálculo
+  ou liberação das pendências geométricas.
+- [ ] [Transferência dentro da F5 e matriz de 33 casos](F5-TRANSFERENCIA.md).
+  Zero casos integrais. Prioridade nas duas hélices. Mantidas as revisões e proteções.
 - [x] [Comparação de consultas de P24 e P31](F5-CONSULTAS.md) · [dados](F5-CONSULTAS-DADOS.json).
   Prova `7be79511eb366d759400ef68748015eb2b5fcc5d` com as sondas de cálculo preservadas.
   As duas implementações da referência coincidem nas consultas observadas. As 33

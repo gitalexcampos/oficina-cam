@@ -2,6 +2,25 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · lista de peças da operação em montagem fixa
+
+Entrada limpa `19bcebe80634e7c42a0dab05f643e2963d7eb74f` em `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Código testado
+`7ecea66892ee9c2a5c5c918f2b3a68216a898025`.
+
+- [x] [Lista de alvos e cópias, comandos e provas](F5-FUROS-STEP.md#lista-de-peças-a-usinar-na-montagem-fixa).
+  Cinco operações de furo em montagem fixa, com descarte dos centros e da prévia
+  ao trocar os alvos. Sete testes nativos passaram. No Edge, 91 cenários com 263
+  comparações de estado em dez idiomas. Sem cálculo de montagem ou alteração no legado.
+- [ ] **0/33 operações completas.** As duas [hélices](F5-GRADE-HELICES.md) ainda
+  exigem a revisão 2 para consultas contínuas por ponto e segmento. Preservadas
+  as cinco negativas, B20 e B22. F5 aberta. A seleção pelo clique na vista
+  (`asm-pick-parts`) não foi iniciada. Sem publicação, F6 ou execução física.
+- [x] [Transferência excepcional dentro da F5](F5-TRANSFERENCIA.md) autorizada
+  por Alex para retomar os 33 no mesmo checkout com um único escritor. Matriz
+  por ID, evidências, plano recebido, revisões e condições de aceite preservados.
+  A prioridade continua nas duas hélices. A troca de contexto não muda permissões.
+
 ## F5 em andamento · 01/01/2027 · grade das duas entradas helicoidais
 
 Entrada limpa `d974de88eb170bcb2d60178af9382e4c1be0c78d` em `experiment/131-rust-paridade`.

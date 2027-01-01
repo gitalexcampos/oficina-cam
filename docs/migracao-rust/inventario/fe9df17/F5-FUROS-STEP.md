@@ -367,3 +367,44 @@ node tests/parity/f5/panels.mjs assembly-canvas step-canvas assembly-heights ass
 As provas usam o componente egui no Windows e a entrada `operation_web` no Edge.
 Não cobrem aplicativo instalado, tablet, montagem rotativa ou edição da lista dos
 alvos. Nenhuma operação de montagem foi calculada ou liberada por este lote.
+
+## Lista de peças a usinar na montagem fixa
+
+Em 01/01/2027, entrada `19bcebe80634e7c42a0dab05f643e2963d7eb74f`, código
+`7ecea66892ee9c2a5c5c918f2b3a68216a898025`, referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+O controle existente no [legado](../../../../src/assembly/assembly-targets.js) permite
+definir os alvos da operação independentemente da instância ativa. O [painel Rust](../../../../native/ui/src/placement/assembly/targets.rs)
+porta essa lista para `drill`, `bore`, `thread`, `tap` e `screwSeat` na montagem fixa.
+
+- Marcar uma instância, todas ou nenhuma, ou incluir todas as cópias de uma origem
+  sem remover as outras. Preservar a ordem da montagem e distinguir STEP e STL
+  homônimos. Duplicar não seleciona a cópia automaticamente. Remover exclui o ID.
+- Ao trocar os alvos, descartar a prévia e os centros do rascunho, fechar a seleção
+  STEP pendente e recalcular índices, geometria e alturas. A seleção vazia exige
+  revisão da área. O callback original de troca de peças preserva `drillPrepared`,
+  `tapConfirmed` e `blankConfirmed`. As operações salvas permanecem intactas.
+- O [comparador](../../../../tests/parity/f5/assembly-targets-panel.mjs) aciona os eventos
+  de `createAssemblyTargets` em um DOM de teste e compara o estado com o painel egui.
+  Os dez cenários novos nos dez idiomas somam 77 cliques, 166 campos e 63 comparações
+  de estado por alvo. O cálculo de montagem permanece desabilitado.
+
+Reprodução com as variáveis e o comando de compilação de [F5-EDITOR](F5-EDITOR.md#reprodução).
+As provas usaram o componente nativo em Windows e o painel WASM carregado no Edge.
+Sete testes nativos passaram. Os seis grupos no Edge somaram 91 cenários e 263
+comparações de estado, incluindo os dez cenários novos.
+
+```powershell
+$env:OFICINA_REGION_FIELDS=Join-Path $PWD 'artifacts/131/selection-geometry-01'
+$env:OFICINA_F5_PANEL=Join-Path $PWD 'artifacts/131/step-assembly-ui-06'
+cargo test @ui --test operation_editor -- placement::assembly --test-threads=1
+node tests/parity/f5/panels.mjs assembly-targets assembly-canvas assembly-heights assembly-matching assembly-step assembly-centers
+```
+
+| Evidência | SHA-256 |
+|---|---|
+| assembly-targets | `d756a20a8301726bd885b389a5723cb36133d3674fcea6e5e49059860d75dfd7` |
+| step-assembly-ui-06/operation_web.js | `665ed41d8f68274fbc9900189fd2bb14d60ee0f2de16c037912ff9bdaa65c92f` |
+| step-assembly-ui-06/operation_web_bg.wasm | `aca54348939f5c016ab6e693a49adc9d297dac1c056f85a54ab4cf161a07b1fa` |
+
+Ficam fora deste lote a seleção de peças pelo clique na vista, montagem rotativa,
+aplicativo instalado e tablet. Sem cálculo de trajetória, simulação ou emissão de NC.
