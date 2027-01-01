@@ -276,6 +276,68 @@ pub(in crate::machining) fn step_profiles_for_model(
     read_part(source, original, model, wires::profiles)
 }
 
+/// assemblyCAD(layout, model).profiles(ids, true). The placement, source IDs
+/// and triangle ranges all come from the same layout. Keep the stock frame.
+pub(in crate::machining) fn assembly_step_holes(
+    layout: &Value,
+    ids: &[Value],
+    cancelled: &dyn Fn() -> bool,
+) -> Check<Vec<Value>> {
+    let stopped = std::cell::Cell::new(false);
+    let stop = || {
+        stopped.set(stopped.get() || cancelled());
+        stopped.get()
+    };
+    if stop() {
+        return Err("cancelled".into());
+    }
+    let geometry = placed(layout, &Value::Null)?;
+    let scene = Scene {
+        layout,
+        previous: layout,
+        geometry: &geometry,
+        replaced: None,
+        legacy: false,
+    };
+    let parts = geometry["parts"].as_array().ok_or(BAD)?;
+    let mut profiles = Vec::new();
+    for key in ids {
+        if stop() {
+            return Err("cancelled".into());
+        }
+        let Some(id) = key.as_str() else { continue };
+        if !parts.iter().any(|p| p["id"] == id && p["step"] == true) {
+            continue;
+        }
+        let view = edges::view(&scene, id)?;
+        let holes = step::read_source(
+            &view.source["source"]["step"],
+            &view.source["model"],
+            view.item,
+            view.rows,
+            view.size,
+            |reader| detect(reader, &stop),
+        )??;
+        for hole in holes {
+            if stop() {
+                return Err("cancelled".into());
+            }
+            // Tag the copied profile only. Source-local face references
+            // are not assembly face identifiers.
+            let mut profile = hole.profile;
+            let local = profile["matchKey"]
+                .as_str()
+                .ok_or("assembly.cadUnavailable")?;
+            profile["matchKey"] = json!(format!("{id}:{local}"));
+            profiles.push(profile);
+        }
+    }
+    if stop() {
+        return Err("cancelled".into());
+    }
+    Ok(profiles)
+}
+
 /// Single-part inspection. No inferred profile, saved selection or mesh fallback.
 pub fn step_holes_for_model(
     source: &Value,

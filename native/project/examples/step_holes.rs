@@ -12,6 +12,16 @@ pub fn inspect(input: Value) -> Result<Value, String> {
         return machining::compare(input, stop);
     }
     let selected = input["selected"].as_array().ok_or("INVALID_ARGUMENT")?;
+    if let Some(layout) = input.get("layout") {
+        let ids = input["ids"].as_array().ok_or("INVALID_ARGUMENT")?;
+        if input["probe"] == "identity" {
+            let matched = holes::matched_step_centers(layout, ids, selected, &stop)?;
+            return Ok(json!({"matched":matched}));
+        }
+        let (profiles, rows) =
+            holes::assembly_step_drill_list(layout, ids, &input["p"], selected, &stop)?;
+        return Ok(json!({"profiles":profiles,"rows":rows}));
+    }
     let (entries, rows) = holes::step_drill_list(
         &input["source"],
         &input["original"],

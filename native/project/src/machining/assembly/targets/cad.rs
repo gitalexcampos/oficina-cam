@@ -87,6 +87,68 @@ fn matches(profile: &Value, local: &str, pool: &[Value]) -> bool {
         .zip(current["points"].as_array())
         .is_some_and(|(a, b)| a.len() == b.len() && a.iter().zip(b).all(|(p, q)| same_xy(p, q)))
 }
+/// Drilling subset of assemblyCAD.validate. A count of current STEP references
+/// is not an approval of the operation, its other selections or its heights.
+pub fn matched_step_centers(
+    layout: &Value,
+    ids: &[Value],
+    holes: &[Value],
+    cancelled: &dyn Fn() -> bool,
+) -> Check<usize> {
+    const STALE: &str = "assembly.cadUnavailable";
+    if cancelled() {
+        return Err("cancelled".into());
+    }
+    let geometry = placed(layout, &Value::Null)?;
+    let scene = Scene {
+        layout,
+        previous: layout,
+        geometry: &geometry,
+        replaced: None,
+        legacy: false,
+    };
+    let mut pools = HashMap::new();
+    let mut count = 0;
+    for hole in holes.iter().filter(|h| h["kind"] == "step") {
+        if cancelled() {
+            return Err("cancelled".into());
+        }
+        let (owner, local) = hole["matchKey"]
+            .as_str()
+            .and_then(|k| k.split_once(':'))
+            .ok_or(STALE)?;
+        if !ids.iter().any(|key| key == owner) {
+            return Err(STALE.into());
+        }
+        if !pools.contains_key(owner) {
+            let view = edges::view(&scene, owner).map_err(|_| STALE)?;
+            let source = &view.source["source"]["step"];
+            if source.is_null() {
+                return Err(STALE.into());
+            }
+            // Resolve all STEP wires here, just as for a manually picked rim.
+            // A cylindrical wall is required for the list, not for identity.
+            let profiles = step::read_source(
+                source,
+                &view.source["model"],
+                view.item,
+                view.rows,
+                view.size,
+                wires::profiles,
+            )?;
+            pools.insert(owner, profiles);
+        }
+        if !matches(hole, local, &pools[owner]) {
+            return Err(STALE.into());
+        }
+        count += 1;
+    }
+    if cancelled() {
+        return Err("cancelled".into());
+    }
+    Ok(count)
+}
+
 // A side key includes the exact profile ID, Z and optional radius. In the
 // bounded coordinate range only very small numbers use exponent notation.
 fn number(x: f64) -> String {

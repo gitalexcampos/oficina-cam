@@ -58,10 +58,40 @@ pub fn step_drill_list(
 ) -> Result<(Vec<StepHole>, Vec<Value>)> {
     let (origin, _) = crate::machining::setup::reference(model, parameters)?;
     let profiles = step_holes_for_model(source, original, model, cancelled)?;
+    let rows = drill_rows(
+        profiles.iter().map(|entry| &entry.profile),
+        &origin,
+        selected,
+        cancelled,
+    )?;
+    Ok((profiles, rows))
+}
+
+/// The selected machining instances may differ from the active placement.
+/// MatchKey retains the owner. The button state follows the JS XY toggle.
+pub fn assembly_step_drill_list(
+    layout: &Value,
+    ids: &[Value],
+    parameters: &Value,
+    selected: &[Value],
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Vec<Value>, Vec<Value>)> {
+    let (origin, _) = crate::machining::setup::reference(layout, parameters)?;
+    let profiles = crate::machining::assembly::assembly_step_holes(layout, ids, cancelled)?;
+    let rows = drill_rows(profiles.iter(), &origin, selected, cancelled)?;
+    Ok((profiles, rows))
+}
+
+fn drill_rows<'a>(
+    profiles: impl Iterator<Item = &'a Value>,
+    origin: &Origin,
+    selected: &[Value],
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Vec<Value>> {
     let mut rows = Vec::new();
-    for entry in profiles.iter().take(1000) {
+    for profile in profiles.take(1000) {
         check(!cancelled(), "cancelled")?;
-        let mut candidate = step_drill_candidate(&entry.profile, &origin)?;
+        let mut candidate = step_drill_candidate(profile, origin)?;
         let xy = pair(&candidate["hole"]["xy"]).ok_or(CIRCLE)?;
         let active = selected
             .iter()
@@ -70,7 +100,7 @@ pub fn step_drill_list(
         rows.push(candidate);
     }
     check(!cancelled(), "cancelled")?;
-    Ok((profiles, rows))
+    Ok(rows)
 }
 
 fn from_profile(kind: &Value, p: &Value) -> Result<Value> {
