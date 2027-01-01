@@ -92,13 +92,14 @@ pub(super) fn validate(p: &Value) -> Checked<()> {
 }
 
 pub(super) fn calculate(
-    model: &Value,
+    input: &Value,
     p: &Value,
     origin: &Origin,
     limits: &Value,
     data: &mut Value,
     cancelled: &dyn Fn() -> bool,
 ) -> Checked<Paths> {
+    let model = &input["model"];
     let [w, d, _] = size(model)?;
     let [mx, my] = margins(p);
     let (width, height) = (w + 2. * mx, d + 2. * my);
@@ -183,6 +184,11 @@ pub(super) fn calculate(
             layers,
         }
         .run(model, p, origin, limits, data, cancelled);
+    }
+    // Select the reviewed, closed entry before dispatch. Never retry an
+    // operation rejected by a guard or by a different planner.
+    if super::floor_scope::matches(input, cancelled)? {
+        return super::levels::calculate(model, p, origin, limits, data, cancelled);
     }
     super::slot::calculate(model, p, origin, limits, target, data, cancelled)
 }

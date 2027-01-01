@@ -81,6 +81,7 @@ struct Level<'a> {
     tol: f64,
     feed: f64,
     stock: stock::Stock<'a>,
+    #[cfg(feature = "geometry-review")]
     trace: Vec<Vec<f64>>,
 }
 
@@ -93,12 +94,14 @@ impl Level<'_> {
 
     fn point(&mut self, q: XY) -> Checked<(f64, XY)> {
         let hit = self.shape.query(q, None, self.budget, self.cancelled)?;
+        #[cfg(feature = "geometry-review")]
         self.trace.push(q.to_vec());
         Ok(hit)
     }
 
     fn segment(&mut self, a: XY, b: XY) -> Checked<f64> {
         let hit = self.shape.query(a, Some(b), self.budget, self.cancelled)?.0;
+        #[cfg(feature = "geometry-review")]
         self.trace.push(vec![a[0], a[1], b[0], b[1]]);
         Ok(hit)
     }
@@ -108,6 +111,7 @@ impl Level<'_> {
         if self.segment(a, b)? < need || self.shape.margin(a)?.min(self.shape.margin(b)?) < need {
             return Ok(false);
         }
+        #[cfg(feature = "geometry-review")]
         self.trace.push(vec![a[0], a[1], b[0], b[1], extra]);
         self.sel
             .safe(self.g, a, b, self.r, self.allowance, extra, self.cancelled)
@@ -276,7 +280,7 @@ impl Level<'_> {
     }
 }
 
-fn run(
+pub(in super::super) fn run(
     model: &Value,
     p: &Value,
     origin: &Origin,
@@ -354,6 +358,7 @@ fn run(
     let mut arcs = Vec::new();
     let mut lifts = Vec::new();
     let mut layers = Vec::new();
+    #[cfg(feature = "geometry-review")]
     let mut traces = Vec::new();
     let mut previous = None;
     let diag = g.h * SQRT_2 / 2.;
@@ -391,6 +396,7 @@ fn run(
             tol,
             feed,
             stock,
+            #[cfg(feature = "geometry-review")]
             trace: Vec::new(),
         };
         let mask: Vec<_> = g
@@ -490,6 +496,7 @@ fn run(
         feeds.push(cut.feeds);
         arcs.extend([vec![], cut.arcs]);
         lifts.extend([vec![], cut.lifts]);
+        #[cfg(feature = "geometry-review")]
         traces.push(level.trace);
         layers.push(
             json!({"z":z,"kind":"main","pathStart":begin,"pathEnd":paths.len(),"pathCount":2,
@@ -530,7 +537,11 @@ fn run(
         "pathArcs":arcs,"pathMicroLifts":lifts,"pathSegmentFeeds":feeds,"p":p,"modelSize":size(model)?,
         "origin":crate::machining::origin_json(origin),"limits":limits,"orientation":[0,0,0],
         "area":{"mode":"faces","h":g.h,"nx":nx,"ny":ny,"mask":raw,"rawMask":raw,"selected":2},
-        "adaptive3d":adaptive,"trace":traces});
+        "adaptive3d":adaptive});
+    #[cfg(feature = "geometry-review")]
+    {
+        result["trace"] = json!(traces);
+    }
     if above {
         result["stockEnvelope"] = json!({"cells":cells,"nx":nx,"ny":ny,"h":g.h,"z":depth});
     }
@@ -538,6 +549,7 @@ fn run(
 }
 
 // A comparison digest only. No reusable cutter paths leave the harness.
+#[cfg(feature = "geometry-review")]
 fn digest(v: &Value, hash: &mut Sha256) -> Checked<()> {
     match v {
         Value::Null => return Err(OUTSIDE.into()),
@@ -574,6 +586,7 @@ fn digest(v: &Value, hash: &mut Sha256) -> Checked<()> {
     Ok(())
 }
 
+#[cfg(feature = "geometry-review")]
 pub(in super::super) fn inspect(
     model: &Value,
     p: &Value,

@@ -42,7 +42,9 @@ fn review_ramps() {
 }
 #[test]
 fn review_blocked() {
-    replay("blocked");
+    // Includes all original refusals still pending, both B20 controls,
+    // and the two JS successes through the original setup edits.
+    replay("floor");
 }
 #[test]
 fn compact_thread_actions() {
@@ -216,6 +218,10 @@ fn replay(group: &str) {
             } else {
                 assert_eq!(h.state().panel.failure(), None, "{at}");
                 let output = h.state().panel.editor().result().unwrap();
+                if step["result"]["adaptive3d"].is_object() && group == "floor" {
+                    placement::equal(output, &step["result"], &at);
+                    continue;
+                }
                 for (key, expected) in step["result"].as_object().unwrap() {
                     placement::equal(&output[key], expected, &format!("{at}.{key}"));
                 }
@@ -238,7 +244,7 @@ fn replay(group: &str) {
                 "{id}"
             );
         } else if row["blocked"] == true {
-            assert_eq!(group, "blocked");
+            assert!(matches!(group, "floor" | "blocked"));
             let panel = &h.state().panel;
             assert!(panel.failure().is_some() && !panel.editor().busy(), "{id}");
             assert!(

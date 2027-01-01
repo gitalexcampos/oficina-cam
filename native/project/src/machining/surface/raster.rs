@@ -460,7 +460,6 @@ pub(super) fn calculate(
 }
 
 // Only the unmodified heightGrid cells, without a cutter or motion query.
-#[cfg(feature = "geometry-review")]
 pub(super) fn model_cells(
     model: &Value,
     h: f64,

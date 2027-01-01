@@ -7,8 +7,6 @@ use sha2::{Digest, Sha256};
 
 #[path = "facet_inputs.rs"]
 mod facets;
-#[path = "level_inputs.rs"]
-mod levels;
 
 fn quant(value: f64, zero: f64) -> f64 {
     let scaled = (value - zero) * 1000.;

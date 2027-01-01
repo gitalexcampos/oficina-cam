@@ -1,13 +1,15 @@
 //! P31 conventional raster preparation for a grid-aligned rectangular floor.
-//! Only geometry-review uses these discrete fields. They are not point or
-//! segment clearance, entry permissions or a substitute for either guard.
+//! Discrete fields do not certify clearance. The planner checks every segment.
 use super::*;
 #[path = "floor_selection.rs"]
 mod selection;
+#[cfg(feature = "geometry-review")]
 pub(super) use selection::replay;
 #[path = "floor_plan.rs"]
 mod plan;
+#[cfg(feature = "geometry-review")]
 pub(super) use plan::inspect;
+pub(super) use plan::run;
 #[path = "level_front.rs"]
 mod front;
 
@@ -21,6 +23,7 @@ struct Grid {
     selected: Vec<u8>,
 }
 
+#[cfg(feature = "geometry-review")]
 fn reals(values: &[f64]) -> String {
     let mut sum = Sha256::new();
     for v in values {
@@ -148,6 +151,7 @@ impl Grid {
         Ok(initial)
     }
 
+    #[cfg(feature = "geometry-review")]
     fn layer(&self, p: &Value, z: f64, cancelled: &dyn Fn() -> bool) -> Checked<Value> {
         let allowance = number(&p["allowance"]);
         let mut mask = self.selected.clone();
@@ -262,6 +266,7 @@ fn rectangle_field(
     Ok(field)
 }
 
+#[cfg(feature = "geometry-review")]
 pub(super) fn review(
     model: &Value,
     p: &Value,

@@ -9,14 +9,14 @@ import {generate} from '../../src/cam/engine.js';
 import {adaptiveClearanceBound} from '../../src/cam/adaptive/adaptive-fronts.js';
 import {updateSetupParameters} from '../../src/projects/setup-update.js';
 import {cases} from './f5/surface.mjs';
-import {initSync,inspect} from '../../artifacts/131/selection-geometry-08/selection_geometry_web.js';
+import {initSync,inspect} from '../../artifacts/131/selection-geometry-09/selection_geometry_web.js';
 
 const base='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 const docs='docs/migracao-rust/inventario/fe9df17';
 execFileSync('git',['diff','--quiet',base,'--','src','tests/fixtures','tests/helpers']);
 execFileSync('git',['diff','--quiet','28a766e5','--','cam-core','native/src','native/project/src/machining/planar',
  'tests/parity/f5','tests/parity/f5-reference',docs+'/F5-*-DADOS.json']);
-initSync({module:readFileSync('artifacts/131/selection-geometry-08/selection_geometry_web_bg.wasm')});
+initSync({module:readFileSync('artifacts/131/selection-geometry-09/selection_geometry_web_bg.wasm')});
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 function both(input){

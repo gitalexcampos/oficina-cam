@@ -1,5 +1,6 @@
 //! The exact rectangular face and the conservative grid test are separate.
 //! No interpolation of grid values is used as an STL distance.
+#[cfg(feature = "geometry-review")]
 use super::corridor::{Budget, Corridor};
 use super::*;
 
@@ -92,6 +93,7 @@ impl Selection {
 }
 
 // This read-only harness cannot supply a path or an editor result.
+#[cfg(feature = "geometry-review")]
 pub(in super::super) fn replay(
     model: &Value,
     p: &Value,

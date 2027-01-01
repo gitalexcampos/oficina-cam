@@ -59,7 +59,8 @@ fn pointer(h: &mut Harness<'_, Placement>, pos: egui::Pos2, wheel: Option<f64>) 
 }
 pub(super) fn scenarios(group: &str) -> Value {
     let script = r#"
-    const mod=await import('./tests/parity/f5/'+process.argv[1]+'-panel.mjs');
+    const group=process.argv[1];
+    const mod=await import(group==='floor'?'./tests/parity/f5-floor-panel.mjs':'./tests/parity/f5/'+group+'-panel.mjs');
     process.stdout.write(JSON.stringify(await mod.scenarios()));
     "#;
     let source = Command::new("node")

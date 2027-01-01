@@ -54,6 +54,7 @@ impl Ring {
     }
 }
 
+#[cfg(feature = "geometry-review")]
 pub(super) fn summary(
     g: &Grid,
     field: &[f64],

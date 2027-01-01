@@ -3,6 +3,9 @@
 mod adaptive;
 mod engagement;
 mod finish;
+mod floor_scope;
+#[path = "surface/level_inputs.rs"]
+mod levels;
 mod photo;
 mod raster;
 #[cfg(feature = "geometry-review")]
@@ -129,7 +132,7 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Value> 
             finish::calculate(model, p, &origin, &limits, &mut data, cancelled)?
         }
         Some("adaptive3d") => {
-            adaptive::calculate(model, p, &origin, &limits, &mut data, cancelled)?
+            adaptive::calculate(input, p, &origin, &limits, &mut data, cancelled)?
         }
         _ => return Err(OUTSIDE.into()),
     };

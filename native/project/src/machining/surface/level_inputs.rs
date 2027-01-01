@@ -1,6 +1,7 @@
 //! Z schedule, maxZ prefilter and optional digest of clipped source faces.
-//! No clearance test, retained index or motion output.
+//! Shared schedule for the restricted floor calculation and offline reports.
 use super::*;
+use sha2::{Digest, Sha256};
 
 #[path = "corridor.rs"]
 mod corridor;
@@ -10,6 +11,34 @@ mod shapes;
 
 #[path = "level_grid.rs"]
 mod grid;
+
+pub(super) fn calculate(
+    model: &Value,
+    p: &Value,
+    origin: &Origin,
+    limits: &Value,
+    data: &mut Value,
+    cancelled: &dyn Fn() -> bool,
+) -> Checked<Paths> {
+    let schedule = review(model, p, origin, limits, false, cancelled)?;
+    let mut result = grid::run(model, p, origin, &schedule, cancelled)?;
+    check(cancelled)?;
+    let fields = result.as_object_mut().ok_or(OUTSIDE)?;
+    fields.remove("trace");
+    let paths: Paths =
+        serde_json::from_value(fields.remove("paths").ok_or(OUTSIDE)?).map_err(|_| OUTSIDE)?;
+    if paths.len() != 4
+        || paths
+            .iter()
+            .any(|path| path.len() < 2 || !path.iter().flatten().all(|x| x.is_finite()))
+    {
+        return Err(OUTSIDE.into());
+    }
+    *data = result;
+    Ok(paths)
+}
+
+#[cfg(feature = "geometry-review")]
 pub(super) fn inspect(
     model: &Value,
     p: &Value,
@@ -20,6 +49,7 @@ pub(super) fn inspect(
     grid::inspect(model, p, origin, schedule, cancelled)
 }
 
+#[cfg(feature = "geometry-review")]
 pub(super) fn replay(
     model: &Value,
     p: &Value,
@@ -30,6 +60,7 @@ pub(super) fn replay(
     grid::replay(model, p, schedule, queries, cancelled)
 }
 
+#[cfg(feature = "geometry-review")]
 pub(super) fn review_grid(
     model: &Value,
     p: &Value,
