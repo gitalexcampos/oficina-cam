@@ -1,9 +1,40 @@
 //! Project codec and IndexedDB command transport for the isolated egui host.
 #![cfg(target_arch = "wasm32")]
 mod recovery_web;
+use oficina_project_probe::document::settings::{self, Settings, Storage};
 use oficina_project_probe::document::Document;
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(catch,js_namespace=window,js_name=settingsGet)]
+    fn get(key: &str) -> Result<Option<String>, JsValue>;
+    #[wasm_bindgen(catch,js_namespace=window,js_name=settingsWrite)]
+    fn write(key: &str, value: Option<String>) -> Result<(), JsValue>;
+}
+struct Local;
+impl Storage for Local {
+    fn get(&self, key: &str) -> Result<Option<String>, settings::Error> {
+        get(key).map_err(|_| settings::Error::Read)
+    }
+    fn write(&mut self, key: &str, value: Option<&str>) -> Result<(), settings::Error> {
+        write(key, value.map(str::to_owned)).map_err(|_| settings::Error::Read)
+    }
+}
+#[wasm_bindgen]
+pub fn settings_snapshot() -> Result<String, String> {
+    settings::recover(&mut Local)
+        .and_then(|_| settings::snapshot(&Local))
+        .map_err(|e| format!("{e:?}"))
+}
+#[wasm_bindgen]
+pub fn settings_import(raw: &str, expected: &str) -> Result<String, String> {
+    Settings::read(raw)
+        .and_then(|s| s.apply(&mut Local, expected, |_| false))
+        .and_then(|_| settings::snapshot(&Local))
+        .map_err(|e| format!("{e:?}"))
+}
 
 #[wasm_bindgen]
 pub fn compare_files(input: &str) -> Result<String, String> {

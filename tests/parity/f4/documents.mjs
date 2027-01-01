@@ -6,6 +6,7 @@ import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {runs} from './settings.mjs';
 import {parseProject,serializeProject} from '../../../src/projects/project.js';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const root=resolve(process.env.OFICINA_REGION_FIELDS);
@@ -53,10 +54,37 @@ try{
   return route.fulfill({contentType:file.endsWith('js')?'text/javascript':'application/wasm',body:read(file)});
  });
  await page.goto(host);
- await page.evaluate(async()=>{
+ const attach=()=>page.evaluate(async()=>{
   window.codec=await import('/documents_web.js');
   await window.codec.default();
+  window.settingsGet=key=>localStorage.getItem(key);
+  window.settingsWrite=(key,value)=>{
+   if(window.failAt&&++window.writes>=window.failAt)throw new DOMException('offline','QuotaExceededError');
+   if(value==null)localStorage.removeItem(key);
+   else localStorage.setItem(key,value);
+  };
  });
+ await attach();
+ const backup=runs[1];
+ const transaction=await page.evaluate(({raw,before})=>{
+  localStorage.setItem('project-recovery','unchanged');
+  for(const [k,v] of JSON.parse(before))if(v!==null)localStorage.setItem(k,v);
+  const initial=window.codec.settings_snapshot();
+  const errors=[];
+  window.writes=0;
+  window.failAt=4;
+  for(const expected of ['stale',initial]){
+   try{window.codec.settings_import(raw,expected);}
+   catch(e){errors.push(String(e));}
+  }
+  return {initial,errors,pending:!!localStorage.getItem('oficina-cam.settings-import-rollback.v1')};
+ },backup);
+ assert.deepEqual(transaction,{initial:backup.before,errors:['Changed','RecoveryPending'],pending:true});
+ await page.reload();
+ await attach();
+ assert.equal(await page.evaluate(()=>window.codec.settings_snapshot()),backup.before);
+ assert.equal(await page.evaluate(({raw,before})=>window.codec.settings_import(raw,before),backup),backup.after);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('project-recovery')),'unchanged');
  const web=[];
  for(let i=0;i<cases.length;i+=36){
   const input=JSON.stringify(cases.slice(i,i+36).map(({name,raw,external})=>({name,raw,external})));
@@ -85,7 +113,8 @@ try{
  writeFileSync(join(root,'pair.ofcam'),pair.raw);
  const report={ref,browser:browser.version(),cases:cases.length,accepted,rejected:cases.length-accepted,normalized,deferred,
   versions:[...versions].sort((a,b)=>a-b),native:sha(read('native.json')),web:sha(JSON.stringify(web)),
-  files:digest.digest('hex'),draft:sha(doc.raw),resumed:sha(resumed),pair:sha(pair.raw),wasm:sha(read('documents_web_bg.wasm'))};
+  files:digest.digest('hex'),draft:sha(doc.raw),resumed:sha(resumed),pair:sha(pair.raw),wasm:sha(read('documents_web_bg.wasm')),
+  settings:{errors:transaction.errors,backup:sha(backup.raw),before:sha(backup.before),after:sha(backup.after)}};
  writeFileSync(join(root,'documents.json'),JSON.stringify(report,null,2));
  console.log(report);
 }finally{await browser.close();}

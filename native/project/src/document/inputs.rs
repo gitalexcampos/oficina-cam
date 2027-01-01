@@ -221,8 +221,50 @@ fn fixtures(v: &Value) -> Result<()> {
     }
     Ok(())
 }
-fn machine(m: &Value) -> Result<()> {
+fn travel(input: &Value, axis: &str, targets: &[&str]) -> Result<()> {
+    let coordinate = |key: &str| -> Result<f64> {
+        let n = number(&input[key], -1e6, 1e6)?;
+        check((n * 1000.).round() / 1000. == n)?;
+        Ok(n)
+    };
+    let lo = coordinate(&format!("min{axis}"))?;
+    let hi = coordinate(&format!("max{axis}"))?;
+    check(lo < hi && !targets.is_empty())?;
+    for k in targets {
+        check((lo..=hi).contains(&coordinate(k)?))?;
+    }
+    Ok(())
+}
+pub(super) fn machine(m: &Value) -> Result<()> {
     check(m.is_object())?;
+    if let Some(r) = m.get("retractReference") {
+        check(r.as_object().is_some_and(|o| {
+            o.keys()
+                .all(|k| matches!(k.as_str(), "minZ" | "maxZ" | "parkZ" | "storedZ" | "parkXY"))
+        }))?;
+        let targets: Vec<_> = ["parkZ", "storedZ"]
+            .into_iter()
+            .filter(|k| r.get(k).is_some())
+            .collect();
+        travel(r, "Z", &targets)?;
+        if let Some(xy) = r.get("parkXY") {
+            check(r.get("parkZ").is_some() && xy.as_object().is_some_and(|o| o.len() == 6))?;
+            travel(xy, "X", &["x"])?;
+            travel(xy, "Y", &["y"])?;
+        }
+    }
+    if let Some(t) = m.get("tapping") {
+        check(
+            t.as_object().is_some_and(|o| o.len() == 7)
+                && t["controller"] == "linuxcnc"
+                && t["synchronized"] == true
+                && t["positionFeedback"] == true
+                && t["reversible"] == true,
+        )?;
+        let min = integer(&t["minRPM"], 1, 1_000_000)?;
+        integer(&t["maxRPM"], min, 1_000_000)?;
+        number(&t["overrun"], 0.001, 10000.)?;
+    }
     if let Some(axes) = m.get("axes") {
         for (axis, values) in axes.as_object().ok_or(Error::Invalid)? {
             check(matches!(axis.as_str(), "x" | "y" | "z"))?;
@@ -321,18 +363,6 @@ pub(super) fn setup(d: &Value, v: u64) -> Result<()> {
         check(d.get("postProfile").is_none())?;
     }
     rotary::validate(d)?;
-    if let Some(t) = d["machine"].get("tapping") {
-        check(
-            t.as_object().is_some_and(|o| o.len() == 7)
-                && t["controller"] == "linuxcnc"
-                && t["synchronized"] == true
-                && t["positionFeedback"] == true
-                && t["reversible"] == true,
-        )?;
-        let min = integer(&t["minRPM"], 1, 1000000)?;
-        integer(&t["maxRPM"], min, 1000000)?;
-        number(&t["overrun"], 0.001, 10000.)?;
-    }
     let scope = geometry::Scope::read(d, v, base)?;
     check(d["setup"].get("rotaryAngle").is_none() && d["setup"].get("indexedDepth").is_none())?;
     let drawing = d

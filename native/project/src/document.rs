@@ -8,6 +8,7 @@ pub mod open;
 mod profile;
 mod rings;
 mod rotary;
+pub mod settings;
 mod version;
 use crate::{configurations, drafts::Shelf};
 use serde_json::{json, Value};
