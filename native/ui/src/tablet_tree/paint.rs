@@ -1,7 +1,7 @@
 //! The measured panel has space reserved for separate host commands.
 //! Only disclosures are buttons in this slice. Model/draft are readouts.
 use super::{Contents, Section};
-use crate::render::contact::FACE;
+use crate::{localization::Language, render::contact::FACE};
 use egui::{
     pos2, vec2, Align2, Color32, FontFamily, FontId, Painter, Rect, Stroke, StrokeKind, Ui,
 };
@@ -53,12 +53,14 @@ pub(super) fn stripe(p: &Painter, r: Rect) {
     );
 }
 
-pub(super) fn frame(ui: &Ui, frame: Rect, clip: Rect, data: &Contents<'_>) {
+pub(super) fn frame(ui: &Ui, frame: Rect, clip: Rect, data: &Contents<'_>, header_drawn: bool) {
     let p = ui.painter_at(frame);
     let line = RGB(73, 88, 101);
     let mut header = frame;
     header.max.y = clip.top();
-    p.rect_filled(header, 0., RGB(39, 51, 65));
+    if !header_drawn {
+        p.rect_filled(header, 0., RGB(39, 51, 65));
+    }
     for y in [clip.top() - 0.5, clip.bottom() + 10.5] {
         p.hline(clip.x_range(), y, Stroke::new(1., line));
     }
@@ -81,6 +83,8 @@ pub(super) fn section(
     open: bool,
     hover: bool,
     ring: bool,
+    l: Language,
+    document: bool,
 ) {
     let size = |x, y, w, h| Rect::from_min_size(r.min + vec2(x, y), vec2(w, h));
     let active = RGB(64, 76, 92);
@@ -105,7 +109,7 @@ pub(super) fn section(
                     12.,
                     false,
                     RGB(204, 218, 232),
-                    "Unidades do projeto",
+                    l.text("Unidades do projeto"),
                 );
                 text(
                     p,
@@ -125,7 +129,7 @@ pub(super) fn section(
                     10.,
                     true,
                     RGB(196, 210, 224),
-                    "Configurações",
+                    l.text("Configurações"),
                 );
             }
         }
@@ -176,9 +180,18 @@ pub(super) fn section(
             }
         }
         Section::Models => {
-            text(p, r, 4., 22., 12., false, INK, "◈   Modelos");
+            text(
+                p,
+                r,
+                4.,
+                22.,
+                12.,
+                false,
+                INK,
+                &format!("◈   {}", l.text("Modelos")),
+            );
             if open {
-                let model = size(0., 44., r.width() + 6., 45.);
+                let model = size(0., 44., r.width() + if document { 0. } else { 6. }, 45.);
                 p.rect_filled(model, 3., RGB(52, 86, 112));
                 stripe(p, model);
                 text(
@@ -192,10 +205,43 @@ pub(super) fn section(
                     &format!("◈  {}", data.model),
                 );
             }
+            if document {
+                // Readouts for the fixed XYZ configuration, as in the
+                // classic tree. The add/edit actions belong to the host.
+                let top = if open { 147. } else { 47. };
+                for (i, label) in [
+                    l.text("Bloco e orientação").to_owned(),
+                    format!("{} {}", l.text("Origem"), data.offset),
+                    l.text("Fixadores").to_owned(),
+                ]
+                .iter()
+                .enumerate()
+                {
+                    text(
+                        p,
+                        r,
+                        18.,
+                        top + 22.5 + 45. * i as f32,
+                        12.,
+                        false,
+                        INK,
+                        &format!("{}  {label}", ["▧", "⊙", "▣"][i]),
+                    );
+                }
+            }
         }
         Section::Operations => {
             text(p, r, 4., 15., 12., false, INK, marker);
-            text(p, r, 16.7, 15., 12., false, INK, "≋   Operações");
+            text(
+                p,
+                r,
+                16.7,
+                15.,
+                12.,
+                false,
+                INK,
+                &format!("≋   {}", l.text("Operações")),
+            );
             badge(
                 p,
                 size(r.width() - 21.9375, 7., 17.9375, 17.),

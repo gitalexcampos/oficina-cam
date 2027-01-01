@@ -14,7 +14,10 @@ mod typed;
 use command_support::{fonts_with_symbols, CommandProbe};
 use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton};
 use egui_kittest::Harness;
-use std::{env, fs, path::PathBuf};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
 fn setup_fonts(ctx: &egui::Context) {
     let dir = PathBuf::from(env::var_os("WINDIR").expect("Windows directory")).join("Fonts");
@@ -43,6 +46,133 @@ fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4])
         });
         harness.run_steps(2);
     }
+}
+
+#[derive(Clone, Copy)]
+struct FaceProfile {
+    mode: &'static str,
+    size: [u32; 2],
+    touch: bool,
+    diameter: [f32; 4],
+    generate: [f32; 4],
+}
+
+const FACE_PROFILES: [FaceProfile; 3] = [
+    FaceProfile {
+        mode: "classic",
+        size: [1440, 900],
+        touch: false,
+        diameter: [1096., 374.6875, 159.5, 35.],
+        generate: [1091., 757.40625, 166.5, 32.],
+    },
+    FaceProfile {
+        mode: "landscape",
+        size: [1024, 768],
+        touch: true,
+        diameter: [721., 335.1875, 140.5, 44.],
+        generate: [717., 614.40625, 146.5, 44.],
+    },
+    FaceProfile {
+        mode: "portrait",
+        size: [768, 1024],
+        touch: true,
+        diameter: [465., 335.1875, 140.5, 44.],
+        generate: [461., 870.40625, 146.5, 44.],
+    },
+];
+
+const CHECKOUT_EVIDENCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/131");
+
+fn command_harness(
+    profile: FaceProfile,
+    inputs: &Path,
+    _projects: &Path,
+    initialize: fn(&mut CommandProbe),
+    _require_dx12: bool,
+) -> Harness<'static, CommandProbe> {
+    let FaceProfile {
+        mode,
+        size: [width, height],
+        touch,
+        ..
+    } = profile;
+    let request = fs::read(inputs.join(format!("{mode}.request"))).expect("Faceamento request");
+    let builder = Harness::builder()
+        .with_size(vec2(width as f32, height as f32))
+        .with_pixels_per_point(1.)
+        .with_render_cursor(false)
+        .with_context_setup(setup_fonts);
+    #[cfg(feature = "inspector-scene")]
+    let (builder, mut attach) = {
+        use egui_kittest::wgpu::{create_render_state, default_wgpu_setup, WgpuTestRenderer};
+        let state = create_render_state(
+            default_wgpu_setup(),
+            egui_wgpu::RendererOptions::PREDICTABLE,
+        );
+        if _require_dx12 {
+            assert_eq!(state.adapter.get_info().backend, wgpu::Backend::Dx12);
+        }
+        let renderer = WgpuTestRenderer::from_render_state(state.clone());
+        let view = fs::read(inputs.join(format!("{mode}.view"))).unwrap();
+        (builder.renderer(renderer), Some((state, view)))
+    };
+    #[cfg(not(feature = "inspector-scene"))]
+    let builder = builder.wgpu();
+    #[cfg(feature = "inspector-project")]
+    let project = fs::read(_projects.join(format!("{mode}-before.ofcam"))).unwrap();
+    let mut first = true;
+    let mut harness = builder.build_ui_state(
+        move |ui, probe: &mut CommandProbe| {
+            if first {
+                #[cfg(feature = "inspector-scene")]
+                {
+                    let (state, view) = attach.take().unwrap();
+                    probe.attach(ui.ctx(), state, &view).unwrap();
+                }
+                #[cfg(feature = "inspector-project")]
+                probe.set_project(&project).unwrap();
+                initialize(probe);
+                first = false;
+            }
+            probe.ui(ui)
+        },
+        CommandProbe::new(touch, request),
+    );
+    harness.run();
+    harness
+}
+
+fn edit_diameter(
+    harness: &mut Harness<'_, CommandProbe>,
+    mode: &str,
+    diameter: [f32; 4],
+    raw: &str,
+    canonical: &str,
+) {
+    click_center(harness, diameter);
+    assert_eq!(harness.state().state(), "4|2|Some(0)|idle", "{mode} {raw}");
+    harness.key_press_modifiers(
+        Modifiers {
+            ctrl: true,
+            command: true,
+            ..Modifiers::NONE
+        },
+        Key::A,
+    );
+    harness.run_steps(2);
+    harness.input_mut().events.push(Event::Text(raw.into()));
+    harness.run_steps(2);
+    harness.key_press(Key::Tab);
+    harness.run_steps(4);
+    assert_eq!(
+        harness.state().state(),
+        format!("{canonical}|2|Some(1)|idle"),
+        "{mode} {raw} after Tab"
+    );
+    assert!(
+        harness.state().output().is_empty(),
+        "{mode} {raw} before click"
+    );
 }
 
 #[test]
@@ -77,33 +207,15 @@ fn edit_tab_and_calculate() {
             "command"
         },
     );
-    for (mode, width, height, touch, diameter, button) in [
-        (
-            "classic",
-            1440,
-            900,
-            false,
-            [1096., 374.6875, 159.5, 35.],
-            [1091., 757.40625, 166.5, 32.],
-        ),
-        (
-            "landscape",
-            1024,
-            768,
-            true,
-            [721., 335.1875, 140.5, 44.],
-            [717., 614.40625, 146.5, 44.],
-        ),
-        (
-            "portrait",
-            768,
-            1024,
-            true,
-            [465., 335.1875, 140.5, 44.],
-            [461., 870.40625, 146.5, 44.],
-        ),
-    ] {
-        let request = fs::read(dir.join(format!("{mode}.request"))).expect("Faceamento request");
+    let projects = Path::new(CHECKOUT_EVIDENCE).join("project-oracle/sample");
+    for profile in FACE_PROFILES {
+        let FaceProfile {
+            mode,
+            size: [width, height],
+            diameter,
+            generate: button,
+            ..
+        } = profile;
         let mut cases = [
             ("6,5", "6.5", Some("draft")),
             ("1/4 in", "6.35", Some("edit")),
@@ -116,44 +228,7 @@ fn edit_tab_and_calculate() {
             if cfg!(feature = "inspector-save") && oracle != Some("draft") {
                 continue;
             }
-            let builder = Harness::builder()
-                .with_size(vec2(width as f32, height as f32))
-                .with_pixels_per_point(1.)
-                .with_render_cursor(false)
-                .with_context_setup(setup_fonts);
-            #[cfg(feature = "inspector-scene")]
-            let (builder, mut attach) = {
-                use egui_kittest::wgpu::{
-                    create_render_state, default_wgpu_setup, WgpuTestRenderer,
-                };
-                let state = create_render_state(
-                    default_wgpu_setup(),
-                    egui_wgpu::RendererOptions::PREDICTABLE,
-                );
-                let renderer = WgpuTestRenderer::from_render_state(state.clone());
-                let view = fs::read(dir.join(format!("{mode}.view"))).unwrap();
-                (builder.renderer(renderer), Some((state, view)))
-            };
-            #[cfg(not(feature = "inspector-scene"))]
-            let builder = builder.wgpu();
-            let mut harness = builder.build_ui_state(
-                move |ui, probe: &mut CommandProbe| {
-                    #[cfg(feature = "inspector-scene")]
-                    if let Some((state, view)) = attach.take() {
-                        probe.attach(ui.ctx(), state, &view).unwrap();
-                        #[cfg(feature = "inspector-project")]
-                        {
-                            let project = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
-                                "../../artifacts/131/project-oracle/sample/{mode}-before.ofcam"
-                            ));
-                            probe.set_project(&fs::read(project).unwrap()).unwrap();
-                        }
-                    }
-                    probe.ui(ui)
-                },
-                CommandProbe::new(touch, request.clone()),
-            );
-            harness.run();
+            let mut harness = command_harness(profile, &dir, &projects, |_| {}, false);
             #[cfg(feature = "inspector-time")]
             if env::var_os("OFICINA_INITIAL_CHECK").is_some() && oracle == Some("draft") {
                 let data = fs::read(dir.join(format!("{mode}-initial.box"))).unwrap();
@@ -181,36 +256,13 @@ fn edit_tab_and_calculate() {
                 verify_default_face(&mut harness, mode, &dir, diameter);
                 continue;
             }
-            click_center(&mut harness, diameter);
-            assert_eq!(harness.state().state(), "4|2|Some(0)|idle", "{mode} {raw}");
-            harness.key_press_modifiers(
-                Modifiers {
-                    ctrl: true,
-                    command: true,
-                    ..Modifiers::NONE
-                },
-                Key::A,
-            );
-            harness.run_steps(2);
-            harness.input_mut().events.push(Event::Text(raw.into()));
-            harness.run_steps(2);
-            harness.key_press(Key::Tab);
-            harness.run_steps(4);
-            assert_eq!(
-                harness.state().state(),
-                format!("{canonical}|2|Some(1)|idle"),
-                "{mode} {raw} after Tab"
-            );
-            assert!(
-                harness.state().output().is_empty(),
-                "{mode} {raw} before click"
-            );
+            edit_diameter(&mut harness, mode, diameter, raw, canonical);
 
             if cfg!(feature = "inspector-project") {
                 #[cfg(feature = "inspector-project")]
-                verify_add(&mut harness, mode, &dir, button, oracle);
+                verify_add(&mut harness, mode, &dir, &dir, button, oracle);
                 #[cfg(feature = "inspector-save")]
-                verify_save(&mut harness, mode, &dir);
+                let _ = verify_save(&mut harness, mode, &dir, &dir, &projects);
                 continue;
             }
             let guided =
@@ -283,7 +335,8 @@ fn edit_tab_and_calculate() {
 fn verify_add(
     harness: &mut Harness<'_, CommandProbe>,
     mode: &str,
-    dir: &std::path::Path,
+    inputs: &Path,
+    out: &Path,
     button: [f32; 4],
     oracle: Option<&str>,
 ) {
@@ -292,7 +345,7 @@ fn verify_add(
             click_center(harness, button);
             harness.run_steps(3);
             assert_eq!(harness.state().state(), "6.5|2|None|ok");
-            let bytes = fs::read(dir.join(format!("{mode}-draft.oracle"))).unwrap();
+            let bytes = fs::read(inputs.join(format!("{mode}-draft.oracle"))).unwrap();
             assert!(
                 harness.state().output() == bytes,
                 "wrong preview before addition"
@@ -306,13 +359,13 @@ fn verify_add(
     let stem = format!("add-windows-{mode}-{scenario}");
     assert_eq!(harness.state().added().unwrap().state, "");
     #[cfg(feature = "inspector-time")]
-    record_bar(harness.state(), dir, &stem, "before");
+    record_bar(harness.state(), out, &stem, "before");
     harness
         .render()
         .unwrap()
-        .save(dir.join(format!("{stem}-before.png")))
+        .save(out.join(format!("{stem}-before.png")))
         .unwrap();
-    let coords = fs::read(dir.join(format!("{mode}-{scenario}.box"))).unwrap();
+    let coords = fs::read(inputs.join(format!("{mode}-{scenario}.box"))).unwrap();
     assert_eq!(coords.len(), 16);
     let rect =
         std::array::from_fn(|i| f32::from_le_bytes(coords[4 * i..4 * i + 4].try_into().unwrap()));
@@ -326,12 +379,12 @@ fn verify_add(
     harness
         .render()
         .unwrap()
-        .save(dir.join(format!("{stem}-after.png")))
+        .save(out.join(format!("{stem}-after.png")))
         .unwrap();
     let record = harness.state().added().unwrap();
     assert_eq!(record.state, scenario);
     #[cfg(feature = "inspector-time")]
-    record_bar(harness.state(), dir, &stem, "after");
+    record_bar(harness.state(), out, &stem, "after");
     let valid = scenario != "invalid";
     assert_eq!(record.selected_id, valid.then_some(1));
     assert_eq!(record.included, valid);
@@ -339,13 +392,13 @@ fn verify_add(
     assert!(harness.state().output().is_empty());
     if scenario == "ready" {
         let bytes = command_support::face::transfer(record.drawing.as_ref().unwrap()).unwrap();
-        assert!(bytes == fs::read(dir.join(format!("{mode}-draft.oracle"))).unwrap());
+        assert!(bytes == fs::read(inputs.join(format!("{mode}-draft.oracle"))).unwrap());
     } else {
         assert!(record.drawing.is_none())
     }
     assert!(!record.message.is_empty() && !record.document.is_empty());
-    fs::write(dir.join(format!("{stem}.message")), record.message).unwrap();
-    fs::write(dir.join(format!("{stem}.bin")), &record.document).unwrap();
+    fs::write(out.join(format!("{stem}.message")), record.message).unwrap();
+    fs::write(out.join(format!("{stem}.bin")), &record.document).unwrap();
     println!("{stem} {}", record.document.len());
 }
 
@@ -362,17 +415,23 @@ fn record_bar(probe: &CommandProbe, dir: &std::path::Path, stem: &str, stage: &s
     .unwrap();
 }
 #[cfg(feature = "inspector-save")]
-fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::Path) {
+fn verify_save(
+    h: &mut Harness<'_, CommandProbe>,
+    mode: &str,
+    inputs: &Path,
+    out: &Path,
+    projects: &Path,
+) -> Vec<u8> {
     let save = h.state().save.clone();
     let capture = |h: &mut Harness<'_, CommandProbe>, stage: &str| {
         h.run_steps(4);
         h.render()
             .unwrap()
-            .save(dir.join(format!("windows-{mode}-{stage}.png")))
+            .save(out.join(format!("windows-{mode}-{stage}.png")))
             .unwrap();
     };
     let bounds = |name: &str| {
-        let b = fs::read(dir.join(format!("{mode}-{name}.box"))).unwrap();
+        let b = fs::read(inputs.join(format!("{mode}-{name}.box"))).unwrap();
         assert_eq!(b.len(), 16);
         std::array::from_fn(|i| f32::from_le_bytes(b[4 * i..4 * i + 4].try_into().unwrap()))
     };
@@ -411,22 +470,19 @@ fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::P
     click_center(h, bounds("save"));
     assert_eq!(save.borrow().phase(), "prompt");
     // Test port only. No Windows picker or file permission is implied.
-    let expected = fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
-        "../../artifacts/131/project-oracle/sample/{mode}-opened.ofcam"
-    )))
-    .unwrap();
-    let mut issued = false;
+    let expected = fs::read(projects.join(format!("{mode}-opened.ofcam"))).unwrap();
+    let mut issued = None;
     save.borrow_mut()
         .answer(Some("Controle131"), |name, bytes| {
             assert_eq!(name, "Controle131.ofcam");
             assert!(bytes == expected);
-            issued = true;
+            assert!(issued.replace(bytes.to_vec()).is_none());
             Ok::<(), ()>(())
         });
-    assert!(issued);
+    let issued = issued.expect("Save must issue the named copy");
     assert_eq!(save.borrow().phase(), "requested");
     assert!(save.borrow().receipt().is_none());
-    assert!(save.borrow().record().unwrap().1 == expected);
+    assert!(save.borrow().record().unwrap().1 == issued);
     save.borrow_mut()
         .answer(Some("Duplicado"), |_, _| -> Result<(), ()> {
             panic!("duplicate")
@@ -436,11 +492,15 @@ fn verify_save(h: &mut Harness<'_, CommandProbe>, mode: &str, dir: &std::path::P
     assert_eq!(save.borrow().phase(), "recovered");
     assert!(!save.borrow().focused());
     assert!(!save.borrow().receipt().unwrap().dirty);
-    assert!(save.borrow().bytes().unwrap() == expected);
+    assert!(save.borrow().bytes().unwrap() == issued);
+    if inputs != out {
+        capture(h, "saved");
+    }
     println!(
         "save-windows-{mode}: cancel, simulated transport, receipt, {} bytes",
-        expected.len()
+        issued.len()
     );
+    issued
 }
 
 #[cfg(feature = "inspector-time")]

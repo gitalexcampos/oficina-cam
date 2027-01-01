@@ -49,6 +49,14 @@ pub struct Tree {
     touch: Option<egui::Pos2>,
 }
 
+#[derive(Clone, Copy)]
+enum Presentation {
+    Tablet,
+    Classic(Option<DisplayUnit>),
+    #[cfg(feature = "inspector-reopen")]
+    TabletDocument,
+}
+
 impl Default for Tree {
     fn default() -> Self {
         Self {
@@ -137,7 +145,15 @@ impl Tree {
 
     pub fn show(&mut self, ui: &mut Ui, frame: Rect, shown: bool, data: &Contents<'_>) {
         let layout = self.arrange(ui, frame, shown, Extent::editor(data.draft.is_some()));
-        self.sections(ui, frame, shown, data, layout, None);
+        self.sections(
+            ui,
+            frame,
+            shown,
+            data,
+            layout,
+            Presentation::Tablet,
+            Language::default(),
+        );
     }
 
     pub fn show_classic(
@@ -161,7 +177,8 @@ impl Tree {
             true,
             data,
             layout,
-            Some((Some(current), language)),
+            Presentation::Classic(Some(current)),
+            language,
         )
     }
     /// A single committed operation reserves room for the card and, only
@@ -194,7 +211,12 @@ impl Tree {
             shown,
             data,
             layout,
-            (!tablet).then_some((None, language)),
+            if tablet {
+                Presentation::TabletDocument
+            } else {
+                Presentation::Classic(None)
+            },
+            language,
         );
     }
 
@@ -208,12 +230,17 @@ impl Tree {
         shown: bool,
         data: &Contents<'_>,
         layout: Layout,
-        classic: Option<(Option<DisplayUnit>, Language)>,
+        presentation: Presentation,
+        language: Language,
     ) -> Option<DisplayUnit> {
         self.layout = shown.then_some(layout);
         self.unit_focus = false;
         let mut changed = None;
-        let language = classic.map(|(_, l)| l).unwrap_or_default();
+        let document_header = match presentation {
+            #[cfg(feature = "inspector-reopen")]
+            Presentation::TabletDocument => true,
+            _ => false,
+        };
         self.focused = None;
         if !shown {
             self.touch = None;
@@ -234,9 +261,9 @@ impl Tree {
             }
         });
         if shown {
-            paint::frame(ui, frame, layout.crop, data);
+            paint::frame(ui, frame, layout.crop, data, document_header);
         }
-        if classic.is_some() {
+        if matches!(presentation, Presentation::Classic(_)) {
             classic::heading(ui, frame, data.unit, language);
         }
         let labels = [
@@ -265,7 +292,7 @@ impl Tree {
                 self.focused = Some(section);
             }
             let hover = response.hovered() || self.touch.is_some_and(|p| hit.contains(p));
-            if let Some((unit, lang)) = classic {
+            if let Presentation::Classic(unit) = presentation {
                 let painter = ui.painter_at(layout.crop);
                 classic::section(
                     &painter,
@@ -275,7 +302,7 @@ impl Tree {
                     self.expanded[index],
                     hover,
                     self.keyboard && response.has_focus(),
-                    lang,
+                    language,
                 );
                 if let Some(unit) = unit.filter(|_| section == Project) {
                     let id = ui.make_persistent_id("project-unit");
@@ -291,7 +318,7 @@ impl Tree {
                             layout.crop,
                             unit,
                             &mut self.unit_open,
-                            lang,
+                            language,
                             self.keyboard,
                         );
                     } else {
@@ -309,6 +336,8 @@ impl Tree {
                 self.expanded[index],
                 hover,
                 self.keyboard && response.has_focus(),
+                language,
+                document_header,
             );
         }
         changed

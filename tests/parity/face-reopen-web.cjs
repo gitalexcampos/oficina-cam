@@ -1,15 +1,16 @@
 // Edge playback for face-reopen-check.cjs. All assets are intercepted in memory.
-// No HTTP server, persistent context, real OS picker or browser download.
+// No HTTP server, persistent context or OS picker. Only the synthetic save may download.
 'use strict';
 const fs = require('node:fs');
 const {join} = require('node:path');
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright-core');
+const {saveAssets,saveDocument} = require('./face-save-web.cjs');
 const origin = 'http://127.0.0.1:18439';
 const html = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,canvas{width:100%;height:100%;margin:0;overflow:hidden;display:block}</style><canvas></canvas><script src="/face-open-host.js"></script></html>';
 const settle = page=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
 
-async function start({touch,absent}) {
+async function start({touch,absent,saving=false}) {
  if (absent) Object.defineProperty(navigator,'gpu',{value:undefined});
  const {default:init,BrowserCommand} = await import('/command_web.js');
  await init();
@@ -17,8 +18,12 @@ async function start({touch,absent}) {
  const load = async name=>new Uint8Array(await (await fetch('/'+name)).arrayBuffer());
  const [normal,bold,request,view,labels,project,semibold] =
   await Promise.all(['normal','bold','request','view','labels','project','semibold'].map(load));
- p.start_reopen();
+ if (!saving) p.start_reopen();
  await p.start(document.querySelector('canvas'),normal,bold,request,touch,false,view,labels,project,semibold,await load('symbols'));
+ if (saving) {
+  (await import('/save-host.js')).startSaveHost(p);
+  return;
+ }
  window.installFaceOpenHost(p);
  const events = window.openTrace131 = [];
  for (const type of ['pointerdown','pointerup','wheel','click','input','change','cancel']) {
@@ -32,11 +37,11 @@ async function start({touch,absent}) {
  }
 }
 
-async function play(browser,assets,test,row,put,hash) {
+async function play(browser,assets,test,row,put,hash,dir) {
  const {run,files,backend,route} = test;
  const {width,height,touch,mode,tape} = run;
  const context = await browser.newContext({viewport:{width,height},hasTouch:touch,deviceScaleFactor:1,
-  locale:'pt-BR',offline:true,acceptDownloads:false,serviceWorkers:'block'});
+  locale:'pt-BR',offline:true,acceptDownloads:true,serviceWorkers:'block'});
  try {
   const all = {...assets};
   for (const k of ['request','view','project']) all['/'+k]=['application/octet-stream',files[k]];
@@ -48,6 +53,8 @@ async function play(browser,assets,test,row,put,hash) {
    return r.abort();
   });
   await context.addInitScript(()=>{delete window.showOpenFilePicker;delete window.showSaveFilePicker;});
+  const build={js:hash(assets['/command_web.js'][1]),wasm:hash(assets['/command_web_bg.wasm'][1])};
+  const download=await saveDocument({context,start,origin,test,row,put,hash,dir,build});
   const page=await context.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror',e=>row.errors.push(e.name));
@@ -149,8 +156,9 @@ async function play(browser,assets,test,row,put,hash) {
      assert.ok(!chooser.isMultiple());
      break;
     case 'opened':
-     assert.equal(hash(files.copy),action.hash);
-     await chooser.setFiles({name:action.name,mimeType:'application/json',buffer:files.copy});
+     assert.equal(hash(download),action.hash);
+     assert.equal(row.save.filename,action.name);
+     await chooser.setFiles({name:row.save.filename,mimeType:'application/json',buffer:download});
      break;
     case 'scrolled':
      await page.mouse.move(...action.center);
@@ -170,9 +178,10 @@ async function play(browser,assets,test,row,put,hash) {
  } finally {await context.close();}
 }
 
-module.exports=async function web({tests,sha,reference,get,put,hash}) {
+module.exports=async function web({tests,sha,reference,get,put,hash,dir}) {
+ fs.mkdirSync(join(dir,'save-web'));
  const font=name=>['font/ttf',fs.readFileSync(join(process.env.WINDIR,'Fonts',name+'.ttf'))];
- const assets={'/':['text/html',html],'/normal':font('segoeui'),'/bold':font('segoeuib'),
+ const assets={...saveAssets(),'/':['text/html',html],'/normal':font('segoeui'),'/bold':font('segoeuib'),
   '/symbols':font('seguisym'),'/semibold':font('seguisb'),'/labels':font('arialbd'),
   '/command_web.js':['text/javascript',get('command_web.js')],'/command_web_bg.wasm':['application/wasm',get('command_web_bg.wasm')],
   '/face-open-host.js':['text/javascript',fs.readFileSync(join(__dirname,'face-open-host.js'))]};
@@ -183,7 +192,7 @@ module.exports=async function web({tests,sha,reference,get,put,hash}) {
   for (const test of tests) {
    const row={mode:test.run.mode,route:test.route,passed:false,errors:[],states:[]};
    report.runs.push(row);
-   try {await play(browser,assets,test,row,put,hash);}
+   try {await play(browser,assets,test,row,put,hash,dir);}
    catch(e) {
     row.error=String(e.message).slice(0,240);
     console.error(row.mode,row.error);

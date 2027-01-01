@@ -1,53 +1,15 @@
 //! Windows replay of the Faceamento file-open and recalculation controls.
 use super::*;
 use egui::{MouseWheelSource, MouseWheelUnit, Pos2, TouchDeviceId, TouchId, TouchPhase};
-use egui_kittest::wgpu::{create_render_state, default_wgpu_setup, WgpuTestRenderer};
 use std::{
     fmt::Write as _,
     fs::{File, OpenOptions},
-    io::{self, Write as _},
+    io::Write as _,
     path::Path,
 };
 
 const LABELS: usize = 12;
 const METRICS: usize = 72;
-
-fn existing(path: &Path) -> Option<Vec<u8>> {
-    match fs::read(path) {
-        Ok(bytes) => Some(bytes),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => panic!("read {}: {error}", path.display()),
-    }
-}
-
-fn qualified_copy(root: &Path, mode: &str) -> Vec<u8> {
-    let expected = fs::read(root.join(format!("ref-{mode}/demo.ofcam"))).unwrap();
-    let sample = root.join("project-oracle/sample");
-    assert!(
-        fs::read(sample.join(format!("{mode}-opened.ofcam"))).unwrap() == expected,
-        "{mode}: canonical copy differs from the real download"
-    );
-
-    // Save Dock records the document before naming. Its named-copy receipt was
-    // checked in memory by verify_save, and the project test can emit a copy.
-    let saved = root.join(format!("save-dock/add-windows-{mode}-ready.bin"));
-    if let Some(bytes) = existing(&saved) {
-        assert!(
-            bytes == fs::read(sample.join(format!("{mode}-committed.ofcam"))).unwrap(),
-            "{mode}: Save Dock confirmed a different unnamed document"
-        );
-    }
-    let candidate = root.join(format!("project-oracle/candidate/{mode}-opened.ofcam"));
-    if let Some(bytes) = existing(&candidate) {
-        assert!(
-            bytes == expected,
-            "{mode}: generated candidate copy differs"
-        );
-        bytes
-    } else {
-        expected
-    }
-}
 
 fn point(x: &str, y: &str, [w, h]: [u32; 2]) -> Pos2 {
     let [x, y] = [x, y].map(|value| value.parse::<f32>().expect("recorded coordinate"));
@@ -115,7 +77,37 @@ fn write_new(path: &Path, bytes: &[u8]) {
     new_file(path).write_all(bytes).unwrap();
 }
 
-fn replay(root: &Path, out: &Path, mode: &str, size: [u32; 2], touch: bool) {
+fn save_face(root: &Path, out: &Path, profile: FaceProfile) {
+    let mode = profile.mode;
+    let inputs = root.join("save-dock");
+    let projects = root.join("project-oracle/sample");
+    let save_dir = out.join("save-native").join(mode);
+    fs::create_dir(&save_dir)
+        .unwrap_or_else(|error| panic!("create {}: {error}", save_dir.display()));
+
+    let mut h = command_harness(profile, &inputs, &projects, |_| {}, true);
+    edit_diameter(&mut h, mode, profile.diameter, "6,5", "6.5");
+    verify_add(
+        &mut h,
+        mode,
+        &inputs,
+        &save_dir,
+        profile.generate,
+        Some("draft"),
+    );
+    let copy = verify_save(&mut h, mode, &inputs, &save_dir, &projects);
+    let reference = fs::read(root.join(format!("ref-{mode}/demo.ofcam"))).unwrap();
+    assert!(
+        copy == reference,
+        "{mode}: this run's named copy differs from the portable download"
+    );
+    write_new(&out.join(format!("{mode}-saved.native.ofcam")), &copy);
+}
+
+fn replay(root: &Path, out: &Path, profile: FaceProfile) {
+    let FaceProfile {
+        mode, size, touch, ..
+    } = profile;
     let actions = fs::read_to_string(out.join(format!("{mode}.actions"))).unwrap();
     let wanted = [
         "clean",
@@ -134,37 +126,18 @@ fn replay(root: &Path, out: &Path, mode: &str, size: [u32; 2], touch: bool) {
         .map(|line| line.split_whitespace().next().expect("recorded state"));
     assert!(states.eq(wanted), "{mode}: unexpected replay order");
 
-    let copy = qualified_copy(root, mode);
+    save_face(root, out, profile);
+    // Start from a fresh host only after Save has finished in the previous one.
+    let copy = fs::read(out.join(format!("{mode}-saved.native.ofcam"))).unwrap();
     let save = root.join("save-dock");
-    let request = fs::read(save.join(format!("{mode}.request"))).unwrap();
-    let view = fs::read(save.join(format!("{mode}.view"))).unwrap();
     let expected_preview = fs::read(save.join(format!("{mode}-draft.oracle"))).unwrap();
-    let before = fs::read(root.join(format!("project-oracle/sample/{mode}-before.ofcam"))).unwrap();
-    let state = create_render_state(
-        default_wgpu_setup(),
-        egui_wgpu::RendererOptions::PREDICTABLE,
+    let mut h = command_harness(
+        profile,
+        &save,
+        &root.join("project-oracle/sample"),
+        CommandProbe::start_reopen,
+        true,
     );
-    assert_eq!(state.adapter.get_info().backend, wgpu::Backend::Dx12);
-    let renderer = WgpuTestRenderer::from_render_state(state.clone());
-    let mut attach = Some((state, view));
-    let mut h = Harness::builder()
-        .with_size(vec2(size[0] as f32, size[1] as f32))
-        .with_pixels_per_point(1.)
-        .with_render_cursor(false)
-        .with_context_setup(setup_fonts)
-        .renderer(renderer)
-        .build_ui_state(
-            move |ui, probe: &mut CommandProbe| {
-                if let Some((state, view)) = attach.take() {
-                    probe.attach(ui.ctx(), state, &view).unwrap();
-                    probe.set_project(&before).unwrap();
-                    probe.start_reopen();
-                }
-                probe.ui(ui)
-            },
-            CommandProbe::new(touch, request),
-        );
-    h.run();
     let open = h.state().reopen.as_ref().unwrap().clone();
     let mut log = String::new();
     for line in actions.lines() {
@@ -283,17 +256,13 @@ fn reopen_saved_face() {
     let out = root.join("face-reopen").join(format!("run-{run}"));
     assert!(out.is_dir(), "prepare the actions in {}", out.display());
     let only = env::var("OFICINA_ONLY").ok();
-    let profiles = [
-        ("classic", [1440, 900], false),
-        ("landscape", [1024, 768], true),
-        ("portrait", [768, 1024], true),
-    ];
     assert!(only
         .as_deref()
-        .is_none_or(|mode| profiles.iter().any(|p| p.0 == mode)));
-    for (mode, size, touch) in profiles {
-        if only.as_deref().is_none_or(|filter| filter == mode) {
-            replay(&root, &out, mode, size, touch);
+        .is_none_or(|mode| FACE_PROFILES.iter().any(|p| p.mode == mode)));
+    fs::create_dir_all(out.join("save-native")).unwrap();
+    for profile in FACE_PROFILES {
+        if only.as_deref().is_none_or(|filter| filter == profile.mode) {
+            replay(&root, &out, profile);
         }
     }
 }

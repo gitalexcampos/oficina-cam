@@ -8,9 +8,9 @@ const fs=require('node:fs');
 const {createHash}=require('node:crypto');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 
-async function checkSave({page,mode,click,folder,route,origin}){
+async function checkSave({page,mode,click,folder,route,origin,referenceRoot=join(folder,'..'),onDownload}){
  const context=page.context();
- const manifest=fs.readFileSync(join(folder,'../save-copy/reference/report.json'));
+ const manifest=fs.readFileSync(join(referenceRoot,'save-copy/reference/report.json'));
  assert.equal(hash(manifest),'34cdea15873218f8af756c6177910855d7349ebfea93773d0264750e5354ae3b');
  const {runs,committed,saved}=JSON.parse(manifest);
  const run=runs.find(r=>r.variant===mode);
@@ -18,7 +18,7 @@ async function checkSave({page,mode,click,folder,route,origin}){
  const record=stage=>run.records.find(r=>r.stage===stage);
  const dialogs=[],downloads=[],frames={},views={};
  let cycle;
- const expected=JSON.parse(fs.readFileSync(join(folder,'../ref-'+mode+'/07-committed.json')));
+ const expected=JSON.parse(fs.readFileSync(join(referenceRoot,'ref-'+mode+'/07-committed.json')));
  assert.equal(expected.sha,JSON.parse(manifest).sha);
  const rect=expected.fields.find(f=>f.id==='view').box.map(Math.round);
  page.on('dialog',async d=>{
@@ -74,6 +74,7 @@ async function checkSave({page,mode,click,folder,route,origin}){
  const {name:title,format,version}=JSON.parse(bytes);
  const actual={suggested:download.suggestedFilename(),bytes:bytes.length,hash:hash(bytes),title,format,version};
  assert.deepEqual(actual,run.download);
+ if(onDownload)await onDownload(bytes);
  const proof=await page.evaluate(()=>window.saveProof131);
  assert.ok(proof?.recoverySaved&&proof.notified&&!proof.fileSaved);
  await page.close();

@@ -173,11 +173,13 @@ async function main() {
   } else assert.equal(get(file).toString(),test.actions);
  }
  if (action==='--prepare') return;
- if (action==='--web') return require('./face-reopen-web.cjs')({tests,reference,sha,get,put,hash});
+ if (action==='--web') return require('./face-reopen-web.cjs')({tests,reference,sha,get,put,hash,dir});
  const {PNG}=require(join(dirname(require.resolve('playwright-core/package.json')),'lib/utilsBundle.js'));
  const web=JSON.parse(get('web.json'));
  assert.deepEqual([web.sha,web.reference,web.browser],[sha,reference,trace.browser]);
  assert.deepEqual(web.runs.map(r=>r.mode),tests.map(t=>t.run.mode));
+ assert.equal(web.assets['/command_web_bg.wasm'],hash(get('command_web_bg.wasm')));
+ assert.equal(web.assets['/command_web.js'],hash(get('command_web.js')));
  const result={sha,reference,dockHash,labels,boxes,web:hash(get('web.json')),runs:[],divergent:0};
  for (const [i,test] of tests.entries()) {
   const browser=web.runs[i];
@@ -193,10 +195,26 @@ async function main() {
    if (row.state==='done' || row.state==='returned') assert.equal(row.preview,hash(get(stem+'.preview')),stem);
   }
   for (const route of ['native','web']) {
+   const fresh=get(test.run.mode+'-saved.'+route+'.ofcam');
+   assert.ok(fresh.equals(test.files.copy),test.run.mode+' '+route+': wrong named copy');
+   const source={length:fresh.length,hash:hash(fresh)};
+   if (route==='web') {
+    assert.equal(browser.save.hash,source.hash);
+    assert.equal(browser.save.recovery,source.hash);
+    assert.deepEqual(browser.save.build,{wasm:web.assets['/command_web_bg.wasm'],js:web.assets['/command_web.js']});
+    assert.equal(browser.save.report,hash(get('save-web/'+test.run.mode+'/report.json')));
+    assert.equal(browser.save.preview,hash(test.oracle));
+    assert.equal(browser.save.backend,browser.backend);
+    assert.equal(browser.save.bytes,fresh.length);
+    assert.equal(browser.save.filename,test.run.file.suggested);
+   }
    const states=measure(test,route,PNG);
+   for (const s of states) {
+    if (s.bytes.ofcam) assert.deepEqual(s.bytes.ofcam,source,test.run.mode+' '+route+' '+s.state);
+   }
    const divergent=states.filter(s=>s.differences.length).length;
    result.divergent+=divergent;
-   result.runs.push({mode:test.run.mode,route,states,divergent});
+   result.runs.push({mode:test.run.mode,route,source,states,divergent});
    console.log(test.run.mode,route,states.length,'states',divergent,'divergent');
   }
  }

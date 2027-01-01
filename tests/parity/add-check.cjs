@@ -84,11 +84,11 @@ function compare(expected,actual,rect){
   boundsInclusive:changed?bounds:null,buttonPixels,buttonChanged};
 }
 
-async function checkAdd({page,mode,scenario,click,outputDir,backend,previewHash}){
+async function checkAdd({page,mode,scenario,click,outputDir,backend,previewHash,
+ measure=process.argv.includes('--measure'),status=process.argv.includes('--status')}){
  assert.ok(['classic','landscape','portrait'].includes(mode));
  assert.ok(Object.hasOwn(documents,scenario));
  assert.match(backend,/^[A-Za-z0-9_-]+$/);
- const measure=process.argv.includes('--measure');
  const {before,after,expected,source}=references(mode,scenario);
  const rect=before.data.button.box;
  const capture=async(stage,ref)=>{
@@ -96,7 +96,7 @@ async function checkAdd({page,mode,scenario,click,outputDir,backend,previewHash}
   const file=['add',backend,mode,scenario,stage].join('-')+'.png';
   const image=await page.screenshot({path:join(outputDir,file)});
   let bar;
-  if(process.argv.includes('--status')){
+  if(status){
    bar=await page.evaluate(()=>{
     const c=window.command131;
     return {message:c.statusText(),total:c.statusTotal(),seconds:c.statusSeconds()??null};

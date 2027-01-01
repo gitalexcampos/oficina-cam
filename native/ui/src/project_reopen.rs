@@ -58,7 +58,7 @@ pub fn current_tab(ui: &Ui, tablet: bool, project: &str, dirty: bool) {
 }
 
 /// src/ui/workspace.js icons.open, same viewBox as the save control.
-pub(super) fn open_button(ui: &mut Ui, tablet: bool, l: Language) -> Response {
+pub(super) fn open_button(ui: &mut Ui, tablet: bool, l: Language, available: bool) -> Response {
     let r = if tablet {
         Rect::from_min_size(pos2(10., 148.), vec2(98.328125, 64.))
     } else {
@@ -68,13 +68,20 @@ pub(super) fn open_button(ui: &mut Ui, tablet: bool, l: Language) -> Response {
     let response = ui.interact(
         r,
         ui.make_persistent_id("ribbon-project-open"),
-        Sense::click(),
+        if available {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
     );
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, available && ui.is_enabled(), label));
     if response.clicked() {
         response.request_focus();
     }
-    let p = ui.painter_at(r.expand(3.));
+    let mut p = ui.painter_at(r.expand(3.));
+    if !available {
+        p.set_opacity(0.60);
+    }
     if tablet || response.hovered() || response.has_focus() {
         p.rect(
             r,
@@ -130,5 +137,9 @@ pub(super) fn open_button(ui: &mut Ui, tablet: bool, l: Language) -> Response {
             );
         }
     }
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    if available {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    }
 }

@@ -130,7 +130,9 @@ impl Navigator {
                 ui.ctx().request_repaint();
             }
         }
-        let open = open_button(ui, tablet, language);
+        // Only the first document can be opened in this host. A second
+        // tab needs its own session, prompt and recovery slot.
+        let open = open_button(ui, tablet, language, entry.is_none());
         out.opener = Some(open.rect);
         out.open = open.clicked();
         out.frame = Some(frame);
