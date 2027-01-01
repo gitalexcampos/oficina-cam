@@ -278,6 +278,12 @@ impl StockPass {
         self.machine.as_ref().map(MachinePass::rows)
     }
 
+    pub(super) fn machine_draws(&self) -> Vec<f64> {
+        self.machine
+            .as_ref()
+            .map_or_else(Vec::new, MachinePass::draws)
+    }
+
     pub(super) fn lighting(&self) -> [f32; 5] {
         self.uniforms.lighting()
     }

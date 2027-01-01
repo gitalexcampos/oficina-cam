@@ -213,6 +213,9 @@ impl TimelineProbe {
     pub fn machine_labels(&self) -> String {
         self.playback(Player::machine_labels)
     }
+    pub fn machine_draws(&self) -> Vec<f64> {
+        self.playback(Player::machine_draws)
+    }
     pub fn machine_vertices(&self, tool: bool) -> Vec<u8> {
         self.playback(|p| p.machine_vertices(tool))
     }

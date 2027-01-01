@@ -26,6 +26,7 @@ struct Layer {
     size: [u32; 2],
     camera: ModelView,
     machine_rows: Option<[[f32; 4]; 3]>,
+    machine_draws: Vec<f64>,
 }
 
 pub struct SimulationModel {
@@ -104,6 +105,12 @@ impl SimulationModel {
 
     pub fn machine_rows(&self) -> Option<[[f32; 4]; 3]> {
         self.layer.as_ref()?.machine_rows
+    }
+
+    pub fn machine_draws(&self) -> Vec<f64> {
+        self.layer
+            .as_ref()
+            .map_or_else(Vec::new, |layer| layer.machine_draws.clone())
     }
 
     pub fn paint(&mut self, p: &Painter, rect: Rect, frame: &Frame) -> Result<(), &'static str> {
@@ -204,6 +211,7 @@ impl SimulationModel {
             size,
             camera,
             machine_rows: machine.map(MachinePass::rows),
+            machine_draws: machine.map_or_else(Vec::new, MachinePass::draws),
         })
     }
 }

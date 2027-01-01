@@ -110,6 +110,16 @@ impl DetailLayer {
         self.gpu.as_ref().and_then(StockTexture::machine_rows)
     }
 
+    pub fn machine_draws(&self) -> Vec<f64> {
+        self.gpu
+            .as_ref()
+            .map_or_else(Vec::new, StockTexture::machine_draws)
+    }
+
+    pub fn guides_visible(&self) -> bool {
+        self.show_guides
+    }
+
     pub fn material_id(&self) -> Option<u8> {
         self.gpu.as_ref().map(StockTexture::material_id)
     }

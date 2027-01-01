@@ -27,6 +27,7 @@ struct DrawMesh {
 struct DrawPart {
     vertices: std::ops::Range<u32>,
     binding: BindGroup,
+    uniforms: [[f32; 4]; 5],
     faded: bool,
 }
 
@@ -89,6 +90,34 @@ impl MachinePass {
                 pass.draw(part.vertices.clone(), 0..1);
             }
         }
+    }
+
+    /// Per draw: first/count, column-major part matrix, tint, opacity and clip rows.
+    /// The part matrix represents the translation uploaded for the shader.
+    pub(super) fn draws(&self) -> Vec<f64> {
+        let mut values = Vec::new();
+        for part in self.meshes.iter().flat_map(|mesh| &mesh.parts) {
+            let [row_x, row_y, row_z, [x, y, z, _], tint_opacity] = part.uniforms;
+            let matrix = [
+                [1., 0., 0., 0.],
+                [0., 1., 0., 0.],
+                [0., 0., 1., 0.],
+                [x, y, z, 1.],
+            ];
+            values.push(f64::from(part.vertices.start));
+            values.push(f64::from(part.vertices.end - part.vertices.start));
+            values.extend(
+                matrix
+                    .into_iter()
+                    .flatten()
+                    .chain(tint_opacity)
+                    .chain(row_x)
+                    .chain(row_y)
+                    .chain(row_z)
+                    .map(f64::from),
+            );
+        }
+        values
     }
 
     pub fn rows(&self) -> [[f32; 4]; 3] {
@@ -185,16 +214,15 @@ impl DrawMesh {
             };
             let faded = scene.transparent && part.part == "holder";
             let opacity = if faded { 0.38 } else { 1. };
+            let [row_x, row_y, row_z] = rows;
+            let [x, y, z] = translation;
+            let [r, g, b] = tint;
+            let values = [row_x, row_y, row_z, [x, y, z, 0.], [r, g, b, opacity]];
             let part_uniform = buffer(
                 device,
                 "machine part",
                 BufferUsages::UNIFORM,
-                rows.into_iter()
-                    .flatten()
-                    .chain(translation)
-                    .chain([0.])
-                    .chain(tint)
-                    .chain([opacity]),
+                values.into_iter().flatten(),
             );
             let binding = device.create_bind_group(&BindGroupDescriptor {
                 label: Some("machine part"),
@@ -207,6 +235,7 @@ impl DrawMesh {
             parts.push(DrawPart {
                 vertices: part.first as u32..end as u32,
                 binding,
+                uniforms: values,
                 faded,
             });
         }

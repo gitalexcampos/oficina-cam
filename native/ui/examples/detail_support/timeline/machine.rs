@@ -20,6 +20,22 @@ pub(super) struct Router {
     holder: f64,
 }
 impl Router {
+    // Same result, new simulation (machine-view.js:109-120).
+    // Reopening always starts from the saved orientation.
+    pub(super) fn bind_camera(&self, view: &mut DetailView, buttons: &mut Buttons) {
+        let mut camera = self.prior;
+        camera.projection.zoom = 1.;
+        camera.projection.pan_x = 0.;
+        camera.projection.pan_y = 0.;
+        buttons.set_camera(camera);
+        view.machine_bounds = Some(
+            self.frame
+                .bounds
+                .as_slice()
+                .try_into()
+                .expect("eight gantry corners"),
+        );
+    }
     fn from_mounting(
         view: &DetailView,
         m: &[f64; 17],
@@ -89,7 +105,7 @@ impl Inspection {
             self.stop_machine(view, buttons);
             return;
         }
-        let mut camera = buttons.camera();
+        let camera = buttons.camera();
         let router = match Router::from_mounting(view, m, self.upper, camera) {
             Ok(machine) => machine,
             Err(key) => {
@@ -97,18 +113,7 @@ impl Inspection {
                 return;
             }
         };
-        camera.projection.zoom = 1.;
-        camera.projection.pan_x = 0.;
-        camera.projection.pan_y = 0.;
-        buttons.set_camera(camera);
-        view.machine_bounds = Some(
-            router
-                .frame
-                .bounds
-                .as_slice()
-                .try_into()
-                .expect("eight gantry corners"),
-        );
+        router.bind_camera(view, buttons);
         self.router = Some(router);
         self.panel.machine.checked = true;
     }

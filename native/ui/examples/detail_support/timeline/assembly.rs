@@ -364,7 +364,6 @@ impl Player {
                 } else {
                     choice.unwrap()
                 };
-                let bounds = self.scene.overlays.as_ref().unwrap().view.machine_bounds;
                 match assembly.build(
                     ui.ctx(),
                     &self.renderer,
@@ -374,8 +373,13 @@ impl Player {
                     request,
                 ) {
                     Ok(mut scene) => {
-                        if bounds.is_some() {
-                            scene.overlays.as_mut().unwrap().view.machine_bounds = bounds;
+                        if let Some(router) =
+                            self.inspection.as_ref().and_then(|i| i.router.as_ref())
+                        {
+                            router.bind_camera(
+                                &mut scene.overlays.as_mut().unwrap().view,
+                                &mut self.buttons,
+                            );
                             self.buttons
                                 .reframe(ui, &mut scene, &self.renderer, &self.mounting);
                         }

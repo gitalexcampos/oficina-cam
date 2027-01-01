@@ -46,7 +46,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, park: Pos2, probe: R
             | "finish-resume"
             | "classic-inspector"
             | "classic-tree"
-            | "machine")
+            | "machine"
+            | "machine-finish")
     );
     if continuation || surface {
         // The short seek fixture cannot offer Continue. Supply the same

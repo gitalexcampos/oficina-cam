@@ -11,6 +11,14 @@ impl Player {
             panel.machine.notice
         )
     }
+    pub fn machine_draws(&self) -> Vec<f64> {
+        use oficina_parity::editor::assembly_region::Display;
+        let info = self.inspection.as_ref().unwrap();
+        match info.painted.expect("published machine surface") {
+            Display::Stock => self.scene.layer.machine_draws(),
+            Display::Model => info.model.as_ref().unwrap().machine_draws(),
+        }
+    }
     pub fn machine_vertices(&self, tool: bool) -> Vec<u8> {
         let r = self
             .inspection
@@ -37,7 +45,7 @@ impl Probe {
             [
                 ctl.checked,
                 info.drawn_machine,
-                view.machine_bounds.is_none(),
+                p.scene.layer.guides_visible(),
                 info.router.is_some(),
             ]
             .map(f64::from),

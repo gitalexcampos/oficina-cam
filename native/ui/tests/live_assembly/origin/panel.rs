@@ -56,6 +56,7 @@ pub(super) enum Route {
     ClassicInspector,
     ClassicTree,
     Machine,
+    MachineFinish,
 }
 
 impl Route {
@@ -73,6 +74,7 @@ impl Route {
             "classic-inspector" => Some(Self::ClassicInspector),
             "classic-tree" => Some(Self::ClassicTree),
             "machine" => Some(Self::Machine),
+            "machine-finish" => Some(Self::MachineFinish),
             _ => None,
         }
     }
@@ -94,6 +96,7 @@ impl Route {
             Self::ClassicInspector => ("inspector", 19, 170),
             Self::ClassicTree => ("tree", 24, 199),
             Self::Machine => ("machine", 0, 214),
+            Self::MachineFinish => ("machine-finish", 0, 214),
         }
     }
 }
@@ -112,7 +115,11 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
     let mesh_input = format!("{mode}-mesh.f64");
     if matches!(
         route,
-        Route::View | Route::ClassicInspector | Route::ClassicTree | Route::Machine
+        Route::View
+            | Route::ClassicInspector
+            | Route::ClassicTree
+            | Route::Machine
+            | Route::MachineFinish
     ) || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
     {
         let input = read_floats(dir, &mesh_input);
@@ -136,8 +143,8 @@ fn read_floats(dir: &Path, name: &str) -> Vec<f64> {
 }
 
 pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>, route: Route) {
-    if matches!(route, Route::Machine) {
-        return machine::run(h, dir, mode, probe);
+    if matches!(route, Route::Machine | Route::MachineFinish) {
+        return machine::run(h, dir, mode, probe, matches!(route, Route::MachineFinish));
     }
     if matches!(route, Route::ClassicTree) {
         return classic_tree::run(h, dir, mode, probe);
@@ -204,7 +211,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::FinishResume
                 | Route::ClassicInspector
                 | Route::ClassicTree
-                | Route::Machine => {
+                | Route::Machine
+                | Route::MachineFinish => {
                     unreachable!("dedicated driver")
                 }
             };

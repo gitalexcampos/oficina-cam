@@ -36,8 +36,8 @@ function sealed(name, entry) {
  return data;
 }
 
-function report(name) {
- const data = JSON.parse(sealed(name, {file: 'report.json', hash: digests[name]}).toString());
+function report(name, digest = digests[name]) {
+ const data = JSON.parse(sealed(name, {file: 'report.json', hash: digest}).toString());
  assert.deepEqual([data.sha, data.script, data.producer], [sha, script(name), script('assembly-reference')], name);
  return data;
 }
@@ -175,60 +175,69 @@ function expected(run, crop, {max, uniforms}) {
  assert.deepEqual(on.machine.saved, {yaw: stop.camera.view[0], pitch: stop.camera.view[1], roll: stop.camera.view[2],
   panX: stop.camera.view[3], panY: stop.camera.view[4], zoom: stop.camera.view[5]});
  return run.states.map(row => {
-  const {state, clock, sim, nodes, machine, focus, grid, camera, project, visibility} = row;
+  const {state, clock, sim, machine, focus, camera} = row;
   for (const key of ['sim', 'screen', 'canvas', 'visibility', 'stock', 'identity', 'mesh', 'grid', 'clock', 'appearance', 'quality']) {
    assert.deepEqual(row[key], stop[key], state + ' ' + key);
   }
   assert.ok(clock.active && clock.panel && clock.paused && !clock.acknowledged && !clock.raf && !clock.playing);
   assert.ok(sim.collision[2] && row.identity.every(Boolean));
-  assert.equal(row.motion, project.paths);
-  assert.ok(machine.enabled && nodes.machineRun.hidden && nodes.machineGo.hidden && nodes.machineResult.hidden);
-  const model = state === 'model';
-  assert.equal(row.view.choice, model ? 'model' : 'stock');
-  const painted = row.rendered[row.view.choice];
-  assert.ok(painted.draws > 0 && !painted.reason);
-  // app.js XYZ branch: the scene selects the -55 camera and suppresses the grid.
-  // The frame supplies its own stack in both renderers. These are derived flags,
-  // not independent draw counters. The image checks below also inspect actual scene changes.
+  assert.ok(['progress', 'view', 'machine'].includes(focus.control));
   const scene = camera.frame.anchorY === -55;
-  assert.deepEqual([machine.checked, nodes.machine.checked, nodes.machineInfo.visible, !!machine.saved], Array(4).fill(scene));
   assert.deepEqual(camera, scene ? on.camera : stop.camera);
   assert.deepEqual(machine.saved, scene ? on.machine.saved : null);
-  const [index, position] = sim.cursor;
-  const hit = sim.collision;
-  const focusOf = key => [+(focus.control === key), +(focus.control === key && focus.ring)];
-  const panel = focus.control === 'machine' ? 5 : 0;
-  assert.ok(['progress', 'view', 'machine'].includes(focus.control));
-  const rect = key => {
-   const node = nodes[key];
-   if (!node.visible) return [-1, -1, -1, -1];
-   const [x, y, w, h] = node.box;
-   assert.ok(w > 0 && h > 0, state + ' ' + key);
-   return [x - crop[0], y - crop[1], w, h];
-  };
-  const port = nodes.scroll;
-  const values = [
-   clock.time, clock.target, clock.duration, +clock.playing, +clock.paused, +clock.acknowledged,
-   index, ...position, +hit[2], hit[3], hit[4], ...grid.size, ...grid.pitch, ...grid.origin, grid.boundsZ[0], max,
-   grid.revision, grid.removed, 1, Number(nodes.progress.value), project.revision, project.edits, +project.dirty,
-   project.version, +visibility.tool, +visibility.paths, +visibility.limits, +visibility.transparent,
-   +visibility.transparencyDisabled, 0, +(row.appearance.lighting === 'raking'), Number(nodes.angle.value),
-   Number(nodes.contrast.value), ...focusOf('inspect'), ...focusOf('quality'), port.scroll[1], port.scroll[3], port.client[1],
-   ...['inspect', 'quality', 'region', 'alert'].flatMap(rect), ...camera.view, ...camera.projected.flat(), ...uniforms,
-   ...focusOf('end'), ...rect('end'), ...rect('note'), +row.lightingOpen, +model, +model, +visibility.paths, +visibility.tool,
-   +(visibility.tool && visibility.transparent), panel, +(!!panel && focus.ring), ...focusOf('view'), ...boxes.flatMap(rect)
-  ];
-  assert.equal(values.length, 170);
-  values.push(+machine.checked, +scene, +!scene, +!!machine.saved,
-   ...['machine', 'machineRow', 'machineInfo', 'cube'].flatMap(rect), ...(scene ? run.scene.projectedBounds.flat() : Array(24).fill(-1)));
-  assert.ok(values.length === 214 && values.every(Number.isFinite), state);
-  const warning = sim.warning;
-  const labels = [nodes.time.text, nodes.position.text, nodes.volume.text, nodes.state.text, nodes.play.text,
-   warning[1], warning[2], nodes.percent.text, warning[6], 'G1 · corte', nodes.detail.text, nodes.note.text, row.view.text,
-   nodes.machineLabel.text, nodes.machineInfo.visible ? nodes.machineInfo.text : ''];
-  assert.ok(labels.every(label => typeof label === 'string'));
-  return {state, values, labels};
+  return observation(row, crop, {max, uniforms}, run.scene.projectedBounds);
  });
+}
+
+// The same 214 fields and 15 UI labels in both the stationary and rebuild scenarios.
+function observation(row, crop, {max, uniforms}, projected) {
+ const {state, clock, sim, nodes, machine, focus, grid, camera, project, visibility} = row;
+ const quality = ['standard', 'detail', 'finish'].indexOf(grid.quality);
+ assert.ok(quality >= 0 && grid.quality === row.quality.choice);
+ assert.equal(row.motion, project.paths);
+ assert.ok(machine.enabled && nodes.machineRun.hidden && nodes.machineGo.hidden && nodes.machineResult.hidden);
+ const model = state === 'model';
+ assert.equal(row.view.choice, model ? 'model' : 'stock');
+ const painted = row.rendered[row.view.choice];
+ assert.ok(painted.draws > 0 && !painted.reason);
+ // app.js XYZ branch: the scene selects the -55 camera and suppresses the grid.
+ // The frame supplies its own stack in both renderers. These are derived flags,
+ // not independent draw counters. The image checks below also inspect actual scene changes.
+ const scene = camera.frame.anchorY === -55;
+ assert.deepEqual([machine.checked, nodes.machine.checked, nodes.machineInfo.visible, !!machine.saved], Array(4).fill(scene));
+ const [index, position] = sim.cursor;
+ const hit = sim.collision;
+ const focusOf = key => [+(focus.control === key), +(focus.control === key && focus.ring)];
+ const panel = focus.control === 'machine' ? 5 : 0;
+ const rect = key => {
+  const node = nodes[key];
+  if (!node.visible) return [-1, -1, -1, -1];
+  const [x, y, w, h] = node.box;
+  assert.ok(w > 0 && h > 0, state + ' ' + key);
+  return [x - crop[0], y - crop[1], w, h];
+ };
+ const port = nodes.scroll;
+ const values = [
+  clock.time, clock.target, clock.duration, +clock.playing, +clock.paused, +clock.acknowledged,
+  index, ...position, +hit[2], hit[3], hit[4], ...grid.size, ...grid.pitch, ...grid.origin, grid.boundsZ[0], max,
+  grid.revision, grid.removed, quality, Number(nodes.progress.value), project.revision, project.edits, +project.dirty,
+  project.version, +visibility.tool, +visibility.paths, +visibility.limits, +visibility.transparent,
+  +visibility.transparencyDisabled, 0, +(row.appearance.lighting === 'raking'), Number(nodes.angle.value),
+  Number(nodes.contrast.value), ...focusOf('inspect'), ...focusOf('quality'), port.scroll[1], port.scroll[3], port.client[1],
+  ...['inspect', 'quality', 'region', 'alert'].flatMap(rect), ...camera.view, ...camera.projected.flat(), ...uniforms,
+  ...focusOf('end'), ...rect('end'), ...rect('note'), +row.lightingOpen, +model, +model, +visibility.paths, +visibility.tool,
+  +(visibility.tool && visibility.transparent), panel, +(!!panel && focus.ring), ...focusOf('view'), ...boxes.flatMap(rect)
+ ];
+ assert.equal(values.length, 170);
+ values.push(+machine.checked, +scene, +!scene, +!!machine.saved,
+  ...['machine', 'machineRow', 'machineInfo', 'cube'].flatMap(rect), ...(scene ? projected.flat() : Array(24).fill(-1)));
+ assert.ok(values.length === 214 && values.every(Number.isFinite), state);
+ const warning = sim.warning;
+ const labels = [nodes.time.text, nodes.position.text, nodes.volume.text, nodes.state.text, nodes.play.text,
+  warning[1], warning[2], nodes.percent.text, warning[6], 'G1 · corte', nodes.detail.text, nodes.note.text, row.view.text,
+  nodes.machineLabel.text, nodes.machineInfo.visible ? nodes.machineInfo.text : ''];
+ assert.ok(labels.every(label => typeof label === 'string'));
+ return {state, values, labels};
 }
 
 function compareLine(line, oracle) {
@@ -264,19 +273,19 @@ function compareLayer(output, {key, bytes}) {
  return {key, expected, actual, differences, signedZeros, sample};
 }
 
-function images(run, stem, route, crop) {
+function images(run, stem, route, crop, origin = flow, order = ['stop', 'machine-on', 'model', 'stock-return', 'machine-off']) {
  const {PNG} = require(join(dirname(require.resolve('playwright-core/package.json')), 'lib/utilsBundle.js'));
  const [left, top, width, height] = crop;
  const frames = new Map();
  const shots = run.states.map(row => {
-  const full = PNG.sync.read(sealed(flow, row.shot));
+  const full = PNG.sync.read(sealed(origin, row.shot));
   assert.deepEqual([full.width, full.height, 1], row.screen);
   const area = new PNG({width, height});
   PNG.bitblt(full, area, ...crop, 0, 0);
   const bytes = PNG.sync.write(area);
   const name = stem + '-' + row.state + '.' + route;
-  if (row.canvasShot) {
-   sealed(flow, row.canvasShot);
+  if (row.canvasShot) sealed(origin, row.canvasShot);
+  if (order.includes(row.state)) {
    frames.set(row.state, [area, PNG.sync.read(get(name + '.png'))]);
   }
   return pair({ref: () => bytes, get, put, hash, PNG}, 'Machine', name, {file: row.shot.file, hash: hash(bytes)});
@@ -295,7 +304,6 @@ function images(run, stem, route, crop) {
   }
   return changed;
  };
- const order = ['stop', 'machine-on', 'model', 'stock-return', 'machine-off'];
  const transitions = order.slice(1).map((to, i) => {
   const from = order[i];
   const [original, candidate] = frames.get(from).map((a, j) => count(a, frames.get(to)[j]));
@@ -307,7 +315,7 @@ function images(run, stem, route, crop) {
  return {shots, roi: [x, y, w, h], transitions, restored};
 }
 
-async function main() {
+async function options(data) {
  assert.equal(endianness(), 'LE');
  execFileSync('git', ['diff', '--quiet', sha, '--', renderer, 'src/app/app.js'], {windowsHide: true});
  const {modelRendererMesh} = await import(pathToFileURL(resolve(renderer)).href);
@@ -319,8 +327,23 @@ async function main() {
  const route = web ? process.env.OFICINA_LIVE_BACKEND : 'native';
  assert.ok(!dry || prepare);
  assert.ok(web ? ['web', 'gl', 'absent'].includes(route) : route === 'native');
- const runs = reference.runs.filter(r => !only || r.mode === only);
+ const runs = data.runs.filter(r => !only || r.mode === only);
  assert.deepEqual(runs.map(r => r.mode), only ? [only] : Object.keys(crops));
+ return {runs, modelRendererMesh, prepare, dry, probe, web, route};
+}
+
+function replay(output, fixture, rows) {
+ assert.equal(hash(get(output + '.packed')), packedHash);
+ assert.ok(get(output + '.mesh').equals(fixture.upload), output + ' STL upload');
+ const layers = fixture.layers.map(layer => compareLayer(output, layer));
+ const lines = get(output + '.txt').toString().replace(/\r?\n$/, '').split(/\r?\n/);
+ assert.equal(lines.length, rows.length, output);
+ const observations = rows.map((row, i) => compareLine(lines[i], row));
+ return {layers, observations};
+}
+
+async function main() {
+ const {runs, modelRendererMesh, prepare, dry, probe, web, route} = await options(reference);
  let failures = 0;
  for (const run of runs) {
   assert.ok(run.passed && !run.errors.length && run.op === 'parallel');
@@ -340,12 +363,7 @@ async function main() {
   const stockHash = web ? heights.toString() : hash(heights);
   if (!web) assert.equal(heights.length, fixture.heights.length);
   assert.equal(stockHash, hash(fixture.heights));
-  assert.equal(hash(get(output + '.packed')), packedHash);
-  assert.ok(get(output + '.mesh').equals(fixture.upload), output + ' STL upload');
-  const layers = fixture.layers.map(layer => compareLayer(output, layer));
-  const lines = get(output + '.txt').toString().replace(/\r?\n$/, '').split(/\r?\n/);
-  assert.equal(lines.length, rows.length, output);
-  const observations = rows.map((row, i) => compareLine(lines[i], row));
+  const {layers, observations} = replay(output, fixture, rows);
   const failed = observations.filter(row => row.differences.length).length + layers.filter(layer => layer.differences).length;
   failures += failed;
   if (!probe) {
@@ -358,7 +376,8 @@ async function main() {
  assert.equal(failures, 0, 'machine display discrepancies');
 }
 
-main().catch(error => {
+module.exports = {get, put, sealed, linked, report, crops, digests, packedHash, inputs, observation, options, replay, images};
+if (require.main === module) main().catch(error => {
  console.error(error);
  process.exitCode = 1;
 });

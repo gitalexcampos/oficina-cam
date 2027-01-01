@@ -224,12 +224,10 @@ impl Inspection {
             .transpose()?;
         match display {
             Display::Stock => {
-                if machine.is_some() {
-                    scene
-                        .layer
-                        .set_machine(machine.as_ref(), &camera, overlay.view.viewport)?;
-                    self.drawn_machine = scene.layer.machine_rows().is_some();
-                }
+                scene
+                    .layer
+                    .set_machine(machine.as_ref(), &camera, overlay.view.viewport)?;
+                self.drawn_machine = scene.layer.machine_rows().is_some();
                 scene.paint_stock(&p, view);
             }
             Display::Model => {

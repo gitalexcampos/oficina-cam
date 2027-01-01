@@ -111,6 +111,10 @@ impl StockTexture {
         self.pass.machine_rows()
     }
 
+    pub fn machine_draws(&self) -> Vec<f64> {
+        self.pass.machine_draws()
+    }
+
     pub fn lighting(&self) -> [f32; 5] {
         self.pass.lighting()
     }
