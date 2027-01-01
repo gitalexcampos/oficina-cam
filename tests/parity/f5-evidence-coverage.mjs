@@ -1,5 +1,6 @@
-// Read archived observations only. No planner, path generation or approval decisions.
+// Read archived observations and fixture text only. No planner or path generation.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 function archive(name) {
@@ -52,6 +53,43 @@ assert.deepEqual(belowIdeal.sort(), [
   ['profile-extra-diagonal-above', 316], ['profile-extra-oblique-above', 316], ['profile-extra-y-axis', 0],
 ]);
 
+// Counterfactual only. Compare two *complete* ideal circles at their nominal
+// DXF dimensions. The decimal literals below precede center construction and
+// normalization. Pin the fixture without importing or executing its generator.
+const fixture = readFileSync(new URL('./f5/profile-extra.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+assert.equal(createHash('sha256').update(fixture).digest('hex'),
+  'a35552cefc5ff0d98b3be8e9d624124a0eca7fc874e142d4554c9211e7dcc512');
+// Units of 0.0001 mm. Each row also pins the independently archived center
+// distance, which need not round to the same binary value as the literal.
+const nominal = [
+  [100055, 10.005499999999998, ['boundary']],
+  [100050, 10.005, ['diagonal-above']],
+  [100045, 10.0045, ['oblique-above', 'y-axis']],
+  [100054, 10.005400000000002, ['multiple', 'single', 'steep', 'directed', 'continuous', 'tabs']],
+];
+const sourceRadius = 40000;
+const compensatedRadius = sourceRadius + 10000 + 40;
+const threshold = 10015;
+const gaps = new Map();
+for (const [distance, measured, names] of nominal) {
+  for (const name of names) {
+    const id = 'profile-extra-' + name;
+    const row = pairs.get(id);
+    assert.equal(row.reference, 'accepted');
+    assert.equal(row.threshold, threshold / 10000);
+    assert.equal(row.separation, measured);
+    const gap = distance - compensatedRadius - sourceRadius;
+    assert.ok(gap > 10000);
+    gaps.set(id, gap);
+  }
+}
+assert.equal(gaps.size, [...pairs.values()].filter(row => row.reference === 'accepted').length);
+assert.equal(gaps.get('profile-extra-boundary'), threshold);
+const belowNominal = [...gaps].filter(([, gap]) => gap < threshold).map(([id]) => id);
+assert.equal(belowNominal.length, 9);
+assert.equal(belowNominal.filter(id => evidence.get(id).ideal.binary > 0).length, 6);
+assert.ok(belowIdeal.every(([id]) => belowNominal.includes(id)));
+
 const sweeps = archive('VARREDURAS');
 for (const rows of [queries.rough, sweeps.rows]) {
   const records = byId(rows, 12);
@@ -73,5 +111,5 @@ assert.equal(batches.size, 4);
 assert.equal(sum(tested), sweeps.total);
 assert.equal(sum(batches.values()), 7252);
 assert.equal(sweeps.total, 14504);
-console.log({onFirst, otherEdge, otherMinimum, belowIdeal, batches: batches.size,
+console.log({onFirst, otherEdge, otherMinimum, belowIdeal, belowNominal, batches: batches.size,
   queriesPerTarget: sweeps.total, queriesOneCopyPerBatch: sum(batches.values())});
