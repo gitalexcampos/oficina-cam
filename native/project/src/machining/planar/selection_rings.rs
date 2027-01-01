@@ -1,4 +1,4 @@
-//! P24. Reconstruct the two selected DXF boundaries before tool compensation.
+//! P24. Reconstruct DXF boundaries and optional individual radial samples.
 //! No neighbour tests, distances between rings, motion or planner decisions.
 use super::*;
 use sha2::{Digest, Sha256};
@@ -103,6 +103,28 @@ pub fn review_rings(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> 
         .filter(|a| a.len() == 2 && a[0] != a[1])
         .ok_or(UNSUPPORTED)?;
     let paths = drawing_paths(drawing).map_err(|_| UNSUPPORTED)?;
+    // First offset of profile-2d.js for an outside flat-tool profile. The
+    // radius belongs to the individual ring. No pairwise measurement here.
+    let compensation = match input.get("geometry") {
+        None => None,
+        Some(mode) if mode == "outer-rings" && p["tool"] == "flat" => {
+            let diameter = num(&p["diameter"])?;
+            let allowance = num(&p["allowance"])?;
+            let width = num(&p["profileWidth"])?;
+            if diameter <= 0.
+                || allowance < 0.
+                || !(0.0..=10000.).contains(&width)
+                || !matches!(
+                    p["profilePassMode"].as_str(),
+                    Some("single" | "multiple" | "continuous")
+                )
+            {
+                return Err(UNSUPPORTED.into());
+            }
+            Some(diameter / 2. + allowance + width + 0.004)
+        }
+        Some(_) => return Err(UNSUPPORTED.into()),
+    };
     let mut rings = Vec::new();
     for id in ids {
         let id = id.as_u64().ok_or(UNSUPPORTED)?;
@@ -114,6 +136,11 @@ pub fn review_rings(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> 
             return Err(UNSUPPORTED.into());
         }
         let c = path.circle.as_ref().ok_or(UNSUPPORTED)?;
+        if let Some(extra) = compensation {
+            let shape = boundary(c.center, (c.radius + offset) + extra, cancelled)?;
+            rings.push(json!({"id":id,"shape":shape}));
+            continue;
+        }
         let original = boundary(c.center, c.radius, cancelled)?;
         let target = if offset == 0. {
             original.clone()

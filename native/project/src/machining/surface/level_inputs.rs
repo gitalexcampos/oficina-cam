@@ -1,6 +1,9 @@
-//! Only the Z schedule and the maxZ prefilter of adaptive-geometry.js.
-//! A candidate is not a projected primitive. No clipping or clearance test.
+//! Z schedule, maxZ prefilter and optional digest of clipped source faces.
+//! No clearance test, retained index or motion output.
 use super::*;
+
+#[path = "layer_shapes.rs"]
+mod shapes;
 
 fn membership(heights: &[f64], cutoff: f64) -> Vec<u8> {
     heights
@@ -14,6 +17,7 @@ pub(super) fn review(
     p: &Value,
     origin: &Origin,
     limits: &Value,
+    with_shapes: bool,
     cancelled: &dyn Fn() -> bool,
 ) -> Checked<Value> {
     if p["tool"] != "flat"
@@ -67,7 +71,11 @@ pub(super) fn review(
         let mask = membership(&heights, cutoff);
         let active = mask.iter().filter(|&&b| b == 1).count();
         let ordered = format!("{:x}", Sha256::digest(&mask));
-        rows.push(json!({"z":z,"cutoff":cutoff,"candidates":active,"ordered":ordered}));
+        let mut row = json!({"z":z,"cutoff":cutoff,"candidates":active,"ordered":ordered});
+        if with_shapes {
+            row["shapes"] = shapes::digest(faces, &mask, cutoff, cancelled)?;
+        }
+        rows.push(row);
         upper = z;
     }
     check(cancelled)?;

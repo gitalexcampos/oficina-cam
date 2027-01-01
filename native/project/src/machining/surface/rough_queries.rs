@@ -5,6 +5,8 @@ use crate::machining::editor::Editor;
 use oficina_parity::editor::{calculation::Target, preferences::Language};
 use sha2::{Digest, Sha256};
 
+#[path = "facet_inputs.rs"]
+mod facets;
 #[path = "level_inputs.rs"]
 mod levels;
 
@@ -144,8 +146,19 @@ pub fn review_surface(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Va
     validate::parameters(p, model)?;
     let (origin, limits) = super::super::setup(&request)?;
     validate::operation(p, &limits, dims)?;
+    if let Some(mode) = input.get("geometry") {
+        let valid = match p["operation"].as_str() {
+            Some("adaptive3d") => mode == "layer-shapes",
+            Some("rough") => mode == "facet-inputs",
+            _ => false,
+        };
+        if !valid {
+            return Err(OUTSIDE.into());
+        }
+    }
     if p["operation"] == "adaptive3d" {
-        return levels::review(model, p, &origin, &limits, cancelled);
+        let shapes = input["geometry"] == "layer-shapes";
+        return levels::review(model, p, &origin, &limits, shapes, cancelled);
     }
     if p["operation"] != "rough" || p["areaMode"] != "stock" || p["pathControl"] != "continuous" {
         return Err(OUTSIDE.into());
@@ -158,11 +171,14 @@ pub fn review_surface(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Va
     };
     let bands = Bands::new(dims, p, &origin, &limits)?;
     let faces = triangles(model)?;
+    let profile = raster::profile(p);
+    if input["geometry"] == "facet-inputs" {
+        return facets::review(faces, &bands, kind, profile, cancelled);
+    }
     for face in faces {
         check(cancelled)?;
         triangle(face)?;
     }
-    let profile = raster::profile(p);
     let mut digest = Sha256::new();
     bands.visit(cancelled, |cross, points| {
         digest.update(cross.to_le_bytes());
