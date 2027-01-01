@@ -1,0 +1,302 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "7c9dda5233720e84eb91c582896ca1dc58420df8",
+  "tested": "b252ea15c42f5978caae3ae1432f1da6fa07a70d",
+  "total": 3183,
+  "refused": 854,
+  "summary": [
+    {
+      "name": "assembly-actions",
+      "passed": 76,
+      "errors": 22,
+      "total": 76,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "23bc1b57f8d8c02f84e609c8ed8fb1ab2309b69fb897ce5ff09291fcc3cf5030"
+    },
+    {
+      "name": "step-remap",
+      "passed": 62,
+      "errors": 5,
+      "total": 62,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "d7e251f85fed298f583ae91adcd7231d431cfd0ced1b1163947be17cc3c386e1"
+    },
+    {
+      "name": "assembly-cad",
+      "passed": 50,
+      "errors": 0,
+      "total": 50,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "b4b78f16b883345c8b601ae520a7b5b9062ddb1886a0a95e9dc5349516ccc558"
+    },
+    {
+      "name": "assembly-drill",
+      "passed": 10,
+      "errors": 0,
+      "total": 10,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "ddb34ba2fab76ea56424257c73da2a7a43b49b276af2d772feaec42a78393776"
+    }
+  ],
+  "controls": {
+    "edge": "159.0.4402.78",
+    "cases": 30,
+    "errors": 3,
+    "recovered": 1,
+    "updates": 27,
+    "paths": 204,
+    "points": 16702,
+    "locales": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "families": [
+      "face",
+      "drill",
+      "bore",
+      "thread",
+      "screwSeat",
+      "tap",
+      "trace",
+      "profile2d",
+      "chamfer",
+      "vcarve",
+      "contours2d",
+      "adaptive2d",
+      "parallel",
+      "zContour",
+      "scallop",
+      "adaptive3d",
+      "photo"
+    ]
+  },
+  "panels": [
+    {
+      "name": "interrupt",
+      "interruptions": 2,
+      "poll": 80,
+      "retry": 1,
+      "edge": "159.0.4402.78"
+    },
+    {
+      "name": "assembly",
+      "cases": 26,
+      "clicks": 69,
+      "edits": 65,
+      "fields": 887,
+      "refusals": 21,
+      "outputs": 102,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "3560386b272f6ce1d82afd3766067b787373da321608cc1097e09096ffef9593"
+    },
+    {
+      "name": "rotary",
+      "cases": 80,
+      "clicks": 314,
+      "edits": 214,
+      "fields": 382,
+      "refusals": 92,
+      "outputs": 184,
+      "interruptions": 2,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "f6003239625d0c5b045245a2d6b2e1e0e7e982424657b4101f372e1cada85319"
+    },
+    {
+      "name": "centers",
+      "cases": 11,
+      "clicks": 107,
+      "edits": 22,
+      "fields": 118,
+      "refusals": 25,
+      "outputs": 24,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "6bce2fa7b5cc4427b9e4ca02c2b948c65052f01bbeb963a11932460297f1a62e"
+    },
+    {
+      "name": "cycles",
+      "cases": 19,
+      "clicks": 168,
+      "edits": 71,
+      "fields": 181,
+      "refusals": 24,
+      "outputs": 72,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "66d1b2dcce84812e9204f7105437437e29729bd27ba499fa7b8997db833ec419"
+    }
+  ],
+  "pending": [
+    {
+      "id": "stock-edit-adaptive3d-2",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 4,
+      "points": 1206,
+      "sha256": "e87f12c56f765447634a3881640a91791163c6ecb04bfad4f421fa38a79ad99b"
+    },
+    {
+      "id": "stock-edit-adaptive3d-5",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 4,
+      "points": 1206,
+      "sha256": "e7a5607d8d1973f6cfca12a4643ce9c94644a8f97a9a82ecb2d2faddf013db09"
+    },
+    {
+      "id": "surface-rough-x+ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 344,
+      "sha256": "f02d58ede970c1db15830496a2b59865b75f45579bcc59491500d7cbbf4cc0d9"
+    },
+    {
+      "id": "surface-rough-x+flat",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 396,
+      "sha256": "7504eb74350fa7cf5917c8ab95962fe3a0d51a4789c25a4065aedb3fe3764221"
+    },
+    {
+      "id": "surface-rough-x+tapered-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 344,
+      "sha256": "41f11658fa2dcd2338fa091daab76291bd71cf5ac1e0368b67db72e0bc81cc35"
+    },
+    {
+      "id": "surface-rough-y+ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 751,
+      "sha256": "e2967bcf3a06ca62fb1e4d4fd1c1b7ea7acd43a062a16ef8a9ca57f2e0568252"
+    },
+    {
+      "id": "surface-rough-y+flat",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 927,
+      "sha256": "3f85fe687c7c0f9c7773c43cb3525d496889540b8c74f2ed84ade0f078868423"
+    },
+    {
+      "id": "surface-rough-y+tapered-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 751,
+      "sha256": "4cba1dd32bcfd9024eb417e060d91aa3d1b99297f0368990212673b7fa366976"
+    },
+    {
+      "id": "surface-rough-x-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 344,
+      "sha256": "d99deeb710369ad4854e77476113abe6eb50e141d87da26c65597e7f4327f94d"
+    },
+    {
+      "id": "surface-rough-x-flat",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 396,
+      "sha256": "f93b1cbd8781ff6666aa53cd6dbebdae097dc434add1f4fbb650595f211c6e37"
+    },
+    {
+      "id": "surface-rough-x-tapered-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 344,
+      "sha256": "68a919692a29f8eb495ecbcd6a4e099d6d9fb0f59e6e7e057d14640486065235"
+    },
+    {
+      "id": "surface-rough-y-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 751,
+      "sha256": "40833231177a53174703e121e05ffd660d8b9fd1d5a0e83071ae32ddb70b4780"
+    },
+    {
+      "id": "surface-rough-y-flat",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 927,
+      "sha256": "f9a4bcbe7aa2fbbec945204f907a99c4ee147089aafb3ea349370181deba743d"
+    },
+    {
+      "id": "surface-rough-y-tapered-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 751,
+      "sha256": "1b9750b78a092ccb1ac1f76c728778e97ec9ef043fa04086b4ef432f2f8e0d50"
+    }
+  ],
+  "artifacts": {
+    "windows": "465cea7cea004799eea1613a46cc5bad101ccb4c6c195c238b4ed327a8558f06",
+    "machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "machining_web_bg.wasm": "fd97f048b8f12ae026325f55cf5f019c96a6d402d80990da0f59ef5ec6495041",
+    "operation_web.js": "be66c943aa2eaf0d7daadfe4f007e5988a32c63db9512546b08d85a8dc8aeea9",
+    "operation_web_bg.wasm": "255cd2efeff036b51142af6dd5c92611ee1c0da7125f49634f4e8181d1a56843",
+    "worker": "fab09b2c8c3ef101fbc44cf93f2184dafb3f124a382d71ab08185a41e8b79c4c"
+  }
+}
