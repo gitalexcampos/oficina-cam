@@ -2,6 +2,29 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · editor e posicionamento
+
+Entrada limpa em `experiment/131-rust-paridade`, `b430ba3754aabdc21a6f2315c1fa07dfde0b16ec`.
+**Código testado em `ace597dc351c534ea4bc148522bb6ef1d4c6ddd4`**.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+[Escopo, reprodução e limitações](F5-EDITOR.md) · [Contagens e hashes](F5-EDITOR-DADOS.json).
+
+- [x] P17, P21, P24, P30, P33 e FRT-16 em recortes dirigidos. Foram 1.026 novas
+  comparações por alvo, com 179 recusas. Os 1.959 casos anteriores conservaram os hashes.
+  O total conferido é de 2.985 por alvo, com 827 recusas. Também passaram 217 bloqueios,
+  44 testes do JS de referência e 29 testes Rust. Verificar com `node tests/parity/f5-editor-check.mjs`.
+- [x] Painel egui de uma operação em memória. Windows com eventos de edição, cancelamento e
+  entrega antiga nos dez idiomas. Edge com 17 famílias e 30 casos de perfil, 27 atualizações
+  e recusa seguida de recuperação após mudar a margem. Os comandos de montagem e posição A/B
+  foram conferidos separadamente. O painel web ainda executa o cálculo síncrono no quadro seguinte.
+- [ ] Fora do total, 12 reaberturas de `rough` e duas mudanças para entrada helicoidal em
+  `adaptive3d` ainda devolvem `UNSUPPORTED_OPERATION`. As 14 diferenças estão reproduzidas
+  em ambos os alvos. Nenhuma das três edições negadas no núcleo foi repetida. B20 segue bloqueado.
+- [ ] Prosseguir na F5 com os comandos já validados de montagem e 3+1 no egui, remapeamento
+  de arestas STEP e interrupção do cálculo do painel web. Permanecem os demais limites do
+  [primeiro lote](F5-OPERACOES.md). Sem F6, envio de código ou máquina. A atualização pública
+  da #131 continua pendente de autorização.
+
 ## F5 em andamento · 01/01/2027 · primeiro lote local
 
 Entrada limpa em `experiment/131-rust-paridade`, `61b1a073c092cf55d909e82b036641686f6d7b19`.

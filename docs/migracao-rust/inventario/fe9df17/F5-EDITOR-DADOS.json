@@ -1,0 +1,222 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "b430ba3754aabdc21a6f2315c1fa07dfde0b16ec",
+  "tested": "ace597dc351c534ea4bc148522bb6ef1d4c6ddd4",
+  "total": 2985,
+  "refused": 827,
+  "summary": [
+    {
+      "name": "editor",
+      "passed": 615,
+      "errors": 4,
+      "total": 615,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "4cc7aa03032d7f402571c78679da2623b6511679fff9972861e157112b672712"
+    },
+    {
+      "name": "instances",
+      "passed": 76,
+      "errors": 21,
+      "total": 76,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "41557f166004e1b0109b79c5b5083cf72b4a97905708e51d55e5a7804a16bbda"
+    },
+    {
+      "name": "poses",
+      "passed": 186,
+      "errors": 114,
+      "total": 186,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "fb8182a1f4a59d66748c105710ab0a508dd5730f37cc0324e183ebad57e958e1"
+    },
+    {
+      "name": "profile",
+      "passed": 15,
+      "errors": 15,
+      "total": 15,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {
+        "profile2d": {
+          "paths": 0,
+          "points": 0,
+          "refusals": 9
+        }
+      },
+      "sha256": "89b2fb70f9387726157ce7a0ddc85a92149830a42b29a43791509c06f8899017"
+    },
+    {
+      "name": "stock-edit",
+      "passed": 134,
+      "errors": 25,
+      "total": 134,
+      "wasm": true,
+      "interrupted": 0,
+      "late": 0,
+      "counts": {},
+      "sha256": "a464f2132c8d3b1b31ac24cf321424032de0b6e59cf3acf1348559bbbd8f503a"
+    }
+  ],
+  "controls": {
+    "edge": "159.0.4402.78",
+    "cases": 30,
+    "errors": 3,
+    "recovered": 1,
+    "updates": 27,
+    "paths": 204,
+    "points": 16702,
+    "locales": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "families": [
+      "face",
+      "drill",
+      "bore",
+      "thread",
+      "screwSeat",
+      "tap",
+      "trace",
+      "profile2d",
+      "chamfer",
+      "vcarve",
+      "contours2d",
+      "adaptive2d",
+      "parallel",
+      "zContour",
+      "scallop",
+      "adaptive3d",
+      "photo"
+    ]
+  },
+  "profiles": {
+    "total": 59,
+    "refusals": 32,
+    "sha256": "ad7c3bb72cdf250484a7e74347759bdacd9b81ddd9f13c829e82ce7e8eea327c"
+  },
+  "pending": [
+    {
+      "id": "stock-edit-adaptive3d-2",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 4,
+      "points": 1206,
+      "sha256": "e87f12c56f765447634a3881640a91791163c6ecb04bfad4f421fa38a79ad99b"
+    },
+    {
+      "id": "stock-edit-adaptive3d-5",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 4,
+      "points": 1206,
+      "sha256": "e7a5607d8d1973f6cfca12a4643ce9c94644a8f97a9a82ecb2d2faddf013db09"
+    },
+    {
+      "id": "surface-rough-x+ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 344,
+      "sha256": "f02d58ede970c1db15830496a2b59865b75f45579bcc59491500d7cbbf4cc0d9"
+    },
+    {
+      "id": "surface-rough-x+flat",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 396,
+      "sha256": "7504eb74350fa7cf5917c8ab95962fe3a0d51a4789c25a4065aedb3fe3764221"
+    },
+    {
+      "id": "surface-rough-x+tapered-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 344,
+      "sha256": "41f11658fa2dcd2338fa091daab76291bd71cf5ac1e0368b67db72e0bc81cc35"
+    },
+    {
+      "id": "surface-rough-y+ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 751,
+      "sha256": "e2967bcf3a06ca62fb1e4d4fd1c1b7ea7acd43a062a16ef8a9ca57f2e0568252"
+    },
+    {
+      "id": "surface-rough-y+flat",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 927,
+      "sha256": "3f85fe687c7c0f9c7773c43cb3525d496889540b8c74f2ed84ade0f078868423"
+    },
+    {
+      "id": "surface-rough-y+tapered-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 751,
+      "sha256": "4cba1dd32bcfd9024eb417e060d91aa3d1b99297f0368990212673b7fa366976"
+    },
+    {
+      "id": "surface-rough-x-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 344,
+      "sha256": "d99deeb710369ad4854e77476113abe6eb50e141d87da26c65597e7f4327f94d"
+    },
+    {
+      "id": "surface-rough-x-flat",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 396,
+      "sha256": "f93b1cbd8781ff6666aa53cd6dbebdae097dc434add1f4fbb650595f211c6e37"
+    },
+    {
+      "id": "surface-rough-x-tapered-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 88,
+      "points": 344,
+      "sha256": "68a919692a29f8eb495ecbcd6a4e099d6d9fb0f59e6e7e057d14640486065235"
+    },
+    {
+      "id": "surface-rough-y-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 751,
+      "sha256": "40833231177a53174703e121e05ffd660d8b9fd1d5a0e83071ae32ddb70b4780"
+    },
+    {
+      "id": "surface-rough-y-flat",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 927,
+      "sha256": "f9a4bcbe7aa2fbbec945204f907a99c4ee147089aafb3ea349370181deba743d"
+    },
+    {
+      "id": "surface-rough-y-tapered-ball",
+      "error": "UNSUPPORTED_OPERATION",
+      "paths": 60,
+      "points": 751,
+      "sha256": "1b9750b78a092ccb1ac1f76c728778e97ec9ef043fa04086b4ef432f2f8e0d50"
+    }
+  ],
+  "artifacts": {
+    "windows": "536794d7bd7302ea42276c0e48ba93eaf7fe1a2fc934d0a16535245383303830",
+    "machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "machining_web_bg.wasm": "a0fdc82c215bf368e01eb1afa8ce3281828792da3f4ae424fa82605aed71f3df",
+    "operation_web.js": "7b59931b5d5cc4ea386ff51632f60a19876ea4a4d5f7af3f35931eba9efc2019",
+    "operation_web_bg.wasm": "417178bbf80da5f1b3c6f4b48819d9bdbb367ef7365a6ea23c5825592d57c8a0"
+  }
+}

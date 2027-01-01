@@ -41,6 +41,14 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Editor e posicionamento](F5-EDITOR.md) · [dados](F5-EDITOR-DADOS.json).
+  Código `ace597dc351c534ea4bc148522bb6ef1d4c6ddd4`. Windows e WASM conferidos em
+  2.985 casos por alvo, incluindo os 1.959 do primeiro lote. O painel isolado cobre exemplos de
+  17 famílias. Edição de bloco e zero, perfis verticais DXF/SVG, montagem e posições A/B.
+  Revalidar com `node tests/parity/f5-editor-check.mjs` antes de reutilizar o destino Cargo.
+- [ ] Quatorze divergências separadas do total, envolvendo reabertura de desbaste em camadas
+  e entrada helicoidal no desbaste 3D. Integrar ao egui os comandos de montagem e posições
+  conferidos e o cancelamento do worker. Manter B20 e as três negativas de revisão registrados.
 - [x] [Primeiro lote de cálculos isolados](F5-OPERACOES.md) e [provas locais](F5-DADOS.json).
   Em Windows e WASM, 1.959 casos dirigidos por alvo com 420 cálculos aceitos nas 18 famílias,
   86.587 pontos e 648 recusas. Um descarte tardio por família. Cancelamento pelo cliente de
