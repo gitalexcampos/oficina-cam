@@ -5,6 +5,8 @@ mod engagement;
 mod finish;
 mod photo;
 mod raster;
+#[cfg(feature = "geometry-review")]
+pub(super) mod rough_queries;
 mod scallop;
 mod slot;
 mod validate;

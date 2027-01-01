@@ -11,6 +11,7 @@ path = "src/lib.rs"
 [features]
 timing = ["host", "oficina-parity/facing-time"]
 host = []
+geometry-review = ["host"]
 
 [dependencies]
 oficina-parity = { path = "..", features = ["rust-xy"] }
@@ -77,3 +78,12 @@ required-features = ["host"]
 name = "arc_evidence_web"
 crate-type = ["cdylib"]
 required-features = ["host"]
+
+[[example]]
+name = "selection_geometry"
+required-features = ["geometry-review"]
+
+[[example]]
+name = "selection_geometry_web"
+crate-type = ["cdylib"]
+required-features = ["geometry-review"]

@@ -11,6 +11,8 @@ mod circle;
 mod lateral;
 mod lines;
 mod pocket;
+#[cfg(feature = "geometry-review")]
+pub(super) mod selection_rings;
 use super::holes::slope_for_angle;
 pub(super) use pocket::pocket;
 

@@ -8,12 +8,16 @@ mod indexed;
 pub use indexed::hypot as indexed_hypot;
 pub use indexed::indexed_stock;
 mod planar;
+#[cfg(feature = "geometry-review")]
+pub use planar::selection_rings::review_rings;
 mod pockets;
 mod rotary;
 mod selection;
 mod setup;
 mod standards;
 mod surface;
+#[cfg(feature = "geometry-review")]
+pub use surface::rough_queries::review_surface;
 use self::setup::{origin_json, setup};
 use crate::face_host::{with_fields, Failure};
 use oficina_parity::{
