@@ -222,6 +222,8 @@ fn estimate_view(
     })
 }
 
+#[cfg(feature = "timing")]
+pub mod client;
 mod reopened;
 pub use reopened::{Recalculated, SavedFace};
 mod session;

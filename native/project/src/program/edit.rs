@@ -248,10 +248,33 @@ impl<T> Program<T> {
         Ok(())
     }
 
+    /// The adapter and document gate own session identity and receipt checks.
+    /// An unacknowledged revision must stay dirty.
+    #[cfg(feature = "timing")]
+    pub(crate) fn acknowledge_save(&mut self, revision: u64) -> Result<(), Refusal> {
+        self.idle()?;
+        if self.changes.revision != revision || self.active().is_some() || !self.shelf.is_empty() {
+            return Err(Refusal::Stale);
+        }
+        self.changes.dirty = false;
+        Ok(())
+    }
+
     /// validate_sequence is supplied by the domain (including wrapped and
     /// indexed restrictions). Complete the check before touching the live list.
     pub fn save(
         &mut self,
+        validate_sequence: impl FnOnce(&[&Value]) -> bool,
+    ) -> Result<u64, Refusal> {
+        self.save_resolved(None, validate_sequence)
+    }
+
+    /// app.js saveOperation takes result.p on success and captured fields
+    /// otherwise. Normalize the detached row here, never through change(),
+    /// which would count an additional edit and invalidate the preview.
+    pub(crate) fn save_resolved(
+        &mut self,
+        fields: Option<Value>,
         validate_sequence: impl FnOnce(&[&Value]) -> bool,
     ) -> Result<u64, Refusal> {
         self.can_calculate()?;
@@ -276,6 +299,16 @@ impl<T> Program<T> {
             "collisionBlocked",
         ] {
             input.as_object_mut().unwrap().shift_remove(k);
+        }
+        if let Some(fields) = fields {
+            let original = &input["parameters"];
+            if original["operation"] != "face"
+                || fields["operation"] != original["operation"]
+                || fields["diameter"] != original["diameter"]
+            {
+                return Err(Refusal::Invalid);
+            }
+            input["parameters"] = fields;
         }
         validate(&input)?;
         self.check_intent(&input["parameters"])?;
