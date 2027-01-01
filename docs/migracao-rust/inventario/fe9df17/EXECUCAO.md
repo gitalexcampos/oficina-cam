@@ -2,7 +2,65 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
-## F0 encerrada · 01/01/2027 · próxima F1
+## F1 encerrada · 01/01/2027 · próxima F2
+
+Abertura conferida em `experiment/131-rust-paridade`, árvore limpa, `1c6014c0b66898f3f8d10086293281aba11bf5b8`,
+referência GitHub `fe9df17bdc9875d3366f924650b79fb10d4da0c5` inalterada e #131 aberta.
+As provas anteriores do Faceamento e o auditor de F0 foram preservados.
+**Código integrado testado `9238876973d6061f2350a79666275ff09437c8fc`**. Somente checkpoints locais.
+
+- [x] P05 em `7f0adc6c206b8c582d6a6bc1e16662e5c8b900f8`. [Preferências](F1-PREFERENCIAS.md), 5.739 entradas
+  em cada alvo, 4.190 chaves, dez idiomas, 233 campos dimensionais e dez reaberturas. A regressão de comprimento
+  cobriu 10.550 casos. Quatro provas de localização egui. Idiomas de reabertura, 40 rótulos e 14 modelos por idioma.
+- [x] [Tarefas e permissões](F1-TAREFAS.md) em `2587faa7c560e0df20c0f30870c283c1d794a282`.
+  Foram 280 cenários por alvo com confirmação, geração, permissão, orçamento, progresso, tempo, recusa e cancelamento.
+- [x] P18, P48, P20 e ESTADO-* em `91785ca64289ca70f2e9443ba6a0d723733ecc5d`.
+  [Ferramentas e Fusion](F1-FERRAMENTAS.md), 688 eventos por alvo com 272 recusas.
+  [Rascunhos](F1-RASCUNHOS.md), 307 casos por alvo. [Comandos](F1-ESTADO.md), 615 casos por alvo,
+  incluindo 72 combinações de família, 40 sequências de desfazer e três decisões do worker com fixador.
+  Os cinco relatórios acima conferem 7.629 entradas por alvo em conjuntos distintos. Não são contagem de recursos.
+- [x] [FRT-09](F1-ESTADO.md) em `9238876`. A prova do portátil precedeu a admissão de `selected: false`.
+  Após Adicionar, o destaque persiste ao desmarcar. Na reabertura o destaque começa vazio. O cálculo desmarcado
+  conserva o resultado e não compõe a saída. Rodada 5, Windows DX12 e Edge WASM, três layouts por alvo,
+  46 estados de reabertura e 48 de seleção sem divergências. Relatórios locais em `artifacts/131/face-reopen/run-5`.
+  `measure.json` SHA-256 `222e1dba91e9da781eade9abf630d397df4487bc835116b5397c207d86a0a00c`.
+  `selection.json` SHA-256 `50b514b565b1473b61b4d6327df49175907c0b3c37bfbef3a04ca29c98cd023f`.
+- [x] Bateria integrada dirigida. 53 testes da biblioteca e do editor, 47 de projeto e 205 originais de riscos
+  diretos. Os relatórios dos blocos incluem testes em comum. `native.mjs` passou em 3.782 entradas por alvo,
+  com 2.048 decisões de estado. Navegação do recálculo com resposta tardia e rascunhos no portátil aprovados.
+  A revisão do código levou a verificar montagem e contexto indexado, invalidar acabamento dependente de T
+  e testar que um lote assistido cancelado mantém o programa anterior. Nenhum ajuste nos oráculos nem no legado.
+- [x] [Rastreio](F1-RASTREIO.md) e auditor do marco `7a26bb938f87db0ece42a892306b1fa099da5bbe`.
+  6.818 ocorrências com etiqueta F1, 3.907 registros de testes, 685 campos, nenhum destino indicado ausente.
+  A reexecução `f1-inventory-8HqMcI` reproduziu o SHA-256 de `f1-inventory-QMYkLx`.
+  As atribuições por consumidor conservam os IDs, inclusive P0. Não encerram os aceites individuais de F11.
+
+**Limites e pendências.** [B19](BACKLOG.md) registra o roteiro original `project-units.cjs` inconclusivo.
+As mesmas asserções passaram no portátil com en-US e espera explícita do cálculo. Clippy suplementar indisponível.
+A prova gráfica da candidata cobre FRT-09 no exemplo reaberto. Entrada e saída integradas seguem em F3,
+persistência geral e v54 em F4, 18 famílias e confirmação numérica, estoque, colisão e NC em F5/F6.
+Adaptadores, recuperação real, cena e telas seguem em F7–F9. Serviços, SDK e plugins executáveis somente WASM em F10.
+Uso real, reconciliação final, segurança e aparelhos físicos em F11. Sem aprovação de produto, envio a máquina ou distribuição.
+
+**Passagem para F2.** Revalidar pasta, branch, HEAD, árvore limpa, issue e main. Com o ambiente de
+[reprodução](F1-ESTADO.md#reprodução-e-retorno), executar os dois verificadores abaixo. A bateria de F1 e os demais
+comandos estão nas fichas acima. Preservar as pastas locais. Em caso de divergência isolar o consumidor,
+manter o cliente atual e retomar com uma cópia no último código verificado.
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+git status --short
+node tests/parity/f0-check.cjs
+node tests/parity/f1-check.cjs
+```
+
+O primeiro teste de F2 é estabelecer a entrada de T2/P21 com a peça e o detalhe fixos, registrar estratégia
+efetiva e validar os dados antes de medir. Inspecionar `benchmarks/adaptive-3d-load-benchmark.mjs` e as referências
+de P51/P52 em `benchmarks/path-renderer.md`. Separar legado, engagement do editor e auto do MCP.
+Medir por host, com controle frio e quente, CPU, memória e tempos de cálculo e quadro. Sem otimização ou soma de PRs.
+
+## Histórico de F0 · encerrada em 01/01/2027
 
 **Ordem vigente do mantenedor às 00h40 BRT.** [Fases e critérios](FASES.md) prevalecem sobre a cobrança histórica de paridade integral na F0. Converter o JavaScript restante e reutilizar o Rust. Acabamento não essencial fica para depois. Marco de inventário, referência e viabilidade encerrado. Inventário semântico, implementação e homologação do produto continuam parciais. Aberturas antigas de F0 abaixo são fotografias históricas. Cada lacuna mantém ID e prova na [fase responsável](FASES.md). Os testes de segurança e de integridade continuam obrigatórios. Sem distribuição, merge ou alteração da main.
 
@@ -22,11 +80,11 @@ node tests/parity/face-reopen-languages.mjs
 
 Usar o ambiente isolado descrito neste registro e os artefatos locais preservados. O coletor histórico `reconcile.mjs` exige cam-core idêntico ao da main. Manter essa exigência para a referência. Na experimental existem as interfaces condicionais rust-timing e rust-playback. Não regenerar DOM ou capturas nessa árvore para substituir os oráculos.
 
-### Primeiro lote F1 · P20, FRT-09 e ESTADO-*
+### Primeiro lote F1 · instruções cumpridas em P20, FRT-09 e ESTADO-*
 
-- [ ] Usar `src/app/app.js` em setOperationSelected, renderProgram e recalculateProgram, `src/ui/operation-state.js`, `src/ui/draft-tree.js`, [FRT-09](FACE-ROTAS-F0.md) e `tree-pending/reference`. A partir da operação pendente e pronta reaberta, registrar também os efeitos de desmarcar e remarcar no controle real. Comparar os comandos aplicáveis nos dois alvos.
-- [ ] Portar em bloco a autoridade de edição, inclusão, revisão, resultado e habilitação, em `native/src/editor/` e `native/project/`. Reaproveitar OperationFacts e separar identidade da linha ativa de inclusão. Não duplicar estado em egui. Hoje a amostra de recálculo em `native/project/src/face_host/reopened.rs` admite só a operação selecionada. Provar o caso desmarcado antes de ampliar a admissão, preservando as demais recusas. Conferir dirty, revisão, descarte de resposta obsoleta e seleção sem perda do resultado. Persistência geral em F4 e emissão só depois de F6.
-- [ ] Ao modificar o bloco executar `cargo test --locked --offline --manifest-path native/Cargo.toml --test editor`, os testes novos do contrato, `node tests/parity/native.mjs --captures --web` para as decisões afetadas e, se alterar a admissão ou projeção, os [testes dirigidos do projeto e da UI](FACE-REABERTURA-RUST.md#reprodução-dirigida) em pasta nova. Não repetir a rodada 3 nem recompilar por alteração só documental. Manter os testes originais, ligar ID → sucessor e registrar lacunas.
+- [x] Usar `src/app/app.js` em setOperationSelected, renderProgram e recalculateProgram, `src/ui/operation-state.js`, `src/ui/draft-tree.js`, [FRT-09](FACE-ROTAS-F0.md) e `tree-pending/reference`. A partir da operação pendente e pronta reaberta, registrar também os efeitos de desmarcar e remarcar no controle real. Comparar os comandos aplicáveis nos dois alvos.
+- [x] Portar em bloco a autoridade de edição, inclusão, revisão, resultado e habilitação, em `native/src/editor/` e `native/project/`. Reaproveitar OperationFacts e separar identidade da linha ativa de inclusão. Não duplicar estado em egui. Hoje a amostra de recálculo em `native/project/src/face_host/reopened.rs` admite só a operação selecionada. Provar o caso desmarcado antes de ampliar a admissão, preservando as demais recusas. Conferir dirty, revisão, descarte de resposta obsoleta e seleção sem perda do resultado. Persistência geral em F4 e emissão só depois de F6.
+- [x] Ao modificar o bloco executar `cargo test --locked --offline --manifest-path native/Cargo.toml --test editor`, os testes novos do contrato, `node tests/parity/native.mjs --captures --web` para as decisões afetadas e, se alterar a admissão ou projeção, os [testes dirigidos do projeto e da UI](FACE-REABERTURA-RUST.md#reprodução-dirigida) em pasta nova. Não repetir a rodada 3 nem recompilar por alteração só documental. Manter os testes originais, ligar ID → sucessor e registrar lacunas.
 
 ### Histórico até REG-ZERO-42
 

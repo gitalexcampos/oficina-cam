@@ -1,4 +1,4 @@
-**Estado vigente da #131, 01/01/2027** · [F0 encerrada e critérios F1–F12](FASES.md) · [Execução, evidências e limites](EXECUCAO.md). A paridade integral segue aberta. As seções abaixo preservam o planejamento histórico, anterior à autorização do porte.
+**Estado vigente da #131, 01/01/2027** · [F0 e F1 encerradas, critérios F2–F12](FASES.md) · [Estado e seleção](F1-ESTADO.md) · [Rastreio por consumidor](F1-RASTREIO.md) · [Execução, evidências e limites](EXECUCAO.md). A paridade integral segue aberta. As seções abaixo preservam o planejamento histórico, anterior à autorização do porte.
 
 # Oficina CAM · Inventário de paridade estrita
 

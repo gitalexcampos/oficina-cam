@@ -49,3 +49,11 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   `src/app/app.js` em clearSimulation, estado empty de region-editor-empty/reference/report.json
   e [REG-ZERO-41](SIMULACAO-VAZIA-RUST.md). Não se observou cálculo, avanço ou saída de NC.
   Avaliar a comunicação da referência separadamente. Não alterar o comportamento no porte.
+- B19 · Baixa, reprodutibilidade da bancada de unidades de `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+  Em Windows com Edge 159.0.4402.78, `node tests/browser/project-units.cjs portable-output` procura Face Milling
+  em inglês. No perfil local padrão faltou esse seletor. Com en-US, a ativação imediata de Adicionar enquanto
+  a grade STL ainda estava em preparo deixou a primeira configuração com zero operações e um rascunho.
+  A espera da linha 117 expirou ao retornar à configuração. O roteiro original ficou inconclusivo.
+  A [prova complementar](F1-PREFERENCIAS.md) usa o mesmo portátil e as mesmas asserções, en-US e a condição de F0
+  de resultado ou erro antes de Adicionar. Passou. Não foi constatada perda de dados do produto.
+  Manter o roteiro de origem e tratar sua sincronização fora do porte.

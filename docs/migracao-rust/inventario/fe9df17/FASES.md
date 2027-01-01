@@ -12,6 +12,11 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 - [x] Provar arquitetura com o aplicativo de referência real e amostras independentes. [Capturas](CAPTURAS-F0.md), [edição e recálculo](FACE-REABERTURA-RUST.md), [região](REGIAO-F0.md), [interrupção offline](OFFLINE-WASM.md) e [alvos](ALVOS.md). O controle físico, os demais estados, o armazenamento real e a paridade global permanecem pendentes.
 - [x] Duas revisões independentes de inventário e distribuição. Foram conferidos os vínculos de arquivos, grupos, amostra gravada e restrições de evidência. Trata-se de revisão documental, sem assinatura de operação de máquina. A autorização vigente do mantenedor permite a passagem a F1.
 
+## F1 · Contratos de estado e seleção concluídos
+
+- [x] [P20, FRT-09 e os oito ESTADO](F1-ESTADO.md), [rascunhos e revisão](F1-RASCUNHOS.md), [P05](F1-PREFERENCIAS.md), [P18 e P48](F1-FERRAMENTAS.md) e [permissões e tarefas](F1-TAREFAS.md).
+- [x] [Provas e revisão testada](EXECUCAO.md) e [atribuição por consumidor](F1-RASTREIO.md). A fase seguinte é F2. As caixas de produto ainda exigem integração e qualificação conforme a tabela.
+
 ## Como manter a rastreabilidade
 
 1. Usar [ROTAS](ROTAS.md) para as 55 rotas numeradas, 8 ESTADO e 12 V. Usar [CAM](CAM.md), [AUDITORIA](AUDITORIA.md), [PENDENCIAS](PENDENCIAS.md), [VISUAL](VISUAL.md) e a [matriz Faceamento](FACE-ROTAS-F0.md) como desdobramentos, sem criar outro conjunto de IDs. Em cada fase filtrar os IDs daquela fase e os consumidores das rotas abaixo. O índice técnico não tem linhas próprias de F2, F7 e F8. São qualificações transversais dos mesmos IDs.
