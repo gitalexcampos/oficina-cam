@@ -9,6 +9,7 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         "Aplicar ferramenta",
         "Comprimento livre · mm",
         "Ø haste · mm",
+        "Z seguro para deslocamento · mm",
         "Não foi possível aplicar:",
         "Ferramenta incompatível com esta operação ou montagem.",
         "Fresa incompatível. Use uma fresa de topo reto ou outro perfil compatível com esta operação.",
@@ -226,7 +227,7 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         .unwrap();
     assert!(source.status.success());
     let expected = oficina_project_probe::machining::read_input(&source.stdout).unwrap();
-    assert_eq!(keys.len(), 191);
+    assert_eq!(keys.len(), 192);
     for (i, key) in keys.into_iter().enumerate() {
         assert_eq!(Language::Pt.translated(key), key);
         for language in [

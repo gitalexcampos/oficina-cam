@@ -56,6 +56,27 @@ fn changed_deleted_and_foreign_options_do_not_touch_the_draft() {
 }
 
 #[test]
+fn cycling_a_flat_cutter_never_infers_the_plunge_or_selects_it() {
+    for rate in [None, Some(90.), Some(120.)] {
+        let mut p = json!({"operation":"drill","tool":"flat","drillCycle":"simple",
+            "diameter":4,"flute":15,"feed":120,"drillHoles":[{"kind":"manual","xy":[10,10]}],
+            "areaMode":"stock","limitBottomRef":"custom","limitBottomOffset":-3});
+        if let Some(n) = rate {
+            p["plunge"] = json!(n);
+        }
+        let mut editor = open(json!({"size":[50,40,12],"triangles":[]}), p);
+        assert_eq!(editor.cycle_options("drillCycle"), ["simple", "peck"]);
+        assert!(editor.select_cycle_option("drillCycle", "dwell").is_err());
+        editor.select_cycle_option("drillCycle", "peck").unwrap();
+        assert_eq!(editor.field("plunge"), rate);
+        assert!(editor.begin().is_err());
+        editor.edit_cycle("feed", Some(101.)).unwrap();
+        assert_eq!(editor.field("plunge"), Some(101.));
+        assert!(editor.begin().is_err());
+    }
+}
+
+#[test]
 fn family_filters_keep_the_machining_context() {
     let lib = Library::factory().unwrap();
     let numbers = |model, p| {

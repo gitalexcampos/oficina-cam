@@ -93,6 +93,12 @@ impl Editor {
             && matches!(self.setting("drillKind"), None | Some("twist"));
         let options: &[&str] = match (op, key) {
             (Some("drill"), "drillCycle") if twist => &TWIST,
+            (Some("drill"), "drillCycle")
+                if tool == Some("flat")
+                    && matches!(self.setting("drillCycle"), Some("simple" | "peck")) =>
+            {
+                &["simple", "peck"]
+            }
             (Some("drill"), "drillDwellUnit")
                 if twist && self.setting("drillCycle") == Some("dwell") =>
             {
@@ -163,7 +169,11 @@ impl Editor {
                 if p.get("drillPeck").is_none() {
                     p["drillPeck"] = json!(4);
                 }
-                p["plunge"] = p["feed"].clone();
+                // app.js keeps an explicit axial rate on a flat cutter.
+                // Switching cycles must never supply a missing plunge.
+                if p["tool"] == "drill" {
+                    p["plunge"] = p["feed"].clone();
+                }
             }
         } else {
             p["blankConfirmed"] = json!(false);

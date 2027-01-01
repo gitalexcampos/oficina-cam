@@ -21,6 +21,11 @@ fn xyz_step_canvas() {
 }
 
 #[test]
+fn flat_cycles() {
+    replay("flat-cycles");
+}
+
+#[test]
 fn xyz_tools() {
     replay("tools");
 }
@@ -95,7 +100,7 @@ fn replay(group: &str) {
             },
             target.clone(),
             row["saved"].as_u64(),
-            3,
+            row["number"].as_u64().unwrap_or(3),
             lang,
         )
         .unwrap();

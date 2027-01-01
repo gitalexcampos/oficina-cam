@@ -25,6 +25,14 @@ impl Editor {
         }
     }
 
+    pub fn drilling_controls(&self) -> bool {
+        self.has_centers()
+            && self.setting("operation") == Some("drill")
+            && (self.setting("tool") == Some("drill")
+                || self.setting("tool") == Some("flat")
+                    && matches!(self.setting("drillCycle"), Some("simple" | "peck")))
+    }
+
     pub fn cycle_fields(&self) -> Vec<Caption> {
         let mut fields = Vec::new();
         if !self.has_centers() {
@@ -33,9 +41,12 @@ impl Editor {
         let op = self.setting("operation");
         let pilot_depth = ("drillPilotDepth", "Profundidade útil do pré-furo · mm");
         match op {
-            Some("drill") if self.setting("tool") == Some("drill") => {
+            Some("drill") if self.drilling_controls() => {
+                fields.push(("safe", "Z seguro para deslocamento · mm"));
                 fields.push(("drillRetract", "Retração acima do furo · mm"));
-                if self.setting("libraryToolId").unwrap_or_default().is_empty() {
+                if self.setting("tool") == Some("drill")
+                    && self.setting("libraryToolId").unwrap_or_default().is_empty()
+                {
                     fields.push(("drillAngle", "Ângulo total da ponta · °"));
                     match self.setting("drillCycle") {
                         Some("center") => fields.extend([
@@ -143,7 +154,7 @@ impl Editor {
         let op = self.setting("operation");
         let extra = self.cycle_fields().iter().any(|(field, _)| *field == key);
         let linked = match op {
-            Some("drill") => matches!(key, "feed" | "rpm") && self.setting("tool") == Some("drill"),
+            Some("drill") => matches!(key, "feed" | "rpm") && self.drilling_controls(),
             Some("tap") => key == "rpm",
             Some("screwSeat") => matches!(key, "depth" | "step"),
             _ => false,

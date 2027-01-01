@@ -136,7 +136,7 @@ try{
    }finally{await stop()}
    continue;
   }
-  const editors=['tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
+  const editors=['flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
@@ -255,6 +255,7 @@ try{
       counts.outputs++;
      }
     }
+    if(name==='flat-cycles')assert.equal(await page.evaluate(()=>globalThis.app.polls()),0,id);
    }catch(e){
     console.error(at,await page.evaluate(()=>globalThis.app.error()),pageErrors);
     throw e;

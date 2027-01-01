@@ -110,9 +110,7 @@ impl OperationPanel {
                     || op == Some("screwSeat")
                         && self.editor.setting("seatType") == Some("countersink")
                         && key == "step"
-                    || (op == Some("tap")
-                        || op == Some("drill") && self.editor.setting("tool") == Some("drill"))
-                        && key == "plunge"
+                    || (op == Some("tap") || self.editor.drilling_controls()) && key == "plunge"
                 {
                     continue;
                 }
@@ -306,9 +304,7 @@ impl OperationPanel {
         let cycle = centers
             && (self.editor.cycle_fields().iter().any(|(k, _)| key == *k)
                 || tapping && key == "rpm"
-                || op == Some("drill")
-                    && self.editor.setting("tool") == Some("drill")
-                    && matches!(key, "feed" | "rpm")
+                || self.editor.drilling_controls() && matches!(key, "feed" | "rpm")
                 || op == Some("screwSeat") && matches!(key, "step" | "depth"));
         let reset_pilot = centers
             && (key == "top" && op != Some("drill")
