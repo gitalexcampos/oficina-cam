@@ -41,6 +41,11 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Segunda resposta e teste de 22 recusas](p24-p31-c64a2453/README.md)
+  em `bf12d818`. Adaptador do editor Windows e regressão do painel Edge.
+  Revisões 5 e 1 sem decisão funcional. Permanecem dez círculos e doze
+  desbastes na matriz. Preservar os demais critérios de F5 e B20.
+
 - [x] [Conferência do pacote e das premissas](p24-p31-9d1e9125/README.md)
   em `6db42216`. O lote 2A trata de seis casos, o 2B de quatro, P31 de doze.
   Mantidas as 22 divergências até decisão técnica e prova pelo editor.

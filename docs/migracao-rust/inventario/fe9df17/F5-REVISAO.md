@@ -1,5 +1,14 @@
 # F5 · Revisão local de origem, rampas e recusas
 
+**Segunda solicitação local, 01/01/2027, pacote de 19h31.**
+[Verificação e testes](p24-p31-c64a2453/README.md) em `bf12d818`.
+A [revisão 5](p24-p31-c64a2453/REVISAO-5.md) separa 2A, com decisão de
+B22 sobre o limite bruto e a primeira comparação, de 2B, com três
+possibilidades condicionais e uma impossibilidade sob as duas margens.
+A [revisão 1](p24-p31-c64a2453/REVISAO-1.md) registra a nova evidência de
+tangência e o erro da constante de π no segundo verificador. Sem parecer
+de aprovação. Conservar as 22 recusas e o bloqueio de saída.
+
 **Revisões dos 22 casos em 01/01/2027.** [Pacote conferido e prova independente](p24-p31-9d1e9125/README.md)
 em `6db42216`. Pedidos locais para [2A, revisão 5](p24-p31-9d1e9125/REVISAO-5-2A.md)
 e [P31, revisão 1](p24-p31-9d1e9125/REVISAO-1-P31.md). Aguardar decisões técnicas

@@ -1,5 +1,15 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Atualização de 19h31 em 01/01/2027.** A [segunda resposta](p24-p31-c64a2453/README.md)
+foi conferida em `bf12d818`. Permanecem os 22 bloqueios. Próximo passo de
+[P24](p24-p31-c64a2453/REVISAO-5.md) após decisão CAM em B22 e revisão 5
+favorável ao teste é comparar somente `multiple` e parar na primeira
+diferença. Os outros cinco de 2A dependem do escopo autorizado. Manter
+2B separado e `oblique-above` recusado. Em [P31](p24-p31-c64a2453/REVISAO-1.md)
+aguardar revisão 1 sobre contato e prova de alturas de `x+flat`. Falta
+uma segunda conferência exata válida do cone e do bruto. Nenhum candidato
+Rust gerado. Código do lote 1, B20 e exportação bloqueada preservados.
+
 **Revisões dos 22 casos em 01/01/2027.** [Pacote conferido e prova independente](p24-p31-9d1e9125/README.md)
 em `6db42216`. Pedidos locais para [2A, revisão 5](p24-p31-9d1e9125/REVISAO-5-2A.md)
 e [P31, revisão 1](p24-p31-9d1e9125/REVISAO-1-P31.md). Aguardar decisões técnicas

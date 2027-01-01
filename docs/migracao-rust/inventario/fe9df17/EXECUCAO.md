@@ -2,6 +2,38 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · segunda resposta sobre os 22 casos
+
+Entrada limpa `c64a245324870ebc534b739e995deed028da4f33`. Revisão da
+[prova local e dos registros](p24-p31-c64a2453/README.md) em
+`bf12d818ddfcfd0569cddaeb7ca28e6204f9704e`. Pacote de 19h31 preservado
+em `artifacts/131/p24-p31-c64a2453`, 84 hashes conferidos na origem e na
+cópia. Quatro documentos, manifesto e 39 registros versionados. Nenhum
+programa recebido foi executado. Alex pediu implementar os recortes que
+recebessem aprovação técnica.
+
+- [x] `node --check tests/parity/f5-evidence-c64a2453.mjs` e
+  `node tests/parity/f5-evidence-c64a2453.mjs --windows`. No adaptador do
+  editor Windows, dez recusas P24 e doze P31. Conferidas as contagens de
+  7.066 movimentos nos seis casos de 2A e 876 ligações de P31. O log de
+  215 testes dirigidos contém seis originais e 209 negativos.
+- [x] `node tests/parity/f5-floor-edge.mjs --profile-regression` no Edge
+  159.0.4402.78. Mesma assinatura da regressão de 53 cenários do painel
+  WASM nos dez idiomas. Não foi testada a janela gráfica nativa.
+- [ ] [Revisão 5](p24-p31-c64a2453/REVISAO-5.md). Registrar D1 e D2 em B22
+  e delimitar a prova isolada de `multiple`. A proposta de 2B retirou a
+  redução de margem. Três pedidos satisfazem a condição necessária de
+  espaço, um não. Não aplicar sem 2A, D5, D3 quando pertinente e revisão
+  específica.
+- [ ] [Revisão 1](p24-p31-c64a2453/REVISAO-1.md). Delimitar o contrato
+  de contato e a prova de alturas em `x+flat`. Conferir o cone com uma
+  segunda prova válida e o bruto com verificação exata independente.
+
+Os pedidos ficaram registrados localmente. Não há decisão de manutenção
+ou autorização técnica para gerar candidatos. Nenhuma integração funcional,
+nenhuma nova recusa automática, zero divergências encerradas neste incremento.
+Restam 22 na matriz de 33. F5 aberta, B20 e exportação bloqueada.
+
 ## F5 em andamento · 01/01/2027 · propostas para os 22 casos
 
 Entrada limpa `9d1e9125d7ee4ef8eb0b088deb00d1122309611a`. Alex pediu avaliar os

@@ -99,3 +99,10 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   O piso de 2,293 µm não se deduz desse arredondamento aproximado. Nenhuma
   margem foi alterada. A proposta 2B de reduzir a folga própria de cálculo
   permanece fora do escopo admitido.
+  A [segunda resposta de P24](p24-p31-c64a2453/REVISAO-5.md) inclui Z,
+  continuidade e a correção da estimativa de arredondamento. A tabela de
+  2A e o teto bruto aplicado diferem em 1 pm. Nas seis variantes do JS,
+  2.327 de 7.064 posições excedem o teto literal por menos de 10⁻¹⁴ mm.
+  A manutenção precisa decidir a representação e o limite exato. Nenhuma
+  tolerância foi adotada. O novo 2B mantém as duas margens propostas.
+  `oblique-above` não dispõe da soma das duas folgas no pedido armazenado.
