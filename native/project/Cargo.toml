@@ -51,3 +51,11 @@ required-features = ["host"]
 name = "step_holes_web"
 crate-type = ["cdylib"]
 required-features = ["host"]
+
+[[example]]
+name = "pair_evidence_web"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "sweep_evidence_web"
+crate-type = ["cdylib"]
