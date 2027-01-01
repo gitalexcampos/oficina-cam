@@ -1,0 +1,42 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "ae689797ada11347989d2beee5f5cfc15a2d5367",
+  "tested": "fc43c2dc68a5cf13d8224871d7693cf6a4eb45be",
+  "edge": "159.0.4402.78",
+  "cases": 232,
+  "windows": {
+    "events": 341,
+    "refusals": 21,
+    "max": 9.094947017729282e-12
+  },
+  "web": {
+    "events": 341,
+    "refusals": 21,
+    "max": 9.094947017729282e-12
+  },
+  "panel": {
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "clicks": 40,
+    "events": 70,
+    "refusals": 10,
+    "max": 4.547473508864641e-13
+  },
+  "oracle": "321774d7df9a3d53a30da81a175611541a10890eb753662c934e8da5b1b7c178",
+  "toolbar": "597193dd819d3d720fdc4fe3987561f110bf962c831ebead567f0c062b1df0d3",
+  "artifacts": {
+    "native/ui/target/debug/examples/camera_probe.exe": "927cd68cf407fc1fc4a45ad3c64c01bd7a474af606f9cb8f221e367f5d9e79d1",
+    "artifacts\\131\\view-01\\camera_web.js": "aa738b1d568c9210a3a3e26c24056ed262ca55a80720fb557098dd8926df200e",
+    "artifacts\\131\\view-01\\camera_web_bg.wasm": "b9c88316b7dfe58e326c9cce0ec71b72474feec756a61b37478078410df28d36"
+  }
+}
