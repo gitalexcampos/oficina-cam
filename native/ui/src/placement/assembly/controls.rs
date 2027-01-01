@@ -261,6 +261,7 @@ impl Assembly {
                     ui.separator();
                     self.position(ui);
                 }
+                self.step_controls(ui);
             });
     }
 }

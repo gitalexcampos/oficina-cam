@@ -3,6 +3,21 @@ use super::*;
 use centers::fixed;
 use oficina_project_probe::machining::editor::{StepList, StepReview};
 
+pub(crate) fn step_label(
+    lang: Language,
+    kind: &'static str,
+    diameter: f64,
+    work: [f64; 3],
+    depth: Option<f64>,
+) -> String {
+    let [x, y, z] = work.map(fixed);
+    let depth = depth
+        .map(|d| format!(" · {} mm", fixed(d)))
+        .unwrap_or_default();
+    let kind = lang.text(kind);
+    format!("{kind} · Ø{} mm · X{x} Y{y} Z{z}{depth}", fixed(diameter))
+}
+
 #[derive(Default)]
 pub(super) struct State {
     expanded: bool,
@@ -120,16 +135,7 @@ impl OperationPanel {
             .max_height(124.)
             .show(ui, |ui| {
                 for (i, row) in list.rows().iter().enumerate() {
-                    let [x, y, z] = row.work.map(fixed);
-                    let depth = row
-                        .depth
-                        .map(|d| format!(" · {} mm", fixed(d)))
-                        .unwrap_or_default();
-                    let kind = lang.text(row.kind);
-                    let text = format!(
-                        "{kind} · Ø{} mm · X{x} Y{y} Z{z}{depth}",
-                        fixed(row.diameter)
-                    );
+                    let text = step_label(lang, row.kind, row.diameter, row.work, row.depth);
                     ui.push_id(i, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.label(text);

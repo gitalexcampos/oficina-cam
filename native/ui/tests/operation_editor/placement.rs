@@ -96,11 +96,15 @@ fn replay(group: &str) {
                     h.input_mut().events.push(Event::Text(text.into()))
                 }
                 h.run_steps(2);
-                h.key_press(if step["enter"] == true {
-                    Key::Enter
+                if let Some(via) = step["leaveVia"].as_str() {
+                    press(&mut h, via, &at);
                 } else {
-                    Key::Tab
-                });
+                    h.key_press(if step["enter"] == true {
+                        Key::Enter
+                    } else {
+                        Key::Tab
+                    });
+                }
                 h.run_steps(4);
             } else if let Some(key) = step["field"].as_str() {
                 assert_eq!(
@@ -110,6 +114,8 @@ fn replay(group: &str) {
                 );
             } else if let Some(error) = step["error"].as_str() {
                 assert_eq!(h.state().error(), error, "{at}");
+            } else if let Some(key) = step["disabled"].as_str() {
+                assert!(h.state().target(key).is_none(), "{at}.{key}");
             } else {
                 equal(&h.state().output(), step.get("expected").unwrap(), &at);
             }
@@ -119,6 +125,10 @@ fn replay(group: &str) {
 #[test]
 fn assembly_controls() {
     replay("assembly")
+}
+#[test]
+fn assembly_step() {
+    replay("assembly-step")
 }
 #[test]
 fn rotary_controls() {

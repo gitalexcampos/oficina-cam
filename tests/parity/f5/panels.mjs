@@ -91,13 +91,14 @@ try{
   await page.mouse.click(x,y);
   await settle();
  };
- const input=async(key,text,enter=false)=>{
+ const input=async(key,text,enter=false,leaveVia=undefined)=>{
   await action(key);
   await page.keyboard.press('Control+a');
   if(text)await page.keyboard.insertText(text);
   else await page.keyboard.press('Backspace');
   await settle();
-  await page.keyboard.press(enter?'Enter':'Tab');
+  if(leaveVia)await action(leaveVia);
+  else await page.keyboard.press(enter?'Enter':'Tab');
   await settle();
  };
  const output=async()=>JSON.parse(await page.evaluate(()=>new TextDecoder().decode(globalThis.app.output())));
@@ -136,7 +137,7 @@ try{
    continue;
   }
   const editors=['centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
-  assert(['assembly','rotary',...editors].includes(name));
+  assert(['assembly','assembly-step','rotary',...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
@@ -221,7 +222,8 @@ try{
       assert(x>=0&&x<viewport.width&&y>=0&&y<viewport.height,at+'.'+s.visible+' '+[x,y]);
      }else if(s.key){
       at+='.'+s.key;
-      await input(s.key,s.type,s.enter);
+      await input(s.key,s.type,s.enter,s.leaveVia);
+      if(s.leaveVia)counts.clicks++;
       counts.edits++;
      }else if(s.field){
       assert.equal(await page.evaluate(k=>globalThis.app.text(k),s.field),s.text,at+'.'+s.field);

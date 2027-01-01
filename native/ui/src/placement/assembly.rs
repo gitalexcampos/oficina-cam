@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 mod controls;
 mod labels;
+mod step;
 
 const INVALID: &str = "assembly.invalid";
 const SAMPLE: &str = "Superfície de exemplo";
@@ -38,6 +39,7 @@ pub struct Assembly {
     reason: String,
     imports: Vec<Value>,
     import_errors: Vec<(String, String)>,
+    holes: step::Detection,
 }
 
 // Number(n.toFixed(6)). Avoid changing the unedited coordinates to their
@@ -101,6 +103,7 @@ impl Assembly {
             reason: String::new(),
             imports,
             import_errors: Vec::new(),
+            holes: Default::default(),
         };
         for ((id, _), value) in PATTERN.into_iter().zip(["2", "2", "5", "5"]) {
             panel.fields.insert(id.into(), value.into());
@@ -195,6 +198,9 @@ impl Assembly {
         )
     }
     pub fn text(&self, key: &str) -> String {
+        if let Some(value) = self.holes.text(key) {
+            return value.into();
+        }
         if let Some(v) = self.fields.get(key) {
             return v.clone();
         }
@@ -322,6 +328,12 @@ impl Assembly {
                         != Some(self.items().len())
                 {
                     self.pattern = false;
+                }
+                if next["changed"] == true
+                    || next["draft"]["parameters"] != self.state["draft"]["parameters"]
+                    || next["layout"].is_null() != self.layout().is_null()
+                {
+                    self.holes.invalidate();
                 }
                 self.state = next;
                 self.reason.clear();
