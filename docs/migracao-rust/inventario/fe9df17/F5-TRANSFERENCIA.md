@@ -30,6 +30,9 @@ restante do porte mantêm os critérios anteriores.
 
 ## Bloqueio anterior à geração do percurso
 
+A [proposta de validação de entrada](F5-VALIDACAO-CIRCULOS.md) detalha as três etapas,
+a evidência dos 19 pares e as decisões que antecedem qualquer alteração funcional.
+
 O [planejador de círculos](../../../../native/project/src/machining/planar/circle.rs#L552-L584)
 já construiu o anel XY quando verifica a separação dos perfis externos não verticais.
 Essa decisão usa os centros e raios do pedido e da compensação. Não depende da sequência

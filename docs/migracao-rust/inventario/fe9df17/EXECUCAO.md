@@ -2,6 +2,19 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · especificação da validação de entrada P24
+
+Entrada limpa `50b26f1d81d923240f54e9a79166dc5afc29e1fb`.
+A [proposta técnica](F5-VALIDACAO-CIRCULOS.md) reúne as três etapas, a conferência
+anterior em memória, as fontes e os critérios de aceite dos 19 pares. Nove pedidos
+compartilham desenho e seleção, com seis aceites e três recusas no JS.
+
+B22 aguarda definição da manutenção CAM. A revisão 5 continua vigente. Não há alteração
+funcional inédita admissível para encaminhar. Lote documental, sem nova execução de
+cálculos ou testes de usinagem. Para inspecionar este lote, usar
+`node scripts/security/changes.mjs 50b26f1d81d923240f54e9a79166dc5afc29e1fb <SHA-documental>`.
+A inspeção local não aprova a lógica de segurança. F5 aberta, 31 pendências e exportação bloqueada.
+
 ## F5 em andamento · 01/01/2027 · equivalência da peça nos 19 pares P24
 
 Entrada limpa `509deafb77a22e190a3ee19524d155f7ab87d24c`. O [novo critério de produto](F5-TRANSFERENCIA.md#critério-de-produto-para-os-19-pares-p24)
