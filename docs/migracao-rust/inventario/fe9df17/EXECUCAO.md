@@ -62,6 +62,8 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
 
 - [x] **REG-ZERO-39** [Reabertura](REABRIR-SIMULACAO-RUST.md) pelo comando Simular com resultado XYZ válido, foco e primeira pausa por haste. 42 estados × 101 campos e 11 de regressão. Faixa e menu parciais.
 
+- [x] **REG-ZERO-40** [Legenda do editor](LEGENDA-EDITOR-RUST.md), estados de percurso e limites, foco e toque com seleção G54. 80 estados × 98 campos, 42 estados de regressão de toque.
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.
