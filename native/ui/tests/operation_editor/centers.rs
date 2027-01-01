@@ -6,6 +6,11 @@ fn xyz_centers() {
 }
 
 #[test]
+fn xyz_step_holes() {
+    replay("step-holes");
+}
+
+#[test]
 fn xyz_cycles() {
     replay("cycles");
 }
@@ -44,6 +49,7 @@ fn replay(group: &str) {
     assert!(rows.len() >= 10);
     for row in rows {
         let id = row["id"].as_str().unwrap();
+        let step_review = row["stepReview"] == true;
         let target = Target {
             project: "A".into(),
             setup: "1".into(),
@@ -66,8 +72,9 @@ fn replay(group: &str) {
             .with_context_setup(fonts)
             .with_size(size)
             .build_ui_state(
-                |ui, s: &mut View| {
+                move |ui, s: &mut View| {
                     if let Some(job) = s.panel.ui(ui) {
+                        assert!(!step_review, "STEP review must not request a calculation");
                         s.panel.receive(job.run(|| false));
                     }
                 },
@@ -125,7 +132,16 @@ fn replay(group: &str) {
                 }
             }
         }
-        if row["blocked"] == true {
+        if step_review {
+            assert_eq!(group, "step-holes");
+            let panel = &h.state().panel;
+            assert_eq!(panel.failure(), row["expectedFailure"].as_str(), "{id}");
+            assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
+            assert!(
+                panel.editor().result().is_none() && panel.target("save").is_none(),
+                "{id}"
+            );
+        } else if row["blocked"] == true {
             assert_eq!(group, "blocked");
             let panel = &h.state().panel;
             assert!(panel.failure().is_some() && !panel.editor().busy(), "{id}");

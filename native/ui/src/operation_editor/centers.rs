@@ -1,7 +1,7 @@
 use super::*;
 
 // JS Number.toFixed(3) for model coordinates, including exact half steps.
-fn fixed(x: f64) -> String {
+pub(super) fn fixed(x: f64) -> String {
     let a = x.abs();
     let lower = (a * 1000.).floor();
     let units = if a.mul_add(1000., -(lower + 0.5)) >= 0. {
@@ -69,6 +69,9 @@ impl OperationPanel {
             if let Some(index) = remove {
                 self.failure = self.editor.remove_center(index).err();
             }
+        }
+        if self.editor.step_available() {
+            self.step_controls(ui, lang);
         }
         if let Some((caption, mut checked)) = self.editor.pilot_confirmation() {
             let r = ui.checkbox(&mut checked, label(caption));

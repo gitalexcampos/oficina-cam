@@ -5,6 +5,8 @@ use serde_json::{json, Value};
 use std::{process::Command, sync::OnceLock};
 #[path = "editor/standards.rs"]
 mod standards;
+#[path = "editor/step.rs"]
+mod step;
 
 fn reference() -> &'static [Value] {
     static DATA: OnceLock<Vec<Value>> = OnceLock::new();

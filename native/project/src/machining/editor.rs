@@ -3,6 +3,8 @@
 use super::*;
 mod centers;
 mod cycles;
+mod step;
+pub use step::{StepList, StepReview, StepRow};
 mod variants;
 use crate::{
     drafts::plunge::{Intent, PlungeChoices, Selection as Choice},
@@ -22,6 +24,7 @@ pub struct Editor {
     session: Ticket,
     target: Target,
     source: Value,
+    step: Option<step::Source>,
     operation: u64,
     language: Language,
     previous_angle: Option<f64>,
@@ -330,6 +333,8 @@ impl Editor {
     ) -> Result<Self, String> {
         let fields = request.as_object_mut().ok_or("INVALID_ARGUMENT")?;
         let p = fields.shift_remove("p").ok_or("INVALID_ARGUMENT")?;
+        // These immutable snapshots belong to the editor, never to Work.
+        let step = step::Source::take(fields);
         let review = fields
             .shift_remove("needsAreaReview")
             .unwrap_or(json!(false));
@@ -378,6 +383,7 @@ impl Editor {
             session: Ticket::issue(),
             target,
             source: request,
+            step,
             operation: operation.unwrap_or(1),
             language,
             previous_angle: None,

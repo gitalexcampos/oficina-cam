@@ -12,6 +12,61 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         "Informe coordenadas X e Y válidas em G54.",
         "Há centros de furação repetidos.",
         "Selecione de 1 a 1000 centros para furar.",
+        // STEP detection and suggested drilling heights (src/app/app.js).
+        "Detectar furos no STEP",
+        concat!(
+            "Nenhum furo cilíndrico identificado neste STEP. ",
+            "Você pode selecionar círculos ou inserir centros XY."
+        ),
+        "A lista mostra apenas os primeiros 1000 furos.",
+        "Furo cego",
+        "Furo passante",
+        "Profundidade não identificada",
+        "Selecionar",
+        "Remover",
+        "Revisar alturas sugeridas",
+        "Confirmar alturas da furação",
+        "Entrada e fim do furo no CAD",
+        "Topo do ciclo",
+        "Z final da ponta em G54 · mm",
+        "Cancelar",
+        "Aplicar alturas",
+        concat!(
+            "Confira o limite da ponta da fresa e a folga no fundo. ",
+            "A altura do CAD não confirma a preparação do material."
+        ),
+        concat!(
+            "Confirme o Z da ponta e a folga abaixo da peça. ",
+            "A sugestão termina na saída geométrica, sem acrescentar o comprimento da ponta."
+        ),
+        concat!(
+            "Confirme o Z da ponta. ",
+            "Para fundo plano, atingir o fundo com a ponta deixa o cone acima desse plano."
+        ),
+        "Alturas confirmadas. Confira a ferramenta e calcule a furação.",
+        "Selecione somente furos STEP com profundidade identificada para usar a sugestão.",
+        "Separe os furos com diâmetro, altura ou profundidade diferentes em outra operação.",
+        "O modelo ou a seleção mudou. Revise as alturas novamente.",
+        "A profundidade da ponta excede o comprimento útil da broca.",
+        // STEP source, candidate, G54 origin and machining limit diagnostics.
+        "Não foi possível alinhar as arestas CAD à peça.",
+        "O STEP excede o limite para leitura de perfis CAD.",
+        "As unidades das arestas do STEP são ambíguas ou não são suportadas.",
+        "Perfis de ocorrências STEP transformadas não são suportados.",
+        "Escolha um perfil circular fechado para obter o centro.",
+        "Seleção do ponto zero inválida.",
+        "Orientação dos eixos do zero inválida.",
+        "Coordenadas do zero devem ser finitas e estar entre -100000 e 100000 mm.",
+        "Referências e deslocamentos dos limites de usinagem inválidos.",
+        "O limite inferior não pode ficar abaixo da base do bloco.",
+        concat!(
+            "O limite inferior não pode ficar abaixo da base do modelo STL. ",
+            "A margem inferior do bloco não altera o limite de usinagem."
+        ),
+        "O topo do furo deve ficar no topo do bloco ou acima dele.",
+        "O limite superior deve ficar acima do inferior, com faixa útil de pelo menos 0,001 mm.",
+        "A faixa de usinagem não contém espessura útil do bloco.",
+        "Z seguro deve ficar acima do limite superior de usinagem.",
         "Confirmo o pré-furo de todos os centros conforme o fabricante do macho.",
         "Confirmo o pré-furo em todos os centros, medido a partir do topo do bloco.",
         "Confirmo o ressalto preparado e o espaço livre ao redor até a profundidade definida.",
@@ -154,7 +209,7 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         .unwrap();
     assert!(source.status.success());
     let expected = oficina_project_probe::machining::read_input(&source.stdout).unwrap();
-    assert_eq!(keys.len(), 136);
+    assert_eq!(keys.len(), 174);
     for (i, key) in keys.into_iter().enumerate() {
         assert_eq!(Language::Pt.translated(key), key);
         for language in [

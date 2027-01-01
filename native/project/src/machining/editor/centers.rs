@@ -3,7 +3,7 @@ use super::*;
 
 const INVALID: &str = "Informe coordenadas X e Y válidas em G54.";
 
-fn xy(hole: &Value) -> Option<[f64; 2]> {
+pub(super) fn xy(hole: &Value) -> Option<[f64; 2]> {
     Some([hole["xy"][0].as_f64()?, hole["xy"][1].as_f64()?])
 }
 
@@ -131,7 +131,7 @@ impl Editor {
         self.change(p, None)
     }
 
-    fn replace_centers(&mut self, mut p: Value) -> Result<(), String> {
+    pub(super) fn replace_centers(&mut self, mut p: Value) -> Result<(), String> {
         if p.get("blankConfirmed").is_some() || self.pilot_confirmation().is_some() {
             p["blankConfirmed"] = json!(false);
         }

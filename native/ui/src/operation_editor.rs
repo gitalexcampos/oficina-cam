@@ -9,6 +9,7 @@ mod centers;
 mod labels;
 mod origin;
 mod pitch;
+mod step;
 mod variants;
 
 const ANGLE: &str = "profileRampAngle";
@@ -26,6 +27,7 @@ pub struct OperationPanel {
     targets: BTreeMap<String, Pos2>,
     xy: [String; 2],
     centers: Vec<String>,
+    step: step::State,
     failure: Option<String>,
 }
 
@@ -37,6 +39,7 @@ impl OperationPanel {
             targets: BTreeMap::new(),
             xy: Default::default(),
             centers: vec![],
+            step: step::State::default(),
             failure: None,
         };
         panel.reload();
@@ -193,6 +196,7 @@ impl OperationPanel {
             return self.editor.setting(key);
         }
         match key {
+            "step-drill-tip" | "limitBottomOffset" => return self.step.text(key),
             "drill-x" => return Some(&self.xy[0]),
             "drill-y" => return Some(&self.xy[1]),
             "pilot" => {
@@ -315,7 +319,7 @@ impl OperationPanel {
             if self.editor.has_centers() {
                 self.variant_controls(ui, lang);
             }
-            if self.editor.setting("operation") == Some("thread") {
+            if self.editor.setting("operation") == Some("thread") || self.editor.step_available() {
                 // The pitch and cutter fields can put Save below a short
                 // viewport. Keep room for feedback and the existing actions.
                 let row = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
@@ -326,6 +330,10 @@ impl OperationPanel {
             } else {
                 self.parameters_ui(ui, lang);
             }
+        }
+        if self.step.reviewing() {
+            self.step_dialog(ui, lang);
+            return None;
         }
         self.actions(ui, lang, draft)
     }
