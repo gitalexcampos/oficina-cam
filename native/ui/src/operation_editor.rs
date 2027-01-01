@@ -12,7 +12,7 @@ mod labels;
 mod origin;
 mod pitch;
 mod step;
-pub(crate) use step::step_label;
+pub(crate) use step::{step_label, StepDialog};
 mod variants;
 
 const ANGLE: &str = "profileRampAngle";

@@ -1,4 +1,4 @@
-//! Single-part STEP selections and reviewSTEPDrillingHeights from app.js.
+//! STEP selections and reviewSTEPDrillingHeights from app.js.
 //! The two host snapshots are immutable for the lifetime of this Editor.
 //! Reopening the same bytes issues a different session ticket.
 use super::*;
@@ -74,10 +74,76 @@ impl StepList {
 /// Local, non-serializable review. Closing the dialog simply drops this value.
 pub struct StepReview {
     session: Ticket,
+    assembly_ids: Option<Vec<Value>>,
     holes: Value,
     suggestion: Value,
 }
 impl StepReview {
+    pub fn available(p: &Value) -> bool {
+        matches!(p["operation"].as_str(), Some("drill" | "bore" | "thread"))
+            && !(p["operation"] == "drill"
+                && matches!(
+                    p["drillCycle"].as_str(),
+                    Some("center" | "countersink" | "ream")
+                ))
+            && p["drillHoles"]
+                .as_array()
+                .is_some_and(|holes| holes.iter().any(|h| h["kind"] == "step"))
+    }
+
+    fn suggest(p: &Value, profiles: Vec<Value>, origin_z: f64) -> Result<Value, String> {
+        let input = json!({"action":"suggest","holes":p["drillHoles"],"profiles":profiles,
+            "stockTop":p["top"],"originZ":origin_z});
+        holes::probe(&input, &|| false)
+    }
+
+    // The placement panel issues a new identity on every scene or draft edit.
+    // Re-read all selected instances, even entries outside the visible list.
+    pub fn for_assembly(
+        session: &Ticket,
+        layout: &Value,
+        p: &Value,
+        ids: &[Value],
+    ) -> Result<Self, String> {
+        if !Self::available(p)
+            || ids.is_empty()
+            || !p["rotaryAngle"].is_null()
+            || !p["originGeometry"].is_null()
+        {
+            return Err(MISSING.into());
+        }
+        let targets = p["assemblyIds"].as_array().ok_or(MISSING)?;
+        if ids.len() != targets.len() || !targets.iter().all(|id| ids.contains(id)) {
+            return Err(MISSING.into());
+        }
+        let (origin, _) = setup::reference(layout, p)?;
+        let profiles = assembly::assembly_step_profiles(layout, ids, true, &|| false)?;
+        Ok(Self {
+            session: session.clone(),
+            assembly_ids: Some(ids.to_vec()),
+            holes: p["drillHoles"].clone(),
+            suggestion: Self::suggest(p, profiles, origin.position[2])?,
+        })
+    }
+
+    pub fn apply_assembly(
+        &self,
+        session: &Ticket,
+        layout: &Value,
+        p: &Value,
+        ids: &[Value],
+        tip: &str,
+    ) -> Result<Value, String> {
+        if !self.session.matches(session)
+            || self.assembly_ids.as_deref() != Some(ids)
+            || self.holes != p["drillHoles"]
+        {
+            return Err(STALE.into());
+        }
+        let live = Self::for_assembly(session, layout, p, ids)?;
+        self.confirm(p.clone(), &layout["size"], &live.suggestion, tip)
+    }
+
     pub fn suggestion(&self) -> &Value {
         &self.suggestion
     }
@@ -106,18 +172,7 @@ impl Editor {
         self.step.is_some() && self.has_centers() && self.source["model"]["dxf"].is_null()
     }
     pub fn step_heights_available(&self) -> bool {
-        self.step_available()
-            && !matches!(self.setting("operation"), Some("tap" | "screwSeat"))
-            && !(self.setting("operation") == Some("drill")
-                && matches!(
-                    self.setting("drillCycle"),
-                    Some("center" | "countersink" | "ream")
-                ))
-            && self.parameters().is_some_and(|p| {
-                p["drillHoles"]
-                    .as_array()
-                    .is_some_and(|holes| holes.iter().any(|h| h["kind"] == "step"))
-            })
+        self.step_available() && self.parameters().is_some_and(StepReview::available)
     }
 
     pub fn step_list(&self) -> Result<StepList, String> {
@@ -202,26 +257,41 @@ impl Editor {
         let profiles =
             holes::step_holes_for_model(&source.project, &source.original, model, &|| false)?;
         let profiles = profiles.into_iter().map(|v| v.profile).collect::<Vec<_>>();
-        let input = json!({"action":"suggest","holes":p["drillHoles"],"profiles":profiles,
-            "stockTop":p["top"],"originZ":origin.position[2]});
-        holes::probe(&input, &|| false)
+        StepReview::suggest(p, profiles, origin.position[2])
     }
 
     pub fn review_step(&self) -> Result<StepReview, String> {
         Ok(StepReview {
             session: self.session.clone(),
+            assembly_ids: None,
             holes: self.parameters().ok_or(MISSING)?["drillHoles"].clone(),
             suggestion: self.step_suggestion()?,
         })
     }
 
     pub fn apply_step(&mut self, review: &StepReview, tip: &str) -> Result<(), String> {
-        let mut p = self.parameters().ok_or(STALE)?.clone();
-        if !review.session.matches(&self.session) || p["drillHoles"] != review.holes {
+        let p = self.parameters().ok_or(STALE)?.clone();
+        if review.assembly_ids.is_some()
+            || !review.session.matches(&self.session)
+            || p["drillHoles"] != review.holes
+        {
             return Err(STALE.into());
         }
         let live = self.step_suggestion()?;
-        if live != review.suggestion {
+        let next = review.confirm(p, &self.source["model"]["size"], &live, tip)?;
+        self.change(next, None)
+    }
+}
+
+impl StepReview {
+    fn confirm(
+        &self,
+        mut p: Value,
+        size: &Value,
+        live: &Value,
+        tip: &str,
+    ) -> Result<Value, String> {
+        if *live != self.suggestion {
             return Err(STALE.into());
         }
         let tip = tip
@@ -234,7 +304,7 @@ impl Editor {
         p["limitTopOffset"] = live["topOffset"].clone();
         p["limitBottomRef"] = json!("custom");
         p["limitBottomOffset"] = json!(tip);
-        let input = json!({"p":p,"model":{"size":self.source["model"]["size"]}});
+        let input = json!({"p":p,"model":{"size":size}});
         let (_, limits) = setup::setup(&input)?;
         if p["operation"] == "drill" {
             let depth =
@@ -245,6 +315,6 @@ impl Editor {
         } else {
             p["blankConfirmed"] = json!(false);
         }
-        self.change(p, None)
+        Ok(p)
     }
 }

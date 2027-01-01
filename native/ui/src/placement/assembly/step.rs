@@ -9,6 +9,7 @@ use oficina_project_probe::machining::{
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 mod centers;
+mod heights;
 
 const LIMIT: &str = "Selecione de 1 a 1000 centros para furar.";
 const MISSING: &str = "assembly.cadUnavailable";
@@ -31,6 +32,7 @@ fn next_generation() -> usize {
 
 #[derive(Default)]
 pub(super) struct Detection {
+    height: heights::Heights,
     xy: [String; 2],
     centers: Vec<String>,
     open: bool,
@@ -41,12 +43,16 @@ pub(super) struct Detection {
 
 impl Detection {
     pub(super) fn invalidate(&mut self) {
+        self.height = heights::Heights::default();
         self.list = None;
         self.centers.clear();
         self.error = None;
         self.generation = None;
     }
     pub(super) fn text(&self, key: &str) -> Option<&str> {
+        if key == "step-drill-tip" {
+            return Some(self.height.tip());
+        }
         if key == "step-selection-error" {
             return Some(self.error.as_deref().unwrap_or_default());
         }
@@ -235,6 +241,7 @@ impl Assembly {
         if step {
             self.same_diameter(ui, &ids);
             self.detection_list(ui, &ids);
+            self.height_controls(ui, &ids);
         }
         self.manual_controls(ui);
         if let Some(error) = self.holes.error.as_deref() {

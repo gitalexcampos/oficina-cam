@@ -263,5 +263,6 @@ impl Assembly {
                 }
                 self.step_controls(ui);
             });
+        self.height_dialog(ui);
     }
 }

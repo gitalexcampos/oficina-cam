@@ -137,7 +137,7 @@ try{
    continue;
   }
   const editors=['centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
-  assert(['assembly','assembly-step','assembly-matching','assembly-centers','rotary',...editors].includes(name));
+  assert(['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','rotary',...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
@@ -231,6 +231,10 @@ try{
      }else if('error' in s){
       assert.equal(await page.evaluate(()=>globalThis.app.error()),s.error,at);
       counts.refusals++;
+     }else if(s.enabled){
+      const coords=await page.evaluate(key=>Array.from(globalThis.app.action(key)),s.enabled);
+      assert.equal(coords.length,2,at+'.'+s.enabled);
+      assert(coords[0]>=0&&coords[0]<viewport.width&&coords[1]>=0&&coords[1]<viewport.height,at+'.'+s.enabled);
      }else if(s.disabled){
       assert.equal(await page.evaluate(key=>globalThis.app.action(key).length,s.disabled),0,at+'.'+s.disabled);
      }else if(s.invalidated){

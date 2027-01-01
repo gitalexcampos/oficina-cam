@@ -114,6 +114,15 @@ fn replay(group: &str) {
                 );
             } else if let Some(error) = step["error"].as_str() {
                 assert_eq!(h.state().error(), error, "{at}");
+            } else if let Some(key) = step["enabled"].as_str() {
+                let point = h
+                    .state()
+                    .target(key)
+                    .unwrap_or_else(|| panic!("{at}.{key} absent"));
+                assert!(
+                    (0.0..1180.).contains(&point.x) && (0.0..820.).contains(&point.y),
+                    "{at}.{key}"
+                );
             } else if let Some(key) = step["disabled"].as_str() {
                 assert!(h.state().target(key).is_none(), "{at}.{key}");
             } else {
@@ -137,6 +146,10 @@ fn assembly_matching() {
 #[test]
 fn assembly_centers() {
     replay("assembly-centers")
+}
+#[test]
+fn assembly_heights() {
+    replay("assembly-heights")
 }
 #[test]
 fn rotary_controls() {

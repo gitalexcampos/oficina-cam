@@ -35,7 +35,8 @@ export async function scenarios(){
    assemblyIds,drillHoles:fromList?[]:drillHoles,[flag]:true,limitTopRef:'model-top',limitBottomRef:'model-bottom'};
   const draft={parameters:p,result:{rev:1},needsAreaReview:true};
   const request={probe:'instances',layout,draft,operations:[{...draft,id:2}]};
-  const steps=[disabled('calculate'),disabled('step-drill-heights')];
+  const show=!['tap','screwSeat'].includes(operation)&&p.drillHoles.some(h=>h.kind==='step');
+  const steps=[disabled('calculate'),show?{enabled:'step-drill-heights'}:disabled('step-drill-heights')];
   const check=d=>steps.push({expected:updated({...request,draft:d},layout)});
   result.push({id:'assembly-matching-'+id,locale,request,steps});
   if(!enabled){

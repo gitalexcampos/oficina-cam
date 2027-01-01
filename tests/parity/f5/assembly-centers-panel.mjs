@@ -39,7 +39,8 @@ export async function scenarios(){
   const origin=resolveOrigin(layout.size,p);
   const draft={parameters:p,result:{rev:1},needsAreaReview:true};
   const request={probe:'instances',layout,draft,operations:[{...draft,id:1}]};
-  const steps=[disabled('calculate'),disabled('step-drill-heights')];
+  const show=selected.length&&!['tap','screwSeat'].includes(operation);
+  const steps=[disabled('calculate'),show?{enabled:'step-drill-heights'}:disabled('step-drill-heights')];
   function check(holes,original=false){
    const next=original?draft:{...draft,result:null,parameters:{...p,[flag]:false,drillHoles:holes}};
    steps.push({expected:updated({...request,draft:next},layout)});

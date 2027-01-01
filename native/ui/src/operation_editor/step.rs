@@ -166,6 +166,51 @@ impl OperationPanel {
         let Some(review) = self.step.review.take() else {
             return;
         };
+        let action = StepDialog {
+            lang,
+            review: &review,
+            tip: &mut self.step.tip,
+            milling: self.editor.setting("operation") != Some("drill")
+                || self.editor.setting("tool") == Some("flat"),
+            error: self.failure.as_deref(),
+            targets: &mut self.targets,
+        }
+        .show(ui);
+        if action == Some(false) {
+            self.failure = None;
+            return;
+        }
+        if action == Some(true) {
+            self.failure = self.editor.apply_step(&review, &self.step.tip).err();
+            if self.failure.is_none() {
+                self.step.applied = Some(self.editor.step_revision());
+                return;
+            }
+        }
+        self.step.review = Some(review);
+    }
+}
+
+pub(crate) struct StepDialog<'a> {
+    pub lang: Language,
+    pub review: &'a StepReview,
+    pub tip: &'a mut String,
+    pub milling: bool,
+    pub error: Option<&'a str>,
+    pub targets: &'a mut BTreeMap<String, Pos2>,
+}
+
+impl StepDialog<'_> {
+    /// None keeps the modal open. An explicit choice applies or cancels it.
+    pub fn show(self, ui: &mut Ui) -> Option<bool> {
+        let Self {
+            lang,
+            review,
+            tip,
+            milling,
+            error,
+            targets,
+        } = self;
         let mut cancel = false;
         let mut apply = false;
         let id = ui.scope_id().with("step-drill-confirm");
@@ -181,7 +226,7 @@ impl OperationPanel {
             let cycle=lang.text("Topo do ciclo");
             ui.label(format!("{entry} · G54 Z{} → Z{} · {} mm",value("entryZ"),value("bottomZ"),value("depth")));
             ui.label(format!("{cycle} · G54 Z{}",value("travelTop")));
-            let note=if self.editor.setting("operation")!=Some("drill") || self.editor.setting("tool")==Some("flat") {
+            let note=if milling {
                 concat!("Confira o limite da ponta da fresa e a folga no fundo. ",
                     "A altura do CAD não confirma a preparação do material.")
             } else if through {
@@ -192,30 +237,29 @@ impl OperationPanel {
             };
             ui.label(lang.text(note));
             let label=ui.label(lang.text("Z final da ponta em G54 · mm"));
-            let field=egui::TextEdit::singleline(&mut self.step.tip).id_salt("step-drill-tip").desired_width(116.);
+            let field=egui::TextEdit::singleline(tip).id_salt("step-drill-tip").desired_width(116.);
             let r=ui.add(field).labelled_by(label.id);
-            self.targets.insert("step-drill-tip".into(),r.rect.center());
+            targets.insert("step-drill-tip".into(),r.rect.center());
             let enter=r.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter));
-            if let Some(error)=self.failure() {
+            if let Some(error)=error {
                 ui.colored_label(ui.visuals().error_fg_color, lang.translated(error));
             }
             ui.horizontal_wrapped(|ui|{
-                cancel=self.button(ui,"step-drill-cancel","Cancelar",true);
-                let valid=self.step.tip.trim().parse::<f64>().is_ok_and(f64::is_finite);
-                apply=self.button(ui,"step-drill-apply","Aplicar alturas",valid) || valid && enter;
+                let c=ui.button(lang.text("Cancelar"));
+                targets.insert("step-drill-cancel".into(),c.rect.center());
+                cancel=c.clicked();
+                let valid=tip.trim().parse::<f64>().is_ok_and(f64::is_finite);
+                let a=ui.add_enabled(valid,Button::new(lang.text("Aplicar alturas")));
+                if a.enabled() {
+                    targets.insert("step-drill-apply".into(),a.rect.center());
+                }
+                apply=a.clicked() || valid && enter;
             });
         });
         if cancel || dialog.should_close() {
-            self.failure = None;
-            return;
+            Some(false)
+        } else {
+            apply.then_some(true)
         }
-        if apply {
-            self.failure = self.editor.apply_step(&review, &self.step.tip).err();
-            if self.failure.is_none() {
-                self.step.applied = Some(self.editor.step_revision());
-                return;
-            }
-        }
-        self.step.review = Some(review);
     }
 }

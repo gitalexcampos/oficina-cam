@@ -1,5 +1,52 @@
 use super::*;
 
+#[test]
+fn assembly_height_confirmation_requires_the_live_session_targets_holes_and_suggestion() {
+    use oficina_parity::editor::commands::Ticket;
+    use oficina_project_probe::machining::editor::StepReview;
+    let script = r#"
+        import {scenarios} from './tests/parity/f5/assembly-heights-panel.mjs';
+        process.stdout.write(JSON.stringify((await scenarios())[0].request));
+    "#;
+    let out = Command::new("node")
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+        .args(["--input-type=module", "-e", script])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let request: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let layout = &request["layout"];
+    let p = &request["draft"]["parameters"];
+    let ids = [json!("i1"), json!("i2")];
+    let session = Ticket::issue();
+    let review = StepReview::for_assembly(&session, layout, p, &ids).unwrap();
+    let tip = review.tip().to_string();
+    let stale = |ticket: &Ticket, draft: &Value, owners: &[Value]| {
+        assert_eq!(
+            review.apply_assembly(ticket, layout, draft, owners, &tip),
+            Err("O modelo ou a seleção mudou. Revise as alturas novamente.".into())
+        );
+    };
+    stale(&Ticket::issue(), p, &ids);
+    stale(&session, p, &ids[1..]);
+    let mut reversed = p.clone();
+    reversed["drillHoles"].as_array_mut().unwrap().reverse();
+    stale(&session, &reversed, &ids);
+    let mut shifted = p.clone();
+    shifted["originZ"] = json!("custom");
+    shifted["originZValue"] = json!(0.0001);
+    stale(&session, &shifted, &ids);
+    let next = review
+        .apply_assembly(&session, layout, p, &ids, &tip)
+        .unwrap();
+    assert_eq!(next["limitBottomOffset"].as_f64(), Some(review.tip()));
+    assert_eq!(next["drillPrepared"], true);
+}
+
 fn request() -> Value {
     static FIRST: OnceLock<Value> = OnceLock::new();
     FIRST
