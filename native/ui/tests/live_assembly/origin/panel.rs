@@ -1,6 +1,9 @@
 //! Only physical inputs and keys from the tablet reference enter the player.
 use super::*;
 
+#[path = "panel/classic.rs"]
+mod classic;
+
 #[path = "panel/finish_resume.rs"]
 mod finish_resume;
 
@@ -46,6 +49,7 @@ pub(super) enum Route {
     View,
     End,
     FinishResume,
+    ClassicInspector,
 }
 
 impl Route {
@@ -60,6 +64,7 @@ impl Route {
             "view" => Some(Self::View),
             "end" => Some(Self::End),
             "finish-resume" => Some(Self::FinishResume),
+            "classic-inspector" => Some(Self::ClassicInspector),
             _ => None,
         }
     }
@@ -78,6 +83,7 @@ impl Route {
             Self::View => ("view", 12, 97),
             Self::End => ("end", 10, 88),
             Self::FinishResume => ("finish-resume", 0, 27), // State count comes from the tape.
+            Self::ClassicInspector => ("inspector", 19, 170),
         }
     }
 }
@@ -94,7 +100,7 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
     packed.write_all(player.packed_motion()).unwrap();
 
     let mesh_input = format!("{mode}-mesh.f64");
-    if matches!(route, Route::View)
+    if matches!(route, Route::View | Route::ClassicInspector)
         || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
     {
         let input = read_floats(dir, &mesh_input);
@@ -118,6 +124,9 @@ fn read_floats(dir: &Path, name: &str) -> Vec<f64> {
 }
 
 pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>, route: Route) {
+    if matches!(route, Route::ClassicInspector) {
+        return classic::run(h, dir, mode, probe);
+    }
     assert_ne!(mode, "classic");
     if matches!(route, Route::FinishResume) {
         return finish_resume::run(h, dir, mode, probe);
@@ -174,7 +183,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::Finish => origin.finish_metrics(slot),
                 Route::View => origin.view_metrics(slot),
                 Route::End => origin.end_metrics(slot),
-                Route::FinishResume => unreachable!("dedicated continuation driver"),
+                Route::FinishResume | Route::ClassicInspector => unreachable!("dedicated driver"),
             };
             assert_eq!(row.len(), fields, "{state}");
             let labels = if matches!(route, Route::View) {

@@ -1,4 +1,4 @@
-//! Passive text and surfaces for the paused XYZ tablet inspector.
+//! Passive text and surfaces for the paused XYZ inspector.
 
 use crate::generate::BUTTON_FACE;
 use egui::{
@@ -11,9 +11,10 @@ const INK: Color32 = Color32::from_rgb(225, 229, 234);
 pub(super) const MUTED: Color32 = Color32::from_rgb(189, 208, 221);
 
 /// Measurements are relative to the paused whole-block simulation content,
-/// after the 12 px scroll padding. The parent owns all interactive rows.
+/// after the scroll padding. The parent owns all interactive rows.
 pub(super) fn background(
     ui: &Ui,
+    l: super::Layout,
     frame: Rect,
     tab: Rect,
     crop: Rect,
@@ -40,14 +41,14 @@ pub(super) fn background(
     panel.text(
         tab.center(),
         Align2::CENTER_CENTER,
-        "Simulação",
+        language.text("Simulação"),
         FontId::proportional(11.),
         RGB(164, 217, 255),
     );
 
     let painter = ui.painter_at(crop.intersect(frame));
-    let origin = crop.min + vec2(12., 12. - offset);
-    let width = crop.width() - 24.;
+    let origin = crop.min - vec2(0., offset) + vec2(l.padding(), 0.);
+    let width = crop.width() - 2. * l.padding();
     let card_width = width - 26.;
     if card_width <= 0. {
         return;
@@ -55,22 +56,22 @@ pub(super) fn background(
 
     // index.html, current operation and its live playback state.
     painter.text(
-        origin + vec2(0., 54.),
+        origin + vec2(0., l.size(53., 66.)),
         Align2::LEFT_TOP,
-        "Operação atual · prévia isolada",
+        language.text("Operação atual · prévia isolada"),
         bold(12.),
         RGB(214, 233, 246),
     );
     paragraph(
         &painter,
-        origin + vec2(0., 77.),
+        origin + vec2(0., l.size(76., 89.)),
         width,
         &text.state,
         11.,
         RGB(182, 216, 238),
     );
     painter.text(
-        origin + vec2(0., 111.),
+        origin + vec2(0., l.size(110., 123.)),
         Align2::LEFT_TOP,
         language.text("Visualização"),
         FontId::proportional(12.),
@@ -80,16 +81,16 @@ pub(super) fn background(
     // The actual collision message is drawn by the playback inspector.
     paragraph(
         &painter,
-        origin + vec2(0., 349.59375),
+        origin + vec2(0., l.size(304.390625,361.59375)),
         width,
-        "Alerta a 1 mm do limite. O material é verificado na resolução e na área simuladas. Apenas componentes cadastrados.",
+        language.text("Alerta a 1 mm do limite. O material é verificado na resolução e na área simuladas. Apenas componentes cadastrados."),
         11.,
         RGB(191, 206, 222),
     );
 
-    let card_bottom = if open { 1186.953125 } else { 884.765625 };
+    let card_bottom = l.card_bottom(open);
     let card = Rect::from_min_max(
-        origin + vec2(0., 409.765625),
+        origin + vec2(0., l.size(349.171875, 421.765625)),
         origin + vec2(width, card_bottom),
     );
     painter.rect(
@@ -102,28 +103,28 @@ pub(super) fn background(
 
     let inset = origin + vec2(13., 0.);
     painter.text(
-        inset + vec2(0., 422.765625),
+        inset + vec2(0., l.size(362.171875, 434.765625)),
         Align2::LEFT_TOP,
-        "Inspeção da superfície",
+        language.text("Inspeção da superfície"),
         bold(11.),
         RGB(216, 234, 250),
     );
     painter.text(
-        inset + vec2(card_width, 425.765625),
+        inset + vec2(card_width, l.size(365.171875, 437.765625)),
         Align2::RIGHT_TOP,
-        "PREVISUALIZAÇÃO",
+        language.text("PREVISUALIZAÇÃO"),
         FontId::proportional(8.),
         RGB(155, 180, 200),
     );
     paragraph(
         &painter,
-        inset + vec2(0., 526.765625),
+        inset + vec2(0., l.size(459.171875, 538.765625)),
         card_width,
         language.text("Altera somente a aparência do material simulado."),
         10.,
         MUTED,
     );
-    let lighting_line = inset + vec2(0., 816.765625);
+    let lighting_line = inset + vec2(0., l.lighting() - 11.);
     painter.line_segment(
         [lighting_line, lighting_line + vec2(card_width, 0.)],
         Stroke::new(1., RGB(69, 83, 98)),
@@ -131,7 +132,7 @@ pub(super) fn background(
     if open {
         paragraph(
             &painter,
-            inset + vec2(0., 1138.765625),
+            inset + vec2(0., l.size(965.171875,1150.765625)),
             card_width,
             language.text("Gire e aproxime a peça com o mouse. A luz rasante ajuda a enxergar degraus e marcas entre passadas."),
             11.,

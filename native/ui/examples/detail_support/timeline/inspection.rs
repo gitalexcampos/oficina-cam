@@ -57,11 +57,9 @@ impl Player {
     /// Called once with the full active result, before navigation in the
     /// inspector. No reference projections, expected boxes or pixels.
     pub fn display_motion(&mut self, input: &[f64]) -> Result<(), &'static str> {
-        if !self.tablet
-            || self.inspection.is_some()
-            || !self.assembly.as_ref().is_some_and(|a| a.region.is_none())
+        if self.inspection.is_some() || !self.assembly.as_ref().is_some_and(|a| a.region.is_none())
         {
-            return Err("expected one tablet assembly publication");
+            return Err("expected one whole assembly publication");
         }
         let (envelope, moves) = decode(input)?;
         let preview = sample(envelope, moves.iter().copied(), 40000);
@@ -69,7 +67,7 @@ impl Player {
         let assembly = self.assembly.as_ref().unwrap();
         let upper = self.scene.overlays.as_ref().unwrap().view.upper;
         self.inspection = Some(Inspection {
-            panel: Inspector::default(),
+            panel: Inspector::new(self.tablet),
             state: Visibility::default(),
             paths,
             model: None,
@@ -83,7 +81,11 @@ impl Player {
             edits: 0,
             finish_edits: 0,
             upper,
-            scroll_at_stop: assembly.first_stop_scroll(),
+            scroll_at_stop: if self.tablet {
+                assembly.first_stop_scroll()
+            } else {
+                0.
+            },
             paused: false,
         });
         Ok(())

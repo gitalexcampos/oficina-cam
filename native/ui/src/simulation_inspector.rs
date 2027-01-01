@@ -1,8 +1,10 @@
-//! Tablet simulation settings in the paused whole-assembly view.
+//! Classic and tablet simulation settings in the paused whole-assembly view.
 //! Controls only emit presentation commands. The host owns CAM and clock state.
 mod end;
 mod finish;
+mod layout;
 mod lighting;
+use layout::Layout;
 mod material;
 mod paint;
 mod view;
@@ -59,18 +61,44 @@ pub struct Inspector {
     pub holder: [Option<Rect>; 2],
     keyboard: bool,
     scroll: Scroll,
+    layout: Layout,
 }
 
 impl Inspector {
+    pub fn new(tablet: bool) -> Self {
+        Self {
+            layout: if tablet {
+                Layout::Tablet
+            } else {
+                Layout::Classic
+            },
+            ..Self::default()
+        }
+    }
+
+    pub fn show_end(&mut self, ui: &mut Ui, crop: Rect, top: f64) -> bool {
+        self.end.show(
+            ui,
+            crop,
+            self.scroll.top,
+            self.open,
+            self.lighting.language,
+            top,
+            self.layout,
+        )
+    }
     pub fn scroll(&self) -> [f32; 3] {
         [self.scroll.top, self.scroll.height, self.scroll.client]
     }
 
     /// scrollIntoView({block: "nearest"}) for the fixed shank alert.
-    /// Resolve against the live scroll port, including its eight-point inset.
+    /// Resolve against the live scroll port, including the inset on tablet.
     pub fn reveal_warning(&mut self, warning: Rect) {
         let Some(crop) = self.boxes[0] else { return };
-        let visible = crop.shrink(8.);
+        let visible = crop.shrink(self.layout.size(0., 8.));
+        // Scope and holder toggle are part of the same safety group.
+        let mut warning = warning;
+        warning.set_height(warning.height() + self.layout.size(60.578125, 97.171875));
         let delta = if warning.top() < visible.top() {
             warning.top() - visible.top()
         } else if warning.bottom() > visible.bottom() {
@@ -85,18 +113,22 @@ impl Inspector {
     /// scrollIntoView(nearest) has brought the warning into view before
     /// the first pointer input. Opening the disclosure adds content below it.
     fn bounds(&mut self, ui: &Ui, frame: Rect, initial_scroll: f32) -> (Rect, Rect) {
+        let l = self.layout;
         let tab = Rect::from_min_max(
-            frame.left_top() + vec2(1., 44.),
-            frame.right_top() + vec2(0., 88.),
+            frame.left_top() + vec2(l.size(8., 1.), l.size(43., 44.)),
+            frame.right_top() + vec2(l.size(-7., 0.), l.size(77.390625, 88.)),
         );
-        let crop = Rect::from_min_max(tab.left_bottom() + vec2(0., 1.), frame.right_bottom());
+        let crop = Rect::from_min_max(
+            pos2(frame.left() + 1., tab.bottom() + 1.),
+            frame.right_bottom(),
+        );
         let top = if self.scroll.client == 0. {
             initial_scroll
         } else {
             self.scroll.top
         };
         self.scroll
-            .layout(crop.height(), 1126. + if self.open { 302. } else { 0. });
+            .layout(crop.height().round(), l.scroll_height(self.open));
         self.scroll.top = top.clamp(0., self.scroll.height - self.scroll.client);
         self.scroll
             .input_except(ui, Some(crop), &self.lighting.boxes[1..]);
@@ -132,7 +164,7 @@ impl Inspector {
             self.end.hide(ui);
             self.view.show(ui, None, self.lighting.language);
             self.scroll.input(ui, None);
-            self.lighting.show(ui, None, 0., contacts);
+            self.lighting.show(ui, None, 0., contacts, self.layout);
             self.material.show(ui, None, self.lighting.language);
             for id in ids {
                 ui.memory_mut(|m| m.surrender_focus(id));
@@ -140,8 +172,10 @@ impl Inspector {
             return None;
         };
         let (tab, crop) = self.bounds(ui, frame, initial_scroll);
+        let l = self.layout;
         paint::background(
             ui,
+            l,
             frame,
             tab,
             crop,
@@ -154,22 +188,37 @@ impl Inspector {
         let label = |x, y, height| {
             Rect::from_min_size(base + vec2(x, y), vec2(crop.width() - 2. * x, height))
         };
-        let paths = label(12., 12., 38.);
-        // pt-BR at DPR 1. The scope wraps to three lines above the card.
-        let lighting = label(25., 839.765625, 44.);
-        let tool = label(25., lighting.bottom() - base.y + 217., 38.);
-        let check = |r: Rect| Rect::from_min_size(r.min + vec2(4., 9.), vec2(20., 20.));
+        let paths = label(l.padding(), l.padding(), l.size(22., 38.));
+        let lighting = label(l.inset(), l.lighting(), l.size(14., 44.));
+        let tool = label(
+            l.inset(),
+            lighting.bottom() - base.y + l.size(196., 217.),
+            l.size(19., 38.),
+        );
+        let check = |r: Rect, classic: f32| {
+            Rect::from_min_size(
+                r.min + vec2(4., l.size(3., 9.)),
+                egui::Vec2::splat(l.size(classic, 20.)),
+            )
+        };
         self.boxes = [
             Some(crop),
             Some(tab),
-            Some(check(paths)),
+            Some(check(paths, 16.)),
             Some(paths),
             Some(lighting),
-            self.open.then_some(check(tool)),
+            self.open.then_some(check(tool, 13.)),
             self.open.then_some(tool),
         ];
-        let holder = label(12., 318.59375, 38.);
-        let holder_box = Rect::from_min_size(holder.min + vec2(0., 9.), vec2(20., 20.));
+        let holder = label(
+            l.padding(),
+            l.size(282.59375, 318.59375),
+            l.size(16.796875, 38.),
+        );
+        let holder_box = Rect::from_min_size(
+            holder.min + vec2(0., l.size(1.890625, 9.)),
+            egui::Vec2::splat(l.size(13., 20.)),
+        );
         self.holder = [Some(holder_box), Some(holder)];
         let p = ui.painter_at(crop);
         ui.input(|i| {
@@ -183,7 +232,12 @@ impl Inspector {
         });
         let mut change = None;
         for (index, r, name, checked) in [
-            (0, paths, "Mostrar percursos", Some(state.paths)),
+            (
+                0,
+                paths,
+                self.lighting.language.text("Mostrar percursos"),
+                Some(state.paths),
+            ),
             (3, holder, holder_label, Some(state.transparent)),
             (
                 1,
@@ -191,12 +245,18 @@ impl Inspector {
                 self.lighting.language.text("Luz e visualização"),
                 None,
             ),
-            (2, tool, "Mostrar ferramenta", Some(state.tool)),
+            (
+                2,
+                tool,
+                self.lighting.language.text("Mostrar ferramenta"),
+                Some(state.tool),
+            ),
         ] {
             let id = ids[index];
             // Immediately after paths in both pointer and keyboard order.
             if index == 3 {
-                let field = display.map(|d| (crop, label(12., 146., 44.), d));
+                let field =
+                    display.map(|d| (crop, label(l.padding(), l.size(133., 146.), l.control()), d));
                 if let Some(d) = self.view.show(ui, field, self.lighting.language) {
                     change = Some(Change::Display(d));
                     ui.ctx().request_repaint();
@@ -205,7 +265,10 @@ impl Inspector {
             if index == 1 {
                 self.material_inputs = self.material.show(
                     ui,
-                    Some((crop, label(25., 484.765625, 44.))),
+                    Some((
+                        crop,
+                        label(l.inset(), l.size(412.171875, 484.765625), l.control()),
+                    )),
                     self.lighting.language,
                 );
             }
@@ -213,7 +276,7 @@ impl Inspector {
             if index == 2 {
                 self.light_inputs =
                     self.lighting
-                        .show(ui, self.open.then_some(crop), base.y, contacts);
+                        .show(ui, self.open.then_some(crop), base.y, contacts, l);
             }
             if index == 2 && self.boxes[5].is_none() {
                 ui.memory_mut(|m| m.surrender_focus(id));
@@ -267,7 +330,11 @@ impl Inspector {
                 response.widget_info(|| {
                     WidgetInfo::selected(Role::CheckBox, ui.is_enabled() && enabled, on, name)
                 });
-                let box_rect = if index == 3 { holder_box } else { check(r) };
+                let box_rect = match index {
+                    3 => holder_box,
+                    0 => check(r, 16.),
+                    _ => check(r, 13.),
+                };
                 let ink = if enabled {
                     Color32::from_rgb(198, 207, 219)
                 } else {

@@ -32,10 +32,7 @@ impl Finish {
         quality: Quality,
         grid: &DetailGrid,
     ) -> bool {
-        let rect = Rect::from_min_size(
-            after.left_bottom() + vec2(0., 10.),
-            vec2(after.width(), 44.),
-        );
+        let rect = Rect::from_min_size(after.left_bottom() + vec2(0., 10.), after.size());
         self.rect = Some(rect);
         let label = language.text("Inspecionar acabamento");
         let response = ui.interact(rect, ui.make_persistent_id("sim-inspect"), Sense::click());

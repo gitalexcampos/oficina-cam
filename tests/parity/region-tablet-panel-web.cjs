@@ -6,6 +6,7 @@ const {join} = require('node:path');
 const {dir} = require('./region-origin-surface-input.cjs');
 
 module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow}) => {
+ if(flow==='classic-inspector')return require('./region-classic-inspector-web.cjs')({page,mode,tablet,write,route,hash,settle});
  assert.ok(tablet);
  if(flow==='finish-resume')return require('./region-tablet-finish-resume-web.cjs')({page,mode,tablet,write,route,hash,settle});
  const [portrait,fields] = {
@@ -102,10 +103,10 @@ async function loadLayer(page, input, method) {
 }
 
 module.exports.loadMotion = async (page,mode,route,write,flow) => {
- const stem=mode+'-'+flow+'.'+route;
+ const stem=(flow==='classic-inspector'?flow:mode+'-'+flow)+'.'+route;
  write(stem+'.packed',await loadLayer(page,mode+'-motion.bin','display_motion'));
  const meshInput=mode+'-mesh.f64';
- if(flow==='view'||(flow==='finish-resume'&&fs.existsSync(join(dir,meshInput)))) {
+ if(flow==='view'||flow==='classic-inspector'||(flow==='finish-resume'&&fs.existsSync(join(dir,meshInput)))) {
   write(stem+'.mesh',await loadLayer(page,meshInput,'display_model'));
  }
 };

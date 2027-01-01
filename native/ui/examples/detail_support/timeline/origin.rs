@@ -1,6 +1,7 @@
 //! Isolated component probe on the first whole-stock shank stop. The draft
 //! holds the original Player while picking. No copied stock or second clock.
 //! The clip only qualifies the origin layer; there is no NC or file action.
+mod classic;
 mod dock;
 mod finish;
 mod inspector;

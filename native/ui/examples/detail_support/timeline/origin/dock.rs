@@ -1,13 +1,39 @@
-//! Tablet navigation only. Keep drawer lifetime independent of the draft,
+//! Simulation workspace. Keep drawer lifetime independent of the draft,
 //! the preview and the camera. Screen measurements come from the live widgets.
 use super::super::dock::Frame;
 use super::{Player, Probe};
-use egui::{Rect, Ui};
+use egui::{pos2, vec2, Rect, Ui};
 use oficina_parity::editor::tablet_dock::{Drawer, Request};
 
 impl Probe {
     pub fn ui(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
         let active = self.player().or(slot.as_ref());
+        // The classic recording starts at the same first stop. Its crop starts
+        // below the view header and excludes the tree, not the inspector.
+        if let Some(p) = active.filter(|p| {
+            !p.tablet
+                && p.inspection.is_some()
+                && self.layer.is_none()
+                && (self.panels.is_some() || p.scene.cursor.as_ref().is_some_and(|c| c.paused()))
+        }) {
+            let area = ui.ctx().content_rect();
+            let [w, h] = p.scene.overlays.as_ref().unwrap().view.viewport;
+            let view = Rect::from_min_size(
+                pos2(area.left(), area.bottom() - h as f32),
+                vec2(w as f32, h as f32),
+            );
+            let inspector =
+                Rect::from_min_max(view.right_top() - vec2(0., 35.), area.right_bottom());
+            self.panels = Some(Frame {
+                view,
+                inspector: Some(inspector),
+                tree: None,
+                tabs: Default::default(),
+            });
+            self.content(ui, slot);
+            self.body_focus = ui.memory(|m| m.focused().is_none());
+            return;
+        }
         // This assembly exercise begins at the first whole-block stop.
         // Narrow overlays require a separate reference and hit-test ordering.
         let qualified = active.is_some_and(|p| {

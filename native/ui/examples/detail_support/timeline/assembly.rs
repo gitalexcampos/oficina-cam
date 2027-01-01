@@ -89,6 +89,20 @@ impl Assembly {
         Ok(extended)
     }
 
+    /// In the integrated classic workspace the right column is persistent.
+    /// Anchor to the real viewport, independent of the standalone field probe.
+    fn classic_inspector(&mut self, frame: super::dock::Frame) {
+        let side = frame.inspector.expect("classic inspector");
+        let scroll_top = side.top() + 43. + 35.390625;
+        self.message = oficina_ui::safety_message::Message::new(scroll_top, 0., scroll_top + 222.);
+        self.width = side.width() - 1. - 2. * (15. + 13.);
+        // Message adds one contact row (line height and gap) at presentation.
+        self.origin = pos2(
+            side.left() + 1. + 15. + 13.,
+            scroll_top + 484.171875 - 19.796875,
+        );
+    }
+
     pub(super) fn first_stop_scroll(&self) -> f32 {
         // With no scroll the warning starts at y=347 in this fixture.
         (347. - self.message.first_stop_top()).max(0.)
@@ -224,6 +238,17 @@ impl Player {
     ) -> Option<Rect> {
         let rect = ui.ctx().content_rect();
         if let Some(frame) = panels {
+            // Replace the detached positioning only when drawing the full column.
+            // A reader between binding the motion and this frame still sees
+            // the last complete presentation of the warning.
+            if !self.tablet
+                && self
+                    .inspection
+                    .as_ref()
+                    .is_some_and(|i| i.panel.scroll()[2] == 0.)
+            {
+                self.assembly.as_mut().unwrap().classic_inspector(frame);
+            }
             self.inspection_panel(ui, frame.inspector);
         }
         let Some(assembly) = &mut self.assembly else {
@@ -294,11 +319,9 @@ impl Player {
             .is_some_and(|info| {
                 let panel = &mut info.panel;
                 let crop = panel.boxes[0].unwrap();
-                let scroll = panel.scroll()[0];
+
                 let top = self.scene.overlays.as_ref().unwrap().view.block.top;
-                panel
-                    .end
-                    .show(ui, crop, scroll, panel.open, panel.lighting.language, top)
+                panel.show_end(ui, crop, top)
             });
         ui.set_clip_rect(previous_clip);
         if end {
@@ -308,10 +331,7 @@ impl Player {
             self.update(ui.ctx(), Some(1000));
             if self.transport.refusal.is_none() && self.scene.cursor.as_ref().unwrap().paused() {
                 let info = self.inspection.as_mut().unwrap();
-                // The scope and holder toggle are part of the same alert.
-                let mut safety = warning;
-                safety.set_height(warning.height() + 97.171875);
-                info.panel.reveal_warning(safety);
+                info.panel.reveal_warning(warning);
                 info.paused = false;
             }
             return None;
@@ -363,6 +383,9 @@ impl Player {
                     assembly.display = Display::Stock;
                     self.legend.set_visible_planes(false);
                     info.inspect_finish();
+                    if self.scene.cursor.as_ref().unwrap().paused() {
+                        info.panel.reveal_warning(assembly.message.rect);
+                    }
                 }
             }
             self.transport.drain = false;

@@ -10,6 +10,7 @@ pub struct End {
     pub focused: bool,
     pub ring: bool,
     pub rect: Option<Rect>,
+    pub selected: Option<Rect>,
     pub note_rect: Option<Rect>,
     pub note: String,
     keyboard: bool,
@@ -22,10 +23,11 @@ impl End {
         self.focused = false;
         self.ring = false;
         self.rect = None;
+        self.selected = None;
         self.note_rect = None;
     }
 
-    pub fn show(
+    pub(super) fn show(
         &mut self,
         ui: &mut Ui,
         crop: Rect,
@@ -33,12 +35,15 @@ impl End {
         open: bool,
         language: Language,
         top: f64,
+        layout: super::Layout,
     ) -> bool {
-        let card_end = if open { 1186.953125 } else { 884.765625 };
+        let pad = layout.padding();
+        let card_end = layout.card_bottom(open);
         let row = Rect::from_min_size(
-            crop.min + vec2(12., 12. + card_end + 16. - scroll),
-            vec2(crop.width() - 24., 44.),
+            crop.min + vec2(pad, card_end + 16. - scroll),
+            vec2(crop.width() - 2. * pad, layout.control()),
         );
+        self.selected = Some(row);
         let selected = language.text("▶ Simular selecionadas");
         let disabled = ui.interact(
             row,

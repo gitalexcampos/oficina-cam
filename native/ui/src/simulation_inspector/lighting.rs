@@ -1,4 +1,4 @@
-//! Presentation-only controls from the tablet simulation inspector.
+//! Presentation-only controls from the shared simulation inspector.
 
 use crate::localization::Language;
 use egui::{
@@ -51,7 +51,14 @@ impl Default for Lighting {
 
 impl Lighting {
     /// `top` is the unpadded scroll origin. A closed disclosure has no clip.
-    pub fn show(&mut self, ui: &mut Ui, clip: Option<Rect>, top: f32, contacts: &[Input]) -> u32 {
+    pub(super) fn show(
+        &mut self,
+        ui: &mut Ui,
+        clip: Option<Rect>,
+        top: f32,
+        contacts: &[Input],
+        layout: super::Layout,
+    ) -> u32 {
         let ids = IDS.map(|id| ui.make_persistent_id(id));
         self.boxes = [None; 3];
         self.focused = 0;
@@ -84,19 +91,21 @@ impl Lighting {
         });
         let row = |y, height| {
             Rect::from_min_size(
-                pos2(clip.left() + 25., top + y),
-                vec2(clip.width() - 50., height),
+                pos2(clip.left() + layout.inset(), top + y),
+                vec2(clip.width() - 2. * layout.inset(), height),
             )
         };
+        let select_top = layout.lighting() + layout.size(55., 85.);
+        let angle_top = select_top + layout.size(71., 92.);
         let fields = [
-            row(924.765625, 44.),
-            row(1016.765625, 16.),
-            row(1070.765625, 16.),
+            row(select_top, layout.control()),
+            row(angle_top, 16.),
+            row(angle_top + 54., 16.),
         ];
         self.boxes = fields.map(Some);
         let painter = ui.painter_at(clip);
         let select = fields[0];
-        let select_label = row(898.765625, 18.);
+        let select_label = row(select_top - 26., 18.);
         caption(&painter, select_label, self.language.text("Iluminação"), "");
         let select_hit = select.union(select_label).intersect(clip);
         let mut count = 0;
