@@ -3,6 +3,7 @@
 use super::*;
 mod centers;
 mod cycles;
+mod variants;
 use crate::{
     drafts::plunge::{Intent, PlungeChoices, Selection as Choice},
     program::{Failure as JobFailure, Guards, Job, Outcome, Program, Refusal},
@@ -24,6 +25,7 @@ pub struct Editor {
     operation: u64,
     language: Language,
     previous_angle: Option<f64>,
+    hidden_cycle: Value,
 }
 
 pub struct Pending {
@@ -350,6 +352,7 @@ impl Editor {
             operation: operation.unwrap_or(1),
             language,
             previous_angle: None,
+            hidden_cycle: json!({}),
         })
     }
 

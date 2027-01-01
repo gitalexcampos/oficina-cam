@@ -13,65 +13,9 @@ pub(super) fn selection(p: &Value) -> Result<()> {
     let matches = |d: f64, pitch: f64| {
         (d - n(p, "threadDiameter")).abs() <= 1e-8 && (pitch - n(p, "threadPitch")).abs() <= 1e-8
     };
-    let metric = |sizes: &[(u32, f64)]| {
-        sizes
-            .iter()
-            .any(|&(d, pitch)| key == format!("M{d}x{pitch}") && matches(d as f64, pitch))
-    };
-    let inch = |threads: &[u32; 20]| {
-        let fractions = [
-            "#0", "#1", "#2", "#3", "#4", "#5", "#6", "#8", "#10", "#12", "1/4", "5/16", "3/8",
-            "7/16", "1/2", "9/16", "5/8", "3/4", "7/8", "1",
-        ];
-        let sizes = [
-            60., 73., 86., 99., 112., 125., 138., 164., 190., 216., 250., 312.5, 375., 437.5, 500.,
-            562.5, 625., 750., 875., 1000.,
-        ];
-        threads.iter().enumerate().any(|(i, &tpi)| {
-            tpi != 0
-                && key == format!("{}-{tpi}", fractions[i])
-                && matches(sizes[i] * 25.4 / 1000., 25.4 / tpi as f64)
-        })
-    };
-    let ok = match standard {
-        "iso" => metric(&[
-            (3, 0.5),
-            (4, 0.7),
-            (5, 0.8),
-            (6, 1.),
-            (8, 1.25),
-            (10, 1.5),
-            (12, 1.75),
-            (14, 2.),
-            (16, 2.),
-            (18, 2.5),
-            (20, 2.5),
-            (22, 2.5),
-            (24, 3.),
-        ]),
-        "fine" => metric(&[
-            (5, 0.5),
-            (6, 0.75),
-            (8, 0.75),
-            (8, 1.),
-            (10, 1.),
-            (10, 1.25),
-            (12, 1.),
-            (12, 1.25),
-            (12, 1.5),
-            (14, 1.5),
-            (16, 1.5),
-            (18, 1.5),
-            (20, 1.5),
-        ]),
-        "unc" => inch(&[
-            0, 64, 56, 48, 40, 40, 32, 32, 24, 24, 20, 18, 16, 14, 13, 12, 11, 10, 9, 8,
-        ]),
-        "unf" => inch(&[
-            80, 72, 64, 56, 48, 44, 40, 36, 32, 28, 28, 24, 24, 20, 20, 18, 18, 16, 14, 12,
-        ]),
-        _ => false,
-    };
+    let ok = crate::machining::standards::threads(standard)
+        .iter()
+        .any(|size| size.key == key && matches(size.checked_diameter, size.pitch));
     check(
         ok,
         "O diâmetro e o passo precisam corresponder à rosca selecionada.",

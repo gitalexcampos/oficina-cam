@@ -11,15 +11,11 @@ fn standard(p: &Value) -> bool {
     if p.get("seatSize").is_none() || p["seatSize"] == "custom" {
         return true;
     }
-    let [pilot, cone, bore, depth, washer] = match p["seatSize"].as_str() {
-        Some("M3") => [3.4, 7., 6., 3.4, 7.],
-        Some("M4") => [4.5, 9.2, 8., 4.6, 9.],
-        Some("M5") => [5.5, 11.5, 10., 5.7, 10.],
-        Some("M6") => [6.6, 13.7, 11., 6.8, 12.],
-        Some("M8") => [9., 18.3, 15., 9., 16.],
-        Some("M10") => [11., 22.7, 18., 11., 20.],
-        Some("M12") => [13.5, 27.2, 20., 13., 24.],
-        _ => return false,
+    let Some([pilot, cone, bore, depth, washer]) = p["seatSize"]
+        .as_str()
+        .and_then(crate::machining::standards::screw)
+    else {
+        return false;
     };
     let seat = n(p, "seatDiameter");
     n(p, "pilotDiameter") == pilot

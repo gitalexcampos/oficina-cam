@@ -7,7 +7,100 @@ const MACHINE: &str = "Habilite o rosqueamento sincronizado com macho em Máquin
 const CLEARANCE: &str =
     "O pré-furo deve cobrir a inversão e o sobrecurso com folga, sem ultrapassar a base do bloco.";
 
+// Keep document::machine as the gate. For rejected profiles, identify the
+// first invalid linear limit in validateMachineProfile's field order.
+fn linear_diagnostics(m: &Value) -> Result<()> {
+    fn limit(v: &Value, label: &str, max: f64, zero: bool) -> Result<()> {
+        if v.as_f64()
+            .is_some_and(|x| x <= max && (x > 0. || zero && x == 0.))
+        {
+            return Ok(());
+        }
+        let lower = if zero { "de zero" } else { "maior que zero" };
+        Err(format!("{label}: informe um número {lower} até {max}."))
+    }
+
+    const AXIS: [(&str, &str, f64); 2] = [
+        ("maxFeed", "Avanço máximo", 1e6),
+        ("acceleration", "Aceleração", 1e5),
+    ];
+    for (key, label, max) in AXIS.into_iter().chain([
+        ("rapidFeed", "Avanço rápido", 1e6),
+        ("junctionDeviation", "Desvio de junção da estimativa", 100.),
+        ("toolChangeSeconds", "Tempo de troca de ferramenta", 86400.),
+        ("holderDiameter", "Diâmetro do porta-ferramenta", 2000.),
+        ("holderLength", "Comprimento do porta-ferramenta", 2000.),
+    ]) {
+        if let Some(v) = m.get(key) {
+            if key.starts_with("holder") && (v.is_null() || v == "") {
+                continue;
+            }
+            limit(
+                v,
+                label,
+                max,
+                matches!(key, "junctionDeviation" | "toolChangeSeconds"),
+            )?;
+        }
+    }
+    let Some(axes) = m.get("axes") else {
+        return Ok(());
+    };
+    let axes = axes.as_object().ok_or("Limites por eixo inválido.")?;
+    check(
+        axes.keys()
+            .all(|key| matches!(key.as_str(), "x" | "y" | "z")),
+        "Limites por eixo: use somente X, Y e Z.",
+    )?;
+    for key in ["x", "y", "z"] {
+        let Some(axis) = axes.get(key) else {
+            continue;
+        };
+        let letter = key.to_ascii_uppercase();
+        let fields = axis
+            .as_object()
+            .ok_or_else(|| format!("Eixo {letter} inválido."))?;
+        if fields
+            .keys()
+            .any(|k| !AXIS.iter().any(|(id, _, _)| *id == k.as_str()))
+        {
+            return Err(format!("Eixo {letter}: use avanço máximo e aceleração."));
+        }
+        for (id, label, max) in AXIS {
+            if let Some(v) = fields.get(id) {
+                limit(v, &format!("{label} do eixo {letter}"), max, false)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn validate_machine(m: &Value) -> Result<()> {
+    if let Some(name) = m.get("name") {
+        check(
+            name.as_str().is_some_and(|s| {
+                !s.trim().is_empty()
+                    && s.trim().encode_utf16().count() <= 80
+                    && s.chars().all(|c| c >= ' ')
+            }),
+            "Nome da máquina: informe até 80 caracteres.",
+        )?;
+    }
+    if let Some(id) = m.get("id") {
+        check(
+            id.as_str().is_some_and(|s| {
+                !s.is_empty()
+                    && s.len() <= 80
+                    && s.bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+            }),
+            "Identificador de máquina inválido.",
+        )?;
+    }
+    let validated = crate::document::machine(m);
+    if validated.is_err() {
+        linear_diagnostics(m)?;
+    }
     if let Some(t) = m.get("tapping") {
         check(
             t.as_object().is_some_and(|o| o.len() == 7)
@@ -29,28 +122,7 @@ pub(super) fn validate_machine(m: &Value) -> Result<()> {
             "Informe o sobrecurso de inversão verificado, de 0,001 a 10000 mm.",
         )?;
     }
-    if let Some(id) = m.get("id") {
-        check(
-            id.as_str().is_some_and(|s| {
-                !s.is_empty()
-                    && s.len() <= 80
-                    && s.bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
-            }),
-            "Identificador de máquina inválido.",
-        )?;
-    }
-    if let Some(name) = m.get("name") {
-        check(
-            name.as_str().is_some_and(|s| {
-                !s.trim().is_empty()
-                    && s.trim().encode_utf16().count() <= 80
-                    && s.chars().all(|c| c >= ' ')
-            }),
-            "Nome da máquina: informe até 80 caracteres.",
-        )?;
-    }
-    crate::document::machine(m).map_err(|_| "Cadastro de máquina inválido.".to_owned())
+    validated.map_err(|_| "Cadastro de máquina inválido.".to_owned())
 }
 
 fn profile(m: &Value) -> Value {

@@ -1,8 +1,28 @@
-//! Numeric controls for a resolved XYZ tool. No tool, cycle or operation change.
+//! Numeric controls for a resolved XYZ tool.
 use super::*;
 type Caption = (&'static str, &'static str);
 
 impl Editor {
+    pub fn hidden_pilot(&self, key: &str) -> bool {
+        matches!(key, "drillPilotLength" | "drillPilotAngle")
+            && !self.field("drillTipDiameter").is_some_and(|v| v > 0.)
+    }
+    pub fn awaiting_measurement(&self, key: &str) -> bool {
+        match self.setting("operation") {
+            Some("tap") => {
+                matches!(
+                    key,
+                    "rpm" | "feed" | "tapLeadLength" | "pilotDiameter" | "threadPitch"
+                ) && self.parameters().and_then(|p| p.get(key)) == Some(&Value::Null)
+            }
+            Some("drill") => {
+                self.setting("drillCycle") == Some("center")
+                    && matches!(key, "drillPilotAngle" | "drillPilotLength")
+            }
+            _ => false,
+        }
+    }
+
     pub fn cycle_fields(&self) -> Vec<Caption> {
         let mut fields = Vec::new();
         if !self.has_centers() {
@@ -13,6 +33,20 @@ impl Editor {
         match op {
             Some("drill") if self.setting("tool") == Some("drill") => {
                 fields.push(("drillRetract", "Retração acima do furo · mm"));
+                if self.setting("libraryToolId").unwrap_or_default().is_empty() {
+                    fields.push(("drillAngle", "Ângulo total da ponta · °"));
+                    match self.setting("drillCycle") {
+                        Some("center") => fields.extend([
+                            ("drillTipDiameter", "Ø piloto · mm"),
+                            ("drillPilotLength", "Comprimento do piloto · mm"),
+                            ("drillPilotAngle", "Ângulo do piloto · °"),
+                        ]),
+                        Some("ream" | "countersink") => {
+                            fields.push(("drillTipDiameter", "Diâmetro da ponta · mm"))
+                        }
+                        _ => (),
+                    }
+                }
                 match self.setting("drillCycle") {
                     Some("peck" | "chipBreak") => {
                         fields.push(("drillPeck", "Passo máximo de furação · mm"));
@@ -28,6 +62,7 @@ impl Editor {
                 }
             }
             Some("tap") => fields.extend([
+                ("threadPitch", "Passo · mm/volta"),
                 ("drillRetract", "Altura de partida · mm"),
                 ("pilotDiameter", "Pré-furo · Ø mm"),
                 pilot_depth,
@@ -40,6 +75,13 @@ impl Editor {
                         ("axialAllowance", "Sobremetal axial · mm"),
                     ]);
                 } else {
+                    fields.extend([
+                        ("threadDiameter", "Ø nominal · mm"),
+                        ("threadPitch", "Passo da rosca · mm"),
+                    ]);
+                    if self.setting("threadSide") == Some("external") {
+                        fields.push(("threadMinorDiameter", "Ø menor · 0 = automático"));
+                    }
                     let clearance = if self.setting("threadSide") == Some("external") {
                         "Folga radial livre · mm"
                     } else {
@@ -64,7 +106,12 @@ impl Editor {
                 ]);
             }
             Some("screwSeat") => {
+                fields.extend([
+                    ("seatDiameter", "Ø do alojamento · mm"),
+                    ("pilotDiameter", "Ø pré-furo · mm"),
+                ]);
                 if self.setting("seatType") == Some("countersink") {
+                    fields.push(("seatAngle", "Ângulo total · °"));
                     fields.push(("seatTipOffset", "Deslocamento da ponta · mm"));
                 } else {
                     fields.push(("seatDepth", "Profundidade do alojamento · mm"));
@@ -73,7 +120,7 @@ impl Editor {
             }
             _ => (),
         }
-        fields.retain(|(key, _)| self.field(key).is_some());
+        fields.retain(|(key, _)| self.field(key).is_some() || self.awaiting_measurement(key));
         fields
     }
 
@@ -91,32 +138,87 @@ impl Editor {
         };
         if !self.has_centers()
             || !(extra || linked)
-            || self.field(key).is_none()
+            || self.locked_size(key)
+            || self.hidden_pilot(key)
+            || (self.field(key).is_none() && !self.awaiting_measurement(key))
             || value.is_some_and(|v| !v.is_finite())
         {
             return Err("INVALID_ARGUMENT".into());
         }
         if let Some(n) = value {
             p[key] = json!(n);
-            if key == "seatDepth" && p.get("seatSize").is_some() {
-                p["seatSize"] = json!("custom");
+            if op == Some("screwSeat")
+                && matches!(
+                    key,
+                    "seatDepth" | "pilotDiameter" | "seatAngle" | "seatDiameter"
+                )
+            {
+                if p.get("seatSize").is_some() {
+                    p["seatSize"] = json!("custom");
+                }
+                variants::cone(&mut p);
             }
             if op == Some("drill") && key == "feed" {
                 p["plunge"] = json!(n);
             }
         }
-        if op == Some("tap") && key == "rpm" {
-            let pitch = self.field("threadPitch").unwrap_or_default();
-            let rpm = value.unwrap_or_default();
+        if op == Some("tap") && matches!(key, "rpm" | "threadPitch") {
+            if key == "threadPitch" {
+                p["pilotDiameter"] = Value::Null;
+                p["tapLeadLength"] = Value::Null;
+            }
+            if value.is_none() {
+                p[key] = Value::Null;
+            }
+            let pitch = p["threadPitch"].as_f64().unwrap_or_default();
+            let rpm = p["rpm"].as_f64().unwrap_or_default();
             let feed = rpm * pitch;
             let valid = rpm.fract() == 0. && rpm > 0. && rpm <= 1e6 && pitch > 0. && feed <= 1e6;
             let speed = if valid { json!(feed) } else { Value::Null };
             p["feed"] = speed.clone();
             p["plunge"] = speed;
         }
-        if op != Some("drill") || matches!(key, "pilotDiameter" | "drillPilotDepth") {
+        if op != Some("drill")
+            || (matches!(
+                key,
+                "pilotDiameter" | "drillPilotDepth" | "drillAngle" | "drillTipDiameter"
+            ) && matches!(self.setting("drillCycle"), Some("countersink" | "ream")))
+        {
             p["blankConfirmed"] = json!(false);
         }
+        if op == Some("drill")
+            && key == "drillTipDiameter"
+            && self.setting("drillCycle") == Some("center")
+        {
+            let mut hidden = self.hidden_cycle.clone();
+            for field in ["drillPilotAngle", "drillPilotLength"] {
+                if value.is_some_and(|v| v > 0.) {
+                    if p.get(field).is_none() {
+                        p[field] = hidden[field].clone();
+                    }
+                } else if let Some(old) = p
+                    .as_object_mut()
+                    .ok_or("INVALID_ARGUMENT")?
+                    .shift_remove(field)
+                {
+                    hidden[field] = old;
+                }
+            }
+            self.change(p, None)?;
+            self.hidden_cycle = hidden;
+            return Ok(());
+        }
         self.change(p, None)
+    }
+
+    pub fn locked_size(&self, key: &str) -> bool {
+        if self.setting("operation") == Some("tap") && key == "threadPitch" {
+            return !self.setting("libraryToolId").unwrap_or_default().is_empty();
+        }
+        self.setting("operation") == Some("thread")
+            && matches!(key, "threadDiameter" | "threadPitch")
+            && self
+                .setting("threadStandard")
+                .is_some_and(|v| v != "custom")
     }
 }

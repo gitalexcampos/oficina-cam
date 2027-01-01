@@ -9,6 +9,10 @@ fn xyz_centers() {
 fn xyz_cycles() {
     replay("cycles");
 }
+#[test]
+fn same_cutter_variants() {
+    replay("choices");
+}
 fn replay(group: &str) {
     let cases = placement::scenarios(group);
     let rows = cases.as_array().unwrap();
@@ -53,6 +57,8 @@ fn replay(group: &str) {
                 );
             } else if let Some(error) = step["error"].as_str() {
                 assert_eq!(h.state().panel.failure(), Some(error), "{at}");
+            } else if let Some(field) = step["disabled"].as_str() {
+                assert!(h.state().panel.target(field).is_none(), "{at}.{field}");
             } else if step["invalidated"] == true {
                 assert!(h.state().panel.target("save").is_none(), "{at}");
                 assert!(h.state().panel.editor().result().is_none(), "{at}");

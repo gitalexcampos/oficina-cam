@@ -3,6 +3,8 @@ use oficina_parity::editor::{calculation::Target, preferences::Language};
 use oficina_project_probe::{drafts::plunge::Selection, machining::editor::Editor};
 use serde_json::{json, Value};
 use std::{process::Command, sync::OnceLock};
+#[path = "editor/standards.rs"]
+mod standards;
 
 fn reference() -> &'static [Value] {
     static DATA: OnceLock<Vec<Value>> = OnceLock::new();

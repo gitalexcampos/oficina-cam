@@ -128,7 +128,7 @@ try{
    }finally{await stop()}
    continue;
   }
-  assert(['assembly','rotary','centers','cycles'].includes(name));
+  assert(['assembly','rotary','centers','cycles','choices'].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
@@ -153,7 +153,7 @@ try{
        counts.interruptions++;
       }
       await action(s.click);
-      if((name==='centers'||name==='cycles')&&s.click==='calculate'){
+      if(['centers','cycles','choices'].includes(name)&&s.click==='calculate'){
        await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
       }
       if(name==='rotary'&&s.click==='calculate'){
@@ -172,6 +172,8 @@ try{
      }else if('error' in s){
       assert.equal(await page.evaluate(()=>globalThis.app.error()),s.error,at);
       counts.refusals++;
+     }else if(s.disabled){
+      assert.equal(await page.evaluate(key=>globalThis.app.action(key).length,s.disabled),0,at+'.'+s.disabled);
      }else if(s.invalidated){
       assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0,at);
       assert.equal(await page.evaluate(()=>globalThis.app.output().length),0,at);

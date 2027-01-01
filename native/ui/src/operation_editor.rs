@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 mod centers;
 #[cfg(test)]
 mod labels;
+mod variants;
 
 const ANGLE: &str = "profileRampAngle";
 struct Field {
@@ -120,7 +121,10 @@ impl OperationPanel {
             {
                 continue;
             }
-            if value.is_some() || (profile && key == "plunge" && mode == Some("vertical")) {
+            if value.is_some()
+                || self.editor.awaiting_measurement(key)
+                || (profile && key == "plunge" && mode == Some("vertical"))
+            {
                 self.fields.push(Field {
                     key,
                     label,
@@ -137,6 +141,22 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if matches!(
+            key,
+            "tapKind"
+                | "drillCycle"
+                | "drillDwellUnit"
+                | "boreMode"
+                | "millDirection"
+                | "seatSize"
+                | "seatType"
+                | "threadStandard"
+                | "threadSize"
+                | "threadSide"
+                | "threadHand"
+        ) {
+            return self.editor.setting(key);
+        }
         match key {
             "drill-x" => return Some(&self.xy[0]),
             "drill-y" => return Some(&self.xy[1]),
@@ -218,7 +238,17 @@ impl OperationPanel {
         }
         field.valid = result.is_ok() && number.is_some();
         self.failure = result.err();
-        if tapping && key == "rpm" {
+        if tapping && matches!(key, "rpm" | "threadPitch") {
+            if key == "threadPitch" {
+                for f in self
+                    .fields
+                    .iter_mut()
+                    .filter(|f| matches!(f.key, "pilotDiameter" | "tapLeadLength"))
+                {
+                    f.text.clear();
+                    f.valid = false;
+                }
+            }
             let speed = self.editor.field("feed");
             if let Some(feed) = self.fields.iter_mut().find(|f| f.key == "feed") {
                 feed.text = speed.map(|v| v.to_string()).unwrap_or_default();
@@ -240,13 +270,21 @@ impl OperationPanel {
         ui.heading(self.editor.family_label());
         let draft = self.editor.parameters().is_some();
         if draft {
+            if self.editor.has_centers() {
+                self.variant_controls(ui, lang);
+            }
             egui::Grid::new("operation-parameters")
                 .num_columns(2)
                 .show(ui, |ui| {
                     for i in 0..self.fields.len() {
                         let field = &mut self.fields[i];
+                        if self.editor.hidden_pilot(field.key) {
+                            continue;
+                        }
                         let label = ui.label(lang.text(field.label));
-                        if field.key == "feed" && self.editor.setting("operation") == Some("tap") {
+                        if field.key == "feed" && self.editor.setting("operation") == Some("tap")
+                            || self.editor.locked_size(field.key)
+                        {
                             ui.label(&field.text);
                             ui.end_row();
                             continue;
@@ -279,7 +317,10 @@ impl OperationPanel {
         if let Some(error) = self.failure() {
             ui.colored_label(ui.visuals().error_fg_color, lang.translated(error));
         }
-        let valid = self.fields.iter().all(|f| f.valid);
+        let valid = self
+            .fields
+            .iter()
+            .all(|f| f.valid || self.editor.hidden_pilot(f.key));
         if valid {
             if let Some((n, m)) = self.editor.counts() {
                 ui.label(lang.calculated_status(n as u32, m as u32));

@@ -12,6 +12,7 @@ mod pockets;
 mod rotary;
 mod selection;
 mod setup;
+mod standards;
 mod surface;
 use self::setup::{origin_json, setup};
 use crate::face_host::{with_fields, Failure};

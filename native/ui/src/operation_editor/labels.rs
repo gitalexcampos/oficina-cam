@@ -59,6 +59,51 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         "✓ Atualizar operação",
         "+ Adicionar operação",
         "Selecionar mesmo diâmetro",
+        "Furação simples",
+        "Furação profunda",
+        "Quebra de cavaco",
+        "Pausa no fundo",
+        "Segundos",
+        "Milissegundos",
+        "Helicoidal",
+        "Camadas circulares",
+        "Rebaixo cilíndrico",
+        "Faceamento localizado",
+        "Concordante",
+        "Discordante",
+        "Interna",
+        "Externa",
+        "Direita",
+        "Esquerda",
+        "ISO métrica",
+        "ISO métrica fina",
+        "UNC",
+        "UNF",
+        "Personalizada",
+        "Macho de corte",
+        "Macho de conformação",
+        "Ciclo de furação",
+        "Unidade de G4 no Mach3",
+        "Estratégia do furo",
+        "Tipo de alojamento",
+        "Medida do parafuso",
+        "Tipo de rosca",
+        "Sentido da rosca",
+        "Tipo de macho",
+        "Padrão de rosca",
+        "Medida da rosca",
+        "Direção de corte",
+        "Ø nominal · mm",
+        "Passo da rosca · mm",
+        "Ø menor · 0 = automático",
+        "Ø do alojamento · mm",
+        "Ângulo total · °",
+        "Ângulo total da ponta · °",
+        "Ø piloto · mm",
+        "Comprimento do piloto · mm",
+        "Ângulo do piloto · °",
+        "Diâmetro da ponta · mm",
+        "Passo · mm/volta",
     ];
     let script = r#"
         import {INTERFACE_LANGUAGES,translateText} from './src/i18n/i18n.js';
@@ -73,7 +118,7 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         .unwrap();
     assert!(source.status.success());
     let expected = oficina_project_probe::machining::read_input(&source.stdout).unwrap();
-    assert_eq!(keys.len(), 55);
+    assert_eq!(keys.len(), 100);
     for (i, key) in keys.into_iter().enumerate() {
         assert_eq!(Language::Pt.translated(key), key);
         for language in [
