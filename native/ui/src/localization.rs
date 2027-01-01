@@ -1,4 +1,5 @@
 //! Authored interface translations shared by the native and WASM UI.
+mod client;
 mod editor_zero;
 mod empty;
 mod end;
@@ -108,6 +109,7 @@ impl Language {
             .chain(legend::ROWS)
             .chain(empty::ROWS)
             .chain(project_reopen::ROWS)
+            .chain(client::ROWS)
             .find(|(key, _)| *key == source)
             .map_or_else(
                 || PreferenceLanguage::from(self).text(source),

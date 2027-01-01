@@ -2,8 +2,14 @@
 //! Every case starts from a fresh draft, including the 6.35 mm oracle.
 #![cfg(target_os = "windows")]
 
+#[cfg(feature = "client")]
+#[path = "command/client.rs"]
+mod client;
 #[path = "../examples/command_support/mod.rs"]
 mod command_support;
+#[cfg(feature = "client")]
+#[path = "command/languages.rs"]
+mod languages;
 #[cfg(feature = "inspector-reopen")]
 #[path = "command/reopen.rs"]
 mod reopen;
@@ -32,6 +38,8 @@ fn setup_fonts(ctx: &egui::Context) {
         cfg!(feature = "inspector-reopen")
             .then(|| fs::read(dir.join("seguisym.ttf")).expect("Segoe UI Symbol")),
     );
+    #[cfg(feature = "client")]
+    command_support::client::fallback(ctx, fs::read(dir.join("msjh.ttc")).unwrap());
 }
 
 fn click_center(harness: &mut Harness<'_, CommandProbe>, [x, y, w, h]: [f32; 4]) {

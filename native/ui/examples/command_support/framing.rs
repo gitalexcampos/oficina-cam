@@ -10,6 +10,8 @@ use rotation::host_trig;
 pub struct Setup {
     pub stock: Stock,
     pub viewport: [f64; 2],
+    #[cfg(feature = "client")]
+    initial: [f64; 3],
     rotation: Rotation,
     zoom: f64,
     pan: [f64; 2],
@@ -38,6 +40,8 @@ impl Setup {
                 bottom: -z - margin.max(0.),
             },
             viewport: [width, height],
+            #[cfg(feature = "client")]
+            initial: [yaw, pitch, roll],
             rotation: Rotation::from_angles(yaw, pitch, roll, host_trig),
             pan: [pan_x, pan_y],
             zoom,
@@ -49,6 +53,27 @@ impl Setup {
 
     // src/ui/viewport-layers.js:61–67,84–106 and src/app/app.js:2693–2713.
     // Only the observed XYZ draft with G54 at zero, X+, no leads or fixtures.
+    #[cfg(feature = "client")]
+    pub fn camera(&self) -> oficina_parity::editor::view_preset::Camera {
+        use oficina_parity::editor::{gestures::Projection, view_preset::Camera};
+        Camera {
+            angles: self.initial,
+            projection: Projection {
+                zoom: self.zoom,
+                pan_x: self.pan[0],
+                pan_y: self.pan[1],
+            },
+        }
+    }
+
+    #[cfg(feature = "client")]
+    pub fn navigate(&mut self, camera: oficina_parity::editor::view_preset::Camera) {
+        let [yaw, pitch, roll] = camera.angles;
+        self.rotation = Rotation::from_angles(yaw, pitch, roll, host_trig);
+        self.pan = [camera.projection.pan_x, camera.projection.pan_y];
+        self.zoom = camera.projection.zoom;
+    }
+
     pub fn frame(&self, diameter: f64) -> Result<Frame, &'static str> {
         let [w, d, _] = self.stock.size;
         let [mx, my] = self.stock.margin;

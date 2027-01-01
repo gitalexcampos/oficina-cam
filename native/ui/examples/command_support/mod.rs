@@ -3,17 +3,23 @@
 //! This is not a project editor and never authorizes simulation or output.
 #[cfg(feature = "inspector-scene")]
 mod canvas;
+#[cfg(feature = "client")]
+pub mod client;
 #[path = "../scene_support/face.rs"]
 #[allow(dead_code)]
 pub(crate) mod face;
 #[cfg(feature = "inspector-scene")]
 mod framing;
+#[cfg(feature = "client")]
+mod navigation;
 #[cfg(feature = "inspector-project")]
 mod operation;
 #[cfg(feature = "inspector-reopen")]
 pub mod reopen;
 #[cfg(feature = "inspector-save")]
 pub mod save;
+#[cfg(feature = "client")]
+mod xy;
 use egui::{pos2, vec2, FontData, FontDefinitions, FontFamily, Rect};
 use oficina_parity::cam::cutting::CuttingFields;
 use oficina_ui::{
@@ -81,6 +87,8 @@ pub fn fonts_with_symbols(
 }
 
 pub struct CommandProbe {
+    #[cfg(feature = "client")]
+    pub client: Option<client::Shared>,
     #[cfg(feature = "inspector-reopen")]
     pub reopen: Option<std::rc::Rc<std::cell::RefCell<reopen::Flow>>>,
     #[cfg(feature = "inspector-save")]
@@ -101,6 +109,8 @@ impl CommandProbe {
         Self {
             #[cfg(feature = "inspector-save")]
             save: Default::default(),
+            #[cfg(feature = "client")]
+            client: None,
             #[cfg(feature = "inspector-reopen")]
             reopen: None,
             #[cfg(feature = "inspector-scene")]
@@ -182,7 +192,31 @@ impl CommandProbe {
         )));
     }
 
+    #[cfg(feature = "client")]
+    pub fn start_client(
+        &mut self,
+        language: oficina_ui::localization::Language,
+    ) -> Result<client::Shared, String> {
+        let source = self.operation.take().ok_or("missing example")?.source;
+        let canvas = self.canvas.take().ok_or("missing viewport")?;
+        let app = client::App::new(source, canvas, self.save.clone(), self.touch, language)?;
+        let shared = std::rc::Rc::new(std::cell::RefCell::new(app));
+        self.client = Some(shared.clone());
+        Ok(shared)
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        #[cfg(feature = "client")]
+        if let Some(app) = &self.client {
+            let request = app.borrow_mut().show(ui);
+            #[cfg(target_arch = "wasm32")]
+            if request && super::open_project().is_err() {
+                app.borrow_mut().cancel_open();
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let _ = request;
+            return;
+        }
         #[cfg(feature = "inspector-reopen")]
         if let Some(flow) = &self.reopen {
             let request = flow

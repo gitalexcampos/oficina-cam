@@ -1,0 +1,84 @@
+//! Host observations for the two input drivers. No setter for commands or project state.
+use super::*;
+use oficina_parity::editor::preferences::Language as Locale;
+impl App {
+    pub fn gpu_details(&self) -> String {
+        self.scene.gpu_details()
+    }
+    pub fn snapshot(&self) -> String {
+        let phase = match (self.page, self.dialog) {
+            (Page::Start, _) => "start",
+            (Page::Area, _) => "area",
+            (_, Some(Dialog::Preview)) => "calculating",
+            (_, Some(Dialog::Recalculate)) => "recalculating",
+            (_, Some(Dialog::Cancelled)) => "cancelled",
+            (_, Some(Dialog::Done)) => "done",
+            _ if self.chooser => "chooser",
+            _ if self.client.active() && self.tool => "tool",
+            _ if self.client.active() => "editor",
+            _ => "workspace",
+        };
+        let rows = self
+            .client
+            .rows()
+            .into_iter()
+            .map(|r| {
+                format!(
+                    "{},{},{},{},{}",
+                    r.id, r.state, r.diameter, r.selected, r.highlighted
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("/");
+        let camera = self.scene.camera;
+        let (passes, points) = self
+            .client
+            .estimate()
+            .map_or((0, 0), |t| (t.passes, t.points));
+        let code = Locale::from(self.language).code();
+        let (focus, rev, diameter) = (&self.focus, self.client.revision(), self.client.diameter());
+        let (segments, changes, stale) = (self.scene.painted, self.scene.changes, self.stale);
+        let (yaw, zoom) = (camera.angles[0], camera.projection.zoom);
+        let editing = self.client.editing().unwrap_or(0);
+        let dirty = self.client.dirty();
+        let menu = self.nav.open();
+        let tablet = self.tablet;
+        let fault = self.failure.as_deref().unwrap_or("");
+        format!(concat!(
+            "phase={};lang={};focus={};editing={};rev={};dirty={};diameter={};rows={};passes={};points={};",
+            "segments={};moves={};yaw={};zoom={};stale={};menu={};tablet={};fault={}"
+        ),phase,code,focus,editing,rev,dirty,diameter,rows,passes,points,segments,changes,yaw,zoom,stale,menu,tablet,fault)
+    }
+    pub fn target(&self, id: &str) -> Vec<f32> {
+        self.targets.get(id).map_or_else(Vec::new, |(r, enabled)| {
+            vec![
+                r.center().x,
+                r.center().y,
+                r.width(),
+                r.height(),
+                u8::from(*enabled) as f32,
+            ]
+        })
+    }
+    pub fn preview(&self) -> Vec<u8> {
+        self.client.preview().map_or_else(Vec::new, |p| {
+            super::super::face::transfer(p).expect("checked preview")
+        })
+    }
+    pub fn bytes(&self) -> Vec<u8> {
+        self.client.bytes().unwrap_or_default()
+    }
+    pub fn area_state(&self) -> String {
+        self.area.state()
+    }
+    pub fn area_paths(&self) -> Vec<f64> {
+        self.area.paths()
+    }
+    pub fn area_targets(&self) -> Vec<f32> {
+        self.area.targets()
+    }
+    pub fn hold(&mut self, hold: bool) {
+        self.defer = hold;
+        self.wake();
+    }
+}

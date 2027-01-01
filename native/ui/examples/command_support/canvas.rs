@@ -115,6 +115,22 @@ impl Canvas {
         })
     }
 
+    /// Transfer only the original vertices, stock and camera to the live client.
+    /// The captured path passes, texture and projection rows are not inputs.
+    #[cfg(feature = "client")]
+    pub fn into_scene(mut self) -> Result<(RenderState, Setup, Vec<f64>), String> {
+        let data = self.projection.take().ok_or("missing XYZ projection")?;
+        let raw = &data.model[76..];
+        if raw.len() != 1152 * 84 {
+            return Err("unexpected XYZ mesh".into());
+        }
+        let vertices = raw[..1152 * 72]
+            .chunks_exact(8)
+            .map(|b| f64::from_le_bytes(b.try_into().unwrap()))
+            .collect();
+        Ok((self.state.clone(), data.setup, vertices))
+    }
+
     pub fn trace(&self) -> Vec<u8> {
         self.projection
             .as_ref()

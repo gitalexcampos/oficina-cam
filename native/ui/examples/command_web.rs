@@ -10,6 +10,10 @@ type Opening = Rc<RefCell<command_support::reopen::Flow>>;
 
 #[wasm_bindgen]
 pub struct BrowserCommand {
+    #[cfg(feature = "client")]
+    client: Rc<RefCell<Option<command_support::client::Shared>>>,
+    #[cfg(feature = "client")]
+    launch: RefCell<Option<(oficina_ui::localization::Language, Vec<u8>)>>,
     #[cfg(feature = "inspector-reopen")]
     reopen: Rc<RefCell<Option<Opening>>>,
     #[cfg(feature = "inspector-reopen")]
@@ -31,6 +35,8 @@ pub struct BrowserCommand {
 }
 
 struct Inspector {
+    #[cfg(feature = "client")]
+    _xy_capture: Option<command_support::client::XyCapture>,
     probe: CommandProbe,
     trace: Rc<RefCell<String>>,
     #[cfg(feature = "inspector-project")]
@@ -92,6 +98,10 @@ impl BrowserCommand {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         Self {
+            #[cfg(feature = "client")]
+            client: Default::default(),
+            #[cfg(feature = "client")]
+            launch: Default::default(),
             runner: eframe::WebRunner::new(),
             #[cfg(feature = "inspector-reopen")]
             reopen: Rc::default(),
@@ -132,6 +142,14 @@ impl BrowserCommand {
         let save = self.save.clone();
         #[cfg(feature = "inspector-reopen")]
         let fresh = self.fresh.get().then(|| self.reopen.clone());
+        #[cfg(feature = "client")]
+        let launch = self
+            .launch
+            .borrow_mut()
+            .take()
+            .map(|(language, font)| (language, font, self.client.clone()));
+        #[cfg(feature = "client")]
+        let client_canvas = launch.as_ref().map(|_| canvas.clone());
         let added = self.added.clone();
         let session = self.session.clone();
         #[cfg(feature = "inspector-time")]
@@ -172,6 +190,11 @@ impl BrowserCommand {
                         #[cfg(feature = "inspector-project")]
                         if let Some(input) = project {
                             p.set_project(&input)?;
+                            #[cfg(feature = "client")]
+                            if let Some((lang, cjk, handle)) = launch {
+                                command_support::client::fallback(&cc.egui_ctx, cjk);
+                                *handle.borrow_mut() = Some(p.start_client(lang)?);
+                            }
                             #[cfg(feature = "inspector-reopen")]
                             if let Some(flow) = fresh {
                                 p.start_reopen();
@@ -182,7 +205,15 @@ impl BrowserCommand {
                     };
                     #[cfg(not(feature = "inspector-scene"))]
                     let _ = view;
+                    #[cfg(feature = "client")]
+                    let capture = client_canvas
+                        .map(|element| {
+                            command_support::client::XyCapture::bind(element, cc.egui_ctx.clone())
+                        })
+                        .transpose()?;
                     Ok(Box::new(Inspector {
+                        #[cfg(feature = "client")]
+                        _xy_capture: capture,
                         probe,
                         trace,
                         #[cfg(feature = "inspector-project")]
@@ -329,6 +360,71 @@ impl BrowserCommand {
     }
 }
 
+#[cfg(feature = "client")]
+#[wasm_bindgen]
+impl BrowserCommand {
+    pub fn start_client(&self, code: &str, cjk: Vec<u8>) -> Result<(), String> {
+        let lang = oficina_parity::editor::preferences::Language::parse(code)
+            .ok_or("unsupported language")?;
+        self.launch.replace(Some((lang.into(), cjk)));
+        Ok(())
+    }
+    pub fn snapshot(&self) -> String {
+        self.client
+            .borrow()
+            .as_ref()
+            .map_or_else(String::new, |app| app.borrow().snapshot())
+    }
+    pub fn target(&self, id: &str) -> Vec<f32> {
+        self.client.borrow().as_ref().unwrap().borrow().target(id)
+    }
+    pub fn message(&self) -> String {
+        self.client
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .borrow()
+            .message
+            .clone()
+    }
+    pub fn preview(&self) -> Vec<u8> {
+        self.client.borrow().as_ref().unwrap().borrow().preview()
+    }
+    pub fn project(&self) -> Vec<u8> {
+        self.client.borrow().as_ref().unwrap().borrow().bytes()
+    }
+    pub fn defer_delivery(&self, hold: bool) {
+        self.client
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .borrow_mut()
+            .hold(hold);
+    }
+    pub fn gpu_details(&self) -> String {
+        self.client
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .borrow()
+            .gpu_details()
+    }
+    pub fn area_state(&self) -> String {
+        self.client.borrow().as_ref().unwrap().borrow().area_state()
+    }
+    pub fn area_paths(&self) -> Vec<f64> {
+        self.client.borrow().as_ref().unwrap().borrow().area_paths()
+    }
+    pub fn area_targets(&self) -> Vec<f32> {
+        self.client
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .borrow()
+            .area_targets()
+    }
+}
+
 /// No execution, preview or restored path. Only admit the unchanged fixture.
 #[cfg(feature = "inspector-save")]
 #[wasm_bindgen(js_name=checkRecovery)]
@@ -353,6 +449,15 @@ impl BrowserCommand {
         self.fresh.set(true);
     }
     pub fn open_phase(&self) -> String {
+        #[cfg(feature = "client")]
+        if let Some(app) = self.client.borrow().as_ref() {
+            return if app.borrow().choosing() {
+                "chooser"
+            } else {
+                "idle"
+            }
+            .into();
+        }
         self.reopen
             .borrow()
             .as_ref()
@@ -360,11 +465,21 @@ impl BrowserCommand {
             .to_owned()
     }
     pub fn open_cancel(&self) {
+        #[cfg(feature = "client")]
+        if let Some(app) = self.client.borrow().as_ref() {
+            app.borrow_mut().cancel_open();
+            return;
+        }
         if let Some(f) = self.reopen.borrow().as_ref() {
             f.borrow_mut().cancel();
         }
     }
     pub fn open_file(&self, bytes: &[u8]) -> Result<(), String> {
+        #[cfg(feature = "client")]
+        if let Some(app) = self.client.borrow().as_ref() {
+            app.borrow_mut().file(bytes);
+            return Ok(());
+        }
         self.reopen
             .borrow()
             .as_ref()

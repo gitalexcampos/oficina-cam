@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [features]
+client = ["inspector-reopen", "oficina-parity/rust-xy"]
 detail-scene = ["inspector-project", "oficina-parity/region-playback"]
 inspector-save = ["inspector-time"]
 inspector-reopen = ["inspector-save", "detail-scene"]
@@ -71,3 +72,7 @@ crate-type = ["cdylib"]
 name = "origin_handles_web"
 required-features = ["detail-scene"]
 crate-type = ["cdylib"]
+
+[[example]]
+name = "client_windows"
+required-features = ["client"]

@@ -23,6 +23,7 @@ enum Step {
 
 #[derive(Default)]
 pub struct SaveFlow {
+    revision: Option<Revision>,
     document: Option<Confirmed>,
     ctx: Option<Context>,
     step: Step,
@@ -36,6 +37,15 @@ const FIRST: Revision = Revision {
 };
 
 impl SaveFlow {
+    #[cfg(feature = "client")]
+    pub fn prompt(&mut self, ctx: &Context, doc: Confirmed, revision: Revision) {
+        if !self.busy() && !matches!(self.step, Step::Prompt) {
+            self.revision = Some(revision);
+            self.document = Some(doc);
+            self.ctx = Some(ctx.clone());
+            self.set(Step::Prompt);
+        }
+    }
     pub fn panel_open(&self) -> bool {
         !matches!(self.step, Step::Hidden | Step::Closed)
     }
@@ -134,9 +144,9 @@ impl SaveFlow {
         let Some(doc) = self.document.as_ref() else {
             return;
         };
-        let next = match doc.prepare_copy(FIRST, entered) {
+        let next = match doc.prepare_copy(self.revision.unwrap_or(FIRST), entered) {
             Ok(None) => Step::Cancelled,
-            Ok(Some(copy)) => match copy.request(FIRST.session, request) {
+            Ok(Some(copy)) => match copy.request(self.revision.unwrap_or(FIRST).session, request) {
                 Ok(req) => Step::Requested(req),
                 Err(_) => Step::Failed,
             },
@@ -146,7 +156,7 @@ impl SaveFlow {
     }
     pub fn record(&self) -> Option<(&str, &[u8])> {
         if let Step::Requested(ref req) = self.step {
-            req.recovery_record(FIRST.session)
+            req.recovery_record(self.revision.unwrap_or(FIRST).session)
         } else {
             None
         }
@@ -165,7 +175,10 @@ impl SaveFlow {
         let Step::Requested(req) = std::mem::replace(&mut self.step, Step::Failed) else {
             return;
         };
-        let next = match req.finish(FIRST, success.then_some(()).ok_or(())) {
+        let next = match req.finish(
+            self.revision.unwrap_or(FIRST),
+            success.then_some(()).ok_or(()),
+        ) {
             Ok(receipt) => Step::Recovered(receipt),
             Err(_) => failure,
         };
