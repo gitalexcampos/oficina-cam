@@ -71,6 +71,19 @@ impl Canvas {
         }
     }
 
+    pub(crate) fn camera(&self) -> Camera {
+        self.nav.view
+    }
+
+    pub(crate) fn select_parts(&mut self, camera: Option<Camera>, faces: &[usize]) {
+        if let Some(view) = camera {
+            self.nav.view = view;
+        }
+        self.active = true;
+        self.pressed = None;
+        self.model.select_faces(faces);
+    }
+
     pub(crate) fn select(&mut self, angle: f64) {
         self.active = true;
         self.nav.view = self.nav.view.apply(Preset::Top, angle);

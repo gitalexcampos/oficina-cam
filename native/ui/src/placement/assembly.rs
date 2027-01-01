@@ -337,15 +337,15 @@ impl Assembly {
                 {
                     self.pattern = false;
                 }
-                if next["changed"] == true
+                let refresh = next["changed"] == true
                     || next["draft"]["parameters"] != self.state["draft"]["parameters"]
-                    || next["layout"].is_null() != self.layout().is_null()
-                {
-                    self.holes.invalidate();
-                    self.drawing.close();
-                }
+                    || next["layout"].is_null() != self.layout().is_null();
                 self.state = next;
                 self.reason.clear();
+                if refresh {
+                    self.holes.invalidate();
+                    self.refresh_drawing();
+                }
             }
             Err(message) => self.reason = message,
         }

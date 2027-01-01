@@ -1,4 +1,4 @@
-//! assembly-targets.js, list controls for operations with hole centers.
+//! assembly-targets.js, list and canvas controls for operations with hole centers.
 //! The selected tree item belongs to placement. The operation owns a separate
 //! list of instance IDs in layout order, even when "all" was checked.
 use super::*;
@@ -14,14 +14,17 @@ impl Assembly {
         )
     }
 
-    fn target_hint(&self, ids: &[Value]) -> &'static str {
-        if ids.is_empty() {
-            self.label("pickParts")
-        } else if self.has_step_target(ids) {
-            self.label("meshParts")
-        } else {
-            ""
+    fn target_hint(&self, ids: &[Value]) -> String {
+        let mut hints = vec![];
+        if self.drawing.parts() {
+            hints.push(self.label("pickPartHint"));
+        } else if ids.is_empty() {
+            hints.push(self.label("pickParts"));
         }
+        if self.has_step_target(ids) {
+            hints.push(self.label("meshParts"));
+        }
+        hints.join(" ")
     }
 
     fn target_name(&self, part: &Value) -> String {
@@ -35,13 +38,21 @@ impl Assembly {
     }
 
     pub(super) fn target_text(&self, key: &str) -> Option<String> {
+        if key == "asm-pick-parts" {
+            let key = if self.drawing.parts() {
+                "doneParts"
+            } else {
+                "pickPartView"
+            };
+            return Some(self.label(key).into());
+        }
         if !key.starts_with("asm-target-") || self.layout().is_null() {
             return None;
         }
         let ids = self.center_targets()?;
         match key {
             "asm-target-title" => Some(self.target_title(&ids)),
-            "asm-target-hint" => Some(self.target_hint(&ids).into()),
+            "asm-target-hint" => Some(self.target_hint(&ids)),
             "asm-target-all" => Some(self.label("allParts").into()),
             "asm-target-copies" => Some(self.label("allCopies").into()),
             "asm-target-copy-hint" => Some(self.label("copyHint").into()),
@@ -53,6 +64,16 @@ impl Assembly {
                     .map(|p| self.target_name(p))
             }
         }
+    }
+
+    pub(super) fn toggle_target(&mut self, id: Value) -> Result<(), String> {
+        let mut ids = self.center_targets().ok_or(INVALID)?;
+        if ids.contains(&id) {
+            ids.retain(|v| *v != id);
+        } else {
+            ids.push(id);
+        }
+        self.replace_targets(&ids)
     }
 
     fn replace_targets(&mut self, chosen: &[Value]) -> Result<(), String> {
@@ -102,8 +123,8 @@ impl Assembly {
             "action":{"kind":"select","id":layout["selectedId"]}});
         let mut next = compare(request, || false)?;
         next["changed"] = self.state["changed"].clone();
+        self.update_mask(&next["geometry"])?;
         self.holes.invalidate();
-        self.drawing.close();
         self.state = next;
         self.reason.clear();
         Ok(())
@@ -119,6 +140,9 @@ impl Assembly {
             .insert("asm-target-title".into(), r.rect.center());
         if r.clicked() {
             self.showing_targets = !self.showing_targets;
+            if !self.showing_targets && self.drawing.parts() {
+                self.drawing.close();
+            }
         }
     }
 
@@ -129,7 +153,14 @@ impl Assembly {
         let mut next = None;
         let mut all = ids.len() == self.items().len();
         let partial = !all && !ids.is_empty();
-        let r = ui.add(Checkbox::new(&mut all, self.label("allParts")).indeterminate(partial));
+        let r = ui
+            .horizontal_wrapped(|ui| {
+                let r =
+                    ui.add(Checkbox::new(&mut all, self.label("allParts")).indeterminate(partial));
+                self.part_button(ui);
+                r
+            })
+            .inner;
         self.targets
             .insert("asm-target-all".into(), r.rect.center());
         if r.changed() {

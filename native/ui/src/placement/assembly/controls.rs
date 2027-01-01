@@ -248,12 +248,18 @@ impl Assembly {
                 ScrollArea::vertical()
                     .id_salt("assembly-picker")
                     .show(&mut cols[0], |ui| {
-                        self.step_controls(ui);
-                        ui.separator();
+                        let picking_parts = self.drawing.parts();
+                        if !picking_parts {
+                            self.step_controls(ui);
+                            ui.separator();
+                        }
                         self.models(ui);
                         self.position(ui);
+                        if picking_parts {
+                            self.step_controls(ui);
+                        }
                     });
-                self.draw_rims(&mut cols[1]);
+                self.draw_picker(&mut cols[1]);
             });
         } else {
             self.assembly_fields(ui);

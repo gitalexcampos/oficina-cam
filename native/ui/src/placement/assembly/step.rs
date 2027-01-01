@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 mod centers;
 pub(super) mod drawing;
 mod heights;
+mod parts;
 
 const LIMIT: &str = "Selecione de 1 a 1000 centros para furar.";
 const MISSING: &str = "assembly.cadUnavailable";
@@ -233,7 +234,13 @@ impl Assembly {
 
     pub(super) fn step_controls(&mut self, ui: &mut Ui) {
         let Some(ids) = self.center_targets().filter(|v| !v.is_empty()) else {
-            self.holes = Detection::default();
+            // An empty target list hides the hole controls but still allows
+            // picking the next part. Keep the press identity across frames.
+            // Scene edits and target changes already invalidate the generation.
+            self.holes = Detection {
+                generation: self.holes.generation,
+                ..Default::default()
+            };
             return;
         };
         if self.has_step_target(&ids) {

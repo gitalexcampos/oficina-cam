@@ -10,11 +10,12 @@ import {pickDrillingProfile} from '../../../src/cam/2d/drilling.js';
 import {scenarios as samples} from './step-matching-panel.mjs';
 import {scenarios as bores} from './step-holes-panel.mjs';
 
-export function projected(model,p,point){
+export function projected(model,p,point,view='top'){
  const [w,d,h]=model.size;
  const zero=resolveOrigin(model.size,p);
- const yaw=-Math.atan2(zero.axes[0][1],zero.axes[0][0]);
- const raw=([x,y,z])=>projectViewDirection([x-w/2,y-d/2,z],yaw,Math.PI/2);
+ const yaw=(view==='iso'?-.65:0)-Math.atan2(zero.axes[0][1],zero.axes[0][0]);
+ const pitch=view==='iso'?.8:view==='side'?0:Math.PI/2;
+ const raw=([x,y,z])=>projectViewDirection([x-w/2,y-d/2,z],yaw,pitch);
  const limits=resolveMachiningLimits(model.size,p);
  const points=viewportBounds({size:model.size,extent:Math.max(p.marginX,p.marginY),bottom:-h,upper:p.top,limits,zero,axes:o=>o.axes});
  const frame=points.map(raw);

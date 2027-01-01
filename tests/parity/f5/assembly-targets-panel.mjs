@@ -15,7 +15,7 @@ const field=(field,text)=>({field,text});
 const click=click=>({click});
 const show='asm-target-title';
 const all='asm-target-all';
-function controls(){
+export function controls(){
  const elements=[];
  function createElement(){
   const node={dataset:{},classList:{toggle(){}},setAttribute(){},append(){},prepend(){},replaceChildren(){},remove(){}};

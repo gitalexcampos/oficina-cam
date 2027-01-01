@@ -77,7 +77,7 @@ pub(super) fn scenarios(group: &str) -> Value {
     read_input(&source.stdout).unwrap()
 }
 fn replay(group: &str) {
-    let renderer = (group == "assembly-canvas").then(|| {
+    let renderer = matches!(group, "assembly-canvas" | "assembly-pick").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(
             &Default::default(),
             &wgpu::Instance::default(),
@@ -106,6 +106,9 @@ fn replay(group: &str) {
             let at = format!("{id}.{i}");
             if let Some(key) = step["click"].as_str() {
                 press(&mut h, key, &at);
+            } else if step["escape"] == true {
+                h.key_press(Key::Escape);
+                h.run_steps(3);
             } else if let Some(coords) = step["canvas"].as_array() {
                 let min = h.state().target("step-canvas-min").expect(&at);
                 let max = h.state().target("step-canvas-max").expect(&at);
@@ -192,6 +195,10 @@ fn assembly_heights() {
 #[test]
 fn assembly_canvas() {
     replay("assembly-canvas")
+}
+#[test]
+fn assembly_pick() {
+    replay("assembly-pick")
 }
 #[test]
 fn assembly_targets() {

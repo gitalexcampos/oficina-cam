@@ -34,6 +34,7 @@ pub struct SimulationModel {
     mesh: DisplayMesh,
     flags: Vec<f32>,
     layer: Option<Layer>,
+    selection_changed: bool,
 }
 
 impl SimulationModel {
@@ -73,7 +74,15 @@ impl SimulationModel {
             mesh,
             flags: model_reach_flags(triangles.len(), &[], &[], None),
             layer: None,
+            selection_changed: false,
         })
+    }
+
+    /// The geometry service returns face IDs in the original mesh order.
+    /// Changing the mask invalidates the cached texture even at a fixed camera.
+    pub(crate) fn select_faces(&mut self, faces: &[usize]) {
+        self.flags = model_reach_flags(self.mesh.vertices.len() / 3, faces, &[], None);
+        self.selection_changed = true;
     }
 
     /// The modelRendererMesh vertex buffer alone, XYZ and normal as f32 LE.
@@ -141,7 +150,8 @@ impl SimulationModel {
         let depth = clip_depth(frame, self.mesh.min, self.mesh.max, bounds)?;
         let camera = model_view(frame, viewport, depth)?;
         // An unchanged projection does not imply an unchanged moving machine, tool or alert.
-        if scene.is_some()
+        if self.selection_changed
+            || scene.is_some()
             || !self.layer.as_ref().is_some_and(|layer| {
                 layer.machine_rows.is_none()
                     && layer.size == size
@@ -157,6 +167,7 @@ impl SimulationModel {
                 })
                 .transpose()?;
             let next = self.render(size, camera, machine.as_ref())?;
+            self.selection_changed = false;
             if let Some(old) = self.layer.replace(next) {
                 self.state.renderer.write().free_texture(&old.id);
             }

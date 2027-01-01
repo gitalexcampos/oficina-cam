@@ -4,6 +4,7 @@ use super::*;
 use crate::operation_editor::Canvas;
 use crate::render::simulation_model::SimulationModel;
 use egui_wgpu::RenderState;
+use oficina_parity::editor::view_preset::Camera;
 use oficina_project_probe::machining::editor::{StepRims, StepView};
 
 struct Host {
@@ -12,18 +13,37 @@ struct Host {
     exp: fn(f64) -> f64,
 }
 
+enum Picker {
+    Rims(Canvas),
+    Parts(Canvas, Vec<f64>),
+}
+
+impl Picker {
+    fn canvas(&mut self) -> &mut Canvas {
+        match self {
+            Self::Rims(canvas) | Self::Parts(canvas, _) => canvas,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(in crate::placement::assembly) struct Drawing {
     host: Option<Host>,
-    canvas: Option<Canvas>,
+    picker: Option<Picker>,
+    camera: Option<Camera>,
 }
 
 impl Drawing {
     pub(in crate::placement::assembly) fn open(&self) -> bool {
-        self.canvas.is_some()
+        self.picker.is_some()
+    }
+    pub(in crate::placement::assembly) fn parts(&self) -> bool {
+        matches!(self.picker, Some(Picker::Parts(..)))
     }
     pub(in crate::placement::assembly) fn close(&mut self) {
-        self.canvas = None;
+        if let Some(mut picker) = self.picker.take() {
+            self.camera = Some(picker.canvas().camera());
+        }
     }
 }
 
@@ -40,7 +60,7 @@ impl Assembly {
                 trig,
                 exp,
             }),
-            canvas: None,
+            ..Default::default()
         };
     }
 
@@ -54,30 +74,90 @@ impl Assembly {
             })
     }
 
-    fn start_drawing(&self, ids: &[Value]) -> Result<Canvas, String> {
+    fn start_drawing(&self, rims: Option<StepRims>) -> Result<Picker, String> {
         let host = self.drawing.host.as_ref().ok_or(MISSING)?;
         let view = StepView::from_model(self.layout(), &self.state["draft"]["parameters"])?;
-        let rims = StepRims::for_assembly(self.layout(), ids)?;
         let positions = StepView::vertices(&self.state["geometry"])?;
         let model = SimulationModel::new(&host.state, &positions)?;
         let mut canvas = Canvas::new(model, view.axis_angle, host.trig, host.exp);
-        canvas.set_rims(rims)?;
-        canvas.select(view.axis_angle);
-        Ok(canvas)
+        if let Some(rims) = rims {
+            canvas.set_rims(rims)?;
+            canvas.select(view.axis_angle);
+            Ok(Picker::Rims(canvas))
+        } else {
+            let faces = parts::selected(&self.state["geometry"])?;
+            canvas.select_parts(self.drawing.camera, &faces);
+            Ok(Picker::Parts(canvas, positions))
+        }
+    }
+
+    pub(in crate::placement::assembly) fn refresh_drawing(&mut self) {
+        let picking = self.drawing.parts();
+        self.drawing.close();
+        if picking && self.layout().is_object() && self.center_targets().is_some() {
+            self.open_parts();
+        }
+    }
+
+    pub(in crate::placement::assembly) fn update_mask(
+        &mut self,
+        geometry: &Value,
+    ) -> Result<(), String> {
+        if let Some(Picker::Parts(canvas, _)) = &mut self.drawing.picker {
+            canvas.select_parts(None, &parts::selected(geometry)?);
+        } else {
+            self.drawing.close();
+        }
+        Ok(())
+    }
+
+    fn open_parts(&mut self) {
+        self.drawing.close();
+        self.holes.error = None;
+        match self.start_drawing(None) {
+            Ok(picker) => self.drawing.picker = Some(picker),
+            Err(_) => self.reason = INVALID.into(),
+        }
+    }
+
+    pub(in crate::placement::assembly) fn part_button(&mut self, ui: &mut Ui) {
+        if self.drawing.host.is_none() {
+            return;
+        }
+        let active = self.drawing.parts();
+        let r = ui.selectable_label(active, self.text("asm-pick-parts"));
+        self.targets
+            .insert("asm-pick-parts".into(), r.rect.center());
+        if r.clicked() {
+            if active {
+                self.drawing.close();
+            } else {
+                self.open_parts();
+            }
+        }
     }
 
     pub(in crate::placement::assembly) fn drawing_button(&mut self, ui: &mut Ui) {
         if self.drawing.host.is_none() || self.layout().is_null() {
             return;
         }
+        if self.drawing.parts()
+            && !self.holes.height.reviewing()
+            && ui.input(|i| i.key_pressed(egui::Key::Escape))
+        {
+            self.drawing.close();
+        }
         let Some(ids) = self
             .center_targets()
             .filter(|ids| self.has_step_target(ids))
         else {
-            self.drawing.close();
+            if !self.drawing.parts() {
+                self.drawing.close();
+            }
             return;
         };
-        let label = if self.drawing.open() {
+        let active = matches!(self.drawing.picker, Some(Picker::Rims(_)));
+        let label = if active {
             "Concluir seleção de furos"
         } else {
             "Selecionar centros de círculos"
@@ -87,18 +167,19 @@ impl Assembly {
             .insert("pick-drill-holes".into(), r.rect.center());
         if r.clicked() {
             self.holes.error = None;
-            if self.drawing.open() {
-                self.drawing.close();
-            } else {
-                match self.start_drawing(&ids) {
-                    Ok(canvas) => self.drawing.canvas = Some(canvas),
+            self.drawing.close();
+            if !active {
+                match StepRims::for_assembly(self.layout(), &ids)
+                    .and_then(|rims| self.start_drawing(Some(rims)))
+                {
+                    Ok(picker) => self.drawing.picker = Some(picker),
                     Err(e) => self.holes.error = Some(e),
                 }
             }
         }
     }
 
-    pub(in crate::placement::assembly) fn draw_rims(&mut self, ui: &mut Ui) {
+    pub(in crate::placement::assembly) fn draw_picker(&mut self, ui: &mut Ui) {
         if let Err(error) = self.try_pick(ui) {
             self.drawing.close();
             self.holes.error = Some(error);
@@ -107,19 +188,31 @@ impl Assembly {
     }
 
     fn try_pick(&mut self, ui: &mut Ui) -> Result<(), String> {
-        let Some(canvas) = self.drawing.canvas.as_mut() else {
+        let Some(picker) = self.drawing.picker.as_mut() else {
             return Ok(());
         };
         let view = StepView::from_model(&self.state["layout"], &self.state["draft"]["parameters"])?;
         let enabled = !self.holes.height.reviewing();
         let stamp = *self.holes.generation.get_or_insert_with(next_generation) as u64;
         if let Some((frame, pitch, point)) =
-            canvas.draw(ui, self.lang, view, enabled, stamp, &mut self.targets)?
+            picker
+                .canvas()
+                .draw(ui, self.lang, view, enabled, stamp, &mut self.targets)?
         {
-            let rims = canvas.rims.as_ref().ok_or(MISSING)?;
-            match rims.hit(&frame, pitch, point) {
-                Ok(hole) => self.toggle_hole(hole),
-                Err(e) => self.holes.error = Some(e),
+            match picker {
+                Picker::Rims(canvas) => {
+                    let rims = canvas.rims.as_ref().ok_or(MISSING)?;
+                    match rims.hit(&frame, pitch, point) {
+                        Ok(hole) => self.toggle_hole(hole),
+                        Err(e) => self.holes.error = Some(e),
+                    }
+                }
+                Picker::Parts(_, vertices) => {
+                    if let Some(id) = parts::pick(&self.state["geometry"], vertices, &frame, point)
+                    {
+                        self.toggle_target(id)?;
+                    }
+                }
             }
         }
         Ok(())
