@@ -161,6 +161,10 @@ impl Client {
     pub fn source(&self) -> &Example {
         &self.source
     }
+    /// New tab, separate program and generation. Only the pinned example is shared as input.
+    pub fn sibling(&self) -> Self {
+        Self::new(Example(self.source.0.clone()))
+    }
 
     pub fn camera(&self) -> Camera {
         self.camera

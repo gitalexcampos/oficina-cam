@@ -24,6 +24,8 @@ mod timing;
 #[cfg(feature = "rust-timing")]
 pub use timing::{timing_init, timing_push, timing_plan, timing_run};
 mod vcarve;
+#[cfg(feature = "rust-xy")]
+pub use vcarve::drawing_topology;
 mod z_contour;
 use std::cell::RefCell;
 use stock::{Stock, Sweep};

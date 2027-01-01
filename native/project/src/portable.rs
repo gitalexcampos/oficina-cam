@@ -108,6 +108,32 @@ impl Confirmed {
 }
 
 impl Prepared {
+    pub fn document(
+        doc: &crate::document::Document,
+        at: Revision,
+        entered: Option<&str>,
+    ) -> Result<Option<Self>, Error> {
+        let Some(title) = entered.map(trim) else {
+            return Ok(None);
+        };
+        let title = if title.is_empty() { doc.title() } else { title };
+        let bytes = if title == doc.title() {
+            doc.bytes().to_owned()
+        } else {
+            doc.renamed(title)
+                .map_err(|_| Error::InvalidDocument)?
+                .bytes()
+                .to_owned()
+        };
+        let filename =
+            String::from_utf16(&suggested_filename(title)).map_err(|_| Error::InvalidName)?;
+        Ok(Some(Self {
+            title: title.into(),
+            filename,
+            bytes,
+            at,
+        }))
+    }
     pub fn request<E>(
         self,
         session: u64,

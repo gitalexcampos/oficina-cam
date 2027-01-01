@@ -1,5 +1,6 @@
 //! F3. One editor, tree and scene in both eframe applications. The only
 //! admitted sample is XYZ. No executable output, simulation or machine services.
+mod files;
 mod observations;
 mod panels;
 mod scene;
@@ -61,6 +62,7 @@ enum Ribbon {
 }
 
 pub struct App {
+    files: files::Files,
     client: Client,
     scene: Scene,
     pub save: Rc<RefCell<SaveFlow>>,
@@ -117,6 +119,7 @@ impl App {
         let mut scene = Scene::new(canvas)?;
         scene.reset(client.camera());
         Ok(Self {
+            files: Default::default(),
             client,
             scene,
             save,
@@ -158,6 +161,7 @@ impl App {
 
     fn locked(&self) -> bool {
         self.chooser
+            || self.files_locked()
             || self.dialog.is_some()
             || matches!(self.save.borrow().phase(), "prompt" | "requested")
     }
@@ -299,6 +303,9 @@ impl App {
         if self.locked() || self.client.active() {
             return;
         }
+        if self.archive() {
+            return self.archive_prompt();
+        }
         match self.client.confirmed() {
             Err(e) => self.refuse(e, "save"),
             Ok(doc) => {
@@ -321,17 +328,18 @@ impl App {
             return;
         }
         self.saving = None;
-        if save.phase() == "cancelled" {
+        let phase = save.phase();
+        let bytes = save.receipt().and_then(|_| save.bytes());
+        drop(save);
+        if phase == "cancelled" {
             self.restore = "save".into();
-        } else if save.receipt().is_some() && at.session == self.session {
-            if let Some(bytes) = save.bytes() {
-                if self.client.saved(at.version, &bytes).is_ok() {
-                    self.message.clear();
-                    return;
-                }
+        } else if bytes.is_some() && at.session == self.session {
+            if self.acknowledge(at.version, bytes.as_deref().unwrap()) {
+                return;
             }
             self.failure = Some("invalid receipt".into());
         }
+        self.files.close_after = false;
     }
 
     fn choose(&mut self) {
@@ -346,30 +354,16 @@ impl App {
     }
     pub fn cancel_open(&mut self) {
         if self.chooser {
+            self.cancel_read();
+            self.request = false;
             self.chooser = false;
             self.restore = "open".into();
             self.wake();
         }
     }
     pub fn file(&mut self, bytes: &[u8]) -> bool {
-        if !self.chooser {
-            return false;
-        }
-        self.cancel_open();
-        if self.client.open(bytes).is_err() {
-            self.message = self.language.text("Projeto inválido.").into();
-            return false;
-        }
-        self.session += 1;
-        self.nav.reset_project();
-        *self.save.borrow_mut() = Default::default();
-        self.page = Page::Workspace;
-        self.ribbon = Ribbon::None;
-        self.nav.panel(Request::ShowProject, false);
-        self.scene.reset(self.client.camera());
-        self.message=self.language.text("Projeto aberto em uma aba independente. Recalcule as operações para simular ou exportar.").into();
-        self.restore = "model".into();
-        true
+        let ticket = self.begin_file("input.ofcam", bytes.len() as u64, false);
+        self.deliver_file(ticket, bytes)
     }
 
     pub fn show(&mut self, ui: &mut Ui) -> bool {
@@ -400,6 +394,8 @@ impl App {
         ui.spacing_mut().button_padding.x = 8.;
         if self.page == Page::Start {
             self.startup(ui);
+        } else if self.archive() {
+            self.archive_ui(ui);
         } else {
             let before = self.scene.camera;
             self.workspace(ui);
@@ -408,6 +404,7 @@ impl App {
                 self.message = self.language.text("Operação inválida.").into();
             }
         }
+        self.close_dialog(ui);
         if pending && !ui.input(|i| i.pointer.any_down()) {
             self.deliver();
         }

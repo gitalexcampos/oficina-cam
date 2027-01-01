@@ -1,4 +1,5 @@
-//! Opt-in F3 Windows host. No OS file chooser, shell association or machine output.
+//! Opt-in Windows host. An optional second argument and dropped paths are
+//! confined to client-copies. No shell registration or machine output.
 //! cargo run --manifest-path native/ui/Cargo.toml --features client --example client_windows -- classic
 #[cfg(target_os = "windows")]
 mod command_support;
@@ -7,6 +8,7 @@ mod command_support;
 mod desktop {
     use super::command_support::{client, fonts_with_symbols, save::SaveFlow, CommandProbe};
     use egui::{vec2, Button, Key, Modal, ScrollArea, ViewportBuilder};
+    use oficina_project_probe::recovery::{desktop::Store, Snapshot};
     use std::{
         env,
         fs::{self, File, OpenOptions},
@@ -96,6 +98,16 @@ mod desktop {
             Ok(entries)
         }
 
+        fn associated(&self, path: &Path) -> io::Result<Vec<u8>> {
+            if path.parent() != Some(self.dir.as_path()) {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            self.read(
+                path.file_name()
+                    .and_then(|n| n.to_str())
+                    .ok_or(io::ErrorKind::InvalidInput)?,
+            )
+        }
         fn read(&self, file: &str) -> io::Result<Vec<u8>> {
             if !admitted(file) {
                 return Err(io::ErrorKind::InvalidInput.into());
@@ -159,6 +171,8 @@ mod desktop {
     }
 
     struct Window {
+        storage: Store,
+        prefix: String,
         probe: CommandProbe,
         app: client::Shared,
         copies: Copies,
@@ -169,7 +183,25 @@ mod desktop {
 
     impl eframe::App for Window {
         fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+            let drop_path = ui.input(|i| match i.raw.dropped_files.as_slice() {
+                [file] => Some(file.path().to_path_buf()),
+                _ => None,
+            });
+            if let Some(path) = drop_path {
+                let bytes = self.copies.associated(&path).unwrap_or_default();
+                let mut app = self.app.borrow_mut();
+                let ticket = app.begin_file("drop.ofcam", bytes.len() as u64, true);
+                app.deliver_file(ticket, &bytes);
+            }
             self.probe.ui(ui);
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(250));
+            let now = timestamp();
+            let pending = self.app.borrow_mut().autosave(now, false);
+            if let Some(data) = pending {
+                let success = self.persist(&data, now);
+                self.app.borrow_mut().autosaved(timestamp(), success);
+            }
             let opening = self.app.borrow().choosing();
             if !opening && self.probe.save.borrow().phase() != "prompt" {
                 return;
@@ -277,12 +309,39 @@ mod desktop {
                     .save(&mut self.probe.save.borrow_mut(), &self.name)
                 {
                     self.app.borrow_mut().message = format!("⚠ {action} · {}{PRIMARY}", self.name);
+                } else if let Some(bytes) = self.probe.save.borrow().bytes() {
+                    self.persist(&bytes, timestamp());
                 }
             } else {
                 return;
             }
             self.choosing = false;
             ui.ctx().request_repaint();
+        }
+    }
+
+    fn timestamp() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
+    }
+    impl Window {
+        fn persist(&self, bytes: &[u8], now: u64) -> bool {
+            let Ok(raw) = std::str::from_utf8(bytes) else {
+                return false;
+            };
+            let mut app = self.app.borrow_mut();
+            let slot = app.slot(&self.prefix);
+            let Ok(record) = Snapshot::new(Some(&slot), app.document_name(), raw.to_owned(), now)
+            else {
+                return false;
+            };
+            if self.storage.save(&record).is_err() {
+                return false;
+            }
+            app.recovery(bytes.to_vec());
+            true
         }
     }
 
@@ -295,6 +354,7 @@ mod desktop {
         };
         let copies = Copies::open()?;
         let root = copies.dir.parent().unwrap();
+        let storage = Store::open(&root.join("client-recovery")).map_err(|e| format!("{e:?}"))?;
         let input = root.join("save-dock");
         let mut probe = CommandProbe::new(touch, fs::read(input.join(format!("{mode}.request")))?);
         let view = fs::read(input.join(format!("{mode}.view")))?;
@@ -332,7 +392,18 @@ mod desktop {
                 println!("backend {:?}", render.adapter.get_info().backend);
                 probe.attach(&cc.egui_ctx, render.clone(), &view)?;
                 let app = probe.start_client(Default::default())?;
+                if let Some(file) = env::args_os().nth(2) {
+                    let bytes = copies.associated(Path::new(&file)).unwrap_or_default();
+                    let mut client = app.borrow_mut();
+                    let ticket = client.begin_file("launch.ofcam", bytes.len() as u64, true);
+                    client.deliver_file(ticket, &bytes);
+                }
+                if let Ok(Some(snapshot)) = storage.read(None) {
+                    app.borrow_mut().recovery(snapshot.raw.into_bytes());
+                }
                 Ok(Box::new(Window {
+                    storage,
+                    prefix: format!("win-{}-{}", std::process::id(), timestamp()),
                     probe,
                     app,
                     copies,
@@ -357,6 +428,7 @@ mod desktop {
             assert!(!base_ok(bad), "{bad}");
         }
         assert!(copies.read("../x.ofcam").is_err());
+        assert!(copies.associated(&copies.dir.join("../x.ofcam")).is_err());
         let name = format!(
             "F3 teste-{}-{}",
             std::process::id(),
@@ -397,6 +469,7 @@ mod desktop {
         assert!(!copies.save(&mut flow, &name));
         assert!(flow.receipt().is_none());
         assert!(copies.write(&file, b"collision").is_err());
+        assert!(copies.associated(&copies.dir.join(&file))? == expected);
         assert!(copies.read(&file)? == expected);
         fs::remove_file(copies.dir.join(file))?;
         let mut fresh = session();

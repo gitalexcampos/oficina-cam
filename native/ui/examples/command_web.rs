@@ -369,6 +369,53 @@ impl BrowserCommand {
         self.launch.replace(Some((lang.into(), cjk)));
         Ok(())
     }
+    pub fn recovery(&self, bytes: Vec<u8>) {
+        if let Some(client) = self.client.borrow().as_ref() {
+            client.borrow_mut().recovery(bytes);
+        }
+    }
+    pub fn begin_file(&self, name: &str, size: f64, dropped: bool) -> u32 {
+        if !size.is_finite() || size.fract() != 0. {
+            return 0;
+        }
+        self.client
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .borrow_mut()
+            .begin_file(name, size as u64, dropped)
+    }
+    pub fn deliver_file(&self, ticket: u32, bytes: &[u8]) -> bool {
+        self.client
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .borrow_mut()
+            .deliver_file(ticket, bytes)
+    }
+    pub fn recovery_slot(&self, prefix: &str) -> String {
+        self.client
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .borrow_mut()
+            .slot(prefix)
+    }
+    pub fn autosave(&self, now: f64, flush: bool) -> Option<Vec<u8>> {
+        self.client
+            .borrow()
+            .as_ref()?
+            .borrow_mut()
+            .autosave(now as u64, flush)
+    }
+    pub fn autosaved(&self, now: f64, ok: bool) {
+        self.client
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .borrow_mut()
+            .autosaved(now as u64, ok);
+    }
     pub fn snapshot(&self) -> String {
         self.client
             .borrow()

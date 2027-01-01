@@ -40,14 +40,15 @@ impl App {
         let (segments, changes, stale) = (self.scene.painted, self.scene.changes, self.stale);
         let (yaw, zoom) = (camera.angles[0], camera.projection.zoom);
         let editing = self.client.editing().unwrap_or(0);
-        let dirty = self.client.dirty();
+        let dirty = self.dirty();
         let menu = self.nav.open();
         let tablet = self.tablet;
         let fault = self.failure.as_deref().unwrap_or("");
         format!(concat!(
             "phase={};lang={};focus={};editing={};rev={};dirty={};diameter={};rows={};passes={};points={};",
-            "segments={};moves={};yaw={};zoom={};stale={};menu={};tablet={};fault={}"
-        ),phase,code,focus,editing,rev,dirty,diameter,rows,passes,points,segments,changes,yaw,zoom,stale,menu,tablet,fault)
+            "segments={};moves={};yaw={};zoom={};stale={};menu={};tablet={};fault={};tabs={};tab={};archive={}"
+        ),phase,code,focus,editing,rev,dirty,diameter,rows,passes,points,segments,changes,yaw,zoom,stale,menu,tablet,fault,
+            self.document_count(),self.number(),self.archive())
     }
     pub fn target(&self, id: &str) -> Vec<f32> {
         self.targets.get(id).map_or_else(Vec::new, |(r, enabled)| {
@@ -66,7 +67,7 @@ impl App {
         })
     }
     pub fn bytes(&self) -> Vec<u8> {
-        self.client.bytes().unwrap_or_default()
+        self.document_bytes()
     }
     pub fn area_state(&self) -> String {
         self.area.state()

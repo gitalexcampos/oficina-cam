@@ -10,15 +10,12 @@ path = "src/lib.rs"
 
 [features]
 timing = ["host", "oficina-parity/facing-time"]
-host = ["dep:oficina-parity"]
+host = []
 
 [dependencies]
-oficina-parity = { path = "..", optional = true }
+oficina-parity = { path = "..", features = ["rust-xy"] }
 serde_json = { version = "1.0", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
-
-[dev-dependencies]
-oficina-parity = { path = ".." }
 
 [workspace]
 
@@ -31,4 +28,12 @@ crate-type = ["cdylib"]
 
 [[example]]
 name = "work_origin_web"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "recovery_web"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "documents_web"
 crate-type = ["cdylib"]

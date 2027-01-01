@@ -10,6 +10,7 @@ mod lighting;
 mod machine;
 mod material;
 mod project_reopen;
+mod projects;
 mod simulation_command;
 mod view;
 mod workspace;
@@ -110,6 +111,7 @@ impl Language {
             .chain(empty::ROWS)
             .chain(project_reopen::ROWS)
             .chain(client::ROWS)
+            .chain(projects::ROWS)
             .find(|(key, _)| *key == source)
             .map_or_else(
                 || PreferenceLanguage::from(self).text(source),

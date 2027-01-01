@@ -399,6 +399,122 @@ fn client_flow() {
     }
 }
 
+#[test]
+fn project_tabs() {
+    use oficina_project_probe::recovery::{desktop::Store, Snapshot};
+    let dir = PathBuf::from(env::var_os("OFICINA_REGION_FIELDS").unwrap());
+    let input =
+        fs::read(Path::new(CHECKOUT_EVIDENCE).join("f3-08/native-classic/Controle131.ofcam"))
+            .unwrap();
+    let parked = fs::read(dir.join("v54.ofcam")).unwrap();
+    for profile in FACE_PROFILES {
+        if env::var("OFICINA_ONLY").is_ok_and(|m| m != profile.mode) {
+            continue;
+        }
+        let session = dir.join(format!("tabs-win-{}-{}", profile.mode, std::process::id()));
+        fs::create_dir(&session).unwrap();
+        let mut d = Driver::session(profile, &session);
+        let app = d.app();
+        d.click("open");
+        assert!(app.borrow_mut().file(&input));
+        d.h.run_steps(4);
+        d.expect(&["tab=2", "tabs=1", "dirty=false"]);
+        d.click("top");
+        let first = app.borrow().bytes();
+        d.click("open");
+        assert!(!app.borrow_mut().file(b"{"));
+        d.h.run_steps(4);
+        assert_eq!(app.borrow().bytes(), first);
+        let other = std::str::from_utf8(&input)
+            .unwrap()
+            .replacen("Controle131", "Segunda131", 1);
+        assert_ne!(other.as_bytes(), input);
+        let ticket = app
+            .borrow_mut()
+            .begin_file("Segunda131.ofcam", other.len() as u64, true);
+        assert!(app.borrow_mut().deliver_file(ticket, other.as_bytes()));
+        assert!(!app.borrow_mut().deliver_file(ticket, &input));
+        d.h.run_steps(4);
+        d.click("side");
+        let second = app.borrow().bytes();
+        assert!(second != first);
+        d.click("open");
+        assert!(app.borrow_mut().file(&parked));
+        d.h.run_steps(4);
+        d.expect(&["tabs=3", "tab=4", "archive=true"]);
+        assert_eq!(app.borrow().bytes(), parked);
+        d.click("save");
+        let save = d.h.state().save.clone();
+        save.borrow_mut().answer::<()>(None, |_, _| unreachable!());
+        d.h.run_steps(4);
+        d.expect(&["archive=true", "dirty=false"]);
+        d.click("draft-0");
+        d.expect(&["archive=true", "dirty=true"]);
+        assert_eq!(
+            app.borrow().bytes(),
+            fs::read(dir.join("resumed.ofcam")).unwrap()
+        );
+        d.capture("draft");
+        let pair = fs::read(dir.join("pair.ofcam")).unwrap();
+        d.click("open");
+        assert!(app.borrow_mut().file(&pair));
+        d.h.run_steps(4);
+        d.click("setup-1");
+        let switched = app.borrow().bytes();
+        let before = oficina_project_probe::document::Document::read(&pair, false).unwrap();
+        let after = oficina_project_probe::document::Document::read(&switched, false).unwrap();
+        assert!(std::ptr::eq(before.active(), &before.setups()[0]["state"]));
+        assert!(std::ptr::eq(after.active(), &after.setups()[1]["state"]));
+        assert_eq!(after.setups(), before.setups());
+        fs::write(session.join("switched.ofcam"), switched).unwrap();
+        d.capture("switched");
+        d.click("close-tab");
+        d.click("discard-tab");
+        d.expect(&["tabs=3", "tab=4", "archive=true"]);
+        d.click("tab-2");
+        d.expect(&["dirty=true", "tab=2"]);
+        assert_eq!(app.borrow().bytes(), first);
+        d.click("close-tab");
+        d.click("keep");
+        d.expect(&["dirty=true", "tabs=3"]);
+        d.click("tab-3");
+        assert_eq!(app.borrow().bytes(), second);
+        assert!(app.borrow_mut().autosave(0, false).is_none());
+        assert!(app.borrow_mut().autosave(3999, false).is_none());
+        let raw = app.borrow_mut().autosave(4000, false).unwrap();
+        assert_eq!(raw, second);
+        let slot = app.borrow_mut().slot("test");
+        let record =
+            Snapshot::new(Some(&slot), "Camera", String::from_utf8(raw).unwrap(), 4000).unwrap();
+        let root = session.join("recovery");
+        Store::open(&root).unwrap().save(&record).unwrap();
+        app.borrow_mut().autosaved(4001, true);
+        d.capture("three");
+        d.click("close-tab");
+        d.click("discard-tab");
+        d.expect(&["tabs=2"]);
+        drop(d);
+        drop(app);
+        let mut d = Driver::session(profile, &session);
+        let recovered = Store::open(&root).unwrap().read(None).unwrap().unwrap();
+        d.app().borrow_mut().recovery(recovered.raw.into_bytes());
+        d.h.run_steps(4);
+        d.click("recover");
+        assert_eq!(d.app().borrow().bytes(), second);
+        d.expect(&["tabs=1", "rows=1,pending,6.5,true,false", "segments=0"]);
+        d.click("recalc");
+        d.h.run_steps(6);
+        d.expect(&["passes=73", "points=146", "phase=done"]);
+        assert!(
+            d.app().borrow().preview()
+                == fs::read(Path::new(CHECKOUT_EVIDENCE).join("f3-08/native-classic/preview.bin"))
+                    .unwrap()
+        );
+        d.capture("recovered");
+        println!("{}", session.display());
+    }
+}
+
 // P49 and V-XY: tests/browser/operation-ui-benchmark-geometry.cjs.
 // Capture the live view's local corner projections, including the 900-high
 // classic client. Do not reuse the desktop benchmark's 860-high coordinates.

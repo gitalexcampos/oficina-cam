@@ -25,6 +25,7 @@ enum Step {
 pub struct SaveFlow {
     revision: Option<Revision>,
     document: Option<Confirmed>,
+    archive: Option<oficina_project_probe::document::Document>,
     ctx: Option<Context>,
     step: Step,
     focused: bool,
@@ -40,8 +41,24 @@ impl SaveFlow {
     #[cfg(feature = "client")]
     pub fn prompt(&mut self, ctx: &Context, doc: Confirmed, revision: Revision) {
         if !self.busy() && !matches!(self.step, Step::Prompt) {
+            self.archive = None;
             self.revision = Some(revision);
             self.document = Some(doc);
+            self.ctx = Some(ctx.clone());
+            self.set(Step::Prompt);
+        }
+    }
+    #[cfg(feature = "client")]
+    pub fn archive(
+        &mut self,
+        ctx: &Context,
+        doc: oficina_project_probe::document::Document,
+        revision: Revision,
+    ) {
+        if !self.busy() && !matches!(self.step, Step::Prompt) {
+            self.revision = Some(revision);
+            self.document = None;
+            self.archive = Some(doc);
             self.ctx = Some(ctx.clone());
             self.set(Step::Prompt);
         }
@@ -131,7 +148,10 @@ impl SaveFlow {
         self.focused
     }
     pub fn suggested(&self) -> Option<&str> {
-        self.document.as_ref().map(Confirmed::prompt_default)
+        self.archive
+            .as_ref()
+            .map(|d| d.title())
+            .or_else(|| self.document.as_ref().map(Confirmed::prompt_default))
     }
     pub fn answer<E>(
         &mut self,
@@ -141,10 +161,15 @@ impl SaveFlow {
         if !matches!(self.step, Step::Prompt) {
             return;
         }
-        let Some(doc) = self.document.as_ref() else {
+        let at = self.revision.unwrap_or(FIRST);
+        let copy = if let Some(d) = self.archive.as_ref() {
+            oficina_project_probe::portable::Prepared::document(d, at, entered)
+        } else if let Some(doc) = self.document.as_ref() {
+            doc.prepare_copy(at, entered)
+        } else {
             return;
         };
-        let next = match doc.prepare_copy(self.revision.unwrap_or(FIRST), entered) {
+        let next = match copy {
             Ok(None) => Step::Cancelled,
             Ok(Some(copy)) => match copy.request(self.revision.unwrap_or(FIRST).session, request) {
                 Ok(req) => Step::Requested(req),
@@ -192,6 +217,12 @@ impl SaveFlow {
         }
     }
     pub fn bytes(&self) -> Option<Vec<u8>> {
+        if let Some(doc) = &self.archive {
+            if let Some(done) = self.receipt().filter(|r| r.title != doc.title()) {
+                return Some(doc.renamed(&done.title).ok()?.bytes().to_owned());
+            }
+            return Some(doc.bytes().to_owned());
+        }
         let doc = self.document.as_ref()?;
         if let Some(done) = self.receipt() {
             doc.named_copy(&done.title).ok()

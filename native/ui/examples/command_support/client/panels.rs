@@ -19,7 +19,7 @@ fn panel(ui: &mut Ui, id: &str, rect: Rect) -> Ui {
 }
 
 impl App {
-    fn track(&mut self, id: &str, r: &Response) {
+    pub(super) fn track(&mut self, id: &str, r: &Response) {
         let rect = r.interact_rect;
         if rect.is_positive() {
             self.targets.insert(id.into(), (rect, r.enabled()));
@@ -32,7 +32,13 @@ impl App {
             self.focus = id.into();
         }
     }
-    fn button(&mut self, ui: &mut Ui, id: &str, key: &'static str, enabled: bool) -> bool {
+    pub(super) fn button(
+        &mut self,
+        ui: &mut Ui,
+        id: &str,
+        key: &'static str,
+        enabled: bool,
+    ) -> bool {
         let r = ui
             .push_id(id, |ui| {
                 ui.add_enabled(enabled, Button::new(self.language.text(key)))
@@ -42,7 +48,7 @@ impl App {
         r.clicked()
     }
 
-    fn language(&mut self, ui: &mut Ui) {
+    pub(super) fn language(&mut self, ui: &mut Ui) {
         let names = [
             "Português",
             "English",
@@ -101,6 +107,7 @@ impl App {
             if self.button(ui, "open", "Abrir projeto existente", !self.chooser) {
                 self.choose();
             }
+            self.restore_button(ui);
             ui.label(&self.message);
         });
     }
@@ -205,6 +212,7 @@ impl App {
         if self.button(ui, "save", "Salvar projeto", savable) {
             self.prompt();
         }
+        self.restore_button(ui);
         ui.separator();
         if self.button(ui, "model", "Modelo", enabled) {
             self.scene.preset(Preset::Fit);
@@ -429,7 +437,7 @@ impl App {
 
     pub(super) fn workspace(&mut self, ui: &mut Ui) {
         let screen = ui.ctx().content_rect();
-        let top = screen.top() + if self.tablet { 116. } else { 94. };
+        let top = screen.top() + if self.tablet { 174. } else { 140. };
         // Keep the validation or progress message below the camera controls.
         let bottom = screen.bottom() - if self.tablet { 102. } else { 84. };
         let header = Rect::from_min_max(screen.min, pos2(screen.right(), top));
@@ -438,7 +446,12 @@ impl App {
         {
             self.restore = "cancel".into();
         }
-        self.ribbon(&mut panel(ui, "ribbon", header));
+        let mut bar = panel(ui, "ribbon", header);
+        self.ribbon(&mut bar);
+        self.strip(&mut bar);
+        if self.archive() || self.page == Page::Start {
+            return;
+        }
         let active = self.client.active();
         let (left, right) = if self.tablet {
             let columns = self

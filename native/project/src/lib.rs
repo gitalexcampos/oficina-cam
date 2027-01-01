@@ -1,15 +1,19 @@
-//! In-memory persistence probe for the frozen XYZ example. No file access,
-//! machining output or general-purpose reader. See fixture.rs for admission.
+//! Experimental project storage and document contracts. The XYZ calculation
+//! probe still requires the separate admission checks in fixture.rs.
 #![forbid(unsafe_code)]
 
+pub mod configurations;
 pub mod dimensions;
+pub mod document;
 pub mod drafts;
 #[cfg(feature = "host")]
 pub mod face_host;
 mod fixture;
+pub mod imports;
 pub mod portable;
 #[cfg(feature = "host")]
 pub mod program;
+pub mod recovery;
 pub mod simulation_view;
 pub mod tooling;
 use simulation_view::SimulationView;

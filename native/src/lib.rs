@@ -7,4 +7,4 @@ pub mod length;
 pub mod render;
 
 #[cfg(feature = "rust-xy")]
-pub use oficina_cam_core::{MeshSections, SweepReader};
+pub use oficina_cam_core::{drawing_topology, MeshSections, SweepReader};

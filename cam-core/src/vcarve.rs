@@ -133,6 +133,29 @@ impl Region {
             .radius
             .min(self.tool.tip + z.max(0.) * self.tool.slope)
     }
+    fn boundaries(&self) -> Boundaries<'_> {
+        Boundaries {
+            rings: &self.rings,
+            edges: &self.edges,
+            arc: self.arc,
+        }
+    }
+    fn inside(&self, p: Point, ring: &Ring) -> bool {
+        self.boundaries().inside(p, ring)
+    }
+    fn topology(&self, flags: &mut Vec<u8>) {
+        self.boundaries().topology(flags);
+    }
+}
+
+// Shared with file admission. Reading a drawing needs neither a cutter nor
+// access to the current WASM carving session.
+struct Boundaries<'a> {
+    rings: &'a [Ring],
+    edges: &'a [Edge],
+    arc: f64,
+}
+impl Boundaries<'_> {
     fn inside(&self, [x, y]: Point, ring: &Ring) -> bool {
         let mut hit = false;
         for e in &self.edges[ring.edges.clone()] {
@@ -181,6 +204,58 @@ impl Region {
             }
         }
     }
+}
+
+/// Same row-major matrix as vcarve_topology. Each diagonal flag denotes
+/// an invalid ring. Column j on row i means that j encloses i.
+#[cfg(feature = "rust-xy")]
+pub fn drawing_topology(input: &[(&[[f64; 2]], bool)], arc: f64) -> Option<Vec<u8>> {
+    if input.len() > MAX_RINGS || !arc.is_finite() || arc < 0. {
+        return None;
+    }
+    let mut rings = Vec::with_capacity(input.len());
+    let mut edges = Vec::new();
+    for (i, &(points, curved)) in input.iter().enumerate() {
+        if points.len() < 4
+            || points.len() - 1 > MAX_EDGES - edges.len()
+            // A full DXF circle can end a few ulps from its start. Apply the
+            // same closure tolerance as the importer without moving either end.
+            || (points[0][0] - points[points.len() - 1][0])
+                .hypot(points[0][1] - points[points.len() - 1][1]) > 1e-7
+        {
+            return None;
+        }
+        let start = edges.len();
+        let mut area = 0.;
+        for pair in points.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+            if !length.is_finite() || length == 0. {
+                return None;
+            }
+            area += a[0] * b[1] - b[0] * a[1];
+            edges.push(Edge::new(a, b, length, i));
+        }
+        if !area.is_finite() {
+            return None;
+        }
+        rings.push(Ring {
+            edges: start..edges.len(),
+            area: area / 2.,
+            curved,
+        });
+    }
+    let mut flags = Vec::new();
+    Boundaries {
+        rings: &rings,
+        edges: &edges,
+        arc,
+    }
+    .topology(&mut flags);
+    Some(flags)
+}
+
+impl Region {
     fn tangent(&self, near: &[usize], x: f64, y: f64, nx: f64, ny: f64) -> f64 {
         let fits = |r: f64| {
             let p = [x + r * nx, y + r * ny];
