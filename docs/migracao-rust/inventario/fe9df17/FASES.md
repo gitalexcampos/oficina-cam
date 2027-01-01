@@ -21,7 +21,14 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 - [x] [T2, P21 e P51–52](F2-MEDICOES.md) e [dados por host](F2-DADOS.json). Entrada real do editor e
   despachante local, medições pareadas do Faceamento, controle indexado de quatro poses e bateria de segurança.
-  A qualificação das operações e da cena permanece em F5–F7. A próxima fase é F3.
+  A qualificação das operações e da cena permanece em F5–F7.
+
+## F3 · Amostra integrada concluída
+
+- [x] [Cliente Windows e WASM](F3-CLIENTE.md) e [dados](F3-DADOS.json). P02–04, P49,
+  V-XY/TAB/MENU/CALC e FRT-01–08, 10–15. Percurso, navegação, cancelamento e gravação na amostra
+  com reabertura e recálculo em cada layout. Os limites de produto seguem na tabela abaixo.
+  A próxima fase é F4. A atualização pública de F2 e F3 continua pendente de autorização.
 
 ## Como manter a rastreabilidade
 

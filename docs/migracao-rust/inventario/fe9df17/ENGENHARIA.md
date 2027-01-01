@@ -17,6 +17,8 @@ O guia original continua descrevendo o produto distribuído. Este suplemento des
 | Dados visuais 3D | src/render/display_mesh.rs | Geometria de apresentação, iluminação e flags de seleção. Nenhuma escrita de volta na geometria CAM |
 | Widgets comuns | ui/src/lib.rs, ui/src/tool_row.rs e ui/src/spinner.rs | Composição, estilo, tradução recebida, foco por Tab e tradução de eventos para o editor. Uma só implementação em Rust |
 | Entrada de teste desktop | ui/tests/tool.rs | egui_kittest, wgpu, leitura local de fonte, evento e recorte. Posição do pai fornecida pela prova. Não é aplicativo nativo completo |
+| [Cliente F3](F3-CLIENTE.md) | project/src/face_host/client.rs, ui/examples/command_support/{client,navigation,xy}.rs | A operação usa Program, a vista tem revisão própria e os controles egui são comuns. O núcleo opcional rust-xy fornece seções e varredura. |
+| Adaptadores da amostra | ui/examples/client_windows.rs, ui/examples/command_web.rs e tests/parity/f3 na raiz | Arquivos locais isolados ou pontes de navegador, desenho eframe e observações de teste. Sem serviço de máquina. |
 | Entrada de teste web | ui/examples/tool_web.rs e tests/parity/web-editor.cjs na raiz | Adaptador eframe/Wasm, host local de ensaio, detecção do backend e teste de recuperação. A apresentação está no mesmo módulo egui do desktop |
 | Provas | tests/ na crate, examples/ e tests/parity/ na raiz do repositório | Os exemplos são adaptadores de teste. Não exportam lógica de produção. Os comparadores da raiz executam JS congelado, Rust nativo e Wasm sobre a mesma entrada |
 

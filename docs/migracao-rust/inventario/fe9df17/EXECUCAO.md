@@ -2,7 +2,37 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
-## F2 encerrada · 01/01/2027 · próxima F3
+## F3 encerrada tecnicamente · 01/01/2027 · próxima F4
+
+Entrada em `experiment/131-rust-paridade` com árvore limpa em `421d3c7613fb3ec059c7970e2b550d9ef6e1e2d0`.
+Main remota consultada em `fe9df17bdc9875d3366f924650b79fb10d4da0c5`, local em outro checkout em `2857d58`.
+F0, F1 e F2 conferidas na entrada sem recompilação. **Código testado `60e5a819665591bcb7e3d685b5831e7c5edeabf2`.**
+O acesso XY está em `3f23a67`, o domínio em `3284c54` e o auditor em `2a5e9c5f55ae79eaf0d024bf6acc27464f91cb16`.
+[Comandos, rastreio, ambiente e limites](F3-CLIENTE.md) · [Provas](F3-DADOS.json).
+
+- [x] P02–04, P49, V-XY/TAB/MENU/CALC, FRT-01–08 e 10–15. Nos três layouts, o cliente compartilhado
+  Windows e WASM abriu o exemplo, editou, calculou e mostrou o percurso. Navegação, menu, teclado, cancelamento,
+  resposta tardia, retomada, cópia, reabertura pendente e recálculo conferidos. 114 chaves nos dez idiomas.
+  Cópia de 114.182 bytes e prévia de 22.605 bytes idênticas aos controles. Contorno em Z com 116 passes
+  e todos os pontos iguais por tamanho. A conferência identificou e corrigiu perda de fração de pixel no ponteiro web.
+- [x] `artifacts/131/f3-08`, 63 estados Windows e 143 no Edge, nove testes da integração. Em
+  `f3-safety-sTahim`, 44 do núcleo, 71 do editor, 56 do projeto, 32 da UI, dez no exemplo Windows e
+  205 críticos do legado. Cinco vínculos de origem no relatório. `node tests/parity/f3-check.mjs` relê
+  as provas locais. O verificador original F1 compara o Rust atual com F1 e detecta o delta de F3. Reexecutado
+  intacto em `artifacts/131/f3-historical` na revisão de entrada com zero divergências. F0 e F2 passaram na árvore F3.
+
+**Limites e retorno.** Amostra XYZ e cópia v2 restritas. Entrega adiada em memória, sem interrupção paralela.
+Entrada nativa automatizada fora da tela e transporte em disco testado à parte, toque emulado.
+Sem qualificação física, da PWA instalada ou do programa completo. Simulação, NC, máquina e plugins inativos.
+Para retornar, fechar a bancada e usar os canais existentes. Nenhum push, PR, merge, publicação ou release.
+A atualização pública da #131 para F2 e F3 depende de autorização específica de Alex. Nenhuma tentativa neste turno.
+
+**Próxima etapa.** F4 começa por P01, P06–12, P50, V-REC e FRT-12–14/17–18. Verificar versões, identidade,
+sessões, configurações, estoque, rascunhos v54, permissões, falha e restauração sem mudar o formato.
+Preservar os controles selados. Interrupção do núcleo em F5, segurança e NC em F6, cena e hospedeiros em F7–9,
+chat e plugins executáveis só WASM em F10 e dispositivos físicos em F11.
+
+## F2 encerrada · 01/01/2027 · passagem histórica para F3
 
 Abertura em `experiment/131-rust-paridade`, árvore limpa em `407c8146c8b981e5b02bc0b48bfa594fb2f46c5a`.
 Issue #131 aberta e GitHub main em `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. A main local em outro

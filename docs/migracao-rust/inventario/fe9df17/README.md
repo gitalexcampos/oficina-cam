@@ -1,4 +1,4 @@
-**Estado vigente da #131, 01/01/2027** · [F0 a F2 encerradas, critérios F3–F12](FASES.md) · [Bancada e medições](F2-MEDICOES.md) · [Estado e seleção](F1-ESTADO.md) · [Rastreio por consumidor](F1-RASTREIO.md) · [Execução, evidências e limites](EXECUCAO.md). A paridade integral segue aberta. As seções abaixo preservam o planejamento histórico, anterior à autorização do porte.
+**Estado vigente da #131, 01/01/2027** · [F0 a F3 encerradas tecnicamente, critérios F4–F12](FASES.md) · [Cliente integrado](F3-CLIENTE.md) · [Bancada e medições](F2-MEDICOES.md) · [Estado e seleção](F1-ESTADO.md) · [Rastreio por consumidor](F1-RASTREIO.md) · [Execução, evidências e limites](EXECUCAO.md). A paridade integral segue aberta. As seções abaixo preservam o planejamento histórico, anterior à autorização do porte.
 
 # Oficina CAM · Inventário de paridade estrita
 
