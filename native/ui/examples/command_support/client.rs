@@ -281,6 +281,10 @@ impl App {
             }
             self.stale += 1;
         }
+        if self.job.as_ref().is_some_and(|work| !work.ready()) {
+            self.wake();
+            return;
+        }
         let Some(work) = self.job.take() else { return };
         let recalc = self.dialog == Some(Dialog::Recalculate);
         self.dialog = None;

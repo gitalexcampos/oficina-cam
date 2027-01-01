@@ -1,15 +1,22 @@
 //! F3. One local controller for the qualified XYZ face sample. UI and file
 //! adapters own neither the program nor its paths. No simulation or NC service.
-use super::{estimate_view, flat_face_view, with_fields, Estimate, Failure};
+use super::{estimate_view, with_fields, Estimate, Failure};
 use crate::{
     program::{Outcome, Program, Refusal},
     Confirmed, Draft, Example,
+};
+use oficina_parity::{
+    cam::face_validation::validate_resolved_face, render::face_preview::flat_face_view_until,
 };
 use oficina_parity::{
     editor::{commands::Ticket, view_preset::Camera},
     render::path_preview::Preview,
 };
 use serde_json::{json, Value};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 
 mod camera;
 
@@ -65,12 +72,70 @@ struct Reply {
 pub struct Work {
     key: Ticket,
     only: Option<u64>,
-    replies: Vec<Reply>,
+    #[cfg(not(target_arch = "wasm32"))]
+    running: std::thread::JoinHandle<Result<Vec<Reply>, Error>>,
+    #[cfg(target_arch = "wasm32")]
+    requests: Vec<Request>,
 }
 
 struct Pending {
     key: Ticket,
     first: Option<u64>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for Pending {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+    }
+}
+
+struct Request {
+    id: Option<u64>,
+    model: Value,
+    machine: Value,
+    fields: serde_json::Map<String, Value>,
+    diameter: f64,
+}
+
+impl Work {
+    pub fn ready(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.running.is_finished()
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            true
+        }
+    }
+
+    fn collect(self, pending: &Pending) -> Result<Vec<Reply>, Error> {
+        if !self.key.matches(&pending.key) {
+            return Err(Refusal::Stale.into());
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.running.join().map_err(|_| Error::OutsideFixture)?
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            run(self.requests, &pending.stop)
+        }
+    }
+}
+
+fn run(requests: Vec<Request>, stop: &AtomicBool) -> Result<Vec<Reply>, Error> {
+    let cancelled = || stop.load(Ordering::Acquire);
+    requests
+        .into_iter()
+        .map(|r| {
+            if cancelled() {
+                return Err(Refusal::Stale.into());
+            }
+            r.calculate(&cancelled)
+        })
+        .collect()
 }
 
 pub struct Client {
@@ -91,7 +156,7 @@ impl Example {
     /// Only data from the pinned starting mesh or a byte-validated copy can
     /// reach here. The editor changes just the diameter. Use actual parameters
     /// from each row, including all 53 fields for uncalculated inclusions.
-    fn resolve(&self, input: &Value, id: Option<u64>) -> Result<Reply, Error> {
+    fn resolve(&self, input: &Value, id: Option<u64>) -> Result<Request, Error> {
         let machine = &self.0["machine"];
         let p = &input["parameters"];
         let d = number(input);
@@ -101,7 +166,7 @@ impl Example {
         {
             return Err(Error::OutsideFixture);
         }
-        let mut fields = match p.as_object().map(|o| o.len()) {
+        let fields = match p.as_object().map(|o| o.len()) {
             Some(53) => {
                 let draft = Draft(json!({"draft":{"parameters": p, "pending":true}}));
                 draft.request_fields()?
@@ -120,8 +185,34 @@ impl Example {
         if d.is_finite() && d > 0. && !matches!(d, 4. | 6.5 | 6.35) {
             return Err(Error::OutsideFixture);
         }
-        let view = with_fields(&self.0["model"], &fields, d, flat_face_view)?;
-        let estimate = estimate_view(machine, &fields, &view)?;
+        let model = json!({"size":self.0["model"]["size"]});
+        with_fields(&model, &fields, d, validate_resolved_face)?;
+        Ok(Request {
+            id,
+            model,
+            machine: machine.clone(),
+            fields,
+            diameter: d,
+        })
+    }
+}
+
+impl Request {
+    fn calculate(self, stop: &dyn Fn() -> bool) -> Result<Reply, Error> {
+        let Self {
+            id,
+            model,
+            machine,
+            mut fields,
+            diameter,
+        } = self;
+        let view = with_fields(&model, &fields, diameter, |req| {
+            flat_face_view_until(req, stop)
+        })?;
+        if stop() {
+            return Err(Refusal::Stale.into());
+        }
+        let estimate = estimate_view(&machine, &fields, &view)?;
         if view.preview.motion_count == 0 {
             return Err(Error::OutsideFixture);
         }
@@ -244,7 +335,7 @@ impl Client {
 
     fn dispatch(&mut self, saved: bool, only: Option<u64>) -> Result<Work, Error> {
         self.idle()?;
-        let mut replies = Vec::new();
+        let mut requests = Vec::new();
         if saved {
             if self.program.pending() || self.program.editing_dirty() {
                 return Err(Refusal::Pending.into());
@@ -252,20 +343,36 @@ impl Client {
             for row in self.program.ordered() {
                 let id = row["id"].as_u64().ok_or(Refusal::Invalid)?;
                 if only.is_none_or(|target| target == id) {
-                    replies.push(self.source.resolve(row, Some(id))?);
+                    requests.push(self.source.resolve(row, Some(id))?);
                 }
             }
         } else {
             let editor = self.program.active().ok_or(Refusal::Missing)?;
-            replies.push(self.source.resolve(editor, None)?);
+            requests.push(self.source.resolve(editor, None)?);
         }
-        let first = replies.first().ok_or(Refusal::Missing)?.id;
+        let first = requests.first().ok_or(Refusal::Missing)?.id;
         let key = Ticket::issue();
+        let stop = Arc::new(AtomicBool::new(false));
+        #[cfg(not(target_arch = "wasm32"))]
+        let running = {
+            let signal = stop.clone();
+            std::thread::Builder::new()
+                .spawn(move || run(requests, &signal))
+                .map_err(|_| Error::OutsideFixture)?
+        };
         self.pending = Some(Pending {
             key: key.clone(),
             first,
+            stop,
         });
-        Ok(Work { key, only, replies })
+        Ok(Work {
+            key,
+            only,
+            #[cfg(not(target_arch = "wasm32"))]
+            running,
+            #[cfg(target_arch = "wasm32")]
+            requests,
+        })
     }
 
     /// While a reply is in flight the committed rows are immutable. Only
@@ -278,14 +385,16 @@ impl Client {
         {
             return Err(Refusal::Stale.into());
         }
-        self.pending = None;
-        let first = &work.replies[0];
+        let pending = self.pending.take().ok_or(Refusal::Stale)?;
+        let only = work.only;
+        let replies = work.collect(&pending)?;
+        let first = replies.first().ok_or(Refusal::Missing)?;
         let mut job = if first.id.is_some() {
-            self.program.recalculate(work.only)?
+            self.program.recalculate(only)?
         } else {
             self.program.calculate()?
         };
-        for reply in work.replies {
+        for reply in replies {
             if job.id() != reply.id {
                 self.program.cancel();
                 return Err(Refusal::Stale.into());

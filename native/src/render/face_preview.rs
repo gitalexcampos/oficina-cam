@@ -4,7 +4,7 @@
 //! This projection cannot certify a plan or supply machine coordinates.
 use super::path_preview::{sample, Category, Envelope, Motion, Preview};
 use crate::cam::{
-    face::{generate_flat_stock_face, Pattern},
+    face::{generate_face_until, Pattern},
     face_validation::{validate_resolved_face, FaceRequest, FaceValidationError, FaceValue},
 };
 use FaceValidationError::{Rejected, Unsupported};
@@ -31,13 +31,13 @@ fn decimal3(x: f64) -> Result<f64, FaceValidationError> {
 }
 
 pub fn flat_face_preview(req: &FaceRequest<'_>) -> Result<Preview, FaceValidationError> {
-    let (moves, stock, _, _) = resolved_motion(req)?;
+    let (moves, stock, _, _) = resolved_motion(req, &|| false)?;
     Ok(sample(stock, moves.into_iter(), 40000))
 }
 
 /// All rounded moves in the admitted host frame, before clipping or sampling.
 pub fn flat_face_motions(req: &FaceRequest<'_>) -> Result<Vec<Motion>, FaceValidationError> {
-    resolved_motion(req).map(|(moves, ..)| moves)
+    resolved_motion(req, &|| false).map(|(moves, ..)| moves)
 }
 
 pub struct FaceView {
@@ -49,7 +49,14 @@ pub struct FaceView {
 
 /// One validated sequence feeds both the timing model and the display.
 pub fn flat_face_view(req: &FaceRequest<'_>) -> Result<FaceView, FaceValidationError> {
-    let (moves, stock, passes, points) = resolved_motion(req)?;
+    flat_face_view_until(req, &|| false)
+}
+
+pub fn flat_face_view_until(
+    req: &FaceRequest<'_>,
+    stop: &dyn Fn() -> bool,
+) -> Result<FaceView, FaceValidationError> {
+    let (moves, stock, passes, points) = resolved_motion(req, stop)?;
     let preview = sample(stock, moves.iter().copied(), 40000);
     Ok(FaceView {
         moves,
@@ -61,6 +68,7 @@ pub fn flat_face_view(req: &FaceRequest<'_>) -> Result<FaceView, FaceValidationE
 
 fn resolved_motion(
     req: &FaceRequest<'_>,
+    stop: &dyn Fn() -> bool,
 ) -> Result<(Vec<Motion>, Envelope, usize, usize), FaceValidationError> {
     let face = validate_resolved_face(req)?;
     let value = |name: &str| {
@@ -88,7 +96,7 @@ fn resolved_motion(
     let Some(FaceValue::Number(bottom_margin)) = value("bottomMargin") else {
         return Err(Unsupported);
     };
-    let sweep = generate_flat_stock_face(&face).map_err(Rejected)?;
+    let sweep = generate_face_until(&face, stop).map_err(Rejected)?;
     let [path] = sweep.paths.as_slice() else {
         return Err(Unsupported);
     };

@@ -136,6 +136,14 @@ pub fn resolve_face_passes(input: &FlatStockFace) -> Result<FacePasses, &'static
 }
 
 pub fn generate_flat_stock_face(input: &FlatStockFace) -> Result<FaceSweep, &'static str> {
+    generate_face_until(input, &|| false)
+}
+
+/// Check the worker signal during generation. Never return a partial layer.
+pub fn generate_face_until(
+    input: &FlatStockFace,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<FaceSweep, &'static str> {
     let passes = resolve_face_passes(input)?;
     if !(0.0..=10000.0).contains(&input.extension) {
         return Err("Confira a extensão e o padrão do faceamento.");
@@ -169,6 +177,9 @@ pub fn generate_flat_stock_face(input: &FlatStockFace) -> Result<FaceSweep, &'st
     for &height in &passes.levels {
         let mut pass = Vec::new();
         for row in 0..=rows {
+            if cancelled() {
+                return Err("cancelled");
+            }
             let cross = -mc + span * row as f64 / rows as f64;
             let point = |a| {
                 if along_x {
