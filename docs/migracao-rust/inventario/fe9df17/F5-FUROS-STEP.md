@@ -1,4 +1,4 @@
-# F5 · Detecção de furos STEP em peça única
+# F5 · Detecção de furos STEP em peça única e em montagem
 
 [Provas](F5-FUROS-STEP-DADOS.json) · [Casos](../../../../tests/parity/f5/step-holes.mjs) ·
 [Comparador](../../../../tests/parity/f5-step-holes-check.mjs) · [Backlog](BACKLOG.md)
@@ -62,3 +62,53 @@ com mais de mil entradas, a integração gráfica de revisão de altura, a lista
 de montagem ou 3+1, acesso a hardware ou o cliente instalado. Próximo passo desse recorte,
 quando retomado, é conferir a identidade do modelo, da fonte e da seleção no diálogo de altura,
 inclusive cancelamento e edição tardia. A F5 continua aberta.
+
+## Lista e identidade em montagem
+
+O lote de 01/01/2027 partiu de `6d5b17f37ac68240b5038f0af9f2731dae72e0c1`.
+Código testado `71e971bea42a94e9b7c57e9874bdeb6287207be4`, com o mesmo JS congelado.
+O executável da prova anterior foi preservado em `artifacts/131/step-assembly-01/step_holes-before.exe`.
+
+- A lista usa as instâncias na ordem pedida, em coordenadas do material. A geometria
+  é recomposta a partir da montagem. Cada vista mantém o vínculo entre a fonte STEP,
+  a transformação e as faces. A chave local recebe o prefixo da instância, como em
+  `assemblyCAD(...).profiles(ids,true)`. Apenas as primeiras mil entradas viram linhas.
+  A indicação de seleção compara a distância XY com 0,0005 mm, como no painel JS.
+- A conferência de centros STEP usa todos os perfis da instância, inclusive os aros
+  selecionáveis manualmente. Exige instância selecionada, chave local única e diferenças
+  estritamente inferiores a 0,000001 mm em cada coordenada, altura e raio. Mudança da
+  geometria ou perda da instância causa `assembly.cadUnavailable`. Centros manuais não
+  entram na contagem. Essa consulta não aprova a operação ou suas alturas.
+- [Comparador](../../../../tests/parity/f5-assembly-step-list.mjs) em Windows e WASM
+  no Node. Por alvo, 18 listas, 1.056 linhas, oito seleções atuais, nove desatualizadas
+  e quatro interrupções de montagem. Cobertos cópias, deslocamento, giro, inclinação,
+  origens de trabalho, fontes distintas, malha sem STEP e ambos os lados da tolerância.
+  A chapa com 256 cópias de P01 manteve os 1.024 perfis e exibiu 1.000 linhas.
+  O ensaio inicial com a primeira peça centralizada deixou cópias fora da chapa e
+  identificou apenas 361 perfis no JS. A prova do limite usa posição inicial explícita
+  `[20,30,2]` para manter todas as peças dentro da chapa.
+- Os 35 controles de peça única e a exclusão conservadora de B21 passaram em ambos os
+  alvos. Passaram três testes Rust de proteção e três do editor egui de peça única,
+  incluindo o clique no desenho. Para a montagem foi testado o serviço em ambos os alvos.
+  A integração gráfica ainda depende de preservar a montagem, o modelo e os alvos
+  selecionados na sessão e invalidar respostas antigas quando algum deles mudar.
+  Nenhuma permissão de cálculo foi ampliada. Sem execução física ou teste do instalador.
+
+Com as opções `@project`, `@ui` e `$bind` de [F5-EDITOR](F5-EDITOR.md#reprodução),
+sem `geometry-review`. Para consultar os artefatos preservados, usar a linha Node.
+
+```powershell
+cargo test @project --lib -- machining::assembly machining::holes
+cargo build @project --example step_holes
+cargo build @project --target wasm32-unknown-unknown --example step_holes_web
+& $bind native/ui/target/wasm32-unknown-unknown/debug/examples/step_holes_web.wasm --target web --out-dir artifacts/131/step-assembly-02
+node tests/parity/f5-assembly-step-list.mjs
+cargo test @ui --test operation_editor -- centers::xyz_step --test-threads=1
+```
+
+| Evidência | SHA-256 |
+|---|---|
+| Entradas e saídas de referência conferidas nos dois alvos | `0d616142d49f14c5bfc5b1e7a6cc4a630fc6ce1730380348148af2638fb4f9fd` |
+| step_holes.exe | `89f266f84d7da26ba78ce371b681c3801a83325902b6d37c6df66cfc63a209b1` |
+| step-assembly-02/step_holes_web.js | `db3be157e44fe0ce9246bc5df243878eb6c8ceebdf0f8f4762ff15b9aeb01962` |
+| step-assembly-02/step_holes_web_bg.wasm | `052224e1e25f19a5246277ad94104e07923847808700745d96502a55067e6b54` |

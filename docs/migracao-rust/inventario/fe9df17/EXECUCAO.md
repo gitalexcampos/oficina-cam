@@ -2,6 +2,22 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · furos STEP por instância
+
+Entrada limpa `6d5b17f37ac68240b5038f0af9f2731dae72e0c1` na branch local
+`experiment/131-rust-paridade`. Código testado `71e971bea42a94e9b7c57e9874bdeb6287207be4`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+
+- [x] [Lista e identidade em montagem](F5-FUROS-STEP.md#lista-e-identidade-em-montagem).
+  Por alvo, 18 listas, 1.056 linhas, 8 seleções atuais, 9 desatualizadas e 4 interrupções.
+  Windows e WASM mantiveram 1.024 perfis para 1.000 linhas visíveis na chapa de 256 peças.
+- [x] 35 controles de peça única e B21 em ambos os alvos. Passaram os três testes Rust
+  dirigidos e os três fluxos de seleção STEP de peça única no editor egui.
+- [ ] Próximo bloco independente é a identidade da sessão gráfica de montagem e o
+  descarte de respostas após mudança de peça ou de seleção. Os 33 casos de P24 e P31
+  continuam abertos, com [cinco decisões de revisão](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
+  e B20 preservados. Sem liberação de trajetórias e sem início formal da F6.
+
 ## F5 em andamento · 01/01/2027 · geometria dos 33 casos a partir da seleção
 
 Entrada `fbc1fe28128e1b2cf1dff388834e77e2fa04b251`. Código testado
