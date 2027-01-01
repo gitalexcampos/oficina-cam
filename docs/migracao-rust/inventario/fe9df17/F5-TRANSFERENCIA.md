@@ -2,8 +2,9 @@
 
 **2/33 casos comprovados no editor experimental.** A [prova das duas hélices,
 o complemento do Claude Máx e os bloqueios atuais](F5-HELICES-EDITOR.md) atualizam
-a situação após esta transferência. O último código de editor testado é
-`741f7c522777ae0943133eae2f20e720ab5a1050`. Restam 12 desbastes e 19 pares.
+a situação após esta transferência. O [aviso de inclusão em três perfis](F5-AVISO-CIRCULOS.md)
+foi verificado em `29cf1c8523a948de76b0908f64732e399d7caaa9` sem mudar as recusas do cálculo.
+Restam 12 desbastes e 19 pares.
 A matriz abaixo preserva as respostas na entrada limpa `28a766e5`.
 As restrições continuam vigentes. Não há consulta adicional em andamento.
 

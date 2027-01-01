@@ -2,6 +2,22 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · diagnóstico independente dos círculos
+
+Entrada limpa `52e4a6812079b80f614dc27ef89e4b9a237e8394` em `experiment/131-rust-paridade`.
+Código testado `29cf1c8523a948de76b0908f64732e399d7caaa9`. Referência
+`fe9df17bdc9875d3366f924650b79fb10d4da0c5`. [Prova e reprodução](F5-AVISO-CIRCULOS.md).
+
+- [x] O painel acrescenta a mensagem da referência em `profile-extra-crossing`,
+  `profile-extra-tangent` e `profile-extra-nested` depois de registrar a recusa original.
+  Dez idiomas, 46 cenários específicos e 53 de regressão por alvo. Foram mantidas as
+  44 respostas de cálculo por plataforma. Passaram 39 testes nativos além dos painéis.
+- [ ] Nenhum par encerrado. A recusa do planejador ainda antecede a causa da referência.
+  Nos seis outros erros o primeiro ponto não prova a distância da corda reprovada.
+  Os dez aceites dependem também da definição de margem em B22. Próxima comparação
+  de P24 condicionada à revisão 5 e, nos aceites, à manutenção CAM. Sem mudança nas
+  cinco negativas, nas duas hélices comprovadas ou nos 12 desbastes. F5 aberta.
+
 ## F5 em andamento · 01/01/2027 · duas hélices no editor experimental
 
 Entrada limpa `28a766e59278899ef6e9c0a9a5703645bfe0d3de` em `experiment/131-rust-paridade`.

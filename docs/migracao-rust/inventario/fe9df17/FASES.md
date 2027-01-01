@@ -41,6 +41,10 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Aviso adicional em três recusas P24](F5-AVISO-CIRCULOS.md) em `29cf1c8523a948de76b0908f64732e399d7caaa9`.
+  Primeiro ponto dentro da vizinha em `crossing`, `tangent` e `nested`. A recusa original
+  permanece. Nenhuma alteração na contagem das 31 divergências.
+
 - [x] [Duas hélices no editor](F5-HELICES-EDITOR.md) em `741f7c522777ae0943133eae2f20e720ab5a1050`.
   Comprovados 2 dos 33 casos no editor experimental. Oito trajetórias e 2.412 pontos, com
   os demais campos, em Windows e WASM. Painel em dez idiomas. A saída continua bloqueada.
