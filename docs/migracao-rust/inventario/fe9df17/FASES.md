@@ -61,6 +61,9 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   em `95cb45264f1f3f8d2814632da9093f6b6fe1c179`. Vinte cenários novos nos dez idiomas em egui nativo e WASM.
   Edição restrita ao rascunho. [Plano dos 33 revisto](F5-ENTRADAS-GEOMETRICAS.md#revisão-do-plano-recebido-do-claude-máx).
   As revisões 1, 2 e 5 continuam pendentes e F5 permanece aberta.
+- [x] [Seleção de aros no desenho da montagem fixa](F5-FUROS-STEP.md#seleção-de-aros-no-desenho-da-montagem-fixa)
+  em `663838ddc1e4368c0d2ddab0f9417bccd15b9b00`. Quatorze cenários novos nos dez idiomas, em egui e no Edge.
+  [Motivos das negativas e limites técnicos](F5-ENTRADAS-GEOMETRICAS.md#natureza-dos-três-bloqueios).
 - [x] [Comparação de consultas de P24 e P31](F5-CONSULTAS.md) · [dados](F5-CONSULTAS-DADOS.json).
   Prova `7be79511eb366d759400ef68748015eb2b5fcc5d` com as sondas de cálculo preservadas.
   As duas implementações da referência coincidem nas consultas observadas. As 33

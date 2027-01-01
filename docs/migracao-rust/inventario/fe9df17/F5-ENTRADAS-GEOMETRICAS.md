@@ -86,6 +86,55 @@ A contagem inclui cordas que o JS não chega a consultar. Não se mediu folga en
 anéis nem se alteraram a guarda vertical ou a decisão entre vizinhos. A revisão 5 e
 [B22](BACKLOG.md) permanecem abertas.
 
+## Natureza dos três bloqueios
+
+Em 01/01/2027, **as três propostas de integração receberam negativa da revisão
+automática obrigatória**. As edições recusadas não foram aplicadas. Não há teste
+integral de uma integração nova que tenha falhado. Existe uma diferença funcional
+medida no editor atual em todos os 33 casos. Os resultados técnicos parciais e
+as decisões ainda necessárias são distintos para cada grupo.
+
+### Duas hélices · P31 · revisão 2
+
+- **Recusa de integração.** A exposição de `ProjectedRegion` ampliava a API pública
+  fora do escopo e referia um módulo ausente. A negativa diz respeito àquela proposta.
+- **Prova técnica.** Os 136 recortes e a ordem das caixas coincidiram nos quatro níveis.
+  Os dois pedidos produzem percurso no JS e param no Rust. Não há reprovação de um
+  cálculo de folga já portado. Falta comprovar a própria consulta por ponto e segmento.
+- **Decisão.** A revisão precisa estabelecer um contrato admissível para consultar
+  a seleção planar e a projeção adaptativa por nível. São geometrias distintas.
+
+### Doze desbastes · P31 · revisão 1
+
+- **Recusa de integração.** Os adaptadores de contato e certificados em `parallel.rs`
+  e `parallel/grid.rs` extrapolavam os arquivos atribuídos ao agente de superfícies.
+- **Prova técnica.** Coincidiram as contagens nas 222 faixas reais e os 12 pedidos
+  continuam recusados no Rust. **Falhou a hipótese de que contar candidatos basta.**
+  O controle simétrico deu cinco candidatos e quatro intervalos. As 14.504 medições
+  em oito reaberturas usaram consultas da referência e não demonstram a escolha das
+  amostras pelo editor Rust.
+- **Decisão.** Identificar quem fornece contato, cobertura entre amostras e a nova
+  conferência após arredondamento nas três ferramentas. A contagem não pode substituir
+  nenhuma dessas condições.
+
+### Dezenove pares de círculos · P24 · revisão 5
+
+- **Recusa de integração.** A proposta com `segment_gap` incluía `vertical.rs` fora
+  da atribuição do agente e mudava a verificação de vizinhos em `circle.rs` sem
+  validação final de segurança.
+- **Prova técnica.** Coincidiram as 6.086 cordas dos 38 anéis. Em nove pedidos os dois
+  lados recusam, mas o Rust para antes de avaliar a vizinha. Em dez o JS aceita e
+  o Rust recusa. Três desses dez ficam abaixo da margem se medida contra o círculo
+  ideal nas linhas finais. A medição não demonstrou colisão.
+- **Decisão.** A manutenção CAM precisa definir a representação, a etapa e a margem
+  aplicáveis em B22. Qualquer integração requer avaliação do escopo e validação do
+  critério antes de alterar uma recusa ou seu motivo.
+
+Fontes das negativas em [F5-OPERACOES](F5-OPERACOES.md) e [F5-PREPARACAO](F5-PREPARACAO.md).
+A numeração segue [F5-REVISAO](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes).
+Classificação feita a partir das provas preservadas, sem nova consulta externa ou
+reexecução dos 33. Nenhuma das alterações anteriores foi reapresentada.
+
 ## Revisão do plano recebido do Claude Máx
 
 Após Alex restaurar a sessão isolada, o pedido de implementação foi enviado uma vez

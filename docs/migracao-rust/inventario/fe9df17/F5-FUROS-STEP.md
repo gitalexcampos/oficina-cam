@@ -312,3 +312,58 @@ node tests/parity/f5/panels.mjs assembly-heights assembly-step assembly-matching
 
 Fora da prova ficaram a escolha de aros no desenho da montagem, montagem rotativa,
 instalador e tablet. O painel não habilitou cálculo, simulação ou saída de máquina.
+
+## Seleção de aros no desenho da montagem fixa
+
+Em 01/01/2027, entrada limpa `db2323a816702db5a1aa5303213359c79237faa6`, código testado
+`663838ddc1e4368c0d2ddab0f9417bccd15b9b00`, referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+O [painel da montagem](../../../../native/ui/src/placement/assembly/step/drawing.rs)
+liga o comando de seleção ao [desenho XYZ compartilhado](../../../../native/ui/src/operation_editor/canvas.rs).
+O botão inicia a seleção pela vista superior. A malha do bloco, os contornos e os
+eventos usam a mesma projeção. O painel considera os alvos da operação na ordem da
+montagem, independentemente da linha em destaque na árvore.
+
+Os perfis vêm de `assembly_step_profiles` sem filtro de profundidade. A seleção usa
+o [mesmo cálculo de distância](../../../../native/project/src/machining/editor/step/pick.rs)
+da peça única e conserva os perfis não circulares na decisão. A identidade inclui a
+instância. Selecionar ou remover um centro invalida a prévia e a confirmação adequada
+do rascunho. Mudar a geometria descarta a câmera temporária, os perfis e o clique
+em curso. Uma revisão modal impede cliques no desenho. Nenhum centro vem do adaptador
+web. As operações salvas ficam intactas.
+
+O [comparador](../../../../tests/parity/f5/assembly-canvas-panel.mjs) projeta os aros
+do JS na área disponível e aciona o painel com eventos de ponteiro. Os 14 cenários
+nos dez idiomas passaram no egui nativo e no Edge com WASM. Por alvo foram 67 cliques,
+uma edição, 15 comparações de mensagens e 64 comparações do estado completo.
+
+- Furação, mandrilamento, rosca por fresa, alojamento e macho. Cópias giradas a 90°
+  e 180°, quatro direções de G54, alvos em ordem inversa e bordas coincidentes em Z
+  distintos. A seleção escolheu a borda superior. Um clique também removeu o centro
+  manual a 0,00049 mm. Após mover a instância, o novo clique usou a posição atual.
+- Vista lateral, perfil não circular, peça fora dos alvos e zoom com o botão pressionado
+  preservaram o rascunho. Sem alvos, com ID ausente, em faceamento ou com ângulo
+  rotativo, o comando não apareceu.
+- Os seis grupos no Edge somaram 91 cenários, 329 cliques, 45 edições e 200 comparações
+  de estado da montagem. Os sete testes nativos incluíram ainda o grupo geral de
+  montagem. Os quatro grupos anteriores mantiveram os hashes do lote de alturas.
+
+Reprodução com as variáveis de [F5-EDITOR](F5-EDITOR.md#reprodução). Para recompilar,
+usar o comando de `operation_web` e uma pasta nova de saída para wasm-bindgen.
+
+```powershell
+$env:OFICINA_REGION_FIELDS=Join-Path $PWD 'artifacts/131/selection-geometry-01'
+$env:OFICINA_F5_PANEL=Join-Path $PWD 'artifacts/131/step-assembly-ui-05'
+cargo test @ui --test operation_editor -- placement::assembly centers::xyz_step_canvas --test-threads=1
+node tests/parity/f5/panels.mjs assembly-canvas step-canvas assembly-heights assembly-step assembly-centers assembly-matching
+```
+
+| Evidência | SHA-256 |
+|---|---|
+| assembly-canvas | `7d655e04c53d3caee3f7d64fe73a50cb7d0e3c30ac483f26d43ccca77e5da30f` |
+| step-canvas | `fc83fd081a568381fb11854cc573a96dd933f1e715f2d2ed95a7a47003767698` |
+| step-assembly-ui-05/operation_web.js | `206167524468ba278e2d5918ddc8f04581a4397abd4fb652409235a74932db8e` |
+| step-assembly-ui-05/operation_web_bg.wasm | `8aeb82615aba275eda567d5481abec04b1e91ae7387c1c722e3f435bcf059b79` |
+
+As provas usam o componente egui no Windows e a entrada `operation_web` no Edge.
+Não cobrem aplicativo instalado, tablet, montagem rotativa ou edição da lista dos
+alvos. Nenhuma operação de montagem foi calculada ou liberada por este lote.

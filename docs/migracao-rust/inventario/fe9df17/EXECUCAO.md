@@ -2,6 +2,26 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · aros STEP no desenho de montagem fixa
+
+Entrada limpa `db2323a816702db5a1aa5303213359c79237faa6` em `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Código testado
+`663838ddc1e4368c0d2ddab0f9417bccd15b9b00`.
+
+- [x] [Distinção entre recusas e validações](F5-ENTRADAS-GEOMETRICAS.md#natureza-dos-três-bloqueios).
+  A revisão automática recusou as três propostas de integração. Nos 12 desbastes
+  houve também um contraexemplo à previsão por contagem. Nas duas hélices faltam
+  consultas de folga qualificadas. Nos 19 pares a margem em B22 exige decisão da
+  manutenção CAM. Nenhum resultado parcial vale como teste integral.
+- [x] [Seleção pelo desenho](F5-FUROS-STEP.md#seleção-de-aros-no-desenho-da-montagem-fixa).
+  Sete testes nativos e 91 cenários no Edge. Os 14 cenários novos verificaram
+  64 estados por alvo. Confirmado o descarte da seleção ao deslocar uma instância.
+- [ ] F5 aberta, **0/33 completos**. Preservadas as cinco negativas, B20 e B22.
+  Sem nova consulta ao Claude ou repetição das provas dos 33. Próximo bloco
+  independente é a edição dos alvos da operação na montagem fixa, com conferência
+  de seleção após excluir ou duplicar instâncias. Sem alteração de núcleo, legado,
+  permissões, issue ou main. Sem publicação, F6 ou equipamento.
+
 ## F5 em andamento · 01/01/2027 · plano dos 33 e alturas STEP de montagem
 
 Entrada limpa `5f84ed9e35caca51556e174a8391178faa43bb97` em `experiment/131-rust-paridade`.
