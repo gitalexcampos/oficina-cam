@@ -1,0 +1,542 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "fc43c2dc68a5cf13d8224871d7693cf6a4eb45be",
+  "tested": "84d1769c11007f045b48bba961bcd58ec56c0a22",
+  "refused": 9,
+  "proofs": 3,
+  "queries": 6086,
+  "observations": [
+    {
+      "id": "profile-extra-below",
+      "sha256": "66459ad72754d638242929924bdf97df07fa379ba5fd6a4c378bb375d6162ec0",
+      "separation": 10.005499999000001,
+      "degrees": 0,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 79,
+      "first": {
+        "source": 1,
+        "edge": 78,
+        "gap": 1.0014999990000035
+      },
+      "minimum": {
+        "source": 1,
+        "edge": 78,
+        "gap": 1.0014999990000035
+      },
+      "queriesPerOrder": 316,
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-boundary",
+      "sha256": "7b776ee94d4d00e20c68858457f7a7968798122cd7133283796a2113fa61217d",
+      "separation": 10.005499999999998,
+      "degrees": 0,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 158,
+      "first": null,
+      "minimum": {
+        "source": 1,
+        "edge": 78,
+        "gap": 1.0015
+      },
+      "queriesPerOrder": 316,
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-crossing",
+      "sha256": "7f797dc8b1e5e22eb08db9d8cd8ca79c40ba59ae8f34e2fe08526039f46aabe0",
+      "separation": 7,
+      "degrees": 0,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 1,
+      "first": {
+        "source": 0,
+        "edge": 0,
+        "gap": -1
+      },
+      "minimum": {
+        "source": 0,
+        "edge": 0,
+        "gap": -1
+      },
+      "queriesPerOrder": 316,
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-tangent",
+      "sha256": "a33f9f8b17071558b9f33746e9b0d6d5d5313a032476150cf98b54022c018cfa",
+      "separation": 8,
+      "degrees": 0,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 1,
+      "first": {
+        "source": 0,
+        "edge": 0,
+        "gap": -1
+      },
+      "minimum": {
+        "source": 0,
+        "edge": 0,
+        "gap": -1
+      },
+      "queriesPerOrder": 316,
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-nested",
+      "sha256": "e2691356f7e91c176a4ba5d63c3e9851ef544ce3a76cd2dc1940d559710716de",
+      "separation": 0,
+      "degrees": null,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        223,
+        141
+      ],
+      "sampledEdges": [
+        234,
+        158
+      ],
+      "calls": 235,
+      "first": {
+        "source": 1,
+        "edge": 0,
+        "gap": -1
+      },
+      "minimum": {
+        "source": 1,
+        "edge": 0,
+        "gap": -1
+      },
+      "queriesPerOrder": 392,
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-diagonal-below",
+      "sha256": "018bab1a6438697b7d45900b595b26faf6fdf9720d7a658382b0340aa6d78182",
+      "separation": 10.004500000000002,
+      "degrees": 45,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 20,
+      "first": {
+        "source": 0,
+        "edge": 19,
+        "gap": 1.001032952483483
+      },
+      "minimum": {
+        "source": 0,
+        "edge": 19,
+        "gap": 1.001032952483483
+      },
+      "queriesPerOrder": 316,
+      "proof": {
+        "upperExclusive": 1.0012,
+        "vertices": [
+          20,
+          88
+        ]
+      },
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-diagonal-above",
+      "sha256": "493073cf7a66edaa60147cf78fa6c429a83dd31aee57674973305d8baa2e59f1",
+      "separation": 10.005,
+      "degrees": 45,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 316,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 19,
+        "gap": 1.0015329277740923
+      },
+      "queriesPerOrder": 316,
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-oblique-below",
+      "sha256": "491231fc798d53dc32cdcca11b19fcd2e03156c1a36d3de33994bd6fb3e14f75",
+      "separation": 10.004000000000001,
+      "degrees": 17,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 8,
+      "first": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0011251694961347
+      },
+      "minimum": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0011251694961347
+      },
+      "queriesPerOrder": 316,
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-oblique-above",
+      "sha256": "4a452d170dbff9132b3b78a19928835f8dd4431c31fe2c70406c79a7168d81a8",
+      "separation": 10.0045,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 316,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0016251688982212
+      },
+      "queriesPerOrder": 316,
+      "proof": {
+        "lowerExclusive": 1.0016,
+        "edges": [
+          7,
+          86
+        ]
+      },
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-y-axis",
+      "sha256": "76a3807b570d690b271b485185f2d68f4d3639fad31c94bfef1336a324881d6f",
+      "separation": 10.0045,
+      "degrees": 90,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 0,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 39,
+        "gap": 1.0017373562646341
+      },
+      "queriesPerOrder": 316,
+      "proof": {
+        "lowerExclusive": 1.0016,
+        "edges": [
+          39,
+          118
+        ]
+      },
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-multiple",
+      "sha256": "c6144f54a70b55cf9bd98fbae4628ee12d444b782e828fa9ca891cd56897dee7",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 316,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0025251678219824
+      },
+      "queriesPerOrder": 316,
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-single",
+      "sha256": "58adaa18689992a18bec24a8971817da5311aa5592498f6dfbcba08d06c1901c",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 316,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0025251678219824
+      },
+      "queriesPerOrder": 316,
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-steep",
+      "sha256": "de4363acecc51d46f7a831b86b5831fff71e03b41d020917a3ae5c160c614412",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 316,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0025251678219824
+      },
+      "queriesPerOrder": 316,
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-directed",
+      "sha256": "43b8853521d8c48f6fe1627dcb792ee2644d383f280616bbd6e1ee3ac9995b98",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 316,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0025251678219824
+      },
+      "queriesPerOrder": 316,
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-continuous",
+      "sha256": "7062f140855adfd3d82de9df6104e57dac1b94f6b0c781d9dce560076920cac7",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 316,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0025251678219824
+      },
+      "queriesPerOrder": 316,
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-tabs",
+      "sha256": "f5c47d11f5a89ce864691ad090c7e0806c5d8ebfde670603b5aeed4c97341ff0",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        158,
+        158
+      ],
+      "calls": 316,
+      "first": null,
+      "minimum": {
+        "source": 0,
+        "edge": 7,
+        "gap": 1.0025251678219824
+      },
+      "queriesPerOrder": 316,
+      "reference": "accepted",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-width",
+      "sha256": "9f350a48722d8eabea23842b703c238c322c57dd6e4c137ca41f158774cfab98",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        159,
+        159
+      ],
+      "calls": 4,
+      "first": {
+        "source": 0,
+        "edge": 3,
+        "gap": 1.0012267240925712
+      },
+      "minimum": {
+        "source": 1,
+        "edge": 86,
+        "gap": 0.9022592463241669
+      },
+      "queriesPerOrder": 318,
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-offset",
+      "sha256": "23793ab263cac6abbab96b9dad726fe49893ed0f1213d29f6cca6c8850f475f7",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        143,
+        143
+      ],
+      "sampledEdges": [
+        159,
+        159
+      ],
+      "calls": 3,
+      "first": {
+        "source": 0,
+        "edge": 2,
+        "gap": 0.9644885221960148
+      },
+      "minimum": {
+        "source": 1,
+        "edge": 86,
+        "gap": 0.8020686823360105
+      },
+      "queriesPerOrder": 318,
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    },
+    {
+      "id": "profile-extra-allowance",
+      "sha256": "a4c48806b76b8a0e36a23506d21222e9c0470b8edb23f3b44b49f0f9885a29a7",
+      "separation": 10.005400000000002,
+      "degrees": 17.000000000000007,
+      "threshold": 1.0015,
+      "sourceEdges": [
+        141,
+        141
+      ],
+      "sampledEdges": [
+        159,
+        159
+      ],
+      "calls": 4,
+      "first": {
+        "source": 0,
+        "edge": 3,
+        "gap": 1.0012267240925712
+      },
+      "minimum": {
+        "source": 1,
+        "edge": 86,
+        "gap": 0.9022592463241669
+      },
+      "queriesPerOrder": 318,
+      "reference": "refusal",
+      "rust": "unsupported planar context"
+    }
+  ]
+}
