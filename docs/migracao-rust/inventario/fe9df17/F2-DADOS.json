@@ -1,0 +1,1280 @@
+{
+  "meta": {
+    "sha": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+    "code": "fac42b116bb78958af5509dd3d02f36821b331bf",
+    "probe": false,
+    "pairs": 4,
+    "date": "2027-01-01T04:46:36.688Z",
+    "os": "10.0.26300",
+    "arch": "x64",
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+    "logical": 16,
+    "ram": 16824262656,
+    "node": "v24.21.0",
+    "rust": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "playwright": "1.66.1",
+    "bundle": "39e525bd1a78416901a07609ec672aab43c4a3d38dc052c4bd66b210e4e03d49",
+    "native": "a64719f49bf47c998ccfaa05bea81c020896e01c9caf589777902363907ce8dd",
+    "wasm": "3b613fd9dcce5de2d4c4556144fdffa87e4d89c78b854910c8e499e5947954f7",
+    "glue": "c3bd9873f59c096e9187e3aefc0ef093b78b727abcb24aa57f0c26bbbb3862eb",
+    "layers": [
+      "73cc06502ff36b296d369aa9c7881b2b5d0e79330b40f7d9ae07f40fe72f819a",
+      "015b7e8a651d5e134bc48ae3b0fefdbefb544e392f8c77a837dd04551e07bd7c",
+      "63c1c5e4758a3d7cf6fc5f23f5659e28b32eda599fbac18c014557fa766abd94"
+    ],
+    "preview": "92d4d6b314a9f4b1bbce4a537bcc9d334a4235fa8d05013f754628ad8b382418",
+    "proofs": [
+      {
+        "paths": 8,
+        "points": 942,
+        "ncBytes": 22946,
+        "segments": 957,
+        "segmentTotal": 957,
+        "sha256": {
+          "input": "4b2f9ff9d4a46b27e1c0bcf50da6fbae404523714b647b7c2783c245b0e7271c",
+          "paths": "da61b5834994709965659cf426501a375ff2661b9a52cb87fc0865e3c7540367",
+          "links": "19b9db270c3dcc71218636e38c1212638860cde6d6eba969849a82da70749243",
+          "motion": "807b15fc9c721f78822bec0e7bfa46dac03d96595ed3dcc40ee7ad8d6903e3aa",
+          "mach3": "ba8ff846fbde402b48d929ebfd1b538c053640b824d102552602a6422ccad170",
+          "display": "47369ff381087f28aa279b2aaa450bae1330a680f415d530d66139e776e9caf9"
+        },
+        "requested": "legacy",
+        "effective": "flow",
+        "cycles": 0,
+        "flowCuts": 700
+      },
+      {
+        "paths": 4,
+        "points": 836,
+        "ncBytes": 22279,
+        "segments": 835,
+        "segmentTotal": 835,
+        "sha256": {
+          "input": "4b27f2c09b43f6923e549ff5203d83f2429c5a3965a0e854e48e27305c9ab133",
+          "paths": "d1fe559875ee87febdc8a338e72bf59840b666f1d35a5367e23cc11271666402",
+          "links": "9ae962de45c6c9b939aa917ab9cf091e9158213a778c8f7818aff57b3b74b19c",
+          "motion": "c837c3bb8314e9ada7c7aa5185c4318596b4438f692ecd44115f02a659b32410",
+          "mach3": "0447067d63ad8f18f2fa952777c3b389a207044561bdf9dbd5b8cc6d08795c2b",
+          "display": "dab50e7431d3e88f4b8b758ab027345d0234c463a9e186849cec187cbc49f2a7"
+        },
+        "requested": "engagement",
+        "effective": "engagement",
+        "cycles": 0,
+        "flowCuts": 0
+      },
+      {
+        "paths": 6,
+        "points": 1623,
+        "ncBytes": 39276,
+        "segments": 1620,
+        "segmentTotal": 1620,
+        "sha256": {
+          "input": "9a4385fba0d324078f0329eecfceefe2a847234e9e42433c4b7e730f142c68a2",
+          "paths": "dd6990b503fa4aaab05f939a5a1c1d9f283f3a2776f3a9261bfbd788a0352122",
+          "links": "e0160868b9fdd0392c1df2d1124dc662ee5d2ecbd0a7ed09f56ec8d7b6c2a863",
+          "motion": "520eaabdd882d68a13046ad510e7df9974970eb52b4e40ff34b58f75131c052c",
+          "mach3": "6fa6975d80eaba4301e18f454df5281ed0f8ddda97bbcab17dee773c21ec7765",
+          "display": "ba501a1ff7f3313f263fec896dc6c79aa2b8f4077a59065d14f5dd945053856b"
+        },
+        "requested": "auto",
+        "effective": "auto",
+        "cycles": 52,
+        "flowCuts": 0
+      }
+    ],
+    "browser": "159.0.4402.78",
+    "gpu": [
+      {
+        "deviceString": "Intel(R) UHD Graphics",
+        "driverVersion": "32.0.101.7088"
+      },
+      {
+        "deviceString": "Microsoft Basic Render Driver",
+        "driverVersion": "10.0.26100.10248"
+      }
+    ]
+  },
+  "seals": {
+    "f2-BEpI0q/meta.json": "da53f30da0df6781fc766c83a0b3f6aee4626a44f629d8f55418273c18bedfa9",
+    "f2-BEpI0q/inputs.json": "88af11c0f281f08f657954ef0ea7dcb32159718da0d837b4d607591e89a2822a",
+    "f2-BEpI0q/pair-0.json": "5645ea98fb43e402f5d2bad21dd2981d2a048271a28d75db73413c874e77654c",
+    "f2-BEpI0q/pair-1.json": "6a8a266564210fcc46fbf45a78804ecb5f07f9de968e7d841a109706fb0caea4",
+    "f2-BEpI0q/pair-2.json": "31758af705438de47f7acc037614a169c7f78cffe9bc8a626d1d2af7e998a947",
+    "f2-BEpI0q/pair-3.json": "74a1a033c90f9cda6343d3a01f78bc41c3366ade8b694d88d21eb6c09214a19e",
+    "f2-safety-KgxY2R/direct.txt": "0c55b30225fc55abf01461c662cdd2cfe636e5e6b274c0af01b80460811f1c09",
+    "f2-safety-KgxY2R/safety.txt": "eca19bf5130f8fd6b0d6b959079d04dfaf9862fc76c9c6bbc03fc43e8dec49fc",
+    "f2-safety-KgxY2R/navigation.txt": "ed08faa7f265eb00c644b14576b32738150b9e44e329a0c75888c753741b70a5",
+    "f2-safety-KgxY2R/renderer.txt": "63cc8241d17a98bebd9a61fdd9179a2d3f82fba5605791d836aeda7f2bcd08bf",
+    "f2-safety-KgxY2R/square.txt": "2323f8530d7a29ec985c800d3909a2c12c6891d4450c124a5709f912c0c8d424",
+    "f2-safety-KgxY2R/viewport.txt": "7b3b555335b57447b64ed2f47af87787d47b7b4d518a47f0889f4bc32207790d"
+  },
+  "timing": {
+    "legacy.click.dispatch": [
+      4,
+      14.9,
+      17.6,
+      17.6,
+      10.8,
+      17.6
+    ],
+    "legacy.click.worker": [
+      4,
+      232.85,
+      263.6,
+      263.6,
+      207.4,
+      263.6
+    ],
+    "legacy.click.delivery": [
+      4,
+      24,
+      28.9,
+      28.9,
+      16.1,
+      28.9
+    ],
+    "legacy.node.calculate.cold": [
+      4,
+      184.632,
+      187.979,
+      187.979,
+      169.89,
+      187.979
+    ],
+    "legacy.node.calculate.warm": [
+      24,
+      160.254,
+      172.32,
+      188.828,
+      141.95,
+      166.637
+    ],
+    "legacy.node.elapsed.cold": [
+      4,
+      452.736,
+      457.215,
+      457.215,
+      443.55,
+      457.215
+    ],
+    "legacy.node.elapsed.warm": [
+      24,
+      163.131,
+      173.344,
+      189.637,
+      143.179,
+      169.108
+    ],
+    "legacy.edge.calculate.cold": [
+      4,
+      137.3,
+      144.8,
+      144.8,
+      129.1,
+      144.8
+    ],
+    "legacy.edge.calculate.warm": [
+      24,
+      116.1,
+      128.7,
+      143.3,
+      113.05,
+      121.1
+    ],
+    "legacy.edge.elapsed.cold": [
+      4,
+      170,
+      180.2,
+      180.2,
+      162.7,
+      180.2
+    ],
+    "legacy.edge.elapsed.warm": [
+      24,
+      116.75,
+      129.4,
+      144.2,
+      113.85,
+      121.9
+    ],
+    "engagement.click.dispatch": [
+      4,
+      12.05,
+      17.9,
+      17.9,
+      10.5,
+      17.9
+    ],
+    "engagement.click.worker": [
+      4,
+      194.05,
+      203.7,
+      203.7,
+      192.4,
+      203.7
+    ],
+    "engagement.click.delivery": [
+      4,
+      15.2,
+      17.4,
+      17.4,
+      12.5,
+      17.4
+    ],
+    "engagement.node.calculate.cold": [
+      4,
+      123.271,
+      125.484,
+      125.484,
+      118.434,
+      125.484
+    ],
+    "engagement.node.calculate.warm": [
+      24,
+      90.485,
+      115.747,
+      129.793,
+      85.448,
+      98.098
+    ],
+    "engagement.node.elapsed.cold": [
+      4,
+      382.912,
+      386.365,
+      386.365,
+      382.235,
+      386.365
+    ],
+    "engagement.node.elapsed.warm": [
+      24,
+      90.91,
+      116.258,
+      130.273,
+      86.002,
+      98.927
+    ],
+    "engagement.edge.calculate.cold": [
+      4,
+      114.05,
+      120.6,
+      120.6,
+      110.5,
+      120.6
+    ],
+    "engagement.edge.calculate.warm": [
+      24,
+      86,
+      98.3,
+      105.5,
+      81.6,
+      91.25
+    ],
+    "engagement.edge.elapsed.cold": [
+      4,
+      147.9,
+      155.7,
+      155.7,
+      144.1,
+      155.7
+    ],
+    "engagement.edge.elapsed.warm": [
+      24,
+      86.6,
+      98.7,
+      105.9,
+      82.05,
+      91.55
+    ],
+    "auto.click.dispatch": [
+      4,
+      13.2,
+      16.1,
+      16.1,
+      10.4,
+      16.1
+    ],
+    "auto.click.worker": [
+      4,
+      318.85,
+      326.9,
+      326.9,
+      313.6,
+      326.9
+    ],
+    "auto.click.delivery": [
+      4,
+      14.45,
+      16.8,
+      16.8,
+      12.5,
+      16.8
+    ],
+    "auto.node.calculate.cold": [
+      4,
+      257.59,
+      298.495,
+      298.495,
+      243.177,
+      298.495
+    ],
+    "auto.node.calculate.warm": [
+      24,
+      220.971,
+      253.928,
+      264.111,
+      209.391,
+      238.793
+    ],
+    "auto.node.elapsed.cold": [
+      4,
+      524.226,
+      618.479,
+      618.479,
+      503.669,
+      618.479
+    ],
+    "auto.node.elapsed.warm": [
+      24,
+      223.948,
+      254.627,
+      265.423,
+      211.235,
+      240.33
+    ],
+    "auto.edge.calculate.cold": [
+      4,
+      234,
+      237.9,
+      237.9,
+      226.2,
+      237.9
+    ],
+    "auto.edge.calculate.warm": [
+      24,
+      198.85,
+      216.6,
+      220.3,
+      188.1,
+      206.65
+    ],
+    "auto.edge.elapsed.cold": [
+      4,
+      266.6,
+      270.4,
+      270.4,
+      257.7,
+      270.4
+    ],
+    "auto.edge.elapsed.warm": [
+      24,
+      199.35,
+      217.4,
+      220.9,
+      188.75,
+      207.2
+    ],
+    "windows.cold": [
+      4,
+      0.647,
+      0.703,
+      0.703,
+      0.617,
+      0.703
+    ],
+    "windows.warm": [
+      800,
+      0.502,
+      0.575,
+      0.815,
+      0.489,
+      0.529
+    ],
+    "windows.first": [
+      4,
+      60.992,
+      63.669,
+      63.669,
+      58.459,
+      63.669
+    ],
+    "windows.frames": [
+      96,
+      53.251,
+      55.619,
+      56.804,
+      51.57,
+      54.217
+    ],
+    "windowsJS.cold": [
+      4,
+      12.831,
+      13.168,
+      13.168,
+      12.479,
+      13.168
+    ],
+    "windowsJS.warm": [
+      800,
+      2.701,
+      3.485,
+      18.298,
+      2.584,
+      2.741
+    ],
+    "wasm.cold": [
+      4,
+      7.25,
+      10.6,
+      10.6,
+      6,
+      10.6
+    ],
+    "wasm.warm": [
+      800,
+      0.4,
+      0.7,
+      2,
+      0.4,
+      0.4
+    ],
+    "wasm.first": [
+      4,
+      149.15,
+      159.8,
+      159.8,
+      148.2,
+      159.8
+    ],
+    "wasm.frames": [
+      96,
+      81.45,
+      112.8,
+      134.1,
+      80.15,
+      95.7
+    ],
+    "wasmJS.cold": [
+      4,
+      12.75,
+      13.8,
+      13.8,
+      12.3,
+      13.8
+    ],
+    "wasmJS.warm": [
+      800,
+      2.3,
+      2.9,
+      16.8,
+      2.2,
+      2.4
+    ],
+    "fallback.cold": [
+      4,
+      6.25,
+      6.4,
+      6.4,
+      5.9,
+      6.4
+    ],
+    "fallback.warm": [
+      800,
+      0.4,
+      0.7,
+      2.4,
+      0.4,
+      0.4
+    ],
+    "fallback.first": [
+      4,
+      271.85,
+      275.8,
+      275.8,
+      264,
+      275.8
+    ],
+    "fallback.frames": [
+      96,
+      111.95,
+      130.4,
+      149,
+      111.9,
+      112.05
+    ],
+    "rotary.first": [
+      4,
+      85.85,
+      126.3,
+      126.3,
+      60.5,
+      126.3
+    ],
+    "rotary.move.submit": [
+      96,
+      17.6,
+      22,
+      33,
+      16.85,
+      19
+    ],
+    "rotary.move.readback": [
+      96,
+      43.3,
+      50.4,
+      74.8,
+      41.5,
+      46.2
+    ],
+    "rotary.move.total": [
+      96,
+      60.45,
+      73.2,
+      97.3,
+      58.15,
+      65.05
+    ],
+    "rotary.move.interval": [
+      92,
+      62.7,
+      71.6,
+      100.3,
+      60.5,
+      67.3
+    ],
+    "rotary.still.submit": [
+      96,
+      18.15,
+      22.1,
+      27.2,
+      17.6,
+      19
+    ],
+    "rotary.still.readback": [
+      96,
+      42.7,
+      46,
+      55.8,
+      41.65,
+      43.75
+    ],
+    "rotary.still.total": [
+      96,
+      61.3,
+      68.1,
+      76.8,
+      59.25,
+      63.05
+    ],
+    "rotary.still.interval": [
+      92,
+      62,
+      68.9,
+      77.5,
+      59.9,
+      64
+    ]
+  },
+  "resources": {
+    "legacy.click": [
+      4,
+      796.875,
+      925.85,
+      937.221
+    ],
+    "legacy.node": [
+      4,
+      1913.5,
+      246.871,
+      315.711
+    ],
+    "legacy.edge": [
+      4,
+      1179.688,
+      937.541,
+      957.328
+    ],
+    "engagement.click": [
+      4,
+      578.125,
+      898.385,
+      937.58
+    ],
+    "engagement.node": [
+      4,
+      1406,
+      283.066,
+      297.574
+    ],
+    "engagement.edge": [
+      4,
+      906.25,
+      938.057,
+      955.936
+    ],
+    "auto.click": [
+      4,
+      781.25,
+      1233.787,
+      1098.846
+    ],
+    "auto.node": [
+      4,
+      2429.5,
+      260.723,
+      317.148
+    ],
+    "auto.edge": [
+      3,
+      1984.375,
+      1092.074,
+      1029.467
+    ],
+    "windows.cold": [
+      4,
+      0,
+      260.361,
+      260.635
+    ],
+    "windows.warm": [
+      4,
+      109.375,
+      260.635,
+      260.844
+    ],
+    "windows.first": [
+      4,
+      54.688,
+      260.844,
+      332.371
+    ],
+    "windows.frames": [
+      4,
+      1242.188,
+      332.371,
+      332.98
+    ],
+    "windowsJS": [
+      4,
+      1249.5,
+      351.287,
+      348.559
+    ],
+    "wasm.cold": [
+      4,
+      23.438,
+      777.834,
+      782.426
+    ],
+    "wasm.warm": [
+      4,
+      164.063,
+      782.426,
+      787.549
+    ],
+    "wasm.first": [
+      4,
+      164.063,
+      787.549,
+      867.035
+    ],
+    "wasm.frames": [
+      4,
+      1929.688,
+      867.035,
+      1557.354
+    ],
+    "wasmJS": [
+      4,
+      695.313,
+      914.246,
+      919.434
+    ],
+    "fallback.cold": [
+      4,
+      15.625,
+      802.107,
+      811.113
+    ],
+    "fallback.warm": [
+      4,
+      179.688,
+      811.041,
+      814.068
+    ],
+    "fallback.first": [
+      4,
+      320.313,
+      814.068,
+      879.541
+    ],
+    "fallback.frames": [
+      4,
+      2570.313,
+      879.541,
+      805.682
+    ],
+    "rotary": [
+      4,
+      4070.313,
+      1279.023,
+      2169.863
+    ]
+  },
+  "paired": {
+    "windows": [
+      -2.095,
+      -2.197,
+      -2.248,
+      -2.244
+    ],
+    "wasm": [
+      -1.8,
+      -2,
+      -1.9,
+      -2
+    ]
+  },
+  "rotary": {
+    "initial": [
+      0.7960837985490559,
+      0.6051864057360395,
+      0,
+      0,
+      -0.4341341542843379,
+      0.5710755617555939,
+      0.6967067093471654,
+      0,
+      0.4216374292819946,
+      -0.5546369236517045,
+      0.7173560908995228,
+      0,
+      92.42130230402266,
+      -51.06356574506711,
+      81.1586370358367,
+      1
+    ],
+    "poses": [
+      [
+        0,
+        36
+      ],
+      [
+        90,
+        28
+      ],
+      [
+        180,
+        36
+      ],
+      [
+        270,
+        28
+      ]
+    ],
+    "nc": "04879967e0e981488e43fb7fbe0310e081f3e8e23b09e1ad363e6e34ed326c42",
+    "angle": 0,
+    "count": 161,
+    "backend": "canvas2d"
+  },
+  "backends": [
+    "Vulkan/compute-x=256/storage=8",
+    "BrowserWebGpu/compute-x=256/storage=8",
+    "Gl/compute-x=0/storage=0"
+  ],
+  "checks": {
+    "direct": 82,
+    "safety": 205
+  },
+  "square": {
+    "name": "square",
+    "meshMode": "adaptive",
+    "loadMm": 0.8,
+    "fineMm": 0,
+    "angleStep": 2,
+    "sampleStep": 0.05,
+    "contour": {
+      "strategy": "contour",
+      "generationMs": 59,
+      "ncSeconds": 102.6088,
+      "machineSeconds": 110.6501,
+      "incomplete": 0,
+      "residualPercent": 9.1847,
+      "segments": 1555,
+      "feedMm": 707.3996,
+      "rapidMm": 36.1998,
+      "retracts": 2,
+      "removedMm3": 1137.2351,
+      "rapidRemovedMm3": 0,
+      "axialPeakMm": 2,
+      "plungePeakMm": 0,
+      "mean": 56.8336,
+      "standardDeviation": 29.8748,
+      "nearTargetPercent": 56.8656,
+      "projectedPeakMm": 3.9951,
+      "projectedPeakAt": [
+        14.5862,
+        14.3103,
+        -2
+      ],
+      "projectedP95Mm": 3.176,
+      "projectedOverPercent": 70.2122,
+      "entrySeconds": 47.595,
+      "airSeconds": 0.6863,
+      "contactSeconds": 53.6035,
+      "target": 53.1301,
+      "peak": 176,
+      "peakAt": [
+        14.5862,
+        14.3103,
+        -2
+      ],
+      "p95": 126,
+      "overSeconds": 12.5413,
+      "overPercent": 23.3964,
+      "fullSlotSeconds": 0
+    },
+    "adaptive": {
+      "strategy": "engagement",
+      "generationMs": 224,
+      "ncSeconds": 163.7079,
+      "machineSeconds": 321.7024,
+      "incomplete": 0,
+      "residualPercent": 9.1648,
+      "segments": 2296,
+      "feedMm": 1594.0722,
+      "rapidMm": 113.0491,
+      "retracts": 9,
+      "removedMm3": 1135.8679,
+      "rapidRemovedMm3": 0,
+      "axialPeakMm": 2,
+      "plungePeakMm": 0,
+      "mean": 36.0159,
+      "standardDeviation": 12.1293,
+      "nearTargetPercent": 62.4566,
+      "projectedPeakMm": 0.7687,
+      "projectedPeakAt": [
+        5.5093,
+        9.8917,
+        -2
+      ],
+      "projectedP95Mm": 0.714,
+      "projectedOverPercent": 0,
+      "entrySeconds": 49.2841,
+      "airSeconds": 13.9085,
+      "contactSeconds": 98.2543,
+      "target": 53.1301,
+      "peak": 52,
+      "peakAt": [
+        14.7023,
+        9.4325,
+        -2
+      ],
+      "p95": 50,
+      "overSeconds": 0,
+      "overPercent": 0,
+      "fullSlotSeconds": 0
+    }
+  },
+  "viewport": [
+    {
+      "id": "face",
+      "query": "?motionDetail=0",
+      "n": 24,
+      "browser": "159.0.4402.78",
+      "backend": "webgl",
+      "workerFrames": 542,
+      "segments": 631,
+      "removed": 40.00000000000063,
+      "time": 129.61999999999978,
+      "index": 82,
+      "timing": {
+        "maxGap": [
+          17.4,
+          18.9,
+          18.9
+        ],
+        "packing": [
+          0.2,
+          0.4,
+          0.4
+        ],
+        "upload": [
+          2.7,
+          2.9,
+          2.9
+        ],
+        "paintJS": [
+          7.9,
+          8.8,
+          8.8
+        ],
+        "accept": [
+          0.3,
+          0.6,
+          0.6
+        ],
+        "form": [
+          3,
+          3.2,
+          3.2
+        ],
+        "paint": [
+          14.1,
+          15.1,
+          15.1
+        ],
+        "workerPrep": [
+          3.1,
+          4,
+          4
+        ],
+        "transfer": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "receivedToDraw": [
+          17.4,
+          18.9,
+          18.9
+        ],
+        "delivery": [
+          20.4,
+          23.2,
+          23.2
+        ],
+        "rotation": [
+          15.3,
+          15.7,
+          22.3
+        ],
+        "zoom": [
+          14.2,
+          15.6,
+          16.3
+        ],
+        "playback": [
+          18.9,
+          21.5,
+          22.4
+        ],
+        "openToStock": [
+          146.7,
+          146.7,
+          146.7
+        ],
+        "resumeOverlay": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "3d",
+      "query": "?motionDetail=0",
+      "n": 24,
+      "browser": "159.0.4402.78",
+      "backend": "webgl",
+      "workerFrames": 50,
+      "segments": 40000,
+      "removed": 23.073367729489277,
+      "time": 6.620000000000001,
+      "index": 1,
+      "timing": {
+        "maxGap": [
+          18.7,
+          19.7,
+          19.7
+        ],
+        "packing": [
+          1.6,
+          6.8,
+          6.8
+        ],
+        "upload": [
+          0.2,
+          0.3,
+          0.3
+        ],
+        "paintJS": [
+          5.9,
+          9.3,
+          9.3
+        ],
+        "accept": [
+          0.5,
+          0.6,
+          0.6
+        ],
+        "form": [
+          2.5,
+          6.7,
+          6.7
+        ],
+        "paint": [
+          35.7,
+          37.1,
+          37.1
+        ],
+        "workerPrep": [
+          123.7,
+          138.2,
+          138.2
+        ],
+        "transfer": [
+          12.8,
+          17.8,
+          17.8
+        ],
+        "receivedToDraw": [
+          38.9,
+          40.1,
+          40.1
+        ],
+        "delivery": [
+          181.1,
+          192.8,
+          192.8
+        ],
+        "rotation": [
+          12.7,
+          16.3,
+          17.6
+        ],
+        "zoom": [
+          12.9,
+          14,
+          14.8
+        ],
+        "playback": [
+          19.5,
+          20.5,
+          20.8
+        ],
+        "openToStock": [
+          218.2,
+          218.2,
+          218.2
+        ],
+        "resumeOverlay": [
+          21.8,
+          21.8,
+          21.8
+        ]
+      }
+    }
+  ],
+  "links": {
+    "F5": {
+      "benchmarks/adaptive-2d-benchmark.mjs": [
+        "ARQ-DF7F0247A8FB"
+      ],
+      "benchmarks/adaptive-2d-stl-benchmark.mjs": [
+        "ARQ-E26AE0A025A8"
+      ],
+      "benchmarks/cam-kernel-benchmark.mjs": [
+        "ARQ-628BFAFD3EA4"
+      ],
+      "benchmarks/cam-reference.mjs": [
+        "ARQ-6CFA4B1C0B32"
+      ],
+      "benchmarks/parallel-grid-benchmark.mjs": [
+        "ARQ-BD012D4B0F84"
+      ],
+      "scripts/benchmark-adaptive15.mjs": [
+        "ARQ-41C082D3A9D0"
+      ],
+      "scripts/benchmark-open39.mjs": [
+        "ARQ-E8DCAA03497F"
+      ],
+      "scripts/benchmark-roughing14.mjs": [
+        "ARQ-5576640DC89C"
+      ],
+      "tests/helpers/adaptive-2d-benchmark-fixtures.mjs": [
+        "ARQ-CEAB7E95B56C"
+      ]
+    },
+    "square": {
+      "benchmarks/adaptive-3d-load-benchmark.mjs": [
+        "ARQ-15F33985DDCE"
+      ]
+    },
+    "T1/F11": {
+      "benchmarks/cam-compare.mjs": [
+        "ARQ-DE0DF7EBDDEA"
+      ],
+      "benchmarks/reference/ball-contact.mjs": [
+        "ARQ-576FF54866BC"
+      ],
+      "benchmarks/reference/calculate.mjs": [
+        "ARQ-F29F5A2C8D18"
+      ],
+      "benchmarks/reference/cross-check.mjs": [
+        "ARQ-DD7A80FAEFD4"
+      ],
+      "benchmarks/reference/engagement.mjs": [
+        "ARQ-066B9934DC72"
+      ],
+      "benchmarks/reference/geometry.mjs": [
+        "ARQ-F6E329EB6154"
+      ],
+      "benchmarks/reference/local-loss.mjs": [
+        "ARQ-3F955B36065F"
+      ],
+      "benchmarks/reference/measure.mjs": [
+        "ARQ-A4666CDB88AB"
+      ],
+      "benchmarks/reference/motion.mjs": [
+        "ARQ-6BAB4E20176B"
+      ],
+      "benchmarks/reference/outlines.mjs": [
+        "ARQ-9DD9DC4E1650"
+      ],
+      "benchmarks/reference/policy.mjs": [
+        "ARQ-A6F221FE1BEE"
+      ],
+      "benchmarks/reference/reachable.mjs": [
+        "ARQ-3F5C9F24B873"
+      ],
+      "benchmarks/reference/report.mjs": [
+        "ARQ-E8F62F45B86E"
+      ],
+      "benchmarks/reference/rules.mjs": [
+        "ARQ-0CBFEAA2915B"
+      ],
+      "benchmarks/reference/sampling.mjs": [
+        "ARQ-38AAB9F1552D"
+      ],
+      "benchmarks/reference/significance.mjs": [
+        "ARQ-FD71D6BFA740"
+      ],
+      "benchmarks/reference/silhouette.mjs": [
+        "ARQ-91283F130728"
+      ],
+      "benchmarks/reference/wall-profile.mjs": [
+        "ARQ-A95E82C3E689"
+      ],
+      "benchmarks/reference/limits.json": [
+        "CAM-F7F533C2F9BE",
+        "CAM-A3965834D5A3",
+        "CAM-ED9DEB9B8044",
+        "CAM-2FC9D1B2A1BF",
+        "CAM-2EDEB1210075",
+        "CAM-881D922D7C30",
+        "CAM-635CD513B936",
+        "CAM-AD0958A22125",
+        "CAM-D2C5DF390204",
+        "CAM-DB1B8D3884D6",
+        "CAM-3D9745E8C390",
+        "CAM-4B3C6498D1E9",
+        "CAM-9869B1DF8655",
+        "CAM-2477F8C50631",
+        "CAM-F4BD0510DBFB",
+        "CAM-0AB15CA57FDC",
+        "CAM-24A347755045",
+        "CAM-B214DE8171F2",
+        "CAM-D4436F5732BB",
+        "CAM-F920D0FC3B22",
+        "CAM-2FBA89977061",
+        "CAM-6D1379556AC5",
+        "CAM-8AC6C306C23A",
+        "CAM-C91E77F33F9F",
+        "CAM-C1FC06893706"
+      ]
+    },
+    "F6": {
+      "benchmarks/machine-timing-benchmark.mjs": [
+        "ARQ-8A5577F186C5"
+      ]
+    },
+    "F7": {
+      "benchmarks/path-renderer.mjs": [
+        "ARQ-986A81DD3309"
+      ]
+    },
+    "F6/F7": {
+      "benchmarks/rotary-sim-benchmark.mjs": [
+        "ARQ-AF32EBCE2C55"
+      ],
+      "benchmarks/rotary-xyz-benchmark.mjs": [
+        "ARQ-66DBDE3438B7"
+      ],
+      "benchmarks/rotary/measure.mjs": [
+        "ARQ-16B6936E68F1"
+      ],
+      "benchmarks/rotary/parts.mjs": [
+        "ARQ-0F98460821B5"
+      ],
+      "benchmarks/rotary/run.mjs": [
+        "ARQ-A29D84DD496E"
+      ]
+    },
+    "viewport": {
+      "benchmarks/viewport-scenarios.mjs": [
+        "ARQ-6EAACB08C8A5"
+      ]
+    },
+    "direct": {
+      "tests/auto/core/surface-performance.test.mjs": [
+        "ARQ-CEA08FE3B189",
+        "GRP-619F3BCD47DF"
+      ],
+      "tests/auto/kernel/cam-comparison.test.mjs": [
+        "ARQ-B3914753BDEB",
+        "TST-7E02E280F030",
+        "TST-6EEE7AF00EB6",
+        "TST-D305B80E1827",
+        "TST-101714A72F0C",
+        "TST-2174AB803DAC",
+        "TST-C93F69422C66",
+        "TST-414B60EEE730",
+        "TST-008A73F2F2C4",
+        "TST-3B83C8704371",
+        "TST-28298361507B",
+        "TST-4BC87049C1BC",
+        "TST-78EA69B532A5",
+        "TST-7D76FBE9220E",
+        "TST-DAD3903CFDC2",
+        "TST-C9A6D4CD8200",
+        "TST-A144156AACDD",
+        "TST-AE437D92C90F",
+        "TST-074D32D17044",
+        "TST-E855CF0281F2",
+        "TST-2D7A2C7CFA5E",
+        "TST-1C3D981072FE",
+        "TST-6F576B3C989F",
+        "TST-615A8BE448AA",
+        "TST-E3AAAFEEE0A4",
+        "TST-6494243D4BA9"
+      ],
+      "tests/auto/kernel/roughing-measurement.test.mjs": [
+        "ARQ-06DD0DED168A",
+        "TST-930B1DCFFCA2",
+        "TST-CF51A877B0D8",
+        "TST-634B070A8A8F",
+        "TST-D2B78300E2CB",
+        "TST-A745514D0800",
+        "TST-3C4811B0D6FA",
+        "TST-0985D3B6EF02",
+        "TST-18C838ACABF8",
+        "TST-8534B4789423",
+        "TST-33773C42C9AB"
+      ],
+      "tests/benchmarks/roughing-defects.test.mjs": [
+        "ARQ-24F0971FAA02",
+        "TST-46001F97B310",
+        "DEC-82BF5EB86158",
+        "DEC-EEFE86727130"
+      ]
+    },
+    "F3": {
+      "tests/browser/operation-ui-benchmark-geometry.cjs": [
+        "RUN-165665D8B2E4"
+      ],
+      "tests/browser/operation-ui-benchmark.cjs": [
+        "RUN-75929F81137D"
+      ]
+    }
+  }
+}
