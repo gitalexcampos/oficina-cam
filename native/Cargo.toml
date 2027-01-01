@@ -13,6 +13,7 @@ name = "web_compare"
 crate-type = ["cdylib"]
 
 [features]
+rust-xy = ["dep:oficina-cam-core", "oficina-cam-core/rust-xy"]
 region-playback = ["dep:oficina-cam-core", "oficina-cam-core/rust-playback"]
 facing-time = ["dep:oficina-cam-core"]
 

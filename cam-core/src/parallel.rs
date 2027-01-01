@@ -459,3 +459,107 @@ mod tests {
         assert!(bound >= exact && bound < exact + 1e-5);
     }
 }
+
+/// Private tree per cutter, so a holder check cannot replace the ball's
+/// search index. Same positive-only mode and visit counts as parallel_query.
+#[cfg(feature = "rust-xy")]
+pub struct SweepReader(Tree);
+
+#[cfg(feature = "rust-xy")]
+impl SweepReader {
+    pub fn new(
+        triangles: &[[Point; 3]],
+        order: Vec<u32>,
+        ball: bool,
+        radius: f64,
+        base: f64,
+        guard: f64,
+    ) -> Option<Self> {
+        let n = triangles.len();
+        if !(1..=2_000_000).contains(&n)
+            || order.len() != n
+            || !triangles.iter().flatten().flatten().all(|v| v.is_finite())
+            || ![radius, base, guard].iter().all(|v| v.is_finite())
+            || radius <= 0.
+            || guard < 0.
+        {
+            return None;
+        }
+        let mut seen = vec![false; n];
+        for &id in &order {
+            if std::mem::replace(seen.get_mut(id as usize)?, true) {
+                return None;
+            }
+        }
+        let tool = Tool {
+            kind: u32::from(ball),
+            radius,
+            tip: radius,
+            tangent: 0.,
+            join_z: 0.,
+            slope: 0.,
+        };
+        let mut tree = Tree {
+            tool,
+            base,
+            guard,
+            facets: triangles.iter().map(|&p| Facet::new(p, tool)).collect(),
+            order,
+            nodes: Vec::with_capacity(n / 2 + 1),
+        };
+        tree.build(0, n);
+        Some(Self(tree))
+    }
+
+    pub fn violation(&self, a: Point, b: Point) -> Option<(f64, u32)> {
+        if !a.into_iter().chain(b).all(f64::is_finite) {
+            return None;
+        }
+        let low = a[2].min(b[2]);
+        let mut query = Query {
+            a,
+            b,
+            area: Bounds::between(a, b),
+            moving: true,
+            low,
+            best: Hit {
+                height: (self.0.base + self.0.guard - low).max(-1e-7),
+                witness: None,
+            },
+            facets: 0,
+            edges: 0,
+            budget: f64::INFINITY,
+        };
+        self.0.visit(0, &mut query);
+        query
+            .best
+            .height
+            .is_finite()
+            .then_some((query.best.height, query.facets))
+    }
+}
+
+#[cfg(all(test, feature = "rust-xy"))]
+#[test]
+fn xy_sweep_rejects_bad_footprint_order_and_coordinates() {
+    let triangle = [[0., 0., 0.], [1., 0., 0.], [1., 1., 0.]];
+    let build = |ids, r| SweepReader::new(&[triangle, triangle], ids, true, r, -5., 0.004);
+    for ids in [vec![], vec![0], vec![1, 1], vec![0, 2]] {
+        assert!(build(ids, 2.).is_none());
+    }
+    for radius in [0., -1., f64::NAN, f64::INFINITY] {
+        assert!(build(vec![0, 1], radius).is_none());
+    }
+    let valid = build(vec![0, 1], 2.).unwrap();
+    let origin = [0.; 3];
+    for invalid in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let bad = [invalid, 0., 0.];
+        assert!(valid.violation(bad, origin).is_none());
+        assert!(valid.violation(origin, bad).is_none());
+        assert!(
+            SweepReader::new(&[[bad, origin, origin]], vec![0], true, 1., -5., 0.004).is_none()
+        );
+    }
+    assert!(valid.violation(origin, origin).unwrap().0 > 0.);
+    assert!(valid.violation([0., 0., 5.], [1., 1., 5.]).unwrap().0 <= 0.);
+}

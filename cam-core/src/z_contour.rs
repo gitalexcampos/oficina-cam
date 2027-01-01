@@ -296,3 +296,74 @@ mod tests {
         assert_eq!(b.center[0], 8.);
     }
 }
+
+/// Owned, read-only access to the same mesh section kernel as z_contour_plane.
+/// The caller supplies clipped polygon records in the existing mesh layout.
+#[cfg(feature = "rust-xy")]
+pub struct MeshSections(Sections);
+
+#[cfg(feature = "rust-xy")]
+impl MeshSections {
+    pub fn new(data: Vec<f64>, count: usize, radius: f64, offset: f64) -> Option<Self> {
+        if count == 0
+            || !data.iter().all(|x| x.is_finite())
+            || !radius.is_finite()
+            || radius <= 0.
+            || !offset.is_finite()
+            || offset <= 0.
+        {
+            return None;
+        }
+        let mut sections = Sections {
+            data,
+            radius,
+            offset,
+            ..Default::default()
+        };
+        if !sections.index(count)
+            || sections
+                .records
+                .iter()
+                .any(|r| sections.data[r.start].fract() != 0.)
+        {
+            return None;
+        }
+        Some(Self(sections))
+    }
+
+    pub fn plane(&mut self, z: f64) -> Option<&[[f64; 14]]> {
+        if !z.is_finite() {
+            return None;
+        }
+        self.0.plane(z);
+        let rows = self.0.segments.as_slice();
+        rows.iter().flatten().all(|x| x.is_finite()).then_some(rows)
+    }
+}
+
+#[cfg(all(test, feature = "rust-xy"))]
+#[test]
+fn xy_mesh_rejects_invalid_records_and_nonfinite_levels() {
+    let raw = vec![3., 1., 0., 0., 5., 0., 0., 5., 6., 0., 5., 6., -4.];
+    let mut reader = MeshSections::new(raw.clone(), 1, 1., 1.1).unwrap();
+    assert_eq!(reader.plane(-2.).unwrap().len(), 2);
+    for invalid in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(reader.plane(invalid).is_none());
+        let mut bad = raw.clone();
+        bad[6] = invalid;
+        assert!(MeshSections::new(bad, 1, 1., 1.1).is_none());
+    }
+    for invalid in [f64::NAN, f64::INFINITY, -1., 0.] {
+        assert!(MeshSections::new(raw.clone(), 1, invalid, 1.1).is_none());
+        assert!(MeshSections::new(raw.clone(), 1, 1., invalid).is_none());
+    }
+    for count in [0, 2, usize::MAX] {
+        assert!(MeshSections::new(raw.clone(), count, 1., 1.1).is_none());
+    }
+    for length in [0., 2., 3.5, 4.] {
+        let mut bad = raw.clone();
+        bad[0] = length;
+        assert!(MeshSections::new(bad, 1, 1., 1.1).is_none());
+    }
+    assert_eq!(reader.plane(-2.).unwrap().len(), 2);
+}

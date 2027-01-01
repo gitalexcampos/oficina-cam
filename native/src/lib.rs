@@ -5,3 +5,6 @@ pub mod cam;
 pub mod editor;
 pub mod length;
 pub mod render;
+
+#[cfg(feature = "rust-xy")]
+pub use oficina_cam_core::{MeshSections, SweepReader};

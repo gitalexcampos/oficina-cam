@@ -311,3 +311,8 @@ mod tests {
         assert!(!stock_init(0., 0., 0., 1., 1.));
     }
 }
+
+#[cfg(feature = "rust-xy")]
+pub use parallel::SweepReader;
+#[cfg(feature = "rust-xy")]
+pub use z_contour::MeshSections;
