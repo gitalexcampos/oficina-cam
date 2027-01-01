@@ -50,6 +50,8 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
 
 - [x] **REG-ZERO-33** · [Inspetor clássico](INSPETOR-CLASSICO-RUST.md) em `1159741`. 38 estados em DX12/WebGPU, 20 de regressão do tablet em DX12/WebGL2. Recorte da cena e coluna direita. Seguem árvore clássica, máquina e fluxos externos. F0 aberto.
 
+- [x] **REG-ZERO-34** · [Árvore clássica e unidades](ARVORE-CLASSICA-RUST.md) em `d58b55a`. 24 estados por alvo, 27 de regressão tablet, 11 testes dirigidos e 24 chaves × 10 idiomas. Foco, apresentação e revisão ao trocar mm/in/mm. Pendente qualificação externa, persistência e NC. Próximo recorte independente de F0, máquina ilustrativa.
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.
