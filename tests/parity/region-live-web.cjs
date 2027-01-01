@@ -28,8 +28,8 @@ async function exercise(browser,mode,route){
  const tablet=mode!=='classic';
  const input=read(mode+'.input').toString('utf8').trim().split(/\s+/).map(Number);
  assert.ok(input.length===88&&input[0]===5&&input.every(Number.isFinite));
- const reopen=process.env.OFICINA_LIVE_PICKER==='reopen';
- const tree=!tablet&&['classic-tree','machine','machine-finish','exit','editor-zero','reopen'].includes(process.env.OFICINA_LIVE_PICKER);
+ const reopen=['reopen','editor-legend'].includes(process.env.OFICINA_LIVE_PICKER);
+ const tree=!tablet&&['classic-tree','machine','machine-finish','exit','editor-zero','reopen','editor-legend'].includes(process.env.OFICINA_LIVE_PICKER);
  const sceneWidth=Math.round(input[13]),height=Math.round(input[14])+(tree?35:0)+(reopen?(tablet?56:82):0);
  const width=sceneWidth+(tablet?316:360)+(tree?260:0);
  assert.ok(sceneWidth>0&&height>0);

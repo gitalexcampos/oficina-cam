@@ -5,6 +5,8 @@ use super::*;
 mod classic;
 #[path = "panel/classic_tree.rs"]
 mod classic_tree;
+#[path = "panel/editor_legend.rs"]
+mod editor_legend;
 #[path = "panel/editor_zero.rs"]
 mod editor_zero;
 #[path = "panel/exit.rs"]
@@ -66,6 +68,7 @@ pub(super) enum Route {
     Exit,
     EditorZero,
     Reopen,
+    EditorLegend,
 }
 
 impl Route {
@@ -87,6 +90,7 @@ impl Route {
             "exit" => Some(Self::Exit),
             "editor-zero" => Some(Self::EditorZero),
             "reopen" => Some(Self::Reopen),
+            "editor-legend" => Some(Self::EditorLegend),
             _ => None,
         }
     }
@@ -112,6 +116,7 @@ impl Route {
             Self::Exit => ("exit", 0, 69),
             Self::EditorZero => ("editor-zero", 8, 140),
             Self::Reopen => ("reopen", 8, 101),
+            Self::EditorLegend => ("editor-legend", 15, 98),
         }
     }
 }
@@ -146,6 +151,7 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
             | Route::Exit
             | Route::EditorZero
             | Route::Reopen
+            | Route::EditorLegend
     ) || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
     {
         let input = read_floats(dir, &mesh_input);
@@ -174,6 +180,9 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     }
     if matches!(route, Route::EditorZero) {
         return editor_zero::run(h, dir, mode, probe);
+    }
+    if matches!(route, Route::EditorLegend) {
+        return editor_legend::run(h, dir, mode, probe);
     }
     if matches!(route, Route::Reopen) {
         return reopen::run(h, dir, mode, probe);
@@ -250,7 +259,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 | Route::MachineFinish
                 | Route::Exit
                 | Route::EditorZero
-                | Route::Reopen => {
+                | Route::Reopen
+                | Route::EditorLegend => {
                     unreachable!("dedicated driver")
                 }
             };

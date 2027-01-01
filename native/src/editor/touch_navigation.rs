@@ -75,6 +75,12 @@ pub struct Navigation {
 }
 
 impl Navigation {
+    /// A release over a control belongs to the canvas only when this contact
+    /// started a gesture there. An unrelated button release must keep its focus.
+    pub fn captures(&self, id: u64) -> bool {
+        self.contacts.iter().any(|p| p.0 == id)
+    }
+
     /// A window blur releases capture, without applying a pending motion.
     pub fn reset(&mut self) {
         *self = Self {

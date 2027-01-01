@@ -7,16 +7,8 @@ use oficina_parity::cam::work_origin::Plane;
 use oficina_ui::stock_picker::hint::confirmation;
 
 impl Editor {
-    pub(super) fn origin_action(
-        &mut self,
-        ui: &mut Ui,
-        host: &mut Probe,
-        outer: Rect,
-        button: Response,
-        chosen: Option<(Plane, u8)>,
-        suppressed: bool,
-    ) {
-        let draft = host.draft.as_mut().expect("XYZ draft");
+    pub(super) fn zero_confirmation(&self, ui: &Ui, host: &Probe, outer: Rect) {
+        let draft = host.draft.as_ref().expect("XYZ draft");
         if !draft.picking {
             if let Some(message) = &host.confirmed {
                 let label = message
@@ -27,6 +19,19 @@ impl Editor {
                 let text = self.language.origin_confirmation(point, label);
                 confirmation(ui, outer, &text);
             }
+        }
+    }
+
+    pub(super) fn origin_action(
+        &mut self,
+        ui: &mut Ui,
+        host: &mut Probe,
+        button: Response,
+        chosen: Option<(Plane, u8)>,
+        suppressed: bool,
+    ) {
+        let draft = host.draft.as_mut().expect("XYZ draft");
+        if !draft.picking {
             if suppressed || !button.clicked() {
                 return;
             }

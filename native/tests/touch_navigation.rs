@@ -65,6 +65,24 @@ fn frame(nav: &mut Navigation, camera: &mut Camera, input: &[Input]) -> (bool, u
     (focus, edits, block_click, rotating)
 }
 
+#[test]
+fn overlay_release_does_not_reclaim_focus_from_the_legend() {
+    let mut nav = Navigation::default();
+    let mut view = camera(1.);
+    frame(&mut nav, &mut view, &[start(1, 10., 10., Scene)]);
+    assert!(nav.captures(1));
+    frame(&mut nav, &mut view, &[movement(1, End, 10., 10.)]);
+    assert!(!nav.captures(1));
+    frame(&mut nav, &mut view, &[start(2, 20., 20., Covered)]);
+    assert!(!nav.captures(2));
+    frame(&mut nav, &mut view, &[movement(2, End, 20., 20.)]);
+    assert!(!nav.captures(2));
+    frame(&mut nav, &mut view, &[start(2, 10., 10., Scene)]);
+    assert!(nav.captures(2));
+    nav.reset();
+    assert!(!nav.captures(2));
+}
+
 fn approx(actual: f64, expected: f64) {
     assert!((actual - expected).abs() < 1e-12, "{actual} != {expected}");
 }

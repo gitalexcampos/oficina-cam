@@ -296,7 +296,10 @@ fn live_assembly_switch_and_first_stops() {
         let tablet = mode != "classic";
         let width = input[13].round() as f32;
         let height = input[14].round() as f32;
-        let reopen = env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("reopen");
+        let reopen = matches!(
+            env::var("OFICINA_LIVE_PICKER").as_deref(),
+            Ok("reopen" | "editor-legend")
+        );
         let full = !tablet
             && matches!(
                 env::var("OFICINA_LIVE_PICKER").as_deref(),
@@ -305,7 +308,8 @@ fn live_assembly_switch_and_first_stops() {
                     | "machine-finish"
                     | "exit"
                     | "editor-zero"
-                    | "reopen")
+                    | "reopen"
+                    | "editor-legend")
             );
         let size = if reopen {
             if tablet {

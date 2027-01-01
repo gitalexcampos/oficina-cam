@@ -77,6 +77,10 @@ impl Contacts {
                 if event.target == Target::Covered {
                     preserve = false;
                 }
+            } else if !self.navigation.captures(event.id) {
+                // A tap on an overlay can end a frame after its press.
+                // Do not reclaim focus from the newly activated widget.
+                preserve = false;
             }
         }
         let rect = gestures::Rect {

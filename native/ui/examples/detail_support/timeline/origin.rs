@@ -8,6 +8,7 @@ mod editor_origin;
 mod exit_metrics;
 mod finish;
 mod inspector;
+mod legend_metrics;
 mod machine;
 mod reopen_metrics;
 mod returned;

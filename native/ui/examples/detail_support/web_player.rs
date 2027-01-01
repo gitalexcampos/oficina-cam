@@ -338,6 +338,13 @@ impl TimelineProbe {
             .unwrap()
             .reopen_buffer(self.state.borrow().as_ref(), model)
     }
+    pub fn editor_legend_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .editor_legend_metrics(self.state.borrow().as_ref())
+    }
     pub fn editor_zero_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

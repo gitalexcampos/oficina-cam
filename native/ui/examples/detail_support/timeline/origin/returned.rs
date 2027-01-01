@@ -228,12 +228,22 @@ impl Editor {
         self.draw_editor(ui, host.draft.as_ref().unwrap());
         self.panel.set_unit(self.unit);
         self.panel.dimensions(ui, outer, self.tablet);
-        self.legend_state = if picking {
-            Default::default()
-        } else {
-            self.legend
-                .show_editor(ui, outer, self.tablet, &mut self.paths, self.language)
-        };
+        // The tablet disclosure remains actionable over a G54 notification.
+        if self.tablet {
+            self.zero_confirmation(ui, host, outer);
+        }
+        self.legend_state = self.legend.show_editor_picking(
+            ui,
+            outer,
+            self.tablet,
+            &mut self.paths,
+            self.language,
+            picking,
+        );
+        if !self.tablet {
+            self.zero_confirmation(ui, host, outer);
+        }
+        edges.extend(self.legend_state.trigger);
         let hint = mouse_hint(ui, outer, self.tablet);
         edges.extend(
             self.panel
@@ -242,6 +252,19 @@ impl Editor {
                 .flatten(),
         );
         let canvas = Buttons::canvas(ui, rect);
+        // The browser keeps focus on the view after Escape. Leave the key
+        // event available to the origin picker and the command menu.
+        if canvas.has_focus() {
+            ui.memory_mut(|m| {
+                m.set_focus_lock_filter(
+                    canvas.id,
+                    egui::EventFilter {
+                        escape: true,
+                        ..Default::default()
+                    },
+                )
+            });
+        }
         let button = self.features.is_some().then(|| {
             oficina_ui::stock_picker::scene::toggle_localized(
                 ui,
@@ -302,7 +325,7 @@ impl Editor {
             ui.ctx().request_repaint();
         }
         if let Some(button) = button {
-            self.origin_action(ui, host, outer, button, hits.chosen, suppressed);
+            self.origin_action(ui, host, button, hits.chosen, suppressed);
         }
         host.body_focus = ui.memory(|m| m.focused().is_none());
     }

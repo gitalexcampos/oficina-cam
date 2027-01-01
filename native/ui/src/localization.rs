@@ -3,6 +3,7 @@ mod editor_zero;
 mod end;
 mod exit;
 mod finish;
+mod legend;
 mod lighting;
 mod machine;
 mod material;
@@ -51,6 +52,7 @@ impl Language {
             .chain(exit::ROWS)
             .chain(editor_zero::ROWS)
             .chain(simulation_command::ROWS)
+            .chain(legend::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
     }
