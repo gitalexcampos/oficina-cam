@@ -2,6 +2,23 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · geometria dos 33 casos a partir da seleção
+
+Entrada `fbc1fe28128e1b2cf1dff388834e77e2fa04b251`. Código testado
+`5e7b35aee68c00fd47ff97b480c1c98288ea1855` na branch local `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+
+- [x] [Implementação Rust isolada, parecer e provas](F5-GEOMETRIA-DA-SELECAO.md).
+  Claude Opus 5.6 Máx no planejamento e Alto no teste de orientação. Windows e WASM
+  coincidiram com a referência nos 38 círculos, 222 faixas, 666 primeiras consultas XY
+  e quatro níveis das duas edições. Três testes Rust e 22 controles negativos por alvo.
+- [x] A entrada normal, sem a opção da bancada, reproduziu as 33 pendências e B20.
+  Grupo gráfico de 35 cenários em egui e Edge, dez idiomas. Nenhuma liberação de percurso.
+- [ ] **0/33 operações em paridade nova.** Faltam as decisões de vizinhança, a cobertura
+  adaptativa e a projeção por nível. Permanecem as revisões 5, 1 e 2, respectivamente,
+  além das duas negativas independentes e B20. Próximo bloco independente previsto
+  é a identidade das instâncias na seleção STEP de montagem.
+
 ## F5 em andamento · 01/01/2027 · segunda opinião sobre os 33 casos
 
 Entrada limpa `31140146a68989b514acb2bdf0aa01c4ed2e8205` na branch local
