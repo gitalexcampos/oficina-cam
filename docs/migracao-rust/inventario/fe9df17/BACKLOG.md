@@ -89,3 +89,8 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   Em 01/01/2027 Alex definiu a [geometria nominal como referência obrigatória](F5-TRANSFERENCIA.md#geometria-nominal-e-movimento-completo)
   para os 19 pares. Proteger o movimento completo, inclusive após arredondamento.
   B22 continua aberta. A decisão de produto não aprova a revisão 5.
+  O [parecer de bancada](p24-258d0364/P24-CORREDOR-NOMINAL.md) relatou 189 de
+  3.000 pares sintéticos com folga abaixo de 1,5 µm após arredondamento métrico
+  em casos que passariam pela guarda inicial. A menor folga relatada foi 1,028 µm.
+  É um alerta a conferir separadamente. Não foi reproduzido no editor Rust.
+  Preservar o bloqueio de saída e a exigência de verificar o movimento completo.

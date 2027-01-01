@@ -1,0 +1,15 @@
+{
+  total: 1546,
+  jsRecusa: 1080,
+  inclusao: 140,
+  distancia: 940,
+  iguais: 1546,
+  inconclusivo: 0,
+  explicaSemRecusaJS: 0,
+  calaComRecusaJS: 0,
+  cordaDiferente: 0,
+  winWasmDiferem: 0,
+  docDiferente: 0
+}
+primeiras diferencas []
+22 casos externos separate:0/0/0 below:19972/19972/19972 boundary:0/0/0 above:0/0/0 crossing:1/1/1 tangent:1/1/1 nested:3/3/3 diagonal-below:4866/4866/4866 diagonal-above:0/0/0 oblique-below:1794/1794/1794 oblique-above:0/0/0 y-axis:0/0/0 multiple:0/0/0 single:0/0/0 steep:0/0/0 directed:0/0/0 continuous:0/0/0 tabs:0/0/0 width:770/770/770 offset:514/514/514 allowance:770/770/770
