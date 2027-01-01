@@ -192,6 +192,16 @@ impl TimelineProbe {
             .material_metrics(self.state.borrow().as_ref())
     }
 
+    pub fn end_labels(&self) -> String {
+        self.playback(Player::end_labels)
+    }
+    pub fn end_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .end_metrics(self.state.borrow().as_ref())
+    }
     pub fn finish_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

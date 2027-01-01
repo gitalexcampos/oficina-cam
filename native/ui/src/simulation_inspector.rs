@@ -1,5 +1,6 @@
 //! Tablet simulation settings in the paused whole-assembly view.
 //! Controls only emit presentation commands. The host owns CAM and clock state.
+mod end;
 mod finish;
 mod lighting;
 mod material;
@@ -45,6 +46,7 @@ impl Default for Visibility {
 pub struct Inspector {
     pub open: bool,
     pub finish: finish::Finish,
+    pub end: end::End,
     pub view: ViewPicker,
     pub lighting: Lighting,
     pub material: Material,
@@ -62,6 +64,22 @@ pub struct Inspector {
 impl Inspector {
     pub fn scroll(&self) -> [f32; 3] {
         [self.scroll.top, self.scroll.height, self.scroll.client]
+    }
+
+    /// scrollIntoView({block: "nearest"}) for the fixed shank alert.
+    /// Resolve against the live scroll port, including its eight-point inset.
+    pub fn reveal_warning(&mut self, warning: Rect) {
+        let Some(crop) = self.boxes[0] else { return };
+        let visible = crop.shrink(8.);
+        let delta = if warning.top() < visible.top() {
+            warning.top() - visible.top()
+        } else if warning.bottom() > visible.bottom() {
+            warning.bottom() - visible.bottom()
+        } else {
+            0.
+        };
+        self.scroll.top =
+            (self.scroll.top + delta.round()).clamp(0., self.scroll.height - self.scroll.client);
     }
 
     /// scrollIntoView(nearest) has brought the warning into view before
@@ -111,6 +129,7 @@ impl Inspector {
         self.ring = false;
         let Some(frame) = frame else {
             self.finish.hide(ui);
+            self.end.hide(ui);
             self.view.show(ui, None, self.lighting.language);
             self.scroll.input(ui, None);
             self.lighting.show(ui, None, 0., contacts);

@@ -41,6 +41,7 @@ pub(super) enum Route {
     Material,
     Finish,
     View,
+    End,
 }
 
 impl Route {
@@ -53,6 +54,7 @@ impl Route {
             "material" => Some(Self::Material),
             "finish" => Some(Self::Finish),
             "view" => Some(Self::View),
+            "end" => Some(Self::End),
             _ => None,
         }
     }
@@ -69,6 +71,7 @@ impl Route {
             Self::Material => ("material", 29, 240),
             Self::Finish => ("finish", 4, 78),
             Self::View => ("view", 12, 97),
+            Self::End => ("end", 10, 88),
         }
     }
 }
@@ -111,7 +114,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     let stem = format!("{mode}-{panel}");
     let actions = fs::read_to_string(dir.join(format!("{stem}.actions"))).unwrap();
     let finish = matches!(route, Route::Finish);
-    let stock = (!finish).then(|| h.state().as_ref().unwrap().heights().to_vec());
+    let end = matches!(route, Route::End);
+    let stock = (!finish && !end).then(|| h.state().as_ref().unwrap().heights().to_vec());
     let mut file = File::create_new(dir.join(format!("{stem}.native.txt"))).unwrap();
     let extra = if mode == "landscape" {
         match route {
@@ -157,6 +161,7 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::Material => origin.material_metrics(slot),
                 Route::Finish => origin.finish_metrics(slot),
                 Route::View => origin.view_metrics(slot),
+                Route::End => origin.end_metrics(slot),
             };
             assert_eq!(row.len(), fields, "{state}");
             let labels = if matches!(route, Route::View) {
@@ -185,13 +190,25 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 player.labels()
             } else {
                 // Refining stops again. Returning to detail leaves only a proximity warning.
-                let paused = if state == "return-detailed" { 0. } else { 1. };
+                let paused = if matches!(state, "return-detailed" | "near-bottom") {
+                    0.
+                } else {
+                    1.
+                };
                 assert_eq!(&row[4..6], &[paused, 0.], "{state}: paused, ack");
-                let side = if matches!(i, 1 | 2) { 576 } else { 288 };
+                let side = if matches!(state, "inspect-finish" | "quality-focus") {
+                    576
+                } else {
+                    288
+                };
                 assert_eq!(player.heights().len(), side * side);
                 write_stock(dir, &format!("{stem}-{state}"), player.heights());
                 println!("{stem} {state} {:?}", &row[..6]);
-                player.finish_labels()
+                if end {
+                    player.end_labels()
+                } else {
+                    player.finish_labels()
+                }
             };
             writeln!(
                 file,

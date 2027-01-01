@@ -23,7 +23,7 @@ pub(super) struct Inspection {
     pub finish_edits: u32,
     scroll_at_stop: f32,
     upper: f64,
-    paused: bool,
+    pub(super) paused: bool,
 }
 
 fn decode(input: &[f64]) -> Result<(Envelope, Vec<Motion>), &'static str> {

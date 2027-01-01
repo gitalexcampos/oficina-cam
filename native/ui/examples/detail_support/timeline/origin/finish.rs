@@ -3,6 +3,14 @@ use super::{Player, Probe};
 use oficina_parity::cam::whole_grid::Quality;
 
 impl Player {
+    pub fn end_labels(&self) -> String {
+        format!(
+            "{}\t{}",
+            self.finish_labels(),
+            self.inspection.as_ref().unwrap().panel.end.note
+        )
+    }
+
     pub fn finish_labels(&self) -> String {
         format!(
             "{}\t{}",
@@ -13,6 +21,28 @@ impl Player {
 }
 
 impl Probe {
+    pub fn end_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
+        let mut row = self.finish_metrics(slot);
+        if row.is_empty() {
+            return row;
+        }
+        let end = &self
+            .player()
+            .or(slot)
+            .unwrap()
+            .inspection
+            .as_ref()
+            .unwrap()
+            .panel
+            .end;
+        row.extend([f64::from(end.focused), f64::from(end.ring)]);
+        for r in [end.rect, end.note_rect] {
+            row.extend(r.map_or([-1.; 4], |r| {
+                [r.left(), r.top(), r.width(), r.height()].map(f64::from)
+            }));
+        }
+        row
+    }
     pub fn finish_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
         let (Some(p), Some(draft)) = (self.player().or(slot), self.draft.as_ref()) else {
             return vec![];

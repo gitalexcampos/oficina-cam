@@ -1,4 +1,5 @@
 //! Authored interface translations shared by the native and WASM UI.
+mod end;
 mod finish;
 mod lighting;
 mod material;
@@ -29,8 +30,15 @@ impl Language {
             .chain(material::ROWS)
             .chain(finish::ROWS)
             .chain(view::ROWS)
+            .chain(end::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
+    }
+
+    /// Individual XYZ preview in mm, G54 and Mach3, for the CNC XYZ + A fixture.
+    /// `top` is the initial height relative to the work zero.
+    pub fn simulation_note(self, top: f64) -> String {
+        end::NOTES[self as usize].replace("{top}", &decimal_three(top))
     }
 
     /// Describe the current visual XYZ grid in millimetres, as in the portable inspector.
@@ -49,7 +57,7 @@ impl Language {
             Quality::Finish => "Acabamento",
         });
         let [nx, ny] = cells;
-        let step = grid_step(pitch[0].max(pitch[1]));
+        let step = decimal_three(pitch[0].max(pitch[1]));
         let samples = self.text("amostras XY a cada");
         let mut description = format!("{quality} · {samples} {step} mm · {nx} × {ny}. ");
         if limited {
@@ -65,8 +73,7 @@ impl Language {
 
 // Number.toFixed(3) rounds exact ties away from zero. Scale the integer
 // significand to avoid rounding a near-midpoint twice.
-#[cfg(feature = "detail-scene")]
-fn grid_step(pitch: f64) -> String {
+fn decimal_three(pitch: f64) -> String {
     let value = pitch.abs();
     if value >= 1e21 {
         return oficina_parity::length::format_length(pitch, "mm");
@@ -105,7 +112,23 @@ mod tests {
             Language::En.detail_description(Quality::Standard, [18, 33], [0.0625, 0.04], true);
         assert!(limited.contains("0.063 mm · 18 × 33."));
         assert!(limited.contains("Detail limit for this stock size."));
-        assert_eq!(grid_step(1.2345), "1.234");
+        assert_eq!(decimal_three(1.2345), "1.234");
+    }
+
+    #[test]
+    fn final_result_note_uses_the_relative_g54_top() {
+        assert_eq!(
+            Language::Pt.simulation_note(0.),
+            "Topo inicial: G54 Z0.000 mm. Prévia geométrica da ferramenta, sem prever \
+             rugosidade real, vibração ou flexão. Tempo estimado com os limites e aceleração \
+             da máquina “CNC XYZ + A”. Inclui pausas do programa e o tempo configurado para \
+             trocas manuais. O ajuste de cantos é uma aproximação; não configura nem reproduz \
+             exatamente o CV do Mach3. A verificação de fixadores é separada: consulte \
+             Configuração → Fixadores e o escopo do relatório."
+        );
+        assert!(Language::En
+            .simulation_note(-0.0625)
+            .contains("G54 Z-0.063 mm."));
     }
 
     #[test]
@@ -126,12 +149,14 @@ mod tests {
         assert_eq!(material::ROWS.len(), 13);
         assert_eq!(finish::ROWS.len(), 11);
         assert_eq!(view::ROWS.len(), 3);
+        assert_eq!(end::ROWS.len(), 2);
         for (index, language) in languages.into_iter().enumerate() {
             for &(source, translations) in lighting::ROWS
                 .iter()
                 .chain(material::ROWS)
                 .chain(finish::ROWS)
                 .chain(view::ROWS)
+                .chain(end::ROWS)
             {
                 assert_eq!(
                     language.text(source),

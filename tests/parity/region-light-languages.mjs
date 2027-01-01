@@ -70,6 +70,15 @@ assert.equal(viewLabel, 'Visualização');
 assert.deepEqual(viewOptions, [['stock', 'Material simulado'], ['model', 'Modelo STL']]);
 const viewKeys = [viewLabel, ...viewOptions.map(([, label]) => label)];
 
+const endControls = new Map([
+ ['sim-end', 'Ver resultado final', '', ' ⇥'],
+ ['simulate-program', 'Simular selecionadas', '▶ ', ''],
+].map(([id, key, before, after]) => {
+ const button = html.match(new RegExp('<button id="' + id + '"[^>]*>([^<]+)</button>', 'u'))?.[1];
+ assert.equal(button, before + key + after, 'Frozen caption for ' + id);
+ return [button, [key, before, after]];
+}));
+
 // Run only the frozen inspector readout with an isolated DOM slot. These
 // fixtures cover the observed whole-stock settings and the optional suffixes.
 const app = git(['show', BASE + ':src/app/app.js']);
@@ -104,6 +113,48 @@ for (const [quality, label, [nx, ny], [dx, dy], samplingLimited, basic] of detai
  }
 }
 
+// Read the exact portable note for the individual G54/Mach3 tablet fixture.
+const describeBody = app.match(/^function describeSimulation\(\)\{[^]*?^\}/mu)?.[0];
+assert.ok(describeBody, 'Missing frozen portable simulation note');
+const machineSource = git(['show', BASE + ':src/machines/machine-profile.js']);
+const builtIn = machineSource.match(/^export (function isBuiltInMachineName\([^\n]+)/mu)?.[1];
+assert.ok(builtIn, 'Missing frozen machine naming rule');
+const describe = new Function('sim', '$', 'selectedMachine', 'selectedPostProcessor',
+ 'updateSimulationDetail', builtIn + '\n' + describeBody + '\ndescribeSimulation();');
+const portableNote = top => {
+ const note = {};
+ describe({result: {origin: {position: [0, 0, 0]}}, stock: {top}}, id => id === 'sim-note' ? note : {},
+  {name: 'CNC XYZ + A'}, 'mach3', () => {});
+ return note.textContent;
+};
+const noteAtZero = portableNote(0);
+const endReference = new URL('../../artifacts/131/region-tablet-end/reference/report.json', import.meta.url);
+if (existsSync(endReference)) {
+ const report = JSON.parse(readFileSync(endReference, 'utf8'));
+ assert.equal(report.sha, BASE);
+ for (const mode of ['landscape', 'portrait']) {
+  const run = report.runs.find(row => row.mode === mode);
+  assert.ok(run?.passed && !run.errors.length, 'Missing tablet end evidence for ' + mode);
+  for (const stage of ['stop', 'end-bottom', 'end-key-bottom', 'near-bottom']) {
+   const row = run.states.find(row => row.state === stage);
+   assert.equal(row?.nodes.note.text, noteAtZero, mode + ' / ' + stage);
+   assert.deepEqual([row.nodes.end.text, row.nodes.simulateSelected.text], [...endControls.keys()]);
+   assert.equal(row.nodes.simulateSelected.disabled, true);
+  }
+ }
+}
+
+const endNotes = LANGUAGES.map(language => {
+ const localized = translateText(noteAtZero, language);
+ assert.match(localized, /G54 Z0\.000/u, 'Missing G54 top token in ' + language);
+ const template = localized.replace('G54 Z0.000', 'G54 Z{top}');
+ for (const top of [0, -0.0625, 1.2345]) {
+  assert.equal(template.replace('{top}', top.toFixed(3)), translateText(portableNote(top), language),
+   language + ' / localized simulation note');
+ }
+ return template;
+});
+
 const quote = text => {
  // These interface labels are single-line strings. JSON quotes and escapes
  // their printable content exactly as Rust string literals do.
@@ -114,14 +165,16 @@ const quote = text => {
 function generate(keys) {
  const rows = [];
  for (const key of keys) {
-  const authored = I18N_CATALOG[key];
+  const [catalogKey, prefix, suffix] = endControls.get(key) ?? [key, '', ''];
+  const authored = I18N_CATALOG[catalogKey];
   assert.ok(authored, 'Missing authored key: ' + key);
   const translations = LANGUAGES.map(language => {
-   const value = language === 'pt' ? (authored.pt ?? key) : authored[language];
+   const value = language === 'pt' ? (authored.pt ?? catalogKey) : authored[language];
    const label = language + ' / ' + key;
    assert.ok(typeof value === 'string' && value.trim(), 'Missing translation: ' + label);
-   assert.equal(translateText(key, language), value, 'Runtime lookup differs: ' + label);
-   return value;
+   const caption = prefix + value + suffix;
+   assert.equal(translateText(key, language), caption, 'Runtime lookup differs: ' + label);
+   return caption;
   });
   rows.push(
    '    (',
@@ -148,11 +201,19 @@ const groups = [
  ['material', [...materialLabels, ...options]],
  ['finish', FINISH],
  ['view', viewKeys],
+ ['end', [...endControls.keys()]],
 ];
 // Validate all groups before replacing a generated file.
 const tables = groups.map(([name, keys]) => ({
  output: new URL('../../native/ui/src/localization/' + name + '.rs', import.meta.url),
- expected: generate(keys),
+ expected: generate(keys) + (name === 'end' ? [
+  '',
+  '#[rustfmt::skip]',
+  'pub(super) const NOTES: [&str; ' + LANGUAGES.length + '] = [',
+  ...endNotes.map(note => '    ' + quote(note) + ','),
+  '];',
+  '',
+ ].join('\n') : ''),
  count: keys.length * LANGUAGES.length,
 }));
 for (const {output, expected} of tables) {
@@ -166,4 +227,4 @@ for (const {output, expected} of tables) {
  );
 }
 const count = tables.reduce((total, table) => total + table.count, 0);
-console.log('PASS: ' + count + ' inspector entries and stock descriptions match ' + BASE + '.');
+console.log('PASS: ' + count + ' inspector entries, stock descriptions and simulation notes match ' + BASE + '.');

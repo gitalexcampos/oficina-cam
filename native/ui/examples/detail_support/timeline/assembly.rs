@@ -259,7 +259,35 @@ impl Player {
                     self.scene.playback.grid(),
                 )
             });
+        let end = self
+            .inspection
+            .as_mut()
+            .filter(|_| panels.is_some())
+            .is_some_and(|info| {
+                let panel = &mut info.panel;
+                let crop = panel.boxes[0].unwrap();
+                let scroll = panel.scroll()[0];
+                let top = self.scene.overlays.as_ref().unwrap().view.block.top;
+                panel
+                    .end
+                    .show(ui, crop, scroll, panel.open, panel.lighting.language, top)
+            });
         ui.set_clip_rect(previous_clip);
+        if end {
+            // app.js:3060. A request for the last instant is not a
+            // continuation and does not itself emit a slider input.
+            let warning = assembly.message.rect;
+            self.update(ui.ctx(), Some(1000));
+            if self.transport.refusal.is_none() && self.scene.cursor.as_ref().unwrap().paused() {
+                let info = self.inspection.as_mut().unwrap();
+                // The scope and holder toggle are part of the same alert.
+                let mut safety = warning;
+                safety.set_height(warning.height() + 97.171875);
+                info.panel.reveal_warning(safety);
+                info.paused = false;
+            }
+            return None;
+        }
         if finish || choice.is_some() {
             if self.transport.refusal.is_some() {
                 return Some(view);
