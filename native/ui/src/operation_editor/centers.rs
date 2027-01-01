@@ -18,6 +18,9 @@ impl OperationPanel {
         let label = |s: &'static str| lang.text(s);
         ui.horizontal_wrapped(|ui| {
             ui.label(label("Centros de furação"));
+            if self.editor.step_available() {
+                self.circle_button(ui);
+            }
             if let Some(enabled) = self.editor.same_diameter_available() {
                 if self.button(ui, "pick-same-holes", "Selecionar mesmo diâmetro", enabled) {
                     self.failure = self.editor.select_same_diameter().err();

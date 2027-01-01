@@ -55,6 +55,8 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         "Perfis de ocorrências STEP transformadas não são suportados.",
         "Escolha um perfil circular fechado para obter o centro.",
         "Use a vista superior para selecionar círculos.",
+        "Selecionar centros de círculos",
+        "Concluir seleção de furos",
         "Clique na aresta de um círculo para selecionar o centro.",
         "Há mais de um perfil neste ponto. Clique em uma aresta exclusiva.",
         "Seleção do ponto zero inválida.",
@@ -212,7 +214,7 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         .unwrap();
     assert!(source.status.success());
     let expected = oficina_project_probe::machining::read_input(&source.stdout).unwrap();
-    assert_eq!(keys.len(), 177);
+    assert_eq!(keys.len(), 179);
     for (i, key) in keys.into_iter().enumerate() {
         assert_eq!(Language::Pt.translated(key), key);
         for language in [

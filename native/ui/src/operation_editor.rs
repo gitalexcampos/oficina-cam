@@ -4,6 +4,7 @@ use crate::localization::Language;
 use egui::{Button, Pos2, Ui};
 use oficina_project_probe::machining::editor::{Editor, Pending, Reply};
 use std::collections::BTreeMap;
+mod canvas;
 mod centers;
 #[cfg(test)]
 mod labels;
@@ -23,6 +24,7 @@ struct Field {
 
 pub struct OperationPanel {
     editor: Editor,
+    canvas: Option<canvas::Canvas>,
     fields: Vec<Field>,
     targets: BTreeMap<String, Pos2>,
     xy: [String; 2],
@@ -35,6 +37,7 @@ impl OperationPanel {
     pub fn new(editor: Editor) -> Self {
         let mut panel = Self {
             editor,
+            canvas: None,
             fields: vec![],
             targets: BTreeMap::new(),
             xy: Default::default(),
@@ -310,6 +313,24 @@ impl OperationPanel {
         self.targets.clear();
         self.centers.clear();
         let lang = Language::from(self.editor.language());
+        if self.canvas.is_some() && self.editor.step_available() {
+            return ui.columns(2, |cols| {
+                let job = self.form(&mut cols[0], lang);
+                if job.is_none() && self.editor.step_available() {
+                    if let Err(error) = self.canvas_ui(&mut cols[1], lang) {
+                        if self.failure.as_deref() != Some(&error) {
+                            self.failure = Some(error);
+                            cols[1].ctx().request_repaint();
+                        }
+                    }
+                }
+                job
+            });
+        }
+        self.form(ui, lang)
+    }
+
+    fn form(&mut self, ui: &mut Ui, lang: Language) -> Option<Pending> {
         ui.heading(self.editor.family_label());
         let draft = self.editor.parameters().is_some();
         if draft {

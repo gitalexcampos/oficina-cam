@@ -16,6 +16,11 @@ fn xyz_step_matching() {
 }
 
 #[test]
+fn xyz_step_canvas() {
+    replay("step-canvas");
+}
+
+#[test]
 fn xyz_cycles() {
     replay("cycles");
 }
@@ -44,6 +49,15 @@ fn compact_thread_actions() {
     replay("compact");
 }
 fn replay(group: &str) {
+    let renderer = group.starts_with("step-").then(|| {
+        pollster::block_on(egui_wgpu::RenderState::create(
+            &Default::default(),
+            &wgpu::Instance::default(),
+            None,
+            Default::default(),
+        ))
+        .unwrap()
+    });
     let size = if group == "compact" {
         vec2(860., 570.)
     } else {
@@ -61,18 +75,26 @@ fn replay(group: &str) {
             revision: 3,
         };
         let lang = Language::parse(row["locale"].as_str().unwrap()).unwrap();
+        let reopen = row["reopen"].is_object();
         let editor = Editor::open(
-            row["request"].clone(),
-            target,
+            if reopen {
+                row["reopen"]["request"].clone()
+            } else {
+                row["request"].clone()
+            },
+            target.clone(),
             row["saved"].as_u64(),
             3,
             lang,
         )
         .unwrap();
-        let view = View {
-            panel: OperationPanel::new(editor),
-            work: None,
-        };
+        let mut panel = OperationPanel::new(editor);
+        if let Some(state) = &renderer {
+            panel
+                .bind_step_canvas(state, f64::sin_cos, f64::exp)
+                .unwrap();
+        }
+        let view = View { panel, work: None };
         let mut h = Harness::builder()
             .with_context_setup(fonts)
             .with_size(size)
@@ -86,10 +108,72 @@ fn replay(group: &str) {
                 view,
             );
         h.run_steps(5);
+        let canvas_point =
+            |panel: &OperationPanel, coords: &[oficina_project_probe::machining::Value]| {
+                let min = panel.target("step-canvas-min").unwrap();
+                let max = panel.target("step-canvas-max").unwrap();
+                let [x, y, w, d]: [f64; 4] = std::array::from_fn(|i| coords[i].as_f64().unwrap());
+                let scale = ((f64::from(max.x - min.x) - 80.) / w)
+                    .min((f64::from(max.y - min.y) - 65.) / d);
+                let point = min + (max - min) * 0.5 + vec2((x * scale) as f32, (y * scale) as f32);
+                assert!(egui::Rect::from_min_max(min, max).contains(point));
+                point
+            };
+        if reopen {
+            click(&mut h, "pick-drill-holes");
+            let pos = canvas_point(&h.state().panel, row["reopen"]["held"].as_array().unwrap());
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            h.input_mut()
+                .events
+                .extend([Event::PointerMoved(pos), button(true)]);
+            h.run_steps(2);
+            let next = Editor::open(row["request"].clone(), target, None, 3, lang).unwrap();
+            let mut panel = OperationPanel::new(next);
+            panel
+                .bind_step_canvas(renderer.as_ref().unwrap(), f64::sin_cos, f64::exp)
+                .unwrap();
+            h.state_mut().panel = panel;
+            h.run_steps(3);
+            h.input_mut().events.push(button(false));
+            h.run_steps(3);
+            assert_eq!(h.state().panel.failure(), None);
+        }
         for (i, step) in row["steps"].as_array().unwrap().iter().enumerate() {
             let at = format!("{id}.{i}");
             if let Some(key) = step["click"].as_str() {
                 click(&mut h, key);
+                h.run_steps(3);
+            } else if let Some(coords) = step["canvas"].as_array() {
+                let point = canvas_point(&h.state().panel, coords);
+                if let Some(delta) = step["wheelWhileHeld"].as_f64() {
+                    h.input_mut().events.push(Event::PointerMoved(point));
+                    for pressed in [true, false] {
+                        h.input_mut().events.push(Event::PointerButton {
+                            pos: point,
+                            button: PointerButton::Primary,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        });
+                        h.run_steps(2);
+                        if pressed {
+                            h.input_mut().events.push(Event::MouseWheel {
+                                unit: egui::MouseWheelUnit::Point,
+                                source: egui::MouseWheelSource::Unknown,
+                                phase: egui::TouchPhase::Move,
+                                delta: vec2(0., delta as f32),
+                                modifiers: Modifiers::NONE,
+                            });
+                            h.run_steps(3);
+                        }
+                    }
+                } else {
+                    click_at(&mut h, point);
+                }
                 h.run_steps(3);
             } else if step["scroll"] == true {
                 h.input_mut()
@@ -138,9 +222,12 @@ fn replay(group: &str) {
             }
         }
         if step_review {
-            assert!(matches!(group, "step-holes" | "step-matching"));
+            assert!(matches!(
+                group,
+                "step-holes" | "step-matching" | "step-canvas"
+            ));
             let panel = &h.state().panel;
-            if group == "step-matching" {
+            if matches!(group, "step-matching" | "step-canvas") {
                 let holes = &panel.editor().parameters().unwrap()["drillHoles"];
                 placement::equal(holes, &row["expected"], id);
             }

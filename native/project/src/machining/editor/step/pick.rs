@@ -13,6 +13,24 @@ pub struct StepRims {
 }
 
 impl StepRims {
+    /// app.js draws the circular outlines only. Hit testing still uses all wires.
+    pub fn circles(&self) -> Result<Vec<Vec<[f64; 3]>>, String> {
+        let mut circles = Vec::new();
+        for profile in self.profiles.iter().filter(|p| p["circle"].is_object()) {
+            let z = profile["z"].as_f64().ok_or(INVALID)?;
+            let mut line = Vec::new();
+            for p in profile["points"].as_array().ok_or(INVALID)? {
+                line.push([
+                    p[0].as_f64().ok_or(INVALID)?,
+                    p[1].as_f64().ok_or(INVALID)?,
+                    z,
+                ]);
+            }
+            circles.push(line);
+        }
+        Ok(circles)
+    }
+
     pub fn current(&self, editor: &Editor) -> bool {
         self.snapshot.current(editor)
     }

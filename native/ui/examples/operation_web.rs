@@ -7,6 +7,8 @@ use oficina_project_probe::machining::read_input;
 use oficina_ui::{operation_editor::OperationPanel, placement::Placement};
 #[path = "operation_web/dispatch.rs"]
 mod dispatch;
+#[path = "shared/rotation.rs"]
+mod rotation;
 use dispatch::{Flight, Stats};
 use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::prelude::*;
@@ -156,6 +158,10 @@ impl BrowserOperation {
                 canvas,
                 options,
                 Box::new(move |cc| {
+                    if let Screen::Operation(p) = &mut *panel.borrow_mut() {
+                        let renderer = cc.wgpu_render_state.as_ref().ok_or("no render state")?;
+                        p.bind_step_canvas(renderer, rotation::host_trig, rotation::host_exp)?;
+                    }
                     if let Some(font) = cjk {
                         // This panel uses only the proportional family.
                         cc.egui_ctx.add_font(egui::FontInsert::new(

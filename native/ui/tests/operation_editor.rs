@@ -39,6 +39,9 @@ fn click(h: &mut Harness<'_, View>, key: &str) {
         .panel
         .target(key)
         .unwrap_or_else(|| panic!("missing {key}"));
+    click_at(h, pos);
+}
+fn click_at(h: &mut Harness<'_, View>, pos: egui::Pos2) {
     h.input_mut().events.push(Event::PointerMoved(pos));
     for pressed in [true, false] {
         h.input_mut().events.push(Event::PointerButton {

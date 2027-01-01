@@ -135,16 +135,40 @@ try{
    }finally{await stop()}
    continue;
   }
-  const editors=['centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching'];
+  const editors=['centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
   assert(['assembly','rotary',...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
-  for(const {id,request,locale,steps,saved} of rows){
+  for(const {id,request,locale,steps,saved,reopen} of rows){
    languages.add(locale);
+   const point=async([x,y,w,d])=>{
+    const corners=await page.evaluate(()=>['min','max'].map(k=>Array.from(globalThis.app.action('step-canvas-'+k))));
+    const [[l,t],[r,b]]=corners;
+    const scale=Math.min((r-l-80)/w,(b-t-65)/d);
+    const u=(l+r)/2+x*scale;
+    const v=(t+b)/2+y*scale;
+    assert(u>=l&&u<r&&v>=t&&v<b,id+' off canvas '+JSON.stringify(corners));
+    return [u,v];
+   };
+   if(reopen){
+    await start(reopen.request,locale);
+    try{
+     await action('pick-drill-holes');
+     await page.mouse.move(...await point(reopen.held));
+     await page.mouse.down();
+     await settle();
+     counts.clicks++;
+    }finally{await stop()}
+   }
    await start(request,locale,saved);
    let at=id;
    try{
+    if(reopen){
+     await page.mouse.up();
+     await settle();
+     assert.equal(await page.evaluate(()=>globalThis.app.error()),'');
+    }
     for(const [i,s] of steps.entries()){
      at=id+'.'+i;
      if(s.click){
@@ -169,6 +193,20 @@ try{
         null,{timeout:5000});
        await settle();
       }
+      counts.clicks++;
+     }else if(s.canvas){
+      const [u,v]=await point(s.canvas);
+      if(s.wheelWhileHeld){
+       await page.mouse.move(u,v);
+       await page.mouse.down();
+       await settle();
+       await page.mouse.wheel(0,-s.wheelWhileHeld);
+       await settle();
+       await page.mouse.up();
+      }else{
+       await page.mouse.click(u,v);
+      }
+      await settle();
       counts.clicks++;
      }else if(s.scroll){
       await page.mouse.move(150,250);

@@ -5,6 +5,8 @@ use super::*;
 use centers::xy;
 mod pick;
 pub use pick::StepRims;
+mod view;
+pub use view::StepView;
 
 const STALE: &str = "O modelo ou a seleção mudou. Revise as alturas novamente.";
 const MISSING: &str =
