@@ -8,7 +8,7 @@ pub mod scene;
 #[cfg(test)]
 mod tests;
 
-use crate::view_buttons::keyboard_input;
+use crate::{localization::Language, view_buttons::keyboard_input};
 use egui::{vec2, Pos2, Rect, Role, Sense, Ui, WidgetInfo};
 use oficina_parity::{
     editor::stock_origin::point_name,
@@ -40,14 +40,20 @@ fn circle(origin: Pos2, h: &Handle) -> Rect {
     Rect::from_center_size(origin + vec2(x, y), vec2(30., 30.))
 }
 
+#[cfg(test)]
 fn label(h: &Handle) -> (String, String) {
-    let face = match h.plane {
+    label_localized(h, Language::Pt)
+}
+
+fn label_localized(h: &Handle, language: Language) -> (String, String) {
+    let face = language.text(match h.plane {
         Plane::Top => "Topo do bloco",
         Plane::Bottom => "Base do bloco",
-    };
-    let name = point_name(h.point).expect("nine stock positions");
+    });
+    let name = language.text(point_name(h.point).expect("nine stock positions"));
+    let action = language.text("definir zero no");
     (
-        format!("{face}: definir zero no {name}"),
+        format!("{face}: {action} {name}"),
         format!("{face} · {name}"),
     )
 }
@@ -115,6 +121,16 @@ impl Targets {
     }
 
     pub fn show_buttons(&self, ui: &mut Ui, viewport: Rect, above: &[Rect]) -> Response {
+        self.show_buttons_localized(ui, viewport, above, Language::Pt)
+    }
+
+    pub fn show_buttons_localized(
+        &self,
+        ui: &mut Ui,
+        viewport: Rect,
+        above: &[Rect],
+        language: Language,
+    ) -> Response {
         let keyboard = keyboard_input(ui);
         let id = |i: usize| ui.make_persistent_id(("stock-zero", i));
         let focus =
@@ -134,7 +150,7 @@ impl Targets {
         for (i, h) in self.handles.iter().enumerate() {
             let Some(rect) = self.bounds(i) else { continue };
             let r = ui.interact(rect, id(i), Sense::click());
-            let (aria, title) = label(h);
+            let (aria, title) = label_localized(h, language);
             r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), aria.as_str()));
             let pointer = r.clicked_by(egui::PointerButton::Primary);
             if r.clicked()

@@ -2,7 +2,7 @@ use oficina_parity::{
     cam::work_origin::{OriginError, Parameters, Plane},
     editor::{
         draft::ProjectChanges,
-        stock_origin::{DraftOrigin, Refusal},
+        stock_origin::{editor_planes, DraftOrigin, Refusal},
     },
 };
 
@@ -148,6 +148,54 @@ mod picker {
     };
 
     #[test]
+    fn editor_requires_completed_empty_search_and_no_playback() {
+        for (preview, candidates) in [
+            (Some((7, 3)), Some([0; 3])),
+            (None, None),
+            (None, Some([1, 0, 0])),
+            (None, Some([0, 1, 0])),
+            (None, Some([0, 0, 1])),
+        ] {
+            let mut draft = paused();
+            draft.picking = false;
+            draft.preview = preview;
+            let mut camera = TOP;
+            assert!(!draft.open_editor_picker(&mut camera, 0., f64::sin_cos, candidates));
+            assert!(!draft.picking);
+            assert_eq!(camera, TOP);
+            assert_eq!(draft.preview, preview);
+            assert_eq!(draft.geometry, paused().geometry);
+            assert_eq!(draft.parameters, paused().parameters);
+            assert_eq!(draft.project, paused().project);
+            assert_eq!(draft.calculation_version, paused().calculation_version);
+        }
+    }
+
+    #[test]
+    fn empty_editor_picker_reuses_iso_and_keeps_draft_until_confirmation() {
+        let mut draft = paused();
+        draft.preview = None;
+        draft.picking = false;
+        let axis = std::f64::consts::FRAC_PI_2;
+        let mut camera = TOP;
+        assert!(draft.open_editor_picker(&mut camera, axis, f64::sin_cos, Some([0; 3])));
+        assert!(draft.picking);
+        assert_eq!(camera, TOP.apply(Preset::Isometric, axis));
+        assert_eq!(camera.projection, TOP.projection);
+        assert_eq!(draft.geometry, paused().geometry);
+        assert_eq!(draft.parameters, paused().parameters);
+        assert_eq!(draft.calculation_version, 7);
+        assert_eq!(draft.project, paused().project);
+        assert!(!draft.open_editor_picker(&mut camera, axis, f64::sin_cos, Some([0; 3])));
+        assert_eq!(
+            draft.cancel_stock_picker(Cancel::Toggle),
+            Some(Dismissal::KeepToggleFocus)
+        );
+        assert!(draft.open_editor_picker(&mut camera, axis, f64::sin_cos, Some([0; 3])));
+        assert_eq!(camera, TOP.apply(Preset::Isometric, axis));
+    }
+
+    #[test]
     fn denied_entry_does_not_touch_clock_or_camera() {
         for context in [
             StockContext {
@@ -260,4 +308,36 @@ mod picker {
             );
         }
     }
+}
+
+#[test]
+fn machining_planes_round_inward_in_the_selected_g54() {
+    let base = -14.53082010059234;
+    let input = [0., base, 10.];
+    assert_eq!(editor_planes(input, 0.), [0., -14.530, 10.]);
+
+    let [upper, lower, safe] = editor_planes(input, base);
+    assert!(upper < input[0] && upper > -0.001);
+    assert!((upper - base - 14.530).abs() < 1e-12);
+    assert_eq!(lower, base);
+    assert_eq!(safe, 10.);
+    assert_eq!(format!("{:.3}", safe - base), "24.531");
+}
+
+#[test]
+fn a_mesh_with_a_possible_top_rim_needs_the_full_feature_search() {
+    use oficina_parity::editor::stock_origin::mesh_without_rim_edges as search;
+    let mut triangle = [0., 0., 0., 1., 0., -1., 0., 1., -1.];
+    assert_eq!(search(&triangle, 0.), Some([0; 3]));
+    assert_eq!(search(&triangle, 1.), None);
+    assert_eq!(search(&triangle, -1.), None);
+    assert_eq!(search(&triangle[..8], 0.), None);
+    triangle[5] = -f64::MIN_POSITIVE;
+    assert_eq!(search(&triangle, 0.), Some([0; 3]));
+    triangle[5] = 0.;
+    assert_eq!(search(&triangle, 0.), None);
+    triangle[8] = 0.;
+    assert_eq!(search(&triangle, 0.), Some([0; 3]));
+    triangle[4] = f64::NAN;
+    assert_eq!(search(&triangle, 0.), None);
 }

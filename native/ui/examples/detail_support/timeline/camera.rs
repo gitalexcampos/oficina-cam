@@ -203,9 +203,12 @@ impl Buttons {
         } else {
             0.
         };
-        if !self.apply_input(
-            ui, &canvas, css, preset, selected, contacts, anchor_y, covered,
-        ) {
+        if !self
+            .apply_input(
+                ui, &canvas, css, preset, selected, contacts, anchor_y, None, covered,
+            )
+            .0
+        {
             return false;
         }
         self.reframe(ui, s, render, mounting);
@@ -223,12 +226,15 @@ impl Buttons {
         selected: Option<[f64; 2]>,
         contacts: &mut super::touch::Contacts,
         anchor_y: f64,
+        handle: Option<&dyn Fn(egui::Pos2) -> bool>,
         covered: impl Fn(egui::Pos2) -> bool,
-    ) -> bool {
+    ) -> (bool, bool) {
         let mut camera = self.camera;
         let change = contacts.update(ui, css, &mut camera, self.canvas_focus, anchor_y, |p| {
             use oficina_parity::editor::touch_navigation::Target;
-            if css.contains(p) && !self.covers(p) && !covered(p) {
+            if handle.is_some_and(|hit| hit(p)) {
+                Target::Handle
+            } else if css.contains(p) && !self.covers(p) && !covered(p) {
                 Target::Scene
             } else {
                 Target::Covered
@@ -238,7 +244,9 @@ impl Buttons {
             canvas.request_focus();
         }
         self.camera = camera;
-        let (navigated, edits) = self.navigate(ui, canvas, css, false, covered);
+        let (navigated, edits) = self.navigate(ui, canvas, css, handle.is_some(), |p| {
+            covered(p) || handle.is_some_and(|hit| hit(p))
+        });
         self.motion_edits += edits + change.edits;
         if let Some(action) = preset {
             self.camera = self.camera.apply(action, 0.);
@@ -246,10 +254,10 @@ impl Buttons {
             // The fixture's active G54 X direction has an angle of zero.
             self.camera.angles = [yaw, pitch, 0.];
         } else if !navigated && change.edits == 0 {
-            return false;
+            return (false, change.suppress);
         }
 
-        true
+        (true, change.suppress)
     }
     /// Rebuild the paused projection without seeking, resetting stock or
     /// registering an extra preset for the automatic opening angle.

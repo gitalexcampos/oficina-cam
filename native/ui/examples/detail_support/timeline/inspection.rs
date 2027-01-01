@@ -16,6 +16,7 @@ pub(super) struct Inspection {
     pub state: Visibility,
     pub paths: SimulationPaths,
     pub model: Option<SimulationModel>,
+    pub editor_features: Option<[usize; 3]>,
     pub painted: Option<Display>,
     pub rendered: [bool; 3],
     pub edits: u32,
@@ -72,6 +73,7 @@ impl Player {
             state: Visibility::default(),
             paths,
             model: None,
+            editor_features: None,
             painted: None,
             rendered: [false; 3],
             edits: 0,
@@ -99,6 +101,10 @@ impl Player {
         }
         let model = SimulationModel::new(&self.renderer, input)?;
         let packed = model.packed();
+        // This isolated Parallel 3D assembly has one oriented mesh, no
+        // STEP/DXF source and its top is at model Z=0. Audit the original f64s.
+        info.editor_features =
+            oficina_parity::editor::stock_origin::mesh_without_rim_edges(input, 0.);
         info.model = Some(model);
         Ok(packed)
     }

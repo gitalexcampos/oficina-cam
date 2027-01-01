@@ -2,15 +2,25 @@
 use super::*;
 
 pub(in super::super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>) {
+    let route = env::var("OFICINA_EXIT").expect("recorded exit route");
+    replay(h, dir, mode, probe, &route);
+}
+
+pub(super) fn replay(
+    h: &mut Live<'_>,
+    dir: &Path,
+    mode: &str,
+    probe: &RefCell<Probe>,
+    route: &str,
+) -> [u32; 2] {
     let size = match mode {
         "classic" => [1440, 718],
         "landscape" => [1024, 638],
         "portrait" => [768, 894],
         _ => panic!("layout {mode}"),
     };
-    let route = env::var("OFICINA_EXIT").expect("recorded exit route");
     let tablet = mode != "classic";
-    let order: &[&str] = match route.as_str() {
+    let order: &[&str] = match route {
         "close-button" if tablet => &[
             "stop",
             "folded",
@@ -115,4 +125,5 @@ pub(in super::super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &Re
             .write_all(&after)
             .unwrap();
     }
+    size
 }

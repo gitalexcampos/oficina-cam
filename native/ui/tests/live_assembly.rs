@@ -299,7 +299,7 @@ fn live_assembly_switch_and_first_stops() {
         let full = !tablet
             && matches!(
                 env::var("OFICINA_LIVE_PICKER").as_deref(),
-                Ok("classic-tree" | "machine" | "machine-finish" | "exit")
+                Ok("classic-tree" | "machine" | "machine-finish" | "exit" | "editor-zero")
             );
         let size = if full {
             vec2(width + 260. + 360., height + 35.)

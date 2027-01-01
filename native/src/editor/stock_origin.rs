@@ -52,6 +52,45 @@ pub enum Dismissal {
     FocusToggleThenRequestInspectorClose,
 }
 
+/// Single oriented triangle mesh, without STEP or drawing data. As in
+/// origin-holes.js::meshHoles, only a triangle with exactly two vertices
+/// on the top plane contributes a rim edge. If any exist, defer to the
+/// complete feature search. Never infer an empty search from a rounded GPU mesh.
+pub fn mesh_without_rim_edges(vertices: &[f64], top: f64) -> Option<[usize; 3]> {
+    let (faces, tail) = vertices.as_chunks::<9>();
+    if faces.is_empty()
+        || !tail.is_empty()
+        || !top.is_finite()
+        || !vertices.iter().all(|v| v.is_finite())
+    {
+        return None;
+    }
+    let mut reaches = false;
+    for face in faces {
+        let levels = [face[2], face[5], face[8]];
+        if levels.iter().any(|&z| z > top) {
+            return None;
+        }
+        let n = levels.into_iter().filter(|&z| z == top).count();
+        if n == 2 {
+            return None;
+        }
+        reaches |= n > 0;
+    }
+    reaches.then_some([0; 3])
+}
+
+/// Round the limits of the fixed XYZ Parallel 3D draft inward in G54,
+/// as in resolveMachiningLimits (engine.js). Input and output are absolute
+/// model Z in millimetres, ordered as upper, lower and safe. Safe is unchanged.
+pub fn editor_planes([upper, lower, safe]: [f64; 3], origin_z: f64) -> [f64; 3] {
+    [
+        origin_z + ((upper - origin_z) * 1000. + 1e-8).floor() / 1000.,
+        origin_z + ((lower - origin_z) * 1000. - 1e-8).ceil() / 1000.,
+        safe,
+    ]
+}
+
 /// The live calculation and its simulation must leave together. Their
 /// concrete owner belongs to the host. A reset of stock alone is insufficient.
 pub struct DraftOrigin<'a, Geometry, Preview> {
@@ -98,14 +137,40 @@ impl<G, P> DraftOrigin<'_, G, P> {
         {
             return false;
         }
-        if trig(camera.angles[1]).1.abs() < 0.12 {
-            *camera = camera.apply(Preset::Isometric, axis_angle);
-        }
-        self.picking = true;
+        self.begin_stock_picker(camera, axis_angle, trig);
         if let Some(preview) = self.preview.as_mut() {
             pause(preview);
         }
         true
+    }
+
+    /// For the enabled XYZ editor button with the simulation panel closed.
+    /// The host passes point, hole and rim counts from a completed search.
+    /// Any candidate requires the editor's full geometry picker.
+    pub fn open_editor_picker(
+        &mut self,
+        camera: &mut Camera,
+        axis_angle: f64,
+        trig: fn(f64) -> (f64, f64),
+        candidates: Option<[usize; 3]>,
+    ) -> bool {
+        if self.picking || self.preview.is_some() || candidates != Some([0; 3]) {
+            return false;
+        }
+        self.begin_stock_picker(camera, axis_angle, trig);
+        true
+    }
+
+    fn begin_stock_picker(
+        &mut self,
+        camera: &mut Camera,
+        axis_angle: f64,
+        trig: fn(f64) -> (f64, f64),
+    ) {
+        if trig(camera.angles[1]).1.abs() < 0.12 {
+            *camera = camera.apply(Preset::Isometric, axis_angle);
+        }
+        self.picking = true;
     }
 
     /// app.js:2610–2612, tablet.js:139–142. Only inspector closure restores

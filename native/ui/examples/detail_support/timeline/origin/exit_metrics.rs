@@ -8,7 +8,9 @@ impl Probe {
         if model {
             preview.model().packed()
         } else {
-            preview.paths().packed().to_vec()
+            preview
+                .paths()
+                .map_or_else(Vec::new, |paths| paths.packed().to_vec())
         }
     }
     pub fn exit_metrics(&self, slot: Option<&Player>) -> Vec<f64> {

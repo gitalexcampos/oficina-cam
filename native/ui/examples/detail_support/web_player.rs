@@ -317,6 +317,13 @@ impl TimelineProbe {
             .as_ref()
             .is_some_and(Probe::continuation_available)
     }
+    pub fn editor_zero_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .editor_zero_metrics(self.state.borrow().as_ref())
+    }
     pub fn exit_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

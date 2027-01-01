@@ -41,10 +41,12 @@ pub(super) struct Editor {
     pub last_tip: [f64; 3],
     pub waiting_for_ribbon: bool,
     panel: Panel,
-    contacts: Contacts,
+    pub(super) contacts: Contacts,
+    pub(super) features: Option<[usize; 3]>,
+    pub(super) targets: Option<oficina_ui::stock_picker::Targets>,
     planes: [f64; 3],
     unit: DisplayUnit,
-    language: Language,
+    pub(super) language: Language,
 }
 impl Probe {
     pub(crate) fn editor_contacts(&mut self, events: Vec<Input>) {
@@ -118,6 +120,8 @@ impl Probe {
             buttons: player.buttons,
             panel: player.panel,
             contacts: Contacts::default(),
+            features: info.editor_features,
+            targets: None,
             planes: player.mounting[12..15].try_into().unwrap(),
             last_tip: player.scene.cursor.as_ref().unwrap().position(),
             unit: info.panel.unit,
@@ -197,7 +201,12 @@ impl Editor {
     }
 
     pub(super) fn show(&mut self, ui: &mut Ui, host: &mut Probe) {
-        let (rect, edges) = self.columns(ui, host);
+        let (outer, mut edges) = self.columns(ui, host);
+        let picking = host.draft.as_ref().unwrap().picking;
+        let mut rect = outer;
+        if picking && self.tablet {
+            rect.max.y -= 84.;
+        }
         self.canvas = rect;
         let camera = self.buttons.camera();
         let [yaw, pitch, roll] = camera.angles;
@@ -205,59 +214,67 @@ impl Editor {
         self.view.pan = [camera.projection.pan_x, camera.projection.pan_y];
         self.view.zoom = camera.projection.zoom;
         self.view.viewport = [rect.width(), rect.height()].map(f64::from);
-        let words = ["Superior", "Inferior", "Segurança"].map(|name| self.language.text(name));
-        let captions: [String; 3] = std::array::from_fn(|i| {
-            format!(
-                "{} · G54 Z{}",
-                words[i],
-                self.unit.length(self.planes[i], 3)
+        let visible = (self.legend.visible_planes(), self.paths);
+        self.draw_editor(ui, host.draft.as_ref().unwrap());
+        self.panel.set_unit(self.unit);
+        self.panel.dimensions(ui, outer, self.tablet);
+        self.legend_state = if picking {
+            Default::default()
+        } else {
+            self.legend
+                .show_editor(ui, outer, self.tablet, &mut self.paths, self.language)
+        };
+        let hint = mouse_hint(ui, outer, self.tablet);
+        edges.extend(
+            self.panel
+                .occluders(self.legend_state.panel, hint)
+                .into_iter()
+                .flatten(),
+        );
+        let canvas = Buttons::canvas(ui, rect);
+        let button = self.features.is_some().then(|| {
+            oficina_ui::stock_picker::scene::toggle_localized(
+                ui,
+                outer,
+                self.tablet,
+                picking,
+                self.language,
             )
         });
-        let labels = Labels {
-            heights: captions.each_ref().map(String::as_str),
-            origin: self.language.text("G54 · ZERO"),
-        };
-        let visible = (self.legend.visible_planes(), self.paths);
-        let painter = ui.ctx().layer_painter(egui::LayerId::background());
-        self.frame = Some(
-            self.preview
-                .paint(
-                    &painter,
-                    rect,
-                    &self.view,
-                    self.planes,
-                    visible.0,
-                    self.paths,
-                    labels,
-                )
-                .expect("supported XYZ editor"),
-        );
-        self.panel.set_unit(self.unit);
-        self.panel.dimensions(ui, rect, self.tablet);
-        self.legend_state =
-            self.legend
-                .show_editor(ui, rect, self.tablet, &mut self.paths, self.language);
-        let hint = mouse_hint(ui, rect, self.tablet);
-        let blocked = self.panel.occluders(self.legend_state.panel, hint);
-        let canvas = Buttons::canvas(ui, rect);
-        let preset = self.buttons.presets(ui, rect, self.tablet);
+        host.toggle = button.as_ref().map(|r| r.rect);
+        host.focus = button.as_ref().is_some_and(|r| r.has_focus());
+        let preset = self.buttons.presets(ui, outer, self.tablet);
+        host.hint =
+            picking.then(|| oficina_ui::stock_picker::hint::Hint::layout(outer, self.tablet));
+        if let Some(panel) = host.hint.filter(|_| self.tablet) {
+            edges.push(panel.panel);
+        }
+        let hits = self
+            .targets
+            .as_ref()
+            .map(|t| t.show_buttons_localized(ui, outer, &edges, self.language))
+            .unwrap_or_default();
         let selected = self
             .buttons
-            .picker_cube(ui, rect, self.tablet, self.view.rotation, &edges);
+            .picker_cube(ui, outer, self.tablet, self.view.rotation, &edges);
+        let handle = |p| {
+            self.targets
+                .as_ref()
+                .is_some_and(|t| t.hit(p, outer, &edges, hits.focus).is_some())
+        };
         let before = self.buttons.motion_edits;
-        let changed = self.buttons.apply_input(
+        let (changed, suppressed) = self.buttons.apply_input(
             ui,
             &canvas,
             rect,
             preset,
             selected,
             &mut self.contacts,
-            0.,
+            if picking { -10. } else { 0. },
+            picking.then_some(&handle as &dyn Fn(egui::Pos2) -> bool),
             |point| {
-                edges
-                    .iter()
-                    .chain(blocked.iter().flatten())
-                    .any(|r| r.contains(point))
+                host.toggle.is_some_and(|r| r.contains(point))
+                    || edges.iter().any(|r| r.contains(point))
             },
         );
         let moved = self.buttons.motion_edits - before;
@@ -274,6 +291,65 @@ impl Editor {
         if actions > 0 || changed {
             ui.ctx().request_repaint();
         }
+        if let Some(button) = button {
+            self.origin_action(ui, host, outer, button, hits.chosen, suppressed);
+        }
         host.body_focus = ui.memory(|m| m.focused().is_none());
+    }
+
+    fn draw_editor(&mut self, ui: &Ui, draft: &super::Draft) {
+        use oficina_parity::{
+            cam::work_origin::{resolve_origin, Plane},
+            editor::stock_origin::editor_planes,
+        };
+        use oficina_ui::stock_picker::Targets;
+        let origin = resolve_origin(draft.size, &draft.parameters)
+            .expect("valid XYZ assembly")
+            .position;
+        let block = self.view.block;
+        let planes = editor_planes([block.top, block.bottom, self.planes[2]], origin[2]);
+        let words = ["Superior", "Inferior", "Segurança"].map(|name| self.language.text(name));
+        let captions: [String; 3] = std::array::from_fn(|i| {
+            format!(
+                "{} · G54 Z{}",
+                words[i],
+                self.unit.length(planes[i] - origin[2], 3)
+            )
+        });
+        let labels = Labels {
+            heights: captions.each_ref().map(String::as_str),
+            origin: self.language.text("G54 · ZERO"),
+        };
+        let selected = match draft.parameters.origin_z {
+            Some("stock-top") => Some(Plane::Top),
+            Some("stock-bottom") => Some(Plane::Bottom),
+            _ => None,
+        }
+        .zip(draft.parameters.origin_point.map(|p| p as u8));
+        self.targets = None;
+        let painter = ui.ctx().layer_painter(egui::LayerId::background());
+        self.frame = Some(
+            self.preview
+                .paint(
+                    &painter,
+                    self.canvas,
+                    &self.view,
+                    planes,
+                    origin,
+                    labels,
+                    draft.picking,
+                    self.legend.visible_planes(),
+                    self.paths,
+                    |frame| {
+                        if draft.picking {
+                            let targets =
+                                Targets::project(&block, frame, None, self.canvas, selected);
+                            targets.paint_canvas(ui);
+                            self.targets = Some(targets);
+                        }
+                    },
+                )
+                .expect("supported XYZ editor"),
+        );
     }
 }

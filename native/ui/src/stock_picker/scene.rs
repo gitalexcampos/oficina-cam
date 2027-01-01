@@ -2,6 +2,7 @@
 //! Only the canvas shrinks for tablet selection. Controls use outer bounds.
 use super::Targets;
 use crate::{
+    localization::Language,
     render::{
         annotations::{Annotations, Labels, Playback},
         detail::{DetailLayer, DetailView},
@@ -112,22 +113,32 @@ pub fn toggle_rect(view: Rect, tablet: bool, picking: bool) -> Rect {
 }
 
 pub fn toggle(ui: &mut Ui, view: Rect, tablet: bool, picking: bool) -> egui::Response {
+    toggle_localized(ui, view, tablet, picking, Language::Pt)
+}
+
+pub fn toggle_localized(
+    ui: &mut Ui,
+    view: Rect,
+    tablet: bool,
+    picking: bool,
+    language: Language,
+) -> egui::Response {
     let rect = toggle_rect(view, tablet, picking);
     let r = ui.interact(rect, ui.make_persistent_id("pick-zero"), Sense::click());
     let (label, fg, bg) = if picking {
         (
-            "✕ Cancelar",
+            format!("✕ {}", language.text("Cancelar")),
             Color32::from_rgb(20, 37, 20),
             Color32::from_rgb(185, 237, 131),
         )
     } else {
         (
-            "⊙ Definir zero",
+            format!("⊙ {}", language.text("Definir zero")),
             Color32::from_rgb(201, 237, 171),
             Color32::from_rgba_unmultiplied(52, 60, 71, 232),
         )
     };
-    r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label.as_str()));
     if r.clicked() {
         r.request_focus();
     }
@@ -144,7 +155,7 @@ pub fn toggle(ui: &mut Ui, view: Rect, tablet: bool, picking: bool) -> egui::Res
         FontFamily::Name(BODY.into()),
     );
     p.text(rect.center(), Align2::CENTER_CENTER, label, font, fg);
-    if r.has_focus() && view_buttons::keyboard_input(ui) {
+    if toggle_focus_visible(ui, &r) {
         p.rect_stroke(
             rect.expand(3.),
             6.,
@@ -153,4 +164,32 @@ pub fn toggle(ui: &mut Ui, view: Rect, tablet: bool, picking: bool) -> egui::Res
         );
     }
     r.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(language.text("Escolher o zero no topo ou na base do bloco"))
+}
+
+// After Escape, clicking the already focused toggle keeps :focus-visible.
+// Pressing a handle or the tablet footer ends that continuity.
+fn toggle_focus_visible(ui: &Ui, response: &egui::Response) -> bool {
+    let key = response.id.with("zero-focus-visible");
+    let keyboard = view_buttons::keyboard_input(ui);
+    let focused = response.has_focus();
+    let outside = ui.input(|input| {
+        input.events.iter().any(|event| match event {
+            egui::Event::PointerButton {
+                pressed: true, pos, ..
+            }
+            | egui::Event::Touch {
+                phase: egui::TouchPhase::Start,
+                pos,
+                ..
+            } => !response.rect.contains(*pos),
+            _ => false,
+        })
+    });
+    ui.data_mut(|data| {
+        let retained = !outside && data.get_temp::<bool>(key).unwrap_or(false);
+        let visible = focused && (keyboard || retained);
+        data.insert_temp(key, visible);
+        visible
+    })
 }

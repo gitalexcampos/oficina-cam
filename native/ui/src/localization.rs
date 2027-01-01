@@ -1,4 +1,5 @@
 //! Authored interface translations shared by the native and WASM UI.
+mod editor_zero;
 mod end;
 mod exit;
 mod finish;
@@ -35,6 +36,10 @@ impl Language {
             .1[self as usize]
     }
     pub fn text(self, source: &'static str) -> &'static str {
+        self.translated(source)
+    }
+
+    fn translated(self, source: &str) -> &str {
         lighting::ROWS
             .iter()
             .chain(material::ROWS)
@@ -43,8 +48,21 @@ impl Language {
             .chain(end::ROWS)
             .chain(workspace::ROWS)
             .chain(exit::ROWS)
+            .chain(editor_zero::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
+    }
+
+    /// app.js::chooseZeroOnBlock. Pass the original z_label from the resolved
+    /// stock origin, or "confira o painel" when resolution failed.
+    pub fn origin_confirmation(self, point: u8, z_label: &str) -> String {
+        let Some(name) = oficina_parity::editor::stock_origin::point_name(point) else {
+            return String::new();
+        };
+        let name = self.text(name);
+        let z = self.translated(z_label);
+        let recalculate = self.text("Recalcule o percurso.");
+        format!("XY: {name}. Z: {z}. {recalculate}")
     }
 
     /// Individual XYZ preview in mm, G54 and Mach3, for the CNC XYZ + A fixture.

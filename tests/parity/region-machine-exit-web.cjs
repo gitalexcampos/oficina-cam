@@ -6,8 +6,7 @@ const fs = require('node:fs');
 const {join} = require('node:path');
 const {dir} = require('./region-origin-surface-input.cjs');
 
-module.exports = async ({page, mode, tablet, write, route, hash, settle}) => {
- const exit = process.env.OFICINA_EXIT;
+module.exports = async ({page, mode, tablet, write, route, hash, settle}, exit = process.env.OFICINA_EXIT) => {
  assert.ok(exit === 'close-button' || exit === 'escape');
  assert.equal(tablet, mode !== 'classic');
  const [width, height] = {classic: [1440, 718], landscape: [1024, 638], portrait: [768, 894]}[mode];
@@ -67,15 +66,21 @@ module.exports = async ({page, mode, tablet, write, route, hash, settle}) => {
  write(output + '.sha256', initialStock);
  write(output + '.txt', rows.join('\n') + '\n');
  for (const kind of ['mesh', 'packed']) {
-  const encoded = await page.evaluate(model => {
-   const bytes = window.detailProbe.exit_buffer(model);
-   if (!(bytes instanceof Uint8Array) || !bytes.length) throw Error('missing editor buffer');
-   let text = '';
-   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
-   return btoa(text);
-  }, kind === 'mesh');
-  const after = Buffer.from(encoded, 'base64');
+  const after = await editorBuffer(page, kind === 'mesh');
+  assert.ok(after.length, 'missing editor buffer');
   assert.ok(after.equals(read(output + '.' + kind)), 'editor ' + kind + ' bytes');
   write(output + '.after-' + kind, after);
  }
 };
+
+async function editorBuffer(page, model) {
+ const encoded = await page.evaluate(model => {
+  const bytes = window.detailProbe.exit_buffer(model);
+  if (!(bytes instanceof Uint8Array)) throw Error('invalid editor buffer');
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(text);
+ }, model);
+ return Buffer.from(encoded, 'base64');
+}
+module.exports.editorBuffer = editorBuffer;

@@ -3,6 +3,8 @@
 //! The clip only qualifies the origin layer; there is no NC or file action.
 mod classic;
 mod dock;
+mod editor_observation;
+mod editor_origin;
 mod exit_metrics;
 mod finish;
 mod inspector;
@@ -100,7 +102,8 @@ fn prepare(ui: &Ui, draft: &Draft, outer: Rect) -> StockScene {
 
 impl Probe {
     pub fn touch_rotating(&self) -> bool {
-        self.player().is_some_and(|p| p.contacts.rotating)
+        self.editor.as_ref().is_some_and(|e| e.contacts.rotating)
+            || self.player().is_some_and(|p| p.contacts.rotating)
     }
 
     /// Observe the actual player before the first transfer to the picker.

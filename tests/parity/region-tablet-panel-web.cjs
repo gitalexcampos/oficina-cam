@@ -6,6 +6,7 @@ const {join} = require('node:path');
 const {dir} = require('./region-origin-surface-input.cjs');
 
 module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow}) => {
+ if(flow==='editor-zero')return require('./region-editor-origin-web.cjs')({page,mode,tablet,write,route,hash,settle});
  if(flow==='exit')return require('./region-machine-exit-web.cjs')({page,mode,tablet,write,route,hash,settle});
  if(flow==='machine'||flow==='machine-finish')return require('./region-machine-display-web.cjs')({page,mode,tablet,write,route,hash,settle,flow});
  if(flow==='classic-tree')return require('./region-classic-tree-web.cjs')({page,mode,tablet,write,route,hash,settle});
@@ -106,7 +107,8 @@ async function loadLayer(page, input, method) {
 }
 
 module.exports.loadMotion = async (page,mode,route,write,flow) => {
- const extra=flow==='exit'?'-'+process.env.OFICINA_EXIT:'';
+ const extra=flow==='editor-zero'?'-close-button':flow==='exit'?'-'+process.env.OFICINA_EXIT:'';
+ if(flow==='editor-zero')flow='exit';
  if(extra) assert.ok(['-close-button','-escape'].includes(extra));
  const stem=(flow==='classic-inspector'||flow==='classic-tree'?flow:mode+'-'+flow)+extra+'.'+route;
  write(stem+'.packed',await loadLayer(page,mode+'-motion.bin','display_motion'));
