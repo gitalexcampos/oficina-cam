@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 mod centers;
 #[cfg(test)]
 mod labels;
+mod origin;
 mod pitch;
 mod variants;
 
@@ -46,8 +47,18 @@ impl OperationPanel {
         self.fields.clear();
         let profile = self.editor.setting("operation") == Some("profile2d");
         let mode = self.editor.setting("profilePassMode");
+        let continuous = profile && mode == Some("continuous");
+        let ramp = continuous
+            && matches!(
+                self.editor.setting("tool"),
+                Some("flat" | "bull" | "tapered-flat")
+            )
+            && self.editor.setting("areaMode") != Some("model-lines");
         for (key, label) in [
             (ANGLE, "Ângulo da rampa · °"),
+            ("profileRampStep", "Descida máxima por volta · mm"),
+            ("profileRampFeed", "Avanço da rampa · mm/min"),
+            ("profileFinishTurns", "Voltas de acabamento"),
             ("depth", "Camada máxima · mm"),
             ("step", "Passo lateral · mm"),
             ("feed", "Avanço · mm/min"),
@@ -109,9 +120,25 @@ impl OperationPanel {
                 continue;
             }
             let mut value = self.editor.field(key);
+            if !ramp
+                && matches!(
+                    key,
+                    "profileRampStep" | "profileRampFeed" | "profileFinishTurns"
+                )
+            {
+                continue;
+            }
             if key == ANGLE {
-                if !profile || !matches!(mode, Some("multiple" | "vertical")) {
+                if !profile
+                    || !matches!(
+                        mode,
+                        Some("multiple" | "vertical" | "single" | "continuous")
+                    )
+                {
                     continue;
+                }
+                if continuous {
+                    label = "Ângulo máximo da rampa · °";
                 }
                 if mode == Some("vertical") {
                     value = Some(90.)
@@ -124,6 +151,8 @@ impl OperationPanel {
                 continue;
             }
             if value.is_some()
+                || (self.editor.plain_origin_available()
+                    && matches!(key, "originX" | "originY" | "originZValue"))
                 || self.editor.awaiting_measurement(key)
                 || (profile && key == "plunge" && mode == Some("vertical"))
             {
@@ -144,6 +173,9 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if matches!(key, "originRef" | "originZ" | "originAxis" | "originPoint") {
+            return self.origin_text(key);
+        }
         if matches!(
             key,
             "tapKind"
@@ -277,6 +309,9 @@ impl OperationPanel {
         ui.heading(self.editor.family_label());
         let draft = self.editor.parameters().is_some();
         if draft {
+            if self.editor.plain_origin_available() {
+                self.origin_controls(ui, lang);
+            }
             if self.editor.has_centers() {
                 self.variant_controls(ui, lang);
             }

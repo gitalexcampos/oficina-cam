@@ -266,6 +266,58 @@ impl Frame {
     }
 }
 
+// surface-resolution.js checks the row budget before requesting the first
+// contact. This identifies two refusals only. An in-budget request still
+// needs the unavailable adaptive certificates and must never use Grid.
+fn rough_refusal(
+    model: &Value,
+    p: &Value,
+    origin: &Origin,
+    limits: &Value,
+    cancelled: &dyn Fn() -> bool,
+) -> &'static str {
+    const RANGE: &str = "Quantidade de faixas ou alturas fora do intervalo numérico. Verifique o passo lateral e a camada.";
+    const BUDGET: &str = "Percurso excede 350 mil pontos. Aumente o passo lateral ou a camada.";
+    const SAFE: f64 = 9_007_199_254_740_991.;
+    if p["operation"] != "rough"
+        || p["areaMode"] != "stock"
+        || !matches!(p["tool"].as_str(), Some("flat" | "ball" | "tapered-ball"))
+    {
+        return OUTSIDE;
+    }
+    let Ok(dims) = size(model) else {
+        return OUTSIDE;
+    };
+    let along_x = (p["direction"] == "x") != matches!(origin.axis_x, "y+" | "y-");
+    let cross = usize::from(along_x);
+    let rows = ((dims[cross] + 2. * margins(p)[cross]) / number(&p["step"])).ceil();
+    let levels =
+        ((number(&limits["stockTop"]) - number(&limits["bottom"])) / number(&p["depth"])).ceil();
+    let pairs = (rows + 1.) * levels;
+    let reason = if !(0.0..=SAFE).contains(&rows)
+        || !(1.0..=SAFE).contains(&levels)
+        || !(1.0..=SAFE).contains(&pairs)
+    {
+        RANGE
+    } else if pairs > 175_000. {
+        BUDGET
+    } else {
+        return OUTSIDE;
+    };
+    let Ok(faces) = triangles(model) else {
+        return OUTSIDE;
+    };
+    for face in faces {
+        if cancelled() {
+            return "cancelled";
+        }
+        if triangle(face).is_err() {
+            return OUTSIDE;
+        }
+    }
+    reason
+}
+
 pub(super) fn calculate(
     model: &Value,
     p: &Value,
@@ -274,8 +326,10 @@ pub(super) fn calculate(
     data: &mut Value,
     cancelled: &dyn Fn() -> bool,
 ) -> Checked<Paths> {
-    if p["meshMode"] == "adaptive"
-        || p["parallelMultiLayer"] == true
+    if p["meshMode"] == "adaptive" {
+        return Err(rough_refusal(model, p, origin, limits, cancelled).into());
+    }
+    if p["parallelMultiLayer"] == true
         || !matches!(p["tool"].as_str(), Some("flat" | "ball" | "tapered-ball"))
         || !(p["areaMode"].is_null() || p["areaMode"] == "stock")
     {

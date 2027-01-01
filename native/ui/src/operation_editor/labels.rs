@@ -111,6 +111,35 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         "TPI máximo",
         "TPI mínimo",
         "Fios por polegada · TPI",
+        "Referência XY",
+        "Referência Z",
+        "Direção de X positivo",
+        "Inverter X e Y · 180°",
+        "Ângulo máximo da rampa · °",
+        "Descida máxima por volta · mm",
+        "Avanço da rampa · mm/min",
+        "Voltas de acabamento",
+        "Limites do modelo STL",
+        "Limites do bloco",
+        "Posição personalizada",
+        "Topo do modelo STL",
+        "Topo do bloco",
+        "Base do modelo STL",
+        "Base do bloco",
+        "Altura personalizada",
+        "X+ da peça · padrão",
+        "Y+ da peça · girar 90°",
+        "X− da peça · girar 180°",
+        "Y− da peça · girar 270°",
+        "X mínimo, Y mínimo",
+        "X centro, Y mínimo",
+        "X máximo, Y mínimo",
+        "X mínimo, Y centro",
+        "X centro, Y centro",
+        "X máximo, Y centro",
+        "X mínimo, Y máximo",
+        "X centro, Y máximo",
+        "X máximo, Y máximo",
     ];
     let script = r#"
         import {INTERFACE_LANGUAGES,translateText} from './src/i18n/i18n.js';
@@ -125,7 +154,7 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         .unwrap();
     assert!(source.status.success());
     let expected = oficina_project_probe::machining::read_input(&source.stdout).unwrap();
-    assert_eq!(keys.len(), 107);
+    assert_eq!(keys.len(), 136);
     for (i, key) in keys.into_iter().enumerate() {
         assert_eq!(Language::Pt.translated(key), key);
         for language in [

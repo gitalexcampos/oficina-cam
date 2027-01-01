@@ -17,6 +17,18 @@ fn same_cutter_variants() {
 fn thread_pitch_and_tool() {
     replay("threads");
 }
+#[test]
+fn review_origins() {
+    replay("origins");
+}
+#[test]
+fn review_ramps() {
+    replay("ramps");
+}
+#[test]
+fn review_blocked() {
+    replay("blocked");
+}
 fn replay(group: &str) {
     let cases = placement::scenarios(group);
     let rows = cases.as_array().unwrap();
@@ -29,7 +41,14 @@ fn replay(group: &str) {
             revision: 3,
         };
         let lang = Language::parse(row["locale"].as_str().unwrap()).unwrap();
-        let editor = Editor::open(row["request"].clone(), target, None, 3, lang).unwrap();
+        let editor = Editor::open(
+            row["request"].clone(),
+            target,
+            row["saved"].as_u64(),
+            3,
+            lang,
+        )
+        .unwrap();
         let view = View {
             panel: OperationPanel::new(editor),
             work: None,
@@ -74,6 +93,16 @@ fn replay(group: &str) {
                 }
             }
         }
-        assert!(h.state().panel.target("edit").is_some(), "{id}");
+        if row["blocked"] == true {
+            assert_eq!(group, "blocked");
+            let panel = &h.state().panel;
+            assert!(panel.failure().is_some() && !panel.editor().busy(), "{id}");
+            assert!(
+                panel.editor().result().is_none() && panel.target("save").is_none(),
+                "{id}"
+            );
+        } else {
+            assert!(h.state().panel.target("edit").is_some(), "{id}");
+        }
     }
 }

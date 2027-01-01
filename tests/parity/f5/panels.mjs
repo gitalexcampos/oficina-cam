@@ -65,14 +65,14 @@ try{
   globalThis.Open=mod.BrowserOperation;
  });
  const settle=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
- const start=async(request,locale)=>{
-  await page.evaluate(async({request,locale})=>{
+ const start=async(request,locale,saved=undefined)=>{
+  await page.evaluate(async({request,locale,saved})=>{
    const canvas=document.createElement('canvas');
    document.body.replaceChildren(canvas);
-   globalThis.app=new globalThis.Open(new TextEncoder().encode(JSON.stringify(request)),locale,undefined,3);
+   globalThis.app=new globalThis.Open(new TextEncoder().encode(JSON.stringify(request)),locale,saved,3);
    const font=locale==='zh-TW'?new Uint8Array(await (await fetch('/cjk')).arrayBuffer()):undefined;
    await globalThis.app.start(canvas,font);
-  },{request,locale});
+  },{request,locale,saved});
   await settle();
   await settle();
  };
@@ -131,13 +131,13 @@ try{
    }finally{await stop()}
    continue;
   }
-  assert(['assembly','rotary','centers','cycles','choices','threads'].includes(name));
+  assert(['assembly','rotary','centers','cycles','choices','threads','origins','ramps','blocked'].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
-  for(const {id,request,locale,steps} of rows){
+  for(const {id,request,locale,steps,saved} of rows){
    languages.add(locale);
-   await start(request,locale);
+   await start(request,locale,saved);
    let at=id;
    try{
     for(const [i,s] of steps.entries()){
@@ -156,7 +156,7 @@ try{
        counts.interruptions++;
       }
       await action(s.click);
-      if(['centers','cycles','choices','threads'].includes(name)&&s.click==='calculate'){
+      if(['centers','cycles','choices','threads','origins','ramps','blocked'].includes(name)&&s.click==='calculate'){
        await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
       }
       if(name==='rotary'&&s.click==='calculate'){

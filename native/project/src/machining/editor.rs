@@ -140,6 +140,20 @@ impl Editor {
     pub fn setting(&self, key: &str) -> Option<&str> {
         self.parameters()?[key].as_str()
     }
+    /// The ordinary G54 picker requires an independent XYZ setup. Keep
+    /// geometry-bound zeros with the original selection and review flow.
+    pub fn plain_origin_available(&self) -> bool {
+        self.setup_available()
+            && matches!(
+                self.setting("operation"),
+                Some("face" | "parallel" | "rough" | "adaptive3d" | "zContour" | "scallop")
+            )
+            && self
+                .parameters()
+                .is_some_and(|p| p.get("originGeometry").is_none())
+            && self.source.get("originGeometry").is_none()
+            && self.source["setup"].get("originGeometry").is_none()
+    }
     pub fn setup_available(&self) -> bool {
         let Some(p) = self
             .parameters()
@@ -184,6 +198,21 @@ impl Editor {
     pub fn set_number(&mut self, key: &str, value: f64) -> Result<(), String> {
         if value.is_finite() && Self::setup_number(key) {
             return self.update_setup(&json!({(key):value}));
+        }
+        if value.is_finite()
+            && matches!(
+                key,
+                "profileRampStep" | "profileRampFeed" | "profileFinishTurns"
+            )
+            && self.setting("operation") == Some("profile2d")
+            && self.setting("profilePassMode") == Some("continuous")
+            && matches!(self.setting("tool"), Some("flat" | "bull" | "tapered-flat"))
+            && self.setting("areaMode") != Some("model-lines")
+            && self.field(key).is_some()
+        {
+            let mut p = self.parameters().ok_or("INVALID_ARGUMENT")?.clone();
+            p[key] = json!(value);
+            return self.change(p, None);
         }
         if !value.is_finite()
             || !matches!(
