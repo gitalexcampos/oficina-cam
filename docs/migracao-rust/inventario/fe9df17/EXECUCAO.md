@@ -40,6 +40,8 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
   a passagem definida em [AGENTS.md](../../../../AGENTS.md#plugins-e-passagem-de-fase-da-131).
   O Dot valida a passagem e inicia somente uma sucessora na mesma worktree, sem concorrência.
 
+- [x] **REG-ZERO-29, recorte de inspeção.** [Acabamento, foco e retorno](ACABAMENTO-PAUSA-RUST.md), `2e82d90db3a1a494ddf743fb5827ddd1740f4289`. Dezesseis estados do primeiro contato XYZ em tablets emulados e alturas verificadas em DX12, WebGPU e WebGL2. Pendente continuação integral, clássico e aparelhos. Próximo fluxo em REG-ZERO-30, Visualização de estoque e STL.
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.
