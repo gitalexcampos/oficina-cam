@@ -234,10 +234,30 @@ impl Assembly {
                     self.submit(json!({"kind":mode}));
                 }
             }
+            self.drawing_button(ui);
         });
         if !self.reason.is_empty() {
             ui.colored_label(ui.visuals().error_fg_color, self.text("asm-feedback"));
         }
+        if self.drawing.open() {
+            ui.columns(2, |cols| {
+                ScrollArea::vertical()
+                    .id_salt("assembly-picker")
+                    .show(&mut cols[0], |ui| {
+                        self.step_controls(ui);
+                        ui.separator();
+                        self.models(ui);
+                        self.position(ui);
+                    });
+                self.draw_rims(&mut cols[1]);
+            });
+        } else {
+            self.assembly_fields(ui);
+        }
+        self.height_dialog(ui);
+    }
+
+    fn assembly_fields(&mut self, ui: &mut Ui) {
         ScrollArea::vertical()
             .id_salt("assembly-fields")
             .show(ui, |ui| {
@@ -263,6 +283,5 @@ impl Assembly {
                 }
                 self.step_controls(ui);
             });
-        self.height_dialog(ui);
     }
 }

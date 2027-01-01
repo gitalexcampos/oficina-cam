@@ -158,9 +158,14 @@ impl BrowserOperation {
                 canvas,
                 options,
                 Box::new(move |cc| {
-                    if let Screen::Operation(p) = &mut *panel.borrow_mut() {
-                        let renderer = cc.wgpu_render_state.as_ref().ok_or("no render state")?;
-                        p.bind_step_canvas(renderer, rotation::host_trig, rotation::host_exp)?;
+                    let renderer = cc.wgpu_render_state.as_ref().ok_or("no render state")?;
+                    match &mut *panel.borrow_mut() {
+                        Screen::Operation(p) => {
+                            p.bind_step_canvas(renderer, rotation::host_trig, rotation::host_exp)?
+                        }
+                        Screen::Placement(p) => {
+                            p.bind_step_canvas(renderer, rotation::host_trig, rotation::host_exp)
+                        }
                     }
                     if let Some(font) = cjk {
                         // This panel uses only the proportional family.

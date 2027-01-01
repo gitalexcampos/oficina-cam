@@ -10,6 +10,17 @@ pub enum Placement {
 }
 
 impl Placement {
+    pub fn bind_step_canvas(
+        &mut self,
+        state: &egui_wgpu::RenderState,
+        trig: fn(f64) -> (f64, f64),
+        exp: fn(f64) -> f64,
+    ) {
+        if let Self::Assembly(panel) = self {
+            panel.bind_canvas(state, trig, exp);
+        }
+    }
+
     pub fn new(request: Value, lang: Language) -> Result<Self, String> {
         match request["probe"].as_str() {
             Some("instances") => assembly::Assembly::new(request, lang).map(Self::Assembly),

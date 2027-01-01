@@ -14,6 +14,10 @@ pub(super) struct Heights {
 }
 
 impl Heights {
+    pub(super) fn reviewing(&self) -> bool {
+        self.pending.is_some()
+    }
+
     pub(super) fn tip(&self) -> &str {
         if self.pending.is_some() {
             &self.tip

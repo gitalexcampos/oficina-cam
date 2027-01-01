@@ -32,6 +32,10 @@ fn press(h: &mut Harness<'_, Placement>, key: &str, at: &str) {
         (0.0..1180.).contains(&pos.x) && (0.0..820.).contains(&pos.y),
         "{at}: {key} {pos:?}"
     );
+    pointer(h, pos, None);
+}
+
+fn pointer(h: &mut Harness<'_, Placement>, pos: egui::Pos2, wheel: Option<f64>) {
     h.input_mut().events.push(Event::PointerMoved(pos));
     for pressed in [true, false] {
         h.input_mut().events.push(Event::PointerButton {
@@ -41,6 +45,16 @@ fn press(h: &mut Harness<'_, Placement>, key: &str, at: &str) {
             modifiers: Modifiers::NONE,
         });
         h.run_steps(2);
+        if let Some(delta) = wheel.filter(|_| pressed) {
+            h.input_mut().events.push(Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                source: egui::MouseWheelSource::Unknown,
+                phase: egui::TouchPhase::Move,
+                delta: vec2(0., delta as f32),
+                modifiers: Modifiers::NONE,
+            });
+            h.run_steps(3);
+        }
     }
 }
 pub(super) fn scenarios(group: &str) -> Value {
@@ -61,14 +75,26 @@ pub(super) fn scenarios(group: &str) -> Value {
     read_input(&source.stdout).unwrap()
 }
 fn replay(group: &str) {
+    let renderer = (group == "assembly-canvas").then(|| {
+        pollster::block_on(egui_wgpu::RenderState::create(
+            &Default::default(),
+            &wgpu::Instance::default(),
+            None,
+            Default::default(),
+        ))
+        .unwrap()
+    });
     let scenarios = scenarios(group);
     let rows = scenarios.as_array().unwrap();
     assert!(!rows.is_empty());
     for row in rows {
         let id = row["id"].as_str().unwrap();
         let lang = Language::parse(row["locale"].as_str().unwrap()).unwrap();
-        let view = Placement::new(row["request"].clone(), lang.into())
+        let mut view = Placement::new(row["request"].clone(), lang.into())
             .unwrap_or_else(|e| panic!("{id}: {e}"));
+        if let Some(state) = &renderer {
+            view.bind_step_canvas(state, f64::sin_cos, f64::exp);
+        }
         let mut h = Harness::builder()
             .with_context_setup(fonts)
             .with_size(vec2(1180., 820.))
@@ -78,6 +104,16 @@ fn replay(group: &str) {
             let at = format!("{id}.{i}");
             if let Some(key) = step["click"].as_str() {
                 press(&mut h, key, &at);
+            } else if let Some(coords) = step["canvas"].as_array() {
+                let min = h.state().target("step-canvas-min").expect(&at);
+                let max = h.state().target("step-canvas-max").expect(&at);
+                let [x, y, w, d]: [f64; 4] = std::array::from_fn(|i| coords[i].as_f64().unwrap());
+                let scale = ((f64::from(max.x - min.x) - 80.) / w)
+                    .min((f64::from(max.y - min.y) - 65.) / d);
+                let pos = min + (max - min) * 0.5 + vec2((x * scale) as f32, (y * scale) as f32);
+                assert!(egui::Rect::from_min_max(min, max).contains(pos), "{at}");
+                pointer(&mut h, pos, step["wheelWhileHeld"].as_f64());
+                h.run_steps(3);
             } else if let Some(key) = step["key"].as_str() {
                 press(&mut h, key, &at);
                 h.key_press_modifiers(
@@ -150,6 +186,10 @@ fn assembly_centers() {
 #[test]
 fn assembly_heights() {
     replay("assembly-heights")
+}
+#[test]
+fn assembly_canvas() {
+    replay("assembly-canvas")
 }
 #[test]
 fn rotary_controls() {

@@ -5,6 +5,7 @@ use egui::{Button, Pos2, Ui};
 use oficina_project_probe::machining::editor::{Editor, Pending, Reply};
 use std::collections::BTreeMap;
 mod canvas;
+pub(crate) use canvas::Canvas;
 mod centers;
 pub(crate) use centers::center_label;
 #[cfg(test)]

@@ -9,6 +9,7 @@ use oficina_project_probe::machining::{
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 mod centers;
+pub(super) mod drawing;
 mod heights;
 
 const LIMIT: &str = "Selecione de 1 a 1000 centros para furar.";
@@ -151,7 +152,11 @@ impl Assembly {
         let Some(row) = list.rows.get(index) else {
             return;
         };
-        let Some([x, y]) = xy(&row.hole) else { return };
+        self.toggle_hole(row.hole.clone());
+    }
+
+    fn toggle_hole(&mut self, hole: Value) {
+        let Some([x, y]) = xy(&hole) else { return };
         let mut params = self.state["draft"]["parameters"].clone();
         let Some(holes) = params["drillHoles"].as_array_mut() else {
             return;
@@ -166,7 +171,7 @@ impl Assembly {
                 self.holes.error = Some(LIMIT.into());
                 return;
             }
-            holes.push(row.hole.clone());
+            holes.push(hole);
         }
         self.replace_centers(params);
     }
@@ -231,14 +236,7 @@ impl Assembly {
             self.holes = Detection::default();
             return;
         };
-        let step = self.state["geometry"]["parts"]
-            .as_array()
-            .is_some_and(|parts| {
-                parts
-                    .iter()
-                    .any(|part| part["step"] == true && ids.contains(&part["id"]))
-            });
-        if step {
+        if self.has_step_target(&ids) {
             self.same_diameter(ui, &ids);
             self.detection_list(ui, &ids);
             self.height_controls(ui, &ids);

@@ -10,7 +10,7 @@ import {pickDrillingProfile} from '../../../src/cam/2d/drilling.js';
 import {scenarios as samples} from './step-matching-panel.mjs';
 import {scenarios as bores} from './step-holes-panel.mjs';
 
-function projected(model,p,point){
+export function projected(model,p,point){
  const [w,d,h]=model.size;
  const zero=resolveOrigin(model.size,p);
  const yaw=-Math.atan2(zero.axes[0][1],zero.axes[0][0]);

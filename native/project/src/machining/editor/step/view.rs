@@ -1,4 +1,4 @@
-//! The current single-part frame inputs used by viewportBounds and drawDrillHoles.
+//! Current frame inputs used by viewportBounds and drawDrillHoles.
 //! Loaded mesh data stays in the editor. No picked point enters from a file.
 use super::*;
 use oficina_parity::render::guides::{Point, Stock};
@@ -17,7 +17,21 @@ impl Editor {
         if !self.step_available() {
             return Err(MISSING.into());
         }
-        let rows = self.source["model"]["triangles"].as_array().ok_or(ALIGN)?;
+        StepView::vertices(&self.source["model"])
+    }
+
+    pub fn step_view(&self) -> Result<StepView, String> {
+        let p = self
+            .parameters()
+            .filter(|_| self.step_available())
+            .ok_or(MISSING)?;
+        StepView::from_model(&self.source["model"], p)
+    }
+}
+
+impl StepView {
+    pub fn vertices(model: &Value) -> Result<Vec<f64>, String> {
+        let rows = model["triangles"].as_array().ok_or(ALIGN)?;
         let mut positions = Vec::new();
         for row in rows {
             let triangle: [f64; 9] = serde_json::from_value(row.clone()).map_err(|_| ALIGN)?;
@@ -26,12 +40,7 @@ impl Editor {
         Ok(positions)
     }
 
-    pub fn step_view(&self) -> Result<StepView, String> {
-        let p = self
-            .parameters()
-            .filter(|_| self.step_available())
-            .ok_or(MISSING)?;
-        let model = &self.source["model"];
+    pub fn from_model(model: &Value, p: &Value) -> Result<Self, String> {
         let (origin, size) = setup::reference(model, p)?;
         let [w, d, h] = size;
         let axis = origin.axes[0];

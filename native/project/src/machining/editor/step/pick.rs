@@ -1,4 +1,4 @@
-//! app.js pickDrillAt and profileNearestPoint for single-part STEP.
+//! app.js pickDrillAt and profileNearestPoint for STEP drawings.
 //! Project the actual sampled edges, including the closing segment. Keep
 //! non-circular profiles in the hit test, even if their outline isn't drawn.
 use super::*;
@@ -8,11 +8,20 @@ const TOP: &str = "Use a vista superior para selecionar círculos.";
 const INVALID: &str = "Escolha um perfil circular fechado para obter o centro.";
 
 pub struct StepRims {
-    snapshot: Snapshot,
+    snapshot: Option<Snapshot>,
     profiles: Vec<Value>,
 }
 
 impl StepRims {
+    /// Assembly wires already include the instance transform and qualified ID.
+    /// The placement host discards this set when the scene or targets change.
+    pub fn for_assembly(layout: &Value, ids: &[Value]) -> Result<Self, String> {
+        Ok(Self {
+            snapshot: None,
+            profiles: assembly::assembly_step_profiles(layout, ids, false, &|| false)?,
+        })
+    }
+
     /// app.js draws the circular outlines only. Hit testing still uses all wires.
     pub fn circles(&self) -> Result<Vec<Vec<[f64; 3]>>, String> {
         let mut circles = Vec::new();
@@ -32,7 +41,7 @@ impl StepRims {
     }
 
     pub fn current(&self, editor: &Editor) -> bool {
-        self.snapshot.current(editor)
+        self.snapshot.as_ref().is_some_and(|s| s.current(editor))
     }
 }
 
@@ -73,7 +82,7 @@ fn distance(seed: [f64; 2], frame: &Frame, profile: &Value) -> Result<f64, Strin
 impl Editor {
     pub fn step_rims(&self) -> Result<StepRims, String> {
         Ok(StepRims {
-            snapshot: Snapshot::new(self)?,
+            snapshot: Some(Snapshot::new(self)?),
             profiles: self.step_profiles()?,
         })
     }
@@ -88,17 +97,30 @@ impl Editor {
         seed: [f64; 2],
     ) -> Result<(), String> {
         let frame = frame.filter(|_| pitch.cos().abs() <= 1e-6).ok_or(TOP)?;
-        if !rims.current(self) || !seed.into_iter().all(f64::is_finite) {
+        if !rims.current(self) {
+            return Err(STALE.into());
+        }
+        let hole = rims.hit(frame, pitch, seed)?;
+        self.toggle_step_center(&hole)
+    }
+}
+
+impl StepRims {
+    /// Geometry only. The caller owns the current draft and pointer lifetime.
+    pub fn hit(&self, frame: &Frame, pitch: f64, seed: [f64; 2]) -> Result<Value, String> {
+        if !(pitch.cos().abs() <= 1e-6) {
+            return Err(TOP.into());
+        }
+        if !seed.into_iter().all(f64::is_finite) {
             return Err(STALE.into());
         }
         let mut hits = Vec::new();
-        for profile in &rims.profiles {
+        for profile in &self.profiles {
             let d = distance(seed, frame, profile)?;
             if d <= 10. {
                 hits.push(json!({"kind":"step","profile":profile,"distance":d}));
             }
         }
-        let hole = holes::probe(&json!({"action":"pick","hits":hits}), &|| false)?;
-        self.toggle_step_center(&hole)
+        holes::probe(&json!({"action":"pick","hits":hits}), &|| false)
     }
 }

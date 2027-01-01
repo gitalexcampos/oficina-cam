@@ -1,4 +1,4 @@
-//! Live XYZ canvas for the single-part STEP editor. The GPU mesh, overlays
+//! Live XYZ canvas for STEP parts and fixed assemblies. The GPU mesh, overlays
 //! and the pick all use the same Frame on the same egui pass.
 use super::*;
 use crate::{
@@ -11,15 +11,16 @@ use oficina_parity::editor::{
     gestures::Projection,
     view_preset::{Camera, Preset},
 };
-use oficina_project_probe::machining::editor::StepRims;
+use oficina_parity::render::guides::Frame;
+use oficina_project_probe::machining::editor::{StepRims, StepView};
 
-pub(super) struct Canvas {
+pub(crate) struct Canvas {
     model: SimulationModel,
     nav: Navigation,
     trig: fn(f64) -> (f64, f64),
     exp: fn(f64) -> f64,
     active: bool,
-    rims: Option<StepRims>,
+    pub(crate) rims: Option<StepRims>,
     outlines: Vec<Vec<[f64; 3]>>,
     pressed: Option<(Rect, Camera, u64)>,
 }
@@ -38,6 +39,18 @@ impl OperationPanel {
         }
         let model = SimulationModel::new(state, &self.editor.step_vertices()?)?;
         let angle = self.editor.step_view()?.axis_angle;
+        self.canvas = Some(Canvas::new(model, angle, trig, exp));
+        Ok(())
+    }
+}
+
+impl Canvas {
+    pub(crate) fn new(
+        model: SimulationModel,
+        angle: f64,
+        trig: fn(f64) -> (f64, f64),
+        exp: fn(f64) -> f64,
+    ) -> Self {
         let camera = Camera {
             angles: [0.; 3],
             projection: Projection {
@@ -46,7 +59,7 @@ impl OperationPanel {
                 pan_y: 0.,
             },
         };
-        self.canvas = Some(Canvas {
+        Self {
             model,
             nav: Navigation::new(camera.apply(Preset::Isometric, angle)),
             trig,
@@ -55,10 +68,24 @@ impl OperationPanel {
             rims: None,
             outlines: Vec::new(),
             pressed: None,
-        });
-        Ok(())
+        }
     }
 
+    pub(crate) fn select(&mut self, angle: f64) {
+        self.active = true;
+        self.nav.view = self.nav.view.apply(Preset::Top, angle);
+        self.pressed = None;
+    }
+
+    pub(crate) fn set_rims(&mut self, rims: StepRims) -> Result<(), String> {
+        self.pressed = None;
+        self.outlines = rims.circles()?;
+        self.rims = Some(rims);
+        Ok(())
+    }
+}
+
+impl OperationPanel {
     pub(super) fn circle_button(&mut self, ui: &mut Ui) {
         let Some(canvas) = &self.canvas else { return };
         let label = if canvas.active {
@@ -75,9 +102,7 @@ impl OperationPanel {
             self.failure = None;
             if canvas.active {
                 match self.editor.step_view() {
-                    Ok(view) => {
-                        canvas.nav.view = canvas.nav.view.apply(Preset::Top, view.axis_angle)
-                    }
+                    Ok(view) => canvas.select(view.axis_angle),
                     Err(e) => {
                         self.failure = Some(e);
                         canvas.active = false;
@@ -96,10 +121,43 @@ impl OperationPanel {
     }
 
     fn draw_step_canvas(&mut self, ui: &mut Ui, lang: Language) -> Result<(), String> {
-        let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let canvas = self.canvas.as_mut().unwrap();
         let view = self.editor.step_view()?;
         let enabled = !self.step.reviewing() && !self.editor.busy();
+        if canvas.active
+            && !canvas
+                .rims
+                .as_ref()
+                .is_some_and(|r| r.current(&self.editor))
+        {
+            canvas.set_rims(self.editor.step_rims()?)?;
+        }
+        let revision = self.editor.step_revision();
+        if let Some((frame, pitch, point)) =
+            canvas.draw(ui, lang, view, enabled, revision, &mut self.targets)?
+        {
+            let rims = canvas.rims.as_ref().unwrap();
+            self.failure = self
+                .editor
+                .pick_step_at(rims, Some(&frame), pitch, point)
+                .err();
+        }
+        Ok(())
+    }
+}
+
+impl Canvas {
+    pub(crate) fn draw(
+        &mut self,
+        ui: &mut Ui,
+        lang: Language,
+        view: StepView,
+        enabled: bool,
+        revision: u64,
+        targets: &mut BTreeMap<String, Pos2>,
+    ) -> Result<Option<(Frame, f64, [f64; 2])>, String> {
+        let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        let canvas = self;
         if !enabled || !ui.input(|i| i.focused) {
             canvas.pressed = None;
         }
@@ -156,16 +214,6 @@ impl OperationPanel {
             rect.min + vec2(x as f32, y as f32)
         };
         if canvas.active {
-            if !canvas
-                .rims
-                .as_ref()
-                .is_some_and(|r| r.current(&self.editor))
-            {
-                canvas.pressed = None;
-                let rims = self.editor.step_rims()?;
-                canvas.outlines = rims.circles()?;
-                canvas.rims = Some(rims);
-            }
             let stroke = Stroke::new(1., Color32::from_rgb(121, 185, 230));
             for outline in &canvas.outlines {
                 paint.add(Shape::closed_line(
@@ -189,22 +237,22 @@ impl OperationPanel {
             );
         }
         if !enabled {
-            return Ok(());
+            return Ok(None);
         }
         let buttons = canvas.nav.buttons(ui, rect, false, lang, view.axis_angle);
         for (id, r) in ["iso", "topview", "sideview", "fit"]
             .into_iter()
             .zip(buttons.rects)
         {
-            self.targets.insert(id.into(), r.center());
+            targets.insert(id.into(), r.center());
         }
-        self.targets.insert("step-canvas-min".into(), rect.min);
-        self.targets.insert("step-canvas-max".into(), rect.max);
+        targets.insert("step-canvas-min".into(), rect.min);
+        targets.insert("step-canvas-max".into(), rect.max);
         if !canvas.active || buttons.action.is_some() || !ui.input(|i| i.focused) {
             canvas.pressed = None;
-            return Ok(());
+            return Ok(None);
         }
-        let stamp = (rect, scene.view, self.editor.step_revision());
+        let stamp = (rect, scene.view, revision);
         let position = response
             .interact_pointer_pos()
             .filter(|p| rect.contains(*p) && !buttons.rects.iter().any(|b| b.contains(*p)));
@@ -217,19 +265,14 @@ impl OperationPanel {
                 position.filter(|_| valid && response.clicked_by(egui::PointerButton::Primary))
             {
                 let delta = p - rect.min;
-                let rims = canvas.rims.as_ref().unwrap();
-                self.failure = self
-                    .editor
-                    .pick_step_at(
-                        rims,
-                        Some(frame),
-                        scene.view.angles[1],
-                        [delta.x.into(), delta.y.into()],
-                    )
-                    .err();
                 ui.ctx().request_repaint();
+                return Ok(Some((
+                    scene.frame,
+                    scene.view.angles[1],
+                    [delta.x.into(), delta.y.into()],
+                )));
             }
         }
-        Ok(())
+        Ok(None)
     }
 }

@@ -40,6 +40,7 @@ pub struct Assembly {
     imports: Vec<Value>,
     import_errors: Vec<(String, String)>,
     holes: step::Detection,
+    drawing: step::drawing::Drawing,
 }
 
 // Number(n.toFixed(6)). Avoid changing the unedited coordinates to their
@@ -104,6 +105,7 @@ impl Assembly {
             imports,
             import_errors: Vec::new(),
             holes: Default::default(),
+            drawing: Default::default(),
         };
         for ((id, _), value) in PATTERN.into_iter().zip(["2", "2", "5", "5"]) {
             panel.fields.insert(id.into(), value.into());
@@ -334,6 +336,7 @@ impl Assembly {
                     || next["layout"].is_null() != self.layout().is_null()
                 {
                     self.holes.invalidate();
+                    self.drawing.close();
                 }
                 self.state = next;
                 self.reason.clear();
