@@ -33,14 +33,22 @@ fn filters(t: &Value, p: &Value) -> bool {
 fn tool_allowed(t: &Value, p: &Value) -> bool {
     let k = text(&t["tool"]);
     let op = text(&p["operation"]);
-    let assembly = p.get("assemblyIds").is_some() || p["assemblyParts"] == true;
+    if op == "profile2d" && p["profilePassMode"] == "vertical" && k != "flat" {
+        return false;
+    }
+    compatible(t, p, false, false)
+}
+
+// The compact list is deliberately wider than the application check.
+// A visible entry alone cannot authorize a change to an operation.
+fn compatible(t: &Value, p: &Value, listing: bool, assembly: bool) -> bool {
+    let k = text(&t["tool"]);
+    let op = text(&p["operation"]);
+    let assembly = assembly || p.get("assemblyIds").is_some() || p["assemblyParts"] == true;
     let xyz = p.get("rotaryAngle").is_none()
         && p["rotaryFinish"] != true
         && p["cylinderTrace"].is_null()
         && p.get("workbench").is_none_or(|v| v == "xyz");
-    if op == "profile2d" && p["profilePassMode"] == "vertical" && k != "flat" {
-        return false;
-    }
     if op == "tap" || k == "tap" {
         return op == "tap" && k == "tap";
     }
@@ -93,6 +101,9 @@ fn tool_allowed(t: &Value, p: &Value) -> bool {
     if undercut(k) {
         return xyz && !assembly && matches!(op, "trace" | "profile2d");
     }
+    if listing && !matches!(op, "scallop" | "zContour" | "vcarve") {
+        return k != "drill" && (k != "vbit" || op == "trace");
+    }
     match op {
         "face" | "contours2d" | "adaptive3d" | "adaptive2d" | "profile2d" => k == "flat",
         "scallop" | "zContour" => k == "ball",
@@ -100,6 +111,24 @@ fn tool_allowed(t: &Value, p: &Value) -> bool {
         "trace" => k != "drill",
         "parallel" | "rough" => matches!(k, "flat" | "ball" | "tapered-ball"),
         _ => false,
+    }
+}
+
+impl Library {
+    pub(crate) fn listed(t: &Value, p: &Value, assembly: bool) -> bool {
+        compatible(t, p, true, assembly)
+    }
+
+    pub(crate) fn option_label(t: &Value, lang: oficina_parity::editor::preferences::Language) -> String {
+        let name = text(&t["name"]);
+        let name = if !super::selection::builtin(t) {
+            name.to_owned()
+        } else if let Some((kind, size)) = name.split_once(" · ").filter(|(_, s)| s.ends_with('″')) {
+            format!("{} · {size}", lang.text(kind))
+        } else {
+            lang.text(name).to_owned()
+        };
+        format!("T{} · {name} · Ø{}", number(n(&t["toolNumber"])), number(n(&t["diameter"])))
     }
 }
 
@@ -232,9 +261,13 @@ impl Library {
         .chain(THREAD)
         .chain(TAP)
         {
-            if k != "threadPitch" || op != "thread" {
-                fields.shift_remove(k);
+            // These dimensions describe the workpiece outside tapping.
+            if op == "thread" && matches!(k, "threadPitch" | "threadHand")
+                || k == "pilotDiameter" && matches!(op, "thread" | "bore" | "screwSeat" | "drill")
+            {
+                continue;
             }
+            fields.shift_remove(k);
         }
         for (k, v) in t.as_object().unwrap() {
             if !matches!(k.as_str(), "id" | "name" | "notes" | "holderDiameter" | "holderLength") {

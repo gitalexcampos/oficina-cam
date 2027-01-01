@@ -16,8 +16,10 @@ impl Editor {
                 ) && self.parameters().and_then(|p| p.get(key)) == Some(&Value::Null)
             }
             Some("drill") => {
-                self.setting("drillCycle") == Some("center")
-                    && matches!(key, "drillPilotAngle" | "drillPilotLength")
+                matches!(key, "feed" | "rpm")
+                    && self.parameters().and_then(|p| p.get(key)) == Some(&Value::Null)
+                    || self.setting("drillCycle") == Some("center")
+                        && matches!(key, "drillPilotAngle" | "drillPilotLength")
             }
             _ => false,
         }
@@ -141,7 +143,7 @@ impl Editor {
         let op = self.setting("operation");
         let extra = self.cycle_fields().iter().any(|(field, _)| *field == key);
         let linked = match op {
-            Some("drill") => key == "feed" && self.setting("tool") == Some("drill"),
+            Some("drill") => matches!(key, "feed" | "rpm") && self.setting("tool") == Some("drill"),
             Some("tap") => key == "rpm",
             Some("screwSeat") => matches!(key, "depth" | "step"),
             _ => false,

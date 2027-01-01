@@ -14,6 +14,7 @@ mod origin;
 mod pitch;
 mod step;
 pub(crate) use step::{step_label, StepDialog};
+mod tools;
 mod variants;
 
 const ANGLE: &str = "profileRampAngle";
@@ -33,6 +34,7 @@ pub struct OperationPanel {
     xy: [String; 2],
     centers: Vec<String>,
     step: step::State,
+    picker: tools::Picker,
     failure: Option<String>,
     // Supplemental label only. The raw refusal remains the job status.
     profile_note: Option<&'static str>,
@@ -40,7 +42,15 @@ pub struct OperationPanel {
 
 impl OperationPanel {
     pub fn new(editor: Editor) -> Self {
+        Self::with_library(editor, tools::factory())
+    }
+
+    pub fn with_library(
+        editor: Editor,
+        library: std::sync::Arc<oficina_project_probe::tooling::Library>,
+    ) -> Self {
         let mut panel = Self {
+            picker: tools::Picker::new(&editor, library),
             editor,
             canvas: None,
             fields: vec![],
@@ -76,6 +86,8 @@ impl OperationPanel {
             ("feed", "Avanço · mm/min"),
             ("plunge", "Mergulho · mm/min"),
             ("rpm", "Rotação · rpm"),
+            ("reach", "Comprimento livre · mm"),
+            ("shankDiameter", "Ø haste · mm"),
             ("marginX", "Margem X · mm"),
             ("marginY", "Margem Y · mm"),
             ("top", "Margem superior · mm"),
@@ -88,6 +100,10 @@ impl OperationPanel {
         .chain(self.editor.cycle_fields())
         {
             let op = self.editor.setting("operation");
+            let mounting = matches!(key, "reach" | "shankDiameter");
+            if mounting && op != Some("face") {
+                continue;
+            }
             let mut label = label;
             if self.editor.has_centers() {
                 if matches!(op, Some("tap" | "thread" | "drill")) && matches!(key, "step" | "depth")
@@ -163,6 +179,11 @@ impl OperationPanel {
                 continue;
             }
             if value.is_some()
+                || mounting
+                    && self
+                        .editor
+                        .parameters()
+                        .is_some_and(|p| p.get(key).is_some())
                 || (self.editor.plain_origin_available()
                     && matches!(key, "originX" | "originY" | "originZValue"))
                 || self.editor.awaiting_measurement(key)
@@ -185,6 +206,9 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if let Some(value) = self.picker.text(&self.editor, key) {
+            return Some(value);
+        }
         if key == "profile-refusal-note" {
             return self.profile_note.filter(|_| {
                 self.failure() == Some("unsupported planar context") && !self.editor.busy()
@@ -284,7 +308,7 @@ impl OperationPanel {
                 || tapping && key == "rpm"
                 || op == Some("drill")
                     && self.editor.setting("tool") == Some("drill")
-                    && key == "feed"
+                    && matches!(key, "feed" | "rpm")
                 || op == Some("screwSeat") && matches!(key, "step" | "depth"));
         let reset_pilot = centers
             && (key == "top" && op != Some("drill")
@@ -351,6 +375,9 @@ impl OperationPanel {
         ui.heading(self.editor.family_label());
         let draft = self.editor.parameters().is_some();
         if draft {
+            if self.editor.setting("operation") != Some("photo") {
+                self.tool_controls(ui, lang);
+            }
             if self.editor.plain_origin_available() {
                 self.origin_controls(ui, lang);
             }
@@ -466,6 +493,7 @@ impl OperationPanel {
         } else if self.button(ui, "edit", "Editar", true) {
             self.failure = self.editor.edit().err();
             if self.failure.is_none() {
+                self.picker.restore(&self.editor);
                 self.reload();
             }
         }

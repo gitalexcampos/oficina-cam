@@ -7,6 +7,8 @@ mod cycles;
 mod profile_note;
 mod step;
 pub use step::{StepList, StepReview, StepRims, StepRow, StepView};
+mod tools;
+pub use tools::ToolOption;
 mod variants;
 use crate::{
     drafts::plunge::{Intent, PlungeChoices, Selection as Choice},
@@ -220,16 +222,21 @@ impl Editor {
             p[key] = json!(value);
             return self.change(p, None);
         }
+        let mounting =
+            self.setting("operation") == Some("face") && matches!(key, "reach" | "shankDiameter");
         if !value.is_finite()
-            || !matches!(
-                key,
-                "feed" | "plunge" | "rpm" | "depth" | "step" | "diameter" | "flute" | "reach"
-            )
+            || !mounting
+                && !matches!(
+                    key,
+                    "feed" | "plunge" | "rpm" | "depth" | "step" | "diameter" | "flute" | "reach"
+                )
         {
             return Err("INVALID_ARGUMENT".into());
         }
         let mut params = self.parameters().ok_or("INVALID_ARGUMENT")?.clone();
-        if !params[key].is_number() && !(key == "plunge" && params.get(key) == Some(&Value::Null)) {
+        if !params[key].is_number()
+            && !((mounting || key == "plunge") && params.get(key) == Some(&Value::Null))
+        {
             return Err("INVALID_ARGUMENT".into());
         }
         params[key] = json!(value);

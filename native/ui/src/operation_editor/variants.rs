@@ -81,6 +81,7 @@ impl OperationPanel {
                 // Keep partial typing in unrelated fields. Rebuild only the
                 // controls of the newly selected cycle or nominal size.
                 let old = std::mem::take(&mut self.fields);
+                self.picker.refresh(&self.editor);
                 self.reload();
                 for f in old.into_iter().filter(|f| !f.valid) {
                     let replaced = match key {

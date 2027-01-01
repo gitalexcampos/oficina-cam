@@ -8,6 +8,8 @@ use std::process::Command;
 
 #[path = "operation_editor/centers.rs"]
 mod centers;
+#[path = "operation_editor/tools.rs"]
+mod tools;
 #[path = "../examples/command_support/mod.rs"]
 #[allow(dead_code)]
 mod command_support;

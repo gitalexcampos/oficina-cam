@@ -69,14 +69,14 @@ try{
   globalThis.Open=mod.BrowserOperation;
  });
  const settle=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
- const start=async(request,locale,saved=undefined)=>{
-  await page.evaluate(async({request,locale,saved})=>{
+ const start=async(request,locale,saved=undefined,number=3)=>{
+  await page.evaluate(async({request,locale,saved,number})=>{
    const canvas=document.createElement('canvas');
    document.body.replaceChildren(canvas);
-   globalThis.app=new globalThis.Open(new TextEncoder().encode(JSON.stringify(request)),locale,saved,3);
+   globalThis.app=new globalThis.Open(new TextEncoder().encode(JSON.stringify(request)),locale,saved,number);
    const font=locale==='zh-TW'?new Uint8Array(await (await fetch('/cjk')).arrayBuffer()):undefined;
    await globalThis.app.start(canvas,font);
-  },{request,locale,saved});
+  },{request,locale,saved,number});
   await settle();
   await settle();
  };
@@ -136,14 +136,14 @@ try{
    }finally{await stop()}
    continue;
   }
-  const editors=['centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
+  const editors=['tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
-  for(const {id,request,locale,steps,saved,reopen} of rows){
+  for(const {id,request,locale,steps,saved,reopen,number} of rows){
    languages.add(locale);
    const point=async([x,y,w,d])=>{
     const corners=await page.evaluate(()=>['min','max'].map(k=>Array.from(globalThis.app.action('step-canvas-'+k))));
@@ -164,7 +164,7 @@ try{
      counts.clicks++;
     }finally{await stop()}
    }
-   await start(request,locale,saved);
+   await start(request,locale,saved,number);
    let at=id;
    try{
     if(reopen){

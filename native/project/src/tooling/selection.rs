@@ -26,7 +26,7 @@ fn drill_example(kind: &str) -> Checked<Value> {
     Ok(example)
 }
 
-fn builtin(t: &Value) -> bool {
+pub(super) fn builtin(t: &Value) -> bool {
     factory().iter().any(|v| v["id"] == t["id"] && v["name"] == t["name"])
 }
 

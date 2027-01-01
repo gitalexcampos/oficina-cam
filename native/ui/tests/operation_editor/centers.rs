@@ -21,6 +21,11 @@ fn xyz_step_canvas() {
 }
 
 #[test]
+fn xyz_tools() {
+    replay("tools");
+}
+
+#[test]
 fn xyz_cycles() {
     replay("cycles");
 }
