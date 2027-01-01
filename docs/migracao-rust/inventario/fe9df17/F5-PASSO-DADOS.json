@@ -1,0 +1,48 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "9cf9ae710687e1eba2985d91baa9b5f8c4bd7977",
+  "tested": "462cfafb8311160ce9ab77117167deeafa79b96e",
+  "pitch": {
+    "cases": 13,
+    "counts": {
+      "click": 108,
+      "key": 53,
+      "field": 292,
+      "error": 12,
+      "result": 41,
+      "disabled": 35,
+      "invalidated": 68
+    },
+    "paths": 121,
+    "points": 32833,
+    "sha256": "450aff99d29ad8e0fda1378d3e7be74ec6f85a7b5596471944f120f00894817d"
+  },
+  "panel": {
+    "name": "threads",
+    "cases": 31,
+    "clicks": 309,
+    "edits": 100,
+    "fields": 569,
+    "refusals": 35,
+    "outputs": 101,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "00a9fe9a145ec1e03c0e33e66d557b63ac93cdf3a959c6a51a76fc0dfe372606"
+  },
+  "artifacts": {
+    "js": "f928a7c55dfe2eb065208b1df1837aa212c99b78142343a4a2e7294de315136c",
+    "wasm": "2cca4b5e8b456ec93b2b5bf8e806044d6f7f42e4850327448232c6e21e6e146f",
+    "prior": "5f79cc6a0f1d58093cbf738a1018e9c82626a69562d073ae036cc6f26b670c43"
+  }
+}

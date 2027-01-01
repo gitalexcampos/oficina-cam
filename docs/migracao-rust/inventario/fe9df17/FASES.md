@@ -41,6 +41,15 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Preparação de furos e roscas](F5-PREPARACAO.md) · [dados](F5-PREPARACAO-DADOS.json)
+  e [passo em TPI](F5-PASSO-DADOS.json). Código `9cf9ae710687e1eba2985d91baa9b5f8c4bd7977`,
+  painel complementar `462cfafb8311160ce9ab77117167deeafa79b96e`. Passaram 349 comparações novas
+  e 370 de regressão por alvo. O editor ganhou 45 cenários nos dez idiomas em Windows e Edge.
+  Usar os verificadores de [cada revisão](F5-PREPARACAO.md#reprodução-e-isolamento).
+- [ ] P24 tem 19 divergências adicionais documentadas em pares de círculos. A revisão automática
+  negou a alteração de verificação de vizinhança em `vertical.rs` e `circle.rs` por escopo e
+  risco de segurança. Sem nova tentativa. As 14 diferenças e quatro negativas anteriores persistem.
+  Preservar os bloqueios, inclusive B20, e continuar em F5 após a revisão aplicável.
 - [x] [Montagem, 3+1, centros e ciclos](F5-PAINEIS.md) · [dados](F5-PAINEIS-DADOS.json).
   Código `b252ea15c42f5978caae3ae1432f1da6fa07a70d`, prova complementar
   `8c4e7a9afa6ee78b3b4bf04fac411f1f7588e2e0`. Passaram 3.183 casos por alvo,

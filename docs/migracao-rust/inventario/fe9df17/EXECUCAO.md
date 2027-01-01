@@ -2,6 +2,30 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · preparação de furos e roscas
+
+Entrada limpa em `experiment/131-rust-paridade`, `0a7a50a7085058d9a0f9c0350df77b557993c839`.
+**Preparação testada em `9cf9ae710687e1eba2985d91baa9b5f8c4bd7977`**.
+**Passo e perfil da fresa testados em `462cfafb8311160ce9ab77117167deeafa79b96e`**.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+[Escopo e reprodução](F5-PREPARACAO.md) · [Cálculo e editor](F5-PREPARACAO-DADOS.json) · [TPI](F5-PASSO-DADOS.json).
+
+- [x] P21, P27–29 e FRT-16 em recortes dirigidos. 349 comparações novas por alvo, com 128 cálculos,
+  58.463 pontos, 216 recusas e cinco descartes tardios. Interrupção dos 128 no WASM. A regressão
+  de 370 casos de furos manteve o hash. Os dez controladores foram confrontados sem gerar NC.
+  Corrigidos diagnósticos em 12 recusas de máquina. Passaram 65 testes JS de origem.
+- [x] Mesma ferramenta, centros e ciclos, 65 medidas de rosca, 21 combinações de alojamento,
+  avanço sincronizado e edição de passo em TPI. No Windows e no Edge, 32 cenários novos e
+  30 anteriores na preparação. No complemento, 13 novos e os 18 afetados de rosca e macho.
+  Comparados 107 textos nos dez idiomas. Prova em componente, sem instalação ou tablet físico.
+- [ ] P24 · três controles coincidentes e 19 divergências fora dos totais. O Rust bloqueou dez
+  resultados da origem e perdeu o diagnóstico específico de nove recusas. A revisão automática
+  negou expor `segment_gap` em `vertical.rs` e mudar a verificação em `circle.rs` por restrição
+  de arquivos e risco de alterar critérios de segurança sem validação final. Ambos intactos.
+  Conferir [as cinco negativas](F5-PREPARACAO.md#p24--divergências-e-aprovações-pendentes)
+  antes de retomar as frentes correspondentes. Permanecem as 14 diferenças do lote anterior,
+  B20 e as demais lacunas por família. F6 não iniciada. Atualização pública ainda sem autorização.
+
 ## F5 em andamento · 01/01/2027 · painéis, centros e interrupção
 
 Entrada limpa em `experiment/131-rust-paridade`, `7c9dda5233720e84eb91c582896ca1dc58420df8`.
