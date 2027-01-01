@@ -57,6 +57,10 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   `AGENTS.md` não libera resultados. B20 segue bloqueado.
 - [x] [Detecção STEP e lista em G54](F5-FUROS-STEP.md) em `0aaae41ec33ca6760a078a2a080f5483628bceb3`.
   35 casos e 50 controles de montagem por alvo. B21 excluído. Painel de peça única conferido no lote acima.
+- [x] [Revisão das alturas STEP de montagem](F5-FUROS-STEP.md#revisão-de-alturas-no-rascunho-de-montagem)
+  em `95cb45264f1f3f8d2814632da9093f6b6fe1c179`. Vinte cenários novos nos dez idiomas em egui nativo e WASM.
+  Edição restrita ao rascunho. [Plano dos 33 revisto](F5-ENTRADAS-GEOMETRICAS.md#revisão-do-plano-recebido-do-claude-máx).
+  As revisões 1, 2 e 5 continuam pendentes e F5 permanece aberta.
 - [x] [Comparação de consultas de P24 e P31](F5-CONSULTAS.md) · [dados](F5-CONSULTAS-DADOS.json).
   Prova `7be79511eb366d759400ef68748015eb2b5fcc5d` com as sondas de cálculo preservadas.
   As duas implementações da referência coincidem nas consultas observadas. As 33

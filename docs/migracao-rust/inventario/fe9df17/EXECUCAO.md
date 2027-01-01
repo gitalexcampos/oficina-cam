@@ -2,6 +2,25 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · plano dos 33 e alturas STEP de montagem
+
+Entrada limpa `5f84ed9e35caca51556e174a8391178faa43bb97` em `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Código testado
+`95cb45264f1f3f8d2814632da9093f6b6fe1c179`.
+
+- [x] [Plano do Claude Máx conferido no JS](F5-ENTRADAS-GEOMETRICAS.md#revisão-do-plano-recebido-do-claude-máx).
+  A consulta por segmento das duas hélices já decide folga. Os intervalos dos 12
+  desbastes dependem dos certificados de varredura. Para os 19 pares continua necessária
+  a decisão sobre a margem e a representação da vizinha. Não houve nova tentativa de
+  alterar as proteções ou atribuir aos testes geométricos o valor de uma aprovação.
+- [x] [Revisão de alturas STEP no rascunho](F5-FUROS-STEP.md#revisão-de-alturas-no-rascunho-de-montagem).
+  Sete testes de serviço, seis de painel nativo e 77 cenários no Edge. Vinte casos novos
+  nos dez idiomas, com 37 comparações de estado por alvo e descarte de dados antigos.
+- [ ] **0/33 cálculos completos.** Revisões 2, 1 e 5 pendentes, nessa ordem proposta.
+  Permanecem as [cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes),
+  B20 e B22. Próximo bloco independente é a seleção dos aros pelo desenho na montagem
+  fixa. Sem mudança do legado, núcleo ou permissões. Sem publicação, F6 ou máquina.
+
 ## F5 em andamento · 01/01/2027 · entradas geométricas dos 33 pedidos
 
 Entrada limpa `a24fa3beea5ee76beb27c8740373155c83fd126d` em `experiment/131-rust-paridade`.

@@ -86,10 +86,39 @@ A contagem inclui cordas que o JS não chega a consultar. Não se mediu folga en
 anéis nem se alteraram a guarda vertical ou a decisão entre vizinhos. A revisão 5 e
 [B22](BACKLOG.md) permanecem abertas.
 
-O pedido adicional de planejamento ao Claude Máx ficou pendente. Após o primeiro
-parecer, a sessão correta ainda aparecia no Windows, mas a captura só mostrava o
-fundo e o sistema impediu ativar a janela. A nova mensagem não foi digitada nem
-enviada. O plano a seguir é do Codex e aguarda revisão.
+## Revisão do plano recebido do Claude Máx
+
+Após Alex restaurar a sessão isolada, o pedido de implementação foi enviado uma vez
+e a resposta foi recebida em 01/01/2027. A consulta incluiu os totais, dependências
+e limites conhecidos. Não foram enviados arquivos nem código. O Claude propôs
+começar pelas duas hélices, separar a projeção por nível da composição da operação e
+vincular a validação à entrada exata do editor. Para os desbastes, propôs identificar
+os intervalos e suas origens antes de montar o resultado. O Codex confrontou os
+pré-requisitos dessas duas propostas com o JS de `fe9df17`.
+
+- **Hélices.** O primeiro componente proposto seria independente se retornasse
+  somente uma altura de apoio. Em [adaptive-geometry.js](../../../../src/cam/adaptive/adaptive-geometry.js#L113),
+  a consulta é de distância. Em [adaptive-3d.js](../../../../src/cam/adaptive/adaptive-3d.js#L278),
+  `blocked` e `safeModel` usam essa consulta para decidir folga. A seleção inicial
+  por faces também depende de `cellClearance` ou do campo planar em
+  [area.js](../../../../src/cam/2d/area.js#L90). Sem esses contratos, não há entradas
+  qualificadas para o piloto ou para compor a operação. A revisão 2 precede essa integração.
+- **Desbastes.** A referência não entrega uma partição contígua com um dono único.
+  [surface-resolution.js](../../../../src/cam/3d/surface-resolution.js#L201) forma
+  certificados de planos e arestas. Para uma aresta usa `surfaceSweep`, deslocamento,
+  inclinação e intercepto antes de deduplicar. O índice admite sobreposição e termos
+  sem limite finito. Impor uma partição alteraria o contrato. Reproduzir os certificados
+  à parte duplicaria a proteção sujeita à revisão 1.
+- **Círculos.** O parecer separou a recusa antecipada do critério geométrico de
+  vizinhança. A decisão continua com a revisão 5. Para a margem das linhas finais
+  contra o círculo ideal valem os três casos medidos em [B22](BACKLOG.md). Não se
+  extrapolou o número de casos afetados a partir da estimativa do parecer.
+
+Não foi identificada uma implementação independente capaz de fechar qualquer grupo.
+Sem código solicitado ao Claude, novos pedidos de acesso, repetição de negativas ou
+alteração das recusas. Os critérios a seguir permanecem obrigatórios. Depois da
+integração autorizada, conferir também a preservação do estado ao salvar e reabrir
+os casos aprovados. A ausência de violação no leitor público não constitui aprovação.
 
 ## Plano de implementação e revisão
 

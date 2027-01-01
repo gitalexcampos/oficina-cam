@@ -257,3 +257,58 @@ node tests/parity/f5/panels.mjs assembly-centers assembly-matching assembly-step
 | step-assembly-ui-02/operation_web_bg.wasm | `128fbb9f100bd124e20225ac08dc48858aefd9aac6adafa7df3275890a53e9c2` |
 | step-assembly-ui-03/operation_web.js | `6b9786d30657566cf7458ed10fd2760147b78cf537a6d66c06ce9e73b71d0ad5` |
 | step-assembly-ui-03/operation_web_bg.wasm | `f821770a1de17bdcfd5f52b07c5b7f0fb98a4b8e700f8d5239b6ac9347cf49c9` |
+
+## Revisão de alturas no rascunho de montagem
+
+Em 01/01/2027, entrada limpa `5f84ed9e35caca51556e174a8391178faa43bb97`, código testado
+`95cb45264f1f3f8d2814632da9093f6b6fe1c179`, referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+O [painel egui](../../../../native/ui/src/placement/assembly/step/heights.rs) usa o mesmo
+diálogo de peça única para `reviewSTEPDrillingHeights` em furação convencional,
+mandrilamento e rosca por fresa. Relê os perfis das instâncias selecionadas e a origem
+G54 ao abrir e ao aplicar. A revisão é local à sessão e não vai para o arquivo.
+Alterações de cena ou seleção a descartam. A confirmação altera os quatro campos de
+limites do rascunho, invalida o resultado e conserva as operações salvas. Mantém
+`drillPrepared` na furação e limpa `blankConfirmed` nas outras duas operações.
+
+O [comparador](../../../../tests/parity/f5/assembly-heights-panel.mjs) usa os perfis,
+a sugestão e os limites da referência. O painel recebe a montagem original e os
+eventos do usuário. A sugestão esperada nunca é uma entrada do Rust.
+
+- Os 20 cenários novos nos dez idiomas passaram no egui nativo e no Edge com WASM.
+  Por alvo foram 35 cliques, dez edições, 20 verificações de texto e 37 comparações
+  completas de estado. Exercitados furos cegos e passantes, um ou dois alvos, zero
+  fracionário ou na base, cancelamento, ponta editada, confirmação por Enter e clique
+  durante deslocamento de instância. O rascunho ficou intacto nos erros.
+- Sete mensagens verificadas pelo campo de erro da seleção abrangem limites
+  incompatíveis, centro manual junto com STEP, identificação perdida, alturas
+  diferentes e comprimento útil insuficiente. O contador geral de recusas do painel
+  não inclui esse campo. Cinco combinações não exibem o botão de revisão.
+- Sete testes de serviço e seis testes nativos de painel aprovados. O serviço
+  descartou a revisão antiga ao trocar sessão, alvos, ordem dos centros ou Z de G54,
+  inclusive com deslocamento de 0,0001 mm. Os cinco grupos no Edge somaram 77 casos.
+  Os quatro grupos de montagem somaram 136 comparações de estado por alvo.
+
+Com as opções de [F5-EDITOR](F5-EDITOR.md#reprodução), usar os artefatos locais
+preservados. Para outra compilação do painel usar o comando do bloco anterior com
+uma pasta nova de saída do wasm-bindgen.
+
+```powershell
+$env:OFICINA_REGION_FIELDS=Join-Path $PWD 'artifacts/131/selection-geometry-01'
+$env:OFICINA_F5_PANEL=Join-Path $PWD 'artifacts/131/step-assembly-ui-04'
+cargo test @project --test editor -- step:: --test-threads=1
+cargo test @ui --test operation_editor -- placement::assembly centers::xyz_step_holes --test-threads=1
+node tests/parity/f5/panels.mjs assembly-heights assembly-step assembly-matching assembly-centers step-holes
+```
+
+| Evidência | SHA-256 |
+|---|---|
+| assembly-heights | `b3574b9b898bdfdf5a7a604f4749dc84d33a35c924b903ac1d8cbf7e02c44b81` |
+| assembly-step | `5901854b2ff14b9a6bbf14ba36476a1fe4c5bd61263b769a98dd6eba2baa07f6` |
+| assembly-matching | `54dac32369e09c4561b7fc41ba5526507007bd6baaaa82e62f0e3d13e8e4b7c1` |
+| assembly-centers | `5b6b0718167d12b80553d3582978973afebed97bf99b47cce3706827b6e730be` |
+| step-holes | `be80cc53cbee899cfaa3403da9b0ac089bf34df21c0ef669ac1dedfab456a15b` |
+| step-assembly-ui-04/operation_web.js | `352eae7e607ff1e2843b8ed73112cd896595ddd0124f86bfad1dcc8db75c6332` |
+| step-assembly-ui-04/operation_web_bg.wasm | `191d0e64bab76fa10ddccca4408beab54a9553394efcf35bfdaf34494d17e9f0` |
+
+Fora da prova ficaram a escolha de aros no desenho da montagem, montagem rotativa,
+instalador e tablet. O painel não habilitou cálculo, simulação ou saída de máquina.
