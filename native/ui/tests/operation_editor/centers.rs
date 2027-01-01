@@ -47,6 +47,10 @@ fn review_blocked() {
     replay("floor");
 }
 #[test]
+fn profile_refusal_notes() {
+    replay("profile-note");
+}
+#[test]
 fn compact_thread_actions() {
     replay("compact");
 }
@@ -244,7 +248,7 @@ fn replay(group: &str) {
                 "{id}"
             );
         } else if row["blocked"] == true {
-            assert!(matches!(group, "floor" | "blocked"));
+            assert!(matches!(group, "floor" | "blocked" | "profile-note"));
             let panel = &h.state().panel;
             assert!(panel.failure().is_some() && !panel.editor().busy(), "{id}");
             assert!(

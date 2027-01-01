@@ -34,6 +34,8 @@ pub struct OperationPanel {
     centers: Vec<String>,
     step: step::State,
     failure: Option<String>,
+    // Supplemental label only. The raw refusal remains the job status.
+    profile_note: Option<&'static str>,
 }
 
 impl OperationPanel {
@@ -47,6 +49,7 @@ impl OperationPanel {
             centers: vec![],
             step: step::State::default(),
             failure: None,
+            profile_note: None,
         };
         panel.reload();
         panel
@@ -182,6 +185,11 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if key == "profile-refusal-note" {
+            return self.profile_note.filter(|_| {
+                self.failure() == Some("unsupported planar context") && !self.editor.busy()
+            });
+        }
         if matches!(key, "originRef" | "originZ" | "originAxis" | "originPoint") {
             return self.origin_text(key);
         }
@@ -235,7 +243,13 @@ impl OperationPanel {
     pub fn receive(&mut self, reply: Reply) {
         match self.editor.finish(reply) {
             Err(e) if e == "REQUEST_EXPIRED" => {}
-            result => self.failure = result.err(),
+            result => {
+                self.failure = result.err();
+                self.profile_note = self
+                    .failure
+                    .as_deref()
+                    .and_then(|e| self.editor.profile_refusal_note(e));
+            }
         }
     }
     fn button(
@@ -415,6 +429,13 @@ impl OperationPanel {
         }
         if let Some(error) = self.failure() {
             ui.colored_label(ui.visuals().error_fg_color, lang.translated(error));
+            if let Some(text) = self.text("profile-refusal-note") {
+                let label = ui.colored_label(ui.visuals().error_fg_color, text);
+                if ui.is_rect_visible(label.rect) {
+                    self.targets
+                        .insert("profile-refusal-note".into(), label.rect.center());
+                }
+            }
         }
         let valid = self
             .fields
@@ -428,6 +449,7 @@ impl OperationPanel {
         if draft {
             if self.button(ui, "calculate", "Calcular percurso →", valid) {
                 self.failure = None;
+                self.profile_note = None;
                 match self.editor.begin() {
                     Ok(job) => return Some(job),
                     Err(e) => self.failure = Some(e),

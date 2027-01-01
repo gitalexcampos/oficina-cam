@@ -4,6 +4,7 @@ use super::*;
 mod centers;
 pub use centers::{center_rows, manual_center};
 mod cycles;
+mod profile_note;
 mod step;
 pub use step::{StepList, StepReview, StepRims, StepRow, StepView};
 mod variants;
@@ -25,6 +26,7 @@ pub struct Editor {
     session: Ticket,
     target: Target,
     source: Value,
+    plain_request: bool,
     step: Option<step::Source>,
     operation: u64,
     language: Language,
@@ -333,6 +335,7 @@ impl Editor {
         language: Language,
     ) -> Result<Self, String> {
         let fields = request.as_object_mut().ok_or("INVALID_ARGUMENT")?;
+        let plain_request = fields.len() == 2;
         let p = fields.shift_remove("p").ok_or("INVALID_ARGUMENT")?;
         // These immutable snapshots belong to the editor, never to Work.
         let step = step::Source::take(fields);
@@ -384,6 +387,7 @@ impl Editor {
             session: Ticket::issue(),
             target,
             source: request,
+            plain_request,
             step,
             operation: operation.unwrap_or(1),
             language,

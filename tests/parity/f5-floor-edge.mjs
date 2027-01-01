@@ -6,10 +6,12 @@ import {join} from 'node:path';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {scenarios} from './f5-floor-panel.mjs';
+const notes=process.argv.includes('--profile-note');
+const {scenarios}=await import(notes?'./f5-profile-note-panel.mjs':'./f5-floor-panel.mjs');
 
 const {chromium}=createRequire(import.meta.url)('playwright-core');
-const root='artifacts/131/floor-editor-01';
+const root=notes||process.argv.includes('--profile-regression')
+ ?'artifacts/131/profile-inclusion-02':'artifacts/131/floor-editor-01';
 const origin='http://127.0.0.1:18453';
 const html='<!doctype html><meta charset="utf-8"><style>*{margin:0}canvas{width:100vw;height:100vh}</style>';
 const assets=new Map([
@@ -29,7 +31,7 @@ const barrier=`
 const emit=postMessage.bind(self);
 self.postMessage=value=>{
  emit(value);
- if(value===80){
+ if(value===${notes?2:80}){
   const flag=new Int32Array(new SharedArrayBuffer(4));
   Atomics.wait(flag,0,0,15000);
   emit('!TIMEOUT');
@@ -106,8 +108,9 @@ try{
  const rows=JSON.parse(JSON.stringify(await scenarios()));
  const stats={cases:rows.length,clicks:0,edits:0,refusals:0,results:0,full:0,interruptions:0};
  const languages=new Set();
+ let labels=0;
  for(const {id,request,locale,steps,saved,blocked} of rows){
-  if(!blocked)languages.add(locale);
+  if(notes?steps.some(s=>s.visible):!blocked)languages.add(locale);
   await start(request,locale,saved);
   let at=id;
   try{
@@ -117,12 +120,13 @@ try{
      if(s.interrupt){
       blocks=1;
       await action('calculate');
-      await page.waitForFunction(()=>globalThis.app.polls()===80,null,{timeout:5000});
+      await page.waitForFunction(n=>globalThis.app.polls()===n,notes?2:80,{timeout:5000});
       await action('cancel');
       await page.waitForFunction(()=>globalThis.app.cancelled()===1,null,{timeout:3000});
       assert.equal(blocks,0);
       assert.equal(await page.evaluate(()=>globalThis.app.output().length),0,at);
       assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0,at);
+      if(notes)assert.equal(await page.evaluate(()=>globalThis.app.text('profile-refusal-note')),'',at);
       stats.interruptions++;
       stats.clicks+=2;
      }
@@ -131,6 +135,14 @@ try{
      if(s.click==='calculate'){
       await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
      }
+    }else if(s.field){
+     assert.equal(await page.evaluate(k=>globalThis.app.text(k),s.field),s.text??'',at);
+    }else if(s.visible){
+     // The worker can finish one frame before egui lays out the label.
+     await page.waitForFunction(k=>globalThis.app.action(k).length===2,s.visible,{timeout:3000});
+     const [x,y]=await page.evaluate(k=>Array.from(globalThis.app.action(k)),s.visible);
+     assert(x>=0&&x<viewport.width&&y>=0&&y<viewport.height,at+' '+[x,y]);
+     labels++;
     }else if(s.key){
      await input(s.key,s.type);
      stats.edits++;
@@ -162,10 +174,17 @@ try{
   }finally{await stop()}
  }
  assert.equal(languages.size,10);
- assert.equal(stats.interruptions,2);
- assert.equal(stats.full,42);
- assert.equal(stats.refusals,39);
+ if(notes){
+  assert.equal(stats.interruptions,3);
+  assert.equal(stats.refusals,52);
+  assert.equal(labels,33);
+  assert.equal(stats.results,0);
+ }else{
+  assert.equal(stats.interruptions,2);
+  assert.equal(stats.full,42);
+  assert.equal(stats.refusals,39);
+ }
  assert.deepEqual(pageErrors,[]);
  const sha256=createHash('sha256').update(JSON.stringify(rows)).digest('hex');
- console.log(JSON.stringify({...stats,edge:browser.version(),languages:[...languages],sha256}));
+ console.log(JSON.stringify({...stats,labels,edge:browser.version(),languages:[...languages],sha256}));
 }finally{await browser.close()}
