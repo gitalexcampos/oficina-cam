@@ -8,6 +8,43 @@ Restam 12 desbastes e 19 pares.
 A matriz abaixo preserva as respostas na entrada limpa `28a766e5`.
 As restrições continuam vigentes. Não há consulta adicional em andamento.
 
+## Critério de produto para os 19 pares P24
+
+Em 01/01/2027, Alex autorizou um percurso diferente do JavaScript **somente nos 19
+pedidos `profile-extra-*` da matriz abaixo**. Nos dez aceites, a peça resultante e as
+condições de usinagem devem ser equivalentes, com segurança comprovada. Os 72 percursos
+e 12.152 pontos descrevem a referência. A correspondência ponto a ponto deixa de ser
+obrigatória. Os três controles fora da matriz, as duas hélices, os 12 desbastes e o
+restante do porte mantêm os critérios anteriores.
+
+- Comparar o material removido e o que permanece em toda a peça, inclusive nos dois
+  perfis, fundos, sobremetal e guias. Preservar as tolerâncias vigentes. A coincidência
+  dos contornos nominais sozinha não demonstra equivalência.
+- Conferir a seleção e os parâmetros originais, ferramenta, profundidades, modos de
+  passagem, sentido, rampas, avanços, rotação, entradas, ligações e retrações.
+  Validar a segurança de todo o percurso candidato, inclusive entre pontos, com todas
+  as verificações e margens aplicáveis. A equivalência da peça não certifica a segurança.
+- Nas nove recusas do JS não há percurso a comparar. Permanecem a exigência de
+  comprovar a primeira falha, sua causa e a mensagem, e o bloqueio de saída.
+  O aviso de inclusão em três casos continua sendo evidência parcial.
+
+## Bloqueio anterior à geração do percurso
+
+O [planejador de círculos](../../../../native/project/src/machining/planar/circle.rs#L552-L584)
+já construiu o anel XY quando verifica a separação dos perfis externos não verticais.
+Essa decisão usa os centros e raios do pedido e da compensação. Não depende da sequência
+de pontos do anel, da rampa ou do corte final. Com o pedido intacto, mudar a amostragem
+ou o percurso depois dessa decisão não altera a recusa. Nenhum dos dez aceites chega
+a produzir um candidato no editor Rust.
+
+A [revisão 5](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes) continua necessária para
+qualquer proposta que afete a avaliação de vizinhos. A manutenção CAM precisa definir
+a etapa da avaliação das três inclusões e, para os casos dependentes de distância,
+a geometria e a margem garantida nessa etapa ([B22](BACKLOG.md)). A decisão de produto
+não autoriza a mudança recusada, uma verificação paralela ou a liberação de resultados.
+Após decisões favoráveis, testar a operação inteira no editor em Windows e WASM com os
+pedidos originais e os três controles. Manter exportação e elegibilidade inalteradas.
+
 ## Estado de entrada da transferência
 
 - Diretório `C:\Users\Alex\Documents\Codex\oficina-cam-131`, branch
@@ -108,8 +145,8 @@ de uma integração que tenha recebido aprovação. As lacunas técnicas permane
    a etapa e a margem garantida. Nas saídas de `diagonal-above`, `oblique-above`
    e `y-axis`, a distância ao círculo ideal fica abaixo da margem de 1,0015 mm.
    Isso não comprova colisão nem autoriza o aceite. Conferir o primeiro segmento
-   e o diagnóstico das nove recusas, os 72 percursos e 12.152 pontos dos dez
-   aceites, rampas, direção, guias e metadados. Ver [pares](F5-PARES.md) e
+   e o diagnóstico das nove recusas. Para os dez aceites, aplicar o [critério de produto](#critério-de-produto-para-os-19-pares-p24)
+   aos resultados, rampas, direção, guias e metadados. Ver [pares](F5-PARES.md) e
    [alternativas e contraexemplos](F5-ALTERNATIVAS.md).
 
 Em cada grupo, testar a entrada normal do editor com pedidos intactos nos dois alvos,

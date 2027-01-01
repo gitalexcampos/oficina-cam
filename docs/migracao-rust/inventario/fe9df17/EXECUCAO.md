@@ -2,6 +2,22 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · equivalência da peça nos 19 pares P24
+
+Entrada limpa `509deafb77a22e190a3ee19524d155f7ab87d24c`. O [novo critério de produto](F5-TRANSFERENCIA.md#critério-de-produto-para-os-19-pares-p24)
+dispensa a correspondência ponto a ponto só nos 19 pares da matriz. Para os dez
+aceites, a recusa antecede a montagem do percurso. Nas nove recusas continua faltando
+a causa correta. A [decisão de segurança](F5-TRANSFERENCIA.md#bloqueio-anterior-à-geração-do-percurso)
+permanece pendente. Nenhuma alteração da verificação foi solicitada ou aplicada.
+
+Com os [binários e hashes de `29cf1c85`](F5-AVISO-CIRCULOS.md#testes-e-reprodução),
+Node 24.21.0 e `node tests/parity/f5-profile-note-check.mjs`, conferidas 44 respostas
+por alvo em Windows e WASM, por chamada direta e pelo editor. Os 19 pedidos retornaram
+`unsupported planar context` e os três controles coincidiram com o JS.
+SHA-256 `9d9c2a26c1e37b0b7304c727deb37328eb516d28cfbd7f84fb45753a5eb12f4e`.
+Sem candidato para testar a peça resultante ou a segurança do percurso. F5 aberta,
+31 pendências, sem liberação ou alteração da matriz.
+
 ## F5 em andamento · 01/01/2027 · parecer sobre os 19 pares após os avisos
 
 Entrada limpa `62adaecbff101e0c594831e7f0b1107ad4ba1bfc`. Uma consulta em texto ao

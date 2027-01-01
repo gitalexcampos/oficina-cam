@@ -41,6 +41,10 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [ ] [Equivalência dos 19 pares P24](F5-TRANSFERENCIA.md#critério-de-produto-para-os-19-pares-p24).
+  Alex autorizou percursos diferentes com peça e condições de usinagem equivalentes
+  e segurança comprovada. Os 19 continuam pendentes. Revisão 5 e B22 permanecem.
+
 - [x] [Aviso adicional em três recusas P24](F5-AVISO-CIRCULOS.md) em `29cf1c8523a948de76b0908f64732e399d7caaa9`.
   Primeiro ponto dentro da vizinha em `crossing`, `tangent` e `nested`. A recusa original
   permanece. Nenhuma alteração na contagem das 31 divergências.
