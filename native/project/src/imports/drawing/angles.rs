@@ -30,7 +30,7 @@ fn reduce(a: f64) -> (i32, f64, f64) {
     (n as i32, x, (head - x) - tail)
 }
 
-pub(in crate::imports) fn trig(a: f64) -> (f64, f64) {
+pub(crate) fn trig(a: f64) -> (f64, f64) {
     if a.abs() > 8e5 || !a.is_finite() {
         return a.sin_cos();
     }

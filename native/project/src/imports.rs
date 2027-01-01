@@ -96,6 +96,7 @@ pub struct Imported {
 
 mod cad;
 mod drawing;
+pub(crate) use drawing::{drawing_segment, trig};
 mod export;
 mod identity;
 mod obj;

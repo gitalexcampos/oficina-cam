@@ -7,13 +7,14 @@ use super::{
 };
 use std::f64::consts::{PI, TAU};
 mod angles;
-pub(super) use angles::trig;
+pub(crate) use angles::trig;
 mod curves;
 mod parse;
 mod paths;
 mod svg;
 pub(super) use parse::read;
 pub use paths::{drawing_paths, validate_drawing_selection, Circle, Path};
+pub(crate) use paths::drawing_segment;
 pub use svg::import_svg;
 
 type Point = [f64; 2];

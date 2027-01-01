@@ -79,6 +79,10 @@ impl Language {
         self.lookup(key, CATALOG)
     }
 
+    pub fn rotary_trace(self, key: &str) -> &str {
+        self.lookup(key, super::catalog::ROTARY_TRACE)
+    }
+
     /// unit-controls.js and unit-fields.js use separate authored labels.
     pub fn unit_text(self, key: &str) -> &str {
         self.lookup(key, UNIT_MESSAGES)

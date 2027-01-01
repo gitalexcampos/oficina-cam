@@ -4,9 +4,10 @@
 mod fields;
 mod geometry;
 mod inputs;
+pub(crate) use inputs::machine;
 pub mod open;
 mod profile;
-mod rings;
+pub(crate) mod rings;
 mod rotary;
 pub mod settings;
 mod version;

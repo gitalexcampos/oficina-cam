@@ -37,3 +37,8 @@ crate-type = ["cdylib"]
 [[example]]
 name = "documents_web"
 crate-type = ["cdylib"]
+
+[[example]]
+name = "machining_web"
+crate-type = ["cdylib"]
+required-features = ["host"]

@@ -10,6 +10,8 @@ pub mod drafts;
 pub mod face_host;
 mod fixture;
 pub mod imports;
+#[cfg(feature = "host")]
+pub mod machining;
 pub mod portable;
 #[cfg(feature = "host")]
 pub mod program;

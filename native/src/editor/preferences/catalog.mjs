@@ -7,6 +7,7 @@ import {I18N_CATALOG} from '../../../../src/i18n/i18n-catalog.js';
 import {INTERFACE_LANGUAGES as languages, translateText, selectedOperationsLabel} from '../../../../src/i18n/i18n.js';
 import {fieldMeasureKind} from '../../../../src/ui/unit-fields.js';
 import {assertNcUnits} from '../../../../src/postprocessors/post-processors.js';
+import {limitRotaryTrace} from '../../../../src/cam/rotary/rotary-trace-plan.js';
 
 assert.deepEqual(languages, ['pt', 'en', 'es', 'de', 'it', 'fr', 'ru', 'tr', 'pl', 'zh-TW']);
 const source = name => readFileSync(new URL('../../../../src/ui/' + name + '.js', import.meta.url), 'utf8');
@@ -33,6 +34,26 @@ for (const label of ['Alterada', 'Falta calcular', 'Desatualizada', 'Erro de cá
  if (!rows.has(label)) rows.set(label, languages.map(code => translateText(label, code)));
 }
 let rust = table('CATALOG', rows);
+// The cylindrical planner owns these translations. Resolve only its four
+// diagnostic strings at build time, using the same ten catalog columns.
+const rotary = new Map();
+const cylinderTrace = {diameter:20,length:40,offsetX:0};
+const trace = {cylinderTrace,tool:'flat',diameter:4,depth:1,flute:10,plunge:80,feed:300,rpm:12000};
+for (const [key, patch] of Object.entries({
+ setup:{cylinderTrace:null},depth:{depth:10},tool:{diameter:0},sides:{rotarySides:{left:30,right:10}}
+})) {
+ const values = languages.map(code => {
+  try {
+   limitRotaryTrace({p:{...trace,...patch}}, {}, code, {});
+  } catch (error) {
+   assert(error instanceof Error && error.constructor === Error);
+   return error.message;
+  }
+  throw Error('Missing rotary diagnostic ' + key);
+ });
+ rotary.set(key, values);
+}
+rust += table('ROTARY_TRACE', rotary);
 const messages = new Map();
 const block = (text, name) => text.split('const ' + name + '={')[1].split('};')[0];
 const items = block(controls, 'strings');

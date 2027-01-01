@@ -235,7 +235,7 @@ fn travel(input: &Value, axis: &str, targets: &[&str]) -> Result<()> {
     }
     Ok(())
 }
-pub(super) fn machine(m: &Value) -> Result<()> {
+pub(crate) fn machine(m: &Value) -> Result<()> {
     check(m.is_object())?;
     if let Some(r) = m.get("retractReference") {
         check(r.as_object().is_some_and(|o| {

@@ -38,6 +38,11 @@ impl Edge {
     }
 }
 
+/// Individual DXF edge, with the same subdivision as a complete drawing path.
+pub(crate) fn drawing_segment(d: &Value, i: usize) -> Result<Vec<Point>> {
+    decode(d)?.get(i).ok_or(Selection)?.samples()
+}
+
 fn connected(
     edges: &[Edge],
     id: usize,

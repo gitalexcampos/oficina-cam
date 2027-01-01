@@ -161,7 +161,7 @@ impl Example {
 
 // Both the draft and reopened operation use the same numeric conversion.
 // The draft may still have a non-JSON editor value (e.g. NaN).
-fn with_fields<T>(
+pub(crate) fn with_fields<T>(
     model: &Value,
     fields: &Map<String, Value>,
     d: f64,

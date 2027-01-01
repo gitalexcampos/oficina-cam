@@ -8,13 +8,13 @@ pub(super) struct Selection {
     carving: Option<Vec<Ring>>,
     pockets: Option<Vec<Ring>>,
 }
-struct Ring {
-    id: usize,
+pub(crate) struct Ring {
+    pub(crate) id: usize,
     group: u64,
     even: bool,
-    area: f64,
-    parents: Vec<usize>,
-    invalid: bool,
+    pub(crate) area: f64,
+    pub(crate) parents: Vec<usize>,
+    pub(crate) invalid: bool,
 }
 fn painted(index: impl Iterator<Item = usize>, rings: &[Ring]) -> bool {
     let mut winding = HashMap::new();
@@ -44,7 +44,7 @@ fn bounds(path: &Path) -> [[f64; 2]; 2] {
     }
     b
 }
-fn catalogue(d: &Value, paths: &[Path], profile: bool) -> Result<Vec<Ring>> {
+pub(crate) fn catalogue(d: &Value, paths: &[Path], profile: bool) -> Result<Vec<Ring>> {
     let mut rings = vec![];
     let mut wire = vec![];
     let mut branches = vec![];

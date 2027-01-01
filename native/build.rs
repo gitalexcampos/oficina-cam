@@ -8,6 +8,7 @@ fn main() {
         "../src/i18n",
         "../src/ui/unit-fields.js",
         "../src/ui/unit-controls.js",
+        "../src/cam/rotary/rotary-trace-plan.js",
         "../src/postprocessors/post-processors.js",
     ] {
         println!("cargo:rerun-if-changed={path}");

@@ -40,12 +40,28 @@ use FaceValidationError::{Rejected, Unsupported};
 pub fn validate_resolved_face(
     request: &FaceRequest<'_>,
 ) -> Result<FlatStockFace, FaceValidationError> {
+    validate_stock(request, None)
+}
+
+/// Isolated F5 worker. The original editor probe remains restricted to flat cutters.
+/// The slope function uses the included angle and the reference's rounding order.
+pub fn validate_stock_mill(
+    request: &FaceRequest<'_>,
+    slope: fn(f64) -> f64,
+) -> Result<FlatStockFace, FaceValidationError> {
+    validate_stock(request, Some(slope))
+}
+
+fn validate_stock(
+    request: &FaceRequest<'_>,
+    slope: Option<fn(f64) -> f64>,
+) -> Result<FlatStockFace, FaceValidationError> {
     let [w, d, height] = request.size;
     if request.mode != "xyz"
         || !request.single_mesh
         || request.fixture_count != 0
         || !request.size.iter().all(|n| n.is_finite() && *n > 0.0)
-        || request.parameters.len() != 48
+        || !(48..=51).contains(&request.parameters.len())
     {
         return Err(Unsupported);
     }
@@ -64,9 +80,16 @@ pub fn validate_resolved_face(
     // The 48 keys are mandatory in this captured shape. Unknown keys cannot
     // replace known ones. Inactive fields are typed but have no numeric rule
     // in validate() for a flat cutter. They must not become safety evidence.
-    if text("operation")? != "face"
+    let tool = text("tool")?;
+    let extra = match (tool, slope.is_some()) {
+        ("flat", _) | ("tapered-flat", true) => 0,
+        ("bull", true) => 1,
+        ("face-mill", true) => 3,
+        _ => return Err(Unsupported),
+    };
+    if fields.len() != 48 + extra
+        || text("operation")? != "face"
         || text("areaMode")? != "stock"
-        || text("tool")? != "flat"
         || !matches!(fields.get("areaFaces"), Some(FaceValue::EmptyList))
         || text("faceZRef")? != "stock-top"
         || number("faceZ")? != 0.0
@@ -114,6 +137,88 @@ pub fn validate_resolved_face(
     let extension = number("faceExtension")?;
     let pattern = text("facePattern")?;
     let multi = fields.get("faceMultiPass").ok_or(Unsupported)?;
+
+    // validateSpecialMill runs before common stock checks. The contact width
+    // limits step, while entry extension clears the full body of the cutter.
+    let mut sweep_diameter = diameter;
+    if tool != "flat" {
+        let positive = |v: f64| v > 0. && v <= 2000.;
+        if !positive(diameter) || !positive(flute) {
+            return Err(Rejected(
+                "Confira o diâmetro e o corte útil reais da ferramenta.",
+            ));
+        }
+        if !positive(reach) {
+            return Err(Rejected("Comprimento livre: informe a distância real da ponta até a fixação, maior que zero e até 2000 mm."));
+        }
+        if reach + 1e-9 < flute {
+            return Err(Rejected(
+                "O Comprimento livre não pode ser menor que o Corte útil da fresa.",
+            ));
+        }
+        let slope = slope.ok_or(Unsupported)?;
+        let mut base = diameter;
+        let mut body = 0_f64;
+        let r = diameter / 2.;
+        let radius = match tool {
+            "bull" => {
+                let corner = number("cornerRadius")?;
+                if !positive(corner) || corner >= r || corner > flute {
+                    return Err(Rejected("O raio de canto deve ser maior que zero, menor que metade do diâmetro e não superar o corte útil."));
+                }
+                base = 2. * (r - corner);
+                r
+            }
+            "tapered-flat" => {
+                let angle = number("taperAngle")?;
+                if !positive(angle) || angle > 45. {
+                    return Err(Rejected("Ângulo da fresa cônica: maior que 0 e até 45° por lado (metade do ângulo total)."));
+                }
+                r + flute * slope(2. * angle)
+            }
+            "face-mill" => {
+                let lead = number("leadAngle")?;
+                if !(45.0..=90.).contains(&lead) {
+                    return Err(Rejected(
+                        "O ângulo de posição da pastilha deve ficar entre 45° e 90°.",
+                    ));
+                }
+                body = number("bodyDiameter")?;
+                let length = number("bodyLength")?;
+                if !positive(body) || !positive(length) {
+                    return Err(Rejected(
+                        "Informe o diâmetro e o comprimento do corpo da fresa de facear.",
+                    ));
+                }
+                if !positive(number("shankDiameter")?) {
+                    return Err(Rejected(
+                        "Informe o diâmetro da haste e o comprimento livre reais da fresa.",
+                    ));
+                }
+                if reach + 1e-9 < flute + length {
+                    return Err(Rejected(
+                        "O comprimento livre deve cobrir as pastilhas e o corpo da fresa.",
+                    ));
+                }
+                r + flute * slope(2. * (90. - lead))
+            }
+            _ => return Err(Unsupported),
+        };
+        if !radius.is_finite() || radius < r {
+            return Err(Unsupported);
+        }
+        if radius > 1000. {
+            return Err(Rejected(
+                "O diâmetro máximo de corte não pode ultrapassar 2000 mm.",
+            ));
+        }
+        if step > base + 1e-9 {
+            return Err(Rejected(
+                "O passo lateral ou a hélice excede o diâmetro plano da base da fresa.",
+            ));
+        }
+        sweep_diameter = (2. * radius).max(body);
+    }
 
     // operation-resolution.js:48 precedes validate() on the editor route.
     if !(0.0..=10000.0).contains(&extension) || !matches!(pattern, "zigzag" | "oneway") {
@@ -270,7 +375,7 @@ pub fn validate_resolved_face(
         // after the passes and final clearance tests, as in engine.js:223.
         direction: if direction == "y" { Axis::Y } else { Axis::X },
         origin_axis_x,
-        diameter,
+        diameter: sweep_diameter,
         step,
         extension,
         pattern: if pattern == "zigzag" {
