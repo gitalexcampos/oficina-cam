@@ -5,6 +5,8 @@ pub mod background;
 pub mod contact;
 #[cfg(feature = "detail-scene")]
 pub mod detail;
+#[cfg(feature = "detail-scene")]
+pub mod editor_preview;
 pub mod guides;
 pub mod machine;
 pub mod model;

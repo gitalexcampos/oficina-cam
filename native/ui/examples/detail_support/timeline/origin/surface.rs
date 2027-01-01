@@ -58,7 +58,7 @@ impl Probe {
     }
 
     pub fn returned(&self) -> bool {
-        self.restored.is_some()
+        self.restored.is_some() || self.editor.is_some()
     }
 
     pub(super) fn escape(&mut self, ui: &Ui, slot: &mut Option<Player>) {

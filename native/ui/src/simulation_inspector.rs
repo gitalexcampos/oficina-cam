@@ -1,5 +1,7 @@
 //! Classic and tablet simulation settings in the paused whole-assembly view.
 //! Controls only emit presentation commands. The host owns CAM and clock state.
+mod close;
+pub use close::close_button;
 mod end;
 mod finish;
 mod layout;

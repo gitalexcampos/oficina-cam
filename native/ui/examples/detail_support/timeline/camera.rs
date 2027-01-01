@@ -1,4 +1,4 @@
-//! Fixed G54 X+, XYZ, no fixtures or machine. Keep the timeline and
+//! Fixed G54 X+, XYZ, no fixtures. Keep the timeline and
 //! simulation cursor alive. A view command is not a stock rebuild.
 use super::super::{host_trig, Rotation};
 use super::mouse_drag::MouseDrag;
@@ -74,6 +74,9 @@ impl Buttons {
         selected
     }
 
+    pub(super) fn view_boxes(&self) -> [Rect; 4] {
+        self.rects
+    }
     pub fn edits(&self) -> u32 {
         self.activations
     }
@@ -195,10 +198,35 @@ impl Buttons {
                 || panels.is_some_and(|frame| frame.edges().any(|r| r.contains(p)))
                 || occluders.iter().flatten().any(|r| r.contains(p))
         };
-        // Fixed XYZ viewport without a machine (app.js:2708). The picker
-        // and a scene with a machine have different vertical offsets.
+        let anchor_y = if detail.machine_bounds.is_some() {
+            -55.
+        } else {
+            0.
+        };
+        if !self.apply_input(
+            ui, &canvas, css, preset, selected, contacts, anchor_y, covered,
+        ) {
+            return false;
+        }
+        self.reframe(ui, s, render, mounting);
+        true
+    }
+
+    /// Both editor and simulation consume the same camera input. Only the
+    /// host decides whether a stock layer needs to be rebuilt afterwards.
+    pub(super) fn apply_input(
+        &mut self,
+        ui: &Ui,
+        canvas: &egui::Response,
+        css: Rect,
+        preset: Option<oficina_parity::editor::view_preset::Preset>,
+        selected: Option<[f64; 2]>,
+        contacts: &mut super::touch::Contacts,
+        anchor_y: f64,
+        covered: impl Fn(egui::Pos2) -> bool,
+    ) -> bool {
         let mut camera = self.camera;
-        let change = contacts.update(ui, css, &mut camera, self.canvas_focus, 0., |p| {
+        let change = contacts.update(ui, css, &mut camera, self.canvas_focus, anchor_y, |p| {
             use oficina_parity::editor::touch_navigation::Target;
             if css.contains(p) && !self.covers(p) && !covered(p) {
                 Target::Scene
@@ -210,7 +238,7 @@ impl Buttons {
             canvas.request_focus();
         }
         self.camera = camera;
-        let (navigated, edits) = self.navigate(ui, &canvas, view, false, covered);
+        let (navigated, edits) = self.navigate(ui, canvas, css, false, covered);
         self.motion_edits += edits + change.edits;
         if let Some(action) = preset {
             self.camera = self.camera.apply(action, 0.);
@@ -220,10 +248,9 @@ impl Buttons {
         } else if !navigated && change.edits == 0 {
             return false;
         }
-        self.reframe(ui, s, render, mounting);
+
         true
     }
-
     /// Rebuild the paused projection without seeking, resetting stock or
     /// registering an extra preset for the automatic opening angle.
     pub(super) fn reframe(

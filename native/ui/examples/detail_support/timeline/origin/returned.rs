@@ -1,0 +1,279 @@
+//! Release simulation-only resources on close, retaining the same editor result.
+//! This host is scoped to the fixed, calculated XYZ assembly in the live probe.
+use super::super::{
+    camera::Buttons,
+    dock::Frame as Panels,
+    panel::{mouse_hint, Panel},
+    touch::Contacts,
+};
+use super::{host_trig, Player, Probe};
+use egui::{vec2, Rect, Ui};
+use oficina_parity::{
+    editor::{
+        detail_readout::display_unit::DisplayUnit,
+        simulation_exit::{Inspector, SavedView},
+        tablet_dock::{Drawer, Request},
+        touch_navigation::Input,
+    },
+    render::guides::{Frame, Rotation},
+};
+use oficina_ui::{
+    legend::{Display, Legend},
+    localization::Language,
+    render::{annotations::Labels, detail::DetailView, editor_preview::EditorPreview},
+    simulation_inspector::close_button,
+    tablet_dock::{self, Action},
+    tablet_tree::Contents,
+};
+
+pub(super) struct Editor {
+    pub preview: EditorPreview,
+    pub view: DetailView,
+    pub frame: Option<Frame>,
+    pub canvas: Rect,
+    tree_width: f32,
+    header_height: f32,
+    pub buttons: Buttons,
+    pub paths: bool,
+    pub legend: Legend,
+    pub legend_state: Display,
+    pub tablet: bool,
+    pub last_tip: [f64; 3],
+    pub waiting_for_ribbon: bool,
+    panel: Panel,
+    contacts: Contacts,
+    planes: [f64; 3],
+    unit: DisplayUnit,
+    language: Language,
+}
+impl Probe {
+    pub(crate) fn editor_contacts(&mut self, events: Vec<Input>) {
+        if let Some(editor) = &mut self.editor {
+            editor.contacts.browser = Some(events);
+        }
+    }
+
+    /// Consume Escape only after menus, timeline and the origin picker.
+    pub(super) fn exit_control(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
+        let Some(p) = slot.as_ref() else { return };
+        let Some(info) = p.inspection.as_ref() else {
+            return;
+        };
+        if self.layer.is_some()
+            || info.model.is_none()
+            || self.saved.is_none()
+            || self.draft.is_none()
+        {
+            return;
+        }
+        let Some(layout) = self.panels else { return };
+        let pressed = layout.inspector.is_some_and(|r| {
+            let close = close_button(ui, r, p.tablet, info.panel.lighting.language);
+            self.close = Some(close.rect);
+            close.clicked()
+        });
+        let escape = ui.input(|i| {
+            i.events.iter().any(|e| {
+                matches!(
+                    e,
+                    egui::Event::Key {
+                        key: egui::Key::Escape,
+                        pressed: true,
+                        ..
+                    }
+                )
+            })
+        });
+        if !pressed && !escape {
+            return;
+        }
+        // As in the existing picker exercise, this known draft has no blocking
+        // operation, modal or pack dialog. No other project is admitted here.
+        let gate = Inspector {
+            visible: true,
+            modal_open: false,
+            pack_dialog_open: false,
+            return_button_visible: !p.tablet,
+        };
+        let Some(action) = SavedView::close_on_escape(&mut self.saved, gate, false, || true) else {
+            return;
+        };
+        let mut player = slot.take().unwrap();
+        let mut info = player.inspection.take().unwrap();
+        let mut view = player.scene.overlays.take().unwrap().view;
+        view.machine_bounds = None;
+        view.holder_extent = 0.;
+        player.buttons.set_camera(action.view.camera);
+        player.legend.set_visible_planes(action.view.limits);
+        // The draft, its revision and geometry stay in this host. Ownership
+        // of just the two editor buffers moves out of the retiring session.
+        self.editor = Some(Editor {
+            preview: EditorPreview::new(info.model.take().unwrap(), info.paths),
+            view,
+            frame: None,
+            canvas: Rect::NOTHING,
+            tablet: player.tablet,
+            tree_width: layout.tree.map_or(0., |r| r.width()),
+            header_height: layout.view.top() - ui.ctx().content_rect().top(),
+            buttons: player.buttons,
+            panel: player.panel,
+            contacts: Contacts::default(),
+            planes: player.mounting[12..15].try_into().unwrap(),
+            last_tip: player.scene.cursor.as_ref().unwrap().position(),
+            unit: info.panel.unit,
+            language: info.panel.lighting.language,
+            paths: action.paths,
+            legend: player.legend,
+            legend_state: Default::default(),
+            // The classic return target is outside this workspace crop.
+            waiting_for_ribbon: !player.tablet,
+        });
+        self.drawer = Drawer::Folded;
+        self.panels = None;
+        self.toggle = None;
+        self.close = None;
+        self.focus = false;
+        self.mouse = None;
+        ui.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        ui.ctx().request_repaint();
+    }
+}
+
+impl Editor {
+    fn columns(&mut self, ui: &mut Ui, host: &mut Probe) -> (Rect, Vec<Rect>) {
+        let area = ui.ctx().content_rect();
+        let l = self.language;
+        if !self.tablet {
+            let mut rect = area;
+            rect.min += vec2(self.tree_width, self.header_height);
+            if self.tree_width > 0. {
+                let tree = Rect::from_min_max(area.min, rect.left_bottom());
+                if let Some(unit) = host.project_column(ui, tree, rect, None, self.unit, l) {
+                    self.unit = unit;
+                    host.draft.as_mut().unwrap().project.mark();
+                    ui.ctx().request_repaint();
+                }
+            }
+            return (rect, vec![]);
+        }
+        let mut frame = Panels::layout(area, host.drawer);
+        frame.tabs.restore = None;
+        frame.begin(ui);
+        let tool = format!("{} · T2", l.text("Rascunho"));
+        host.tree.show(
+            ui,
+            frame.tree.unwrap_or(frame.view),
+            frame.tree.is_some(),
+            &Contents {
+                project: l.text("Projeto CAM"),
+                unit: self.unit.suffix(),
+                configuration: l.text("Configuração 1"),
+                offset: "G54",
+                post: "Mach3",
+                model: l.text("Superfície de exemplo"),
+                operations: 0,
+                draft: Some((l.text("Paralelo 3D"), &tool)),
+                file_status: l.text(
+                    "Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.",
+                ),
+            },
+        );
+        tablet_dock::panel_titles(ui, frame.tree, None, "Projeto", "");
+        let event = tablet_dock::show(ui, frame.tabs, "Projeto", "", "Recolher painel");
+        let command = match event {
+            Some(Action::Project) => Some(Request::ShowProject),
+            Some(Action::Collapse) => Some(Request::FoldProject),
+            _ => None,
+        };
+        if let Some(request) = command {
+            host.drawer = host.drawer.transition(request, false);
+            ui.ctx().request_repaint();
+        }
+        (frame.view, frame.edges().collect())
+    }
+
+    pub(super) fn show(&mut self, ui: &mut Ui, host: &mut Probe) {
+        let (rect, edges) = self.columns(ui, host);
+        self.canvas = rect;
+        let camera = self.buttons.camera();
+        let [yaw, pitch, roll] = camera.angles;
+        self.view.rotation = Rotation::from_angles(yaw, pitch, roll, host_trig);
+        self.view.pan = [camera.projection.pan_x, camera.projection.pan_y];
+        self.view.zoom = camera.projection.zoom;
+        self.view.viewport = [rect.width(), rect.height()].map(f64::from);
+        let words = ["Superior", "Inferior", "Segurança"].map(|name| self.language.text(name));
+        let captions: [String; 3] = std::array::from_fn(|i| {
+            format!(
+                "{} · G54 Z{}",
+                words[i],
+                self.unit.length(self.planes[i], 3)
+            )
+        });
+        let labels = Labels {
+            heights: captions.each_ref().map(String::as_str),
+            origin: self.language.text("G54 · ZERO"),
+        };
+        let visible = (self.legend.visible_planes(), self.paths);
+        let painter = ui.ctx().layer_painter(egui::LayerId::background());
+        self.frame = Some(
+            self.preview
+                .paint(
+                    &painter,
+                    rect,
+                    &self.view,
+                    self.planes,
+                    visible.0,
+                    self.paths,
+                    labels,
+                )
+                .expect("supported XYZ editor"),
+        );
+        self.panel.set_unit(self.unit);
+        self.panel.dimensions(ui, rect, self.tablet);
+        self.legend_state =
+            self.legend
+                .show_editor(ui, rect, self.tablet, &mut self.paths, self.language);
+        let hint = mouse_hint(ui, rect, self.tablet);
+        let blocked = self.panel.occluders(self.legend_state.panel, hint);
+        let canvas = Buttons::canvas(ui, rect);
+        let preset = self.buttons.presets(ui, rect, self.tablet);
+        let selected = self
+            .buttons
+            .picker_cube(ui, rect, self.tablet, self.view.rotation, &edges);
+        let before = self.buttons.motion_edits;
+        let changed = self.buttons.apply_input(
+            ui,
+            &canvas,
+            rect,
+            preset,
+            selected,
+            &mut self.contacts,
+            0.,
+            |point| {
+                edges
+                    .iter()
+                    .chain(blocked.iter().flatten())
+                    .any(|r| r.contains(point))
+            },
+        );
+        let moved = self.buttons.motion_edits - before;
+        host.motion_edits += moved + u32::from(selected.is_some());
+        let actions = moved
+            + u32::from(preset.is_some() || selected.is_some())
+            + u32::from(visible != (self.legend.visible_planes(), self.paths));
+        if actions > 0 {
+            self.waiting_for_ribbon = false;
+            for _ in 0..actions {
+                host.draft.as_mut().unwrap().project.mark();
+            }
+        }
+        if actions > 0 || changed {
+            ui.ctx().request_repaint();
+        }
+        host.body_focus = ui.memory(|m| m.focused().is_none());
+    }
+}

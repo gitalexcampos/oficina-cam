@@ -21,6 +21,8 @@ impl eframe::App for App {
             let events = self.contacts.take();
             if let Some(active) = probe.player_mut().or(state.as_mut()) {
                 active.browser_contacts(events);
+            } else {
+                probe.editor_contacts(events);
             }
             probe.ui(ui, &mut state);
         } else {
@@ -314,6 +316,16 @@ impl TimelineProbe {
             .borrow()
             .as_ref()
             .is_some_and(Probe::continuation_available)
+    }
+    pub fn exit_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .exit_metrics(self.state.borrow().as_ref())
+    }
+    pub fn exit_buffer(&self, model: bool) -> Vec<u8> {
+        self.picker.borrow().as_ref().unwrap().exit_buffer(model)
     }
     pub fn origin_surface(&self) -> Vec<f64> {
         self.picker.borrow().as_ref().unwrap().surface_row()

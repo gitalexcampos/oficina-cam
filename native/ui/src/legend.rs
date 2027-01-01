@@ -1,5 +1,5 @@
-//! Paused i1 simulation legend, pt-BR. The tablet player hides the entire panel.
-use crate::timeline::BODY;
+//! XYZ viewport legend for the editor and paused simulation.
+use crate::{localization::Language, timeline::BODY};
 use egui::{
     vec2, Align2, Color32, Event, FontFamily, FontId, Key, Painter, Rect, Role, Sense, Shape,
     Stroke, StrokeKind, Ui, WidgetInfo,
@@ -49,20 +49,48 @@ impl Legend {
     }
 
     pub fn show(&mut self, ui: &Ui, view: Rect, tablet: bool) -> Display {
-        let id = ui.make_persistent_id("showlimits");
+        self.show_controls(ui, view, tablet, None, Language::Pt)
+    }
+
+    pub fn show_editor(
+        &mut self,
+        ui: &Ui,
+        view: Rect,
+        tablet: bool,
+        paths: &mut bool,
+        language: Language,
+    ) -> Display {
+        self.show_controls(ui, view, tablet, Some(paths), language)
+    }
+
+    fn show_controls(
+        &mut self,
+        ui: &Ui,
+        view: Rect,
+        tablet: bool,
+        paths: Option<&mut bool>,
+        language: Language,
+    ) -> Display {
+        let limits_id = ui.make_persistent_id("showlimits");
+        let paths_id = ui.make_persistent_id("showpath");
         if tablet {
-            ui.memory_mut(|m| m.surrender_focus(id));
+            ui.memory_mut(|m| {
+                m.surrender_focus(paths_id);
+                m.surrender_focus(limits_id);
+            });
             return Display::default();
+        }
+        if paths.is_none() {
+            ui.memory_mut(|m| m.surrender_focus(paths_id));
         }
 
         // The widest span fixes the content width at this Segoe UI size.
         let width = 147.765625;
+        let height = if paths.is_some() { 146. } else { 121. };
         let panel = Rect::from_min_size(
-            view.left_bottom() + vec2(15., -164.),
-            vec2(width + 22., 121.),
+            view.left_bottom() + vec2(15., -43. - height),
+            vec2(width + 22., height),
         );
-        let label = Rect::from_min_size(panel.min + vec2(11., 91.), vec2(width, 19.));
-        let checkbox = Rect::from_min_size(label.min + vec2(4., 3.), vec2(13., 13.));
         let p = ui.painter_at(view);
         let font = FontId::new(10., FontFamily::Name(BODY.into()));
         p.rect(
@@ -73,6 +101,7 @@ impl Legend {
             StrokeKind::Inside,
         );
         for (i, (name, color)) in ROWS.into_iter().enumerate() {
+            let name = language.text(name);
             let row = Rect::from_min_size(
                 panel.min + vec2(11., 11. + i as f32 * 20.),
                 vec2(width, 14.),
@@ -89,15 +118,8 @@ impl Legend {
                 Color32::from_rgb(170, 186, 188),
             );
         }
-        p.text(
-            label.left_center() + vec2(24., 0.),
-            Align2::LEFT_CENTER,
-            LIMITS,
-            font,
-            Color32::from_rgb(164, 177, 180),
-        );
 
-        let focused_before = ui.memory(|m| m.has_focus(id));
+        let focused_before = ui.memory(|m| m.has_focus(limits_id) || m.has_focus(paths_id));
         ui.input_mut(|input| {
             if let Some(keyboard) = input.events.iter().rev().find_map(|event| match event {
                 Event::Key { pressed: true, .. } => Some(true),
@@ -121,19 +143,41 @@ impl Legend {
                 });
             }
         });
-        let mut response = ui.interact(label, id, Sense::click());
-        if response.clicked() {
-            self.checked = !self.checked;
-            response.request_focus();
-            response.mark_changed();
-            ui.ctx().request_repaint();
+        let keyboard = self.keyboard;
+        let check = |y, id, name, checked: &mut bool| {
+            let label = Rect::from_min_size(panel.min + vec2(11., y), vec2(width, 19.));
+            let checkbox = Rect::from_min_size(label.min + vec2(4., 3.), vec2(13., 13.));
+            p.text(
+                label.left_center() + vec2(24., 0.),
+                Align2::LEFT_CENTER,
+                name,
+                font.clone(),
+                Color32::from_rgb(164, 177, 180),
+            );
+            let mut response = ui.interact(label, id, Sense::click());
+            if response.clicked() {
+                *checked = !*checked;
+                response.request_focus();
+                response.mark_changed();
+                ui.ctx().request_repaint();
+            }
+            response.widget_info(|| {
+                WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), *checked, name)
+            });
+            let focused = response.has_focus();
+            let ring = focused && keyboard;
+            paint_checkbox(&p, checkbox, *checked, response.hovered(), ring);
+            (label, checkbox, focused, ring)
+        };
+        if let Some(paths) = paths {
+            check(91., paths_id, language.text("Mostrar percurso"), paths);
         }
-        response.widget_info(|| {
-            WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), self.checked, LIMITS)
-        });
-        let focused = response.has_focus();
-        let ring = focused && self.keyboard;
-        paint_checkbox(&p, checkbox, self.checked, response.hovered(), ring);
+        let (label, checkbox, focused, ring) = check(
+            height - 30.,
+            limits_id,
+            language.text(LIMITS),
+            &mut self.checked,
+        );
         Display {
             panel: Some(panel),
             label: Some(label),

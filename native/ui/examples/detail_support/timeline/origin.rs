@@ -3,9 +3,11 @@
 //! The clip only qualifies the origin layer; there is no NC or file action.
 mod classic;
 mod dock;
+mod exit_metrics;
 mod finish;
 mod inspector;
 mod machine;
+mod returned;
 mod surface;
 mod view;
 mod workspace;
@@ -36,6 +38,8 @@ pub struct Probe {
     draft: Option<Draft>,
     saved: Option<SavedView>,
     restored: Option<surface::Returned>,
+    editor: Option<returned::Editor>,
+    close: Option<Rect>,
     motion_edits: u32,
     mouse: Option<Rect>,
     tab_out: bool,

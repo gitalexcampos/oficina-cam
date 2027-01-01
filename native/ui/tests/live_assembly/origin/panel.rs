@@ -5,6 +5,8 @@ use super::*;
 mod classic;
 #[path = "panel/classic_tree.rs"]
 mod classic_tree;
+#[path = "panel/exit.rs"]
+mod exit;
 #[path = "panel/machine.rs"]
 mod machine;
 
@@ -57,6 +59,7 @@ pub(super) enum Route {
     ClassicTree,
     Machine,
     MachineFinish,
+    Exit,
 }
 
 impl Route {
@@ -75,6 +78,7 @@ impl Route {
             "classic-tree" => Some(Self::ClassicTree),
             "machine" => Some(Self::Machine),
             "machine-finish" => Some(Self::MachineFinish),
+            "exit" => Some(Self::Exit),
             _ => None,
         }
     }
@@ -97,6 +101,7 @@ impl Route {
             Self::ClassicTree => ("tree", 24, 199),
             Self::Machine => ("machine", 0, 214),
             Self::MachineFinish => ("machine-finish", 0, 214),
+            Self::Exit => ("exit", 0, 69),
         }
     }
 }
@@ -108,7 +113,13 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
     player
         .display_motion(&input)
         .expect("full simulation motion");
-    let stem = format!("{mode}-{panel}.native");
+    let stem = if matches!(route, Route::Exit) {
+        let action = env::var("OFICINA_EXIT").unwrap();
+        assert!(matches!(action.as_str(), "close-button" | "escape"));
+        format!("{mode}-{panel}-{action}.native")
+    } else {
+        format!("{mode}-{panel}.native")
+    };
     let mut packed = File::create_new(dir.join(format!("{stem}.packed"))).unwrap();
     packed.write_all(player.packed_motion()).unwrap();
 
@@ -120,6 +131,7 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
             | Route::ClassicTree
             | Route::Machine
             | Route::MachineFinish
+            | Route::Exit
     ) || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
     {
         let input = read_floats(dir, &mesh_input);
@@ -143,6 +155,9 @@ fn read_floats(dir: &Path, name: &str) -> Vec<f64> {
 }
 
 pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>, route: Route) {
+    if matches!(route, Route::Exit) {
+        return exit::run(h, dir, mode, probe);
+    }
     if matches!(route, Route::Machine | Route::MachineFinish) {
         return machine::run(h, dir, mode, probe, matches!(route, Route::MachineFinish));
     }
@@ -212,7 +227,8 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 | Route::ClassicInspector
                 | Route::ClassicTree
                 | Route::Machine
-                | Route::MachineFinish => {
+                | Route::MachineFinish
+                | Route::Exit => {
                     unreachable!("dedicated driver")
                 }
             };

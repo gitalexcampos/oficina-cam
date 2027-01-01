@@ -7,6 +7,13 @@ use oficina_parity::editor::tablet_dock::{Drawer, Request};
 
 impl Probe {
     pub fn ui(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
+        self.close = None;
+        if let Some(mut editor) = self.editor.take() {
+            debug_assert!(slot.is_none() && self.player().is_none());
+            editor.show(ui, self);
+            self.editor = Some(editor);
+            return;
+        }
         let active = self.player().or(slot.as_ref());
         // A partial classic capture includes just the right column. Give any
         // remaining horizontal room to the persistent project tree.
@@ -38,6 +45,7 @@ impl Probe {
             if let (Some(frame), Some(player)) = (tree, slot.as_mut()) {
                 self.workspace(ui, frame, view, inspector, player);
             }
+            self.exit_control(ui, slot);
             self.body_focus = ui.memory(|m| m.focused().is_none());
             return;
         }
@@ -96,6 +104,7 @@ impl Probe {
             self.drawer = self.drawer.transition(command, true);
             ui.ctx().request_repaint();
         }
+        self.exit_control(ui, slot);
         self.body_focus = ui.memory(|m| m.focused().is_none());
     }
 

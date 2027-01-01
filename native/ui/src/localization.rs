@@ -1,5 +1,6 @@
 //! Authored interface translations shared by the native and WASM UI.
 mod end;
+mod exit;
 mod finish;
 mod lighting;
 mod machine;
@@ -41,6 +42,7 @@ impl Language {
             .chain(view::ROWS)
             .chain(end::ROWS)
             .chain(workspace::ROWS)
+            .chain(exit::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
     }

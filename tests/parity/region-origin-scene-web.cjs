@@ -35,8 +35,8 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
   }
  };
  const flow=process.env.OFICINA_LIVE_PICKER;
- const manualPanel=flow==='machine-finish'||flow==='machine'||flow==='finish-resume'||flow==='classic-inspector'||flow==='classic-tree';
- const inspector=['inspector','holder','light','material','finish','view','end','finish-resume','classic-inspector','classic-tree','machine','machine-finish'].includes(flow);
+ const manualPanel=flow==='exit'||flow==='machine-finish'||flow==='machine'||flow==='finish-resume'||flow==='classic-inspector'||flow==='classic-tree';
+ const inspector=['inspector','holder','light','material','finish','view','end','finish-resume','classic-inspector','classic-tree','machine','machine-finish','exit'].includes(flow);
  const surface=inspector||['surface','motion','dismiss','touch','paused-touch','dock','tree'].includes(flow);
  const continuation=!manualPanel&&(flow==='resume'||surface)
   ?await require('./region-origin-resume-web.cjs')({page,mode,tablet,hash,settle,write,route}):null;

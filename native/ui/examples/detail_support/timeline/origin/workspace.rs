@@ -16,6 +16,23 @@ impl Probe {
         let info = player.inspection.as_ref().unwrap();
         let unit = info.panel.unit;
         let l = info.panel.lighting.language;
+        if let Some(next) = self.project_column(ui, tree, view, Some(side), unit, l) {
+            player.inspection.as_mut().unwrap().panel.unit = next;
+            player.describe();
+            self.draft.as_mut().unwrap().project.mark();
+            ui.ctx().request_repaint();
+        }
+    }
+
+    pub(super) fn project_column(
+        &mut self,
+        ui: &mut Ui,
+        tree: Rect,
+        view: Rect,
+        side: Option<Rect>,
+        unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
+        l: oficina_ui::localization::Language,
+    ) -> Option<oficina_parity::editor::detail_readout::display_unit::DisplayUnit> {
         let label = unit.suffix();
         let model = l.text("Superfície de exemplo");
         let tool = format!("{} · T2", l.text("Rascunho"));
@@ -53,23 +70,18 @@ impl Probe {
             FontId::proportional(10.),
             rgb(187, 205, 217),
         );
-        let title = Rect::from_min_size(side.min, vec2(side.width(), 43.));
-        p.rect_filled(title, 0., rgb(68, 80, 98));
-        p.text(
-            title.left_center() + vec2(13., 0.),
-            Align2::LEFT_CENTER,
-            l.text("Simulação de usinagem"),
-            FontId::proportional(13.),
-            ink,
-        );
-
-        if let Some(next) = self.tree.show_classic(ui, tree, &data, unit, l) {
-            // Only display and document revision change. No grid or clock rebuild.
-            player.inspection.as_mut().unwrap().panel.unit = next;
-            player.describe();
-            self.draft.as_mut().unwrap().project.mark();
-            ui.ctx().request_repaint();
+        if let Some(side) = side {
+            let title = Rect::from_min_size(side.min, vec2(side.width(), 43.));
+            p.rect_filled(title, 0., rgb(68, 80, 98));
+            p.text(
+                title.left_center() + vec2(13., 0.),
+                Align2::LEFT_CENTER,
+                l.text("Simulação de usinagem"),
+                FontId::proportional(13.),
+                ink,
+            );
         }
+        self.tree.show_classic(ui, tree, &data, unit, l)
     }
 
     pub fn classic_tree_metrics(&self, slot: Option<&Player>) -> Vec<f64> {
