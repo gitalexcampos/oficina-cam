@@ -2,6 +2,28 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · entradas geométricas dos 33 pedidos
+
+Entrada limpa `a24fa3beea5ee76beb27c8740373155c83fd126d` em `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Código testado
+`9882bc9eb69a6fbb5aeb10d11aa0b14783fcf9d8`. [Implementação, provas e plano](F5-ENTRADAS-GEOMETRICAS.md).
+
+- [x] P24 e P31 em `geometry-review`. Conferidos 38 anéis externos compensados com
+  6.086 cordas, 222 faixas de desbaste, 136 recortes e a ordem de construção das caixas
+  nos quatro planos das hélices. A contagem prevista coincidiu nas 222 faixas reais.
+  Em duas arestas simétricas, cinco candidatos deram quatro intervalos no JS.
+  O controle impede tomar a contagem por prova de cobertura.
+- [x] Nove testes Rust, comparador no Windows e WASM em Node, painel egui nativo e
+  35 cenários no Edge nos dez idiomas. O painel manteve 39 recusas e três resultados
+  de controle. A nova consulta ao Claude Máx orientou os testes geométricos.
+- [ ] **0/33 operações completas.** Mantidas as 24 recusas conservadoras e nove
+  divergências de diagnóstico. A próxima decisão técnica é a revisão do contrato de
+  consultas por camada para as duas edições de P31. Também continuam as revisões de
+  contatos e cobertura para os 12 desbastes e de segurança entre contornos para os
+  19 pares. Preservadas as [cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes),
+  B20 e B22. F5 aberta. Sem alteração de legado, núcleo ou autorizações. Registro local,
+  sem atualização da issue, publicação, F6 ou máquina.
+
 ## F5 em andamento · 01/01/2027 · mesmo diâmetro e centros G54 em montagem
 
 Entrada limpa `5e71e828243fcea1e78a01c52f00518580527498` em `experiment/131-rust-paridade`.
