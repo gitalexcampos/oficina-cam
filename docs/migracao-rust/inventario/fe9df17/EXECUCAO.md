@@ -2,6 +2,34 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · revisão dos bloqueios e acesso ao editor
+
+Entrada limpa em `experiment/131-rust-paridade`, `8f7ee2558e593aac633af0b00bec465d121bfd99`.
+Referência congelada `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+**Origem, rampas e recusas testadas em `6c4481cdb851be69969f6cecc4239dfc09dd212c`.**
+**Acesso à rosca testado em `54882db8b1074860706170e5149e95f2123b5c1a`.**
+[Análise, comandos e limites](F5-REVISAO.md) · [Dados da revisão](F5-REVISAO-DADOS.json) · [Acesso](F5-ACESSO-DADOS.json).
+
+- [x] P17, P24, P26, P31 e FRT-16. Passaram 73 novas comparações por alvo, com oito
+  cálculos, 544 pontos, 64 recusas, um descarte tardio e oito interrupções no WASM.
+  O desbaste adaptativo ganhou dois diagnósticos prévios, sem liberar cálculo.
+  O painel nativo e o canvas no Edge executaram 56 cenários de origem, rampas e bloqueios,
+  nos dez idiomas. Conferidas 136 entradas de catálogo, incluindo chaves já existentes.
+- [x] P29. Corrigido no porte o acesso a Salvar após a inclusão dos campos de passo em
+  860 × 570. Passaram dez cenários novos e 31 de regressão nos dois painéis. No Edge,
+  conferidos também os 30 casos protegidos e as 17 famílias da prova de controles.
+  Usar `node tests/parity/f5-review-check.mjs` e `node tests/parity/f5-access-check.mjs`
+  nas [revisões respectivas](F5-REVISAO.md#reprodução). Sem instalação ou tablet físico.
+- [ ] **33 divergências reproduzidas fora dos totais.** O Rust recusou 24 entradas
+  aceitas pela referência e devolveu outro diagnóstico em nove recusas. Permanecem as
+  [cinco negativas de revisão](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes).
+  O próximo ensaio depende da revisão da frente correspondente e deve incluir os casos
+  recusados. Não se alteraram núcleo, legado, critérios de trajetória ou autorizações.
+- [ ] B20 permanece bloqueado. Correção da contagem anterior no recorte isolado do JS
+  para dois pontos com seis coordenadas não finitas. O traço DXF de 0,0002 mm falha
+  antes do recorte. O controle cilíndrico tem uma diferença adicional de diagnóstico.
+  F5 segue aberta. Sem F6, atualização pública, publicação ou operação de máquina.
+
 ## F5 em andamento · 01/01/2027 · preparação de furos e roscas
 
 Entrada limpa em `experiment/131-rust-paridade`, `0a7a50a7085058d9a0f9c0350df77b557993c839`.

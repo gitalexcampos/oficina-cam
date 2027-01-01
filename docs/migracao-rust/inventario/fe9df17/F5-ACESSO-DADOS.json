@@ -1,0 +1,95 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "6c4481cdb851be69969f6cecc4239dfc09dd212c",
+  "tested": "54882db8b1074860706170e5149e95f2123b5c1a",
+  "compact": {
+    "name": "compact",
+    "cases": 10,
+    "clicks": 40,
+    "edits": 10,
+    "fields": 20,
+    "refusals": 0,
+    "outputs": 20,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "bc91763c01b6e0088666833c039323f65d338c7b7671cd1cd50e8029595af2cc"
+  },
+  "controls": {
+    "edge": "159.0.4402.78",
+    "cases": 30,
+    "errors": 3,
+    "recovered": 1,
+    "updates": 27,
+    "paths": 204,
+    "points": 16702,
+    "locales": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "families": [
+      "face",
+      "drill",
+      "bore",
+      "thread",
+      "screwSeat",
+      "tap",
+      "trace",
+      "profile2d",
+      "chamfer",
+      "vcarve",
+      "contours2d",
+      "adaptive2d",
+      "parallel",
+      "zContour",
+      "scallop",
+      "adaptive3d",
+      "photo"
+    ]
+  },
+  "threads": {
+    "name": "threads",
+    "cases": 31,
+    "clicks": 309,
+    "edits": 100,
+    "fields": 569,
+    "refusals": 35,
+    "outputs": 101,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "00a9fe9a145ec1e03c0e33e66d557b63ac93cdf3a959c6a51a76fc0dfe372606"
+  },
+  "artifacts": {
+    "js": "0bee6844a9647238eeb0937798194f89dda690e010254ebfb55d93286e4b7032",
+    "wasm": "ea5465b0727e7ea5a85eb0422851da43948ce5610c3f8a442cd989d2463c144f"
+  }
+}

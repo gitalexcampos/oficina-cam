@@ -41,6 +41,15 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Revisão de origem, rampas e bloqueios](F5-REVISAO.md) · [dados](F5-REVISAO-DADOS.json).
+  Código `6c4481cdb851be69969f6cecc4239dfc09dd212c`. Passaram 73 comparações novas
+  por alvo. O painel executou 56 cenários nos dez idiomas, incluindo inspeção de recusas.
+  [Acesso à rosca](F5-ACESSO-DADOS.json) em `54882db8b1074860706170e5149e95f2123b5c1a`,
+  com dez cenários de 860 × 570 e 31 de regressão no Windows e Edge.
+- [ ] As 33 diferenças persistem fora dos totais, com 12 desbastes, duas hélices e 19
+  pares de círculos. Preservar [as cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
+  e revisar cada frente antes de retomar o cálculo correspondente. B20 segue bloqueado.
+  A divergência adicional de diagnóstico em traço cilíndrico está registrada separadamente.
 - [x] [Preparação de furos e roscas](F5-PREPARACAO.md) · [dados](F5-PREPARACAO-DADOS.json)
   e [passo em TPI](F5-PASSO-DADOS.json). Código `9cf9ae710687e1eba2985d91baa9b5f8c4bd7977`,
   painel complementar `462cfafb8311160ce9ab77117167deeafa79b96e`. Passaram 349 comparações novas
