@@ -2,6 +2,29 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · duas hélices no editor experimental
+
+Entrada limpa `28a766e59278899ef6e9c0a9a5703645bfe0d3de` em `experiment/131-rust-paridade`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. [Provas, plano complementar,
+hashes e comandos](F5-HELICES-EDITOR.md).
+
+- [x] `stock-edit-adaptive3d-2` e `stock-edit-adaptive3d-5` em
+  `741f7c522777ae0943133eae2f20e720ab5a1050`. A solução restrita ao piso de três paredes
+  reproduziu as duas edições no editor normal, com oito trajetórias e 2.412 pontos,
+  metadados completos, cancelamento, entrega tardia, recálculo e reabertura. Windows e
+  Edge com 53 cenários cada, dez idiomas. Comparadores originais com 967 casos em
+  Windows e WASM, mais 217 controles de limites. Sem elegibilidade de saída.
+- [x] `a9a09b77af98b7c75ab83ee6fb737ec67582c156`. A prova exata de 426.158 pares
+  de segmentos encontrou distância abaixo do raio em cinco das nove recusas.
+  As quatro restantes impedem adotar essa hipótese como explicação geral.
+- [ ] **31 divergências no editor.** A revisão 1 permanece necessária para o contrato
+  de contato e certificados das três ferramentas nos 12 desbastes. Para os 19 pares,
+  a revisão 5 e B22 condicionam a comparação de segurança e a integração.
+  Próximo teste após decisão aplicável, com as entradas e controles preservados, é
+  verificar os certificados com sobreposições ou o primeiro segmento e o diagnóstico
+  dos perfis. B20 e as cinco negativas permanecem em vigor. Sem passagem a F6,
+  alteração de main, legado, núcleo, publicação ou edição externa da #131.
+
 ## F5 em andamento · 01/01/2027 · lista de peças da operação em montagem fixa
 
 Entrada limpa `19bcebe80634e7c42a0dab05f643e2963d7eb74f` em `experiment/131-rust-paridade`.

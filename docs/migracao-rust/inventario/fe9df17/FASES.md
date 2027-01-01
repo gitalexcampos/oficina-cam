@@ -41,9 +41,15 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Duas hélices no editor](F5-HELICES-EDITOR.md) em `741f7c522777ae0943133eae2f20e720ab5a1050`.
+  Comprovados 2 dos 33 casos no editor experimental. Oito trajetórias e 2.412 pontos, com
+  os demais campos, em Windows e WASM. Painel em dez idiomas. A saída continua bloqueada.
+- [x] Prova geométrica das nove recusas em `a9a09b77af98b7c75ab83ee6fb737ec67582c156`.
+  Cinco têm cordas a menos de 1 mm. A hipótese não cobre as nove nem qualifica o diagnóstico.
+
 - [x] [Consultas nos arcos de P31](F5-ALTERNATIVAS.md#p31--uma-consulta-de-segmento-a-mais-por-camada)
   em `e3aa17c358a1708fb562994193619cf67161f9fc`. Conferidos 32 arcos e 96 controles escalares por alvo.
-  A diferença de duas consultas ficou localizada. Ambas as hélices continuam bloqueadas.
+  A diferença de duas consultas ficou localizada antes da prova integral das hélices.
 - [x] [Painel STEP em peça única e serviço de clique](F5-PAINEL-STEP.md) em `2ac41fc9585ba0217e9e1696aa439e230173bb7b`.
   Windows e WASM conferiram 20 cenários gráficos por alvo nos dez idiomas e, em separado,
   101 eventos no serviço de seleção. Inclui limites de mil centros e recusa de profundidade incerta.
@@ -52,8 +58,8 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   durante o clique no painel Windows e no Edge. O executável restrito de F3 permanece separado.
 - [x] [Provas independentes P24 e P31](F5-ALTERNATIVAS.md) em `05b955e0348f9230a8df85f32efbf3a6bfd4894e`.
   Nove testemunhas de recusa em amostras do JS e 14.504 varreduras reproduzidas por alvo.
-- [ ] As 33 divergências continuam abertas. Avaliar as [revisões pendentes](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes),
-  as projeções por nível e a margem de [B22](BACKLOG.md). A exceção de estratégia registrada em
+- [ ] Restam 31 divergências no editor. Avaliar as [revisões pendentes](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes),
+  o acesso a certificados de faixa e a margem de [B22](BACKLOG.md). A exceção de estratégia registrada em
   `AGENTS.md` não libera resultados. B20 segue bloqueado.
 - [x] [Detecção STEP e lista em G54](F5-FUROS-STEP.md) em `0aaae41ec33ca6760a078a2a080f5483628bceb3`.
   35 casos e 50 controles de montagem por alvo. B21 excluído. Painel de peça única conferido no lote acima.
@@ -65,24 +71,23 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   em `663838ddc1e4368c0d2ddab0f9417bccd15b9b00`. Quatorze cenários novos nos dez idiomas, em egui e no Edge.
   [Motivos das negativas e limites técnicos](F5-ENTRADAS-GEOMETRICAS.md#natureza-dos-três-bloqueios).
 - [x] [Grade das duas edições de P31](F5-GRADE-HELICES.md) em `411aabcc380ff4dc36a79e0d6e09d0a48ca4f0cd`.
-  Quatro camadas e oito isolinhas comparadas por alvo. A revisão 2 continua pendente
-  para as consultas contínuas do piloto e dos segmentos. Nenhuma operação liberada.
+  Quatro camadas e oito isolinhas comparadas por alvo. A solução posterior do editor
+  preserva a negativa 2 sobre a exposição de `ProjectedRegion`.
 - [x] [Lista de peças e cópias em montagem fixa](F5-FUROS-STEP.md#lista-de-peças-a-usinar-na-montagem-fixa)
   em `7ecea66892ee9c2a5c5c918f2b3a68216a898025`. Sete testes nativos e 91 cenários
   em Edge, dez idiomas. Cobertura da lista das cinco operações de furo, sem cálculo
   ou liberação das pendências geométricas.
 - [ ] [Transferência dentro da F5 e matriz de 33 casos](F5-TRANSFERENCIA.md).
-  Zero casos integrais. Prioridade nas duas hélices. Mantidas as revisões e proteções.
+  Duas hélices comprovadas após a transferência. Mantidas as revisões e proteções.
 - [x] [Comparação de consultas de P24 e P31](F5-CONSULTAS.md) · [dados](F5-CONSULTAS-DADOS.json).
   Prova `7be79511eb366d759400ef68748015eb2b5fcc5d` com as sondas de cálculo preservadas.
-  As duas implementações da referência coincidem nas consultas observadas. As 33
-  divergências nos dois alvos ficam fora das contagens de paridade. Revisar a interface
-  de projeção de `geometry.rs` por nível, sem alterar a revisão planar pendente.
+  As duas implementações da referência coincidem nas consultas observadas. Esse lote
+  histórico exclui as 33 divergências. As duas hélices foram conferidas à parte.
 - [x] [Componente independente de P15](DISPOSITIVO.md) · [dados](DISPOSITIVO-PAINEL-DADOS.json).
   Revisão testada `895d9c576d305eb74ef8f3855864666b5dfe57d4`. Windows e WASM no Edge
   conferiram 39 cenários, 311 estados e quatro giros com interrupção e retomada
   por alvo. Painel em dez idiomas com driver simulado. A integração real continua
-  pendente. Prioridade às 33 divergências da F5. P14 mantém gestos e redesenho independentes.
+  pendente. Prioridade às 31 divergências restantes da F5. P14 mantém gestos e redesenho independentes.
 - [x] [Prova de leitura de P24](F5-PARES.md) · [dados](F5-PARES-DADOS.json).
   Os 19 pares mantiveram suas decisões. As 6.086 consultas em cada ordem e os três
   limites exatos explicam as diferenças da amostragem nos casos angulares medidos.
@@ -96,7 +101,7 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   por alvo. O painel executou 56 cenários nos dez idiomas, incluindo inspeção de recusas.
   [Acesso à rosca](F5-ACESSO-DADOS.json) em `54882db8b1074860706170e5149e95f2123b5c1a`,
   com dez cenários de 860 × 570 e 31 de regressão no Windows e Edge.
-- [ ] As 33 diferenças persistem fora dos totais, com 12 desbastes, duas hélices e 19
+- [ ] Restam 31 diferenças fora dos totais, com 12 desbastes e 19
   pares de círculos. Preservar [as cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
   e revisar cada frente antes de retomar o cálculo correspondente. B20 segue bloqueado.
   A divergência adicional de diagnóstico em traço cilíndrico está registrada separadamente.

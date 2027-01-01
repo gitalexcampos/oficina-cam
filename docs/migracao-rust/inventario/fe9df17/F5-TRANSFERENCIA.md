@@ -1,12 +1,13 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
-**0/33 casos completos no editor.** A troca excepcional de contexto autorizada por
-Alex mantém a fase, o checkout, as recusas e as revisões. A prioridade é o grupo
-das duas entradas helicoidais. Não há solicitação de implementação em andamento
-com o Claude. O [plano recebido e a revisão técnica](F5-ENTRADAS-GEOMETRICAS.md#plano-de-implementação-e-revisão)
-já estão registrados. Evitar repetir consultas, diagnósticos e provas sem fato novo.
+**2/33 casos comprovados no editor experimental.** A [prova das duas hélices,
+o complemento do Claude Máx e os bloqueios atuais](F5-HELICES-EDITOR.md) atualizam
+a situação após esta transferência. O último código de editor testado é
+`741f7c522777ae0943133eae2f20e720ab5a1050`. Restam 12 desbastes e 19 pares.
+A matriz abaixo preserva as respostas na entrada limpa `28a766e5`.
+As restrições continuam vigentes. Não há consulta adicional em andamento.
 
-## Retomada no mesmo checkout
+## Estado de entrada da transferência
 
 - Diretório `C:\Users\Alex\Documents\Codex\oficina-cam-131`, branch
   `experiment/131-rust-paridade`, referência congelada `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
@@ -32,7 +33,7 @@ já estão registrados. Evitar repetir consultas, diagnósticos e provas sem fat
   implementação permitida se disponível. Sem escrita concorrente, custos adicionais,
   arquivos ou código compartilhados sem autorização. O Codex decide, revisa e testa.
 
-## Matriz de divergências
+## Matriz de divergências na entrada
 
 Fontes por ID e SHA-256 em [pending de P31](F5-PAINEIS-DADOS.json) e
 [profile.pending de P24](F5-PREPARACAO-DADOS.json). A [revisão](F5-REVISAO.md)
@@ -77,7 +78,7 @@ A coluna de revisão usa a numeração das [cinco decisões](F5-REVISAO.md#cinco
 | `profile-extra-offset` | 5 | recusa por invasão | — | `unsupported planar context` |
 | `profile-extra-allowance` | 5 | recusa por invasão | — | `unsupported planar context` |
 
-## Decisões e critérios de aceite
+## Decisões e critérios de aceite na entrada
 
 A [revisão automática obrigatória](F5-ENTRADAS-GEOMETRICAS.md#natureza-dos-três-bloqueios)
 recusou as propostas de integração. Elas não foram aplicadas. Não houve teste integral
