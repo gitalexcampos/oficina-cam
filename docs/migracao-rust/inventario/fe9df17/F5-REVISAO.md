@@ -1,5 +1,11 @@
 # F5 · Revisão local de origem, rampas e recusas
 
+**Verificação numérica posterior em `48b0614e`.** A [cópia corrigida e a
+prova dos dois tetos](p24-p31-c64a2453/DELTA-af404f31.md) resolvem o erro
+de π no cálculo isolado da ferramenta e delimitam a divergência da sobra
+bruta de 2A. Não conferem autoridade de aprovação. B22 e as revisões 5 e 1
+permanecem abertas.
+
 **Segunda solicitação local, 01/01/2027, pacote de 19h31.**
 [Verificação e testes](p24-p31-c64a2453/README.md) em `bf12d818`.
 A [revisão 5](p24-p31-c64a2453/REVISAO-5.md) separa 2A, com decisão de

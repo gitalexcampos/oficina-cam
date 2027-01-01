@@ -2,6 +2,31 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · correção numérica isolada
+
+Base limpa `af404f31d41c517c845fb214e8357366dcfba8ea`. [Medições, hashes,
+limites e reprodução](p24-p31-c64a2453/DELTA-af404f31.md) em
+`48b0614e5283ba8cf955ef796ac285597c58d497`. Node 24.21.0. Sem Claude ou
+modificação do pacote original. Os 84 arquivos conferem com o manifesto.
+
+- [x] `f5-cone-proof-check.mjs`. Cópia local de `p31/segundo.mjs` com
+  uma única correção na linha de π. O intervalo do raio nominal passou de
+  0 para 1.999 inclusões completas em 1.999 geometrias. Alterou o resultado
+  do controle radial sintético nas quatro ferramentas cônicas. Oito perfis
+  de ferramenta inalterados. A correção não valida o conjunto de percursos.
+- [x] `f5-circle-cap-check.mjs`. Medidos os dois tetos brutos nos seis
+  casos JS de 2A. A classificação muda em 179 combinações de perfil
+  e posição XY, com 2.327 ocorrências no total. A maior sobra na grade final foi
+  inferior a 4,664109 µm. Nenhum critério alterado.
+- [ ] Manutenção CAM e revisão 5 devem definir D1 e D2 em B22 e o escopo de
+  `multiple`. A revisão 1 deve estabelecer o contrato de contato e a primeira
+  prova de alturas em `x+flat`. Faltam as testemunhas integrais para o
+  verificador corrigido e a segunda prova exata do bruto.
+
+Sem código de produto alterado, geração de candidatos Rust, habilitação
+de prévia ou exportação. Não repetimos os testes anteriores do editor.
+Permanecem 22 pendências da matriz, B20 e F5 aberta.
+
 ## F5 em andamento · 01/01/2027 · segunda resposta sobre os 22 casos
 
 Entrada limpa `c64a245324870ebc534b739e995deed028da4f33`. Revisão da

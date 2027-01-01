@@ -1,5 +1,12 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Checkpoint de evidência em `48b0614e`.** A [correção de π na cópia e o
+delta dos tetos de P24](p24-p31-c64a2453/DELTA-af404f31.md) foram conferidos.
+Usar a cópia corrigida para futuras verificações autorizadas. O pacote não
+contém as testemunhas completas para rodar a segunda prova dos 12 desbastes.
+Não repetir o diagnóstico. As primeiras comparações Rust continuam pendentes
+dos pareceres indicados abaixo. Nenhuma nova aprovação ou liberação.
+
 **Atualização de 19h31 em 01/01/2027.** A [segunda resposta](p24-p31-c64a2453/README.md)
 foi conferida em `bf12d818`. Permanecem os 22 bloqueios. Próximo passo de
 [P24](p24-p31-c64a2453/REVISAO-5.md) após decisão CAM em B22 e revisão 5

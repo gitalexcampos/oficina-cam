@@ -1,5 +1,10 @@
 # F5 · Segunda resposta sobre P24 e P31
 
+**Atualização em `48b0614e`.** A [correção e as medições independentes](DELTA-af404f31.md)
+foram feitas depois desta análise. A cópia do segundo verificador de P31
+tem π corrigido. A prova separada de 2A quantifica o efeito dos dois tetos
+de sobra. O pacote recebido e os registros históricos abaixo não mudaram.
+
 Em 01/01/2027, às 19h31 locais, o Claude Code preparou o
 [pacote de resposta](recebido/README.md) aos [pedidos anteriores](../p24-p31-9d1e9125/README.md).
 Entrada limpa na branch `experiment/131-rust-paridade`, revisão
