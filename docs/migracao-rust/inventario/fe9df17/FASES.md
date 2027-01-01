@@ -15,7 +15,13 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 ## F1 · Contratos de estado e seleção concluídos
 
 - [x] [P20, FRT-09 e os oito ESTADO](F1-ESTADO.md), [rascunhos e revisão](F1-RASCUNHOS.md), [P05](F1-PREFERENCIAS.md), [P18 e P48](F1-FERRAMENTAS.md) e [permissões e tarefas](F1-TAREFAS.md).
-- [x] [Provas e revisão testada](EXECUCAO.md) e [atribuição por consumidor](F1-RASTREIO.md). A fase seguinte é F2. As caixas de produto ainda exigem integração e qualificação conforme a tabela.
+- [x] [Provas e revisão testada](EXECUCAO.md) e [atribuição por consumidor](F1-RASTREIO.md). As caixas de produto ainda exigem integração e qualificação conforme a tabela.
+
+## F2 · Controles de regressão concluídos
+
+- [x] [T2, P21 e P51–52](F2-MEDICOES.md) e [dados por host](F2-DADOS.json). Entrada real do editor e
+  despachante local, medições pareadas do Faceamento, controle indexado de quatro poses e bateria de segurança.
+  A qualificação das operações e da cena permanece em F5–F7. A próxima fase é F3.
 
 ## Como manter a rastreabilidade
 

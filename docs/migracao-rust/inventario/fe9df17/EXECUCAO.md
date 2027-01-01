@@ -2,7 +2,54 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
-## F1 encerrada · 01/01/2027 · próxima F2
+## F2 encerrada · 01/01/2027 · próxima F3
+
+Abertura em `experiment/131-rust-paridade`, árvore limpa em `407c8146c8b981e5b02bc0b48bfa594fb2f46c5a`.
+Issue #131 aberta e GitHub main em `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. A main local em outro
+checkout continuou em `2857d58`. Os dois verificadores selados de F0/F1 passaram antes da bancada.
+**Código testado `fac42b116bb78958af5509dd3d02f36821b331bf`**, auditor e bateria
+`060c1038c3564539557f8e3517de00d8e236b03f`. Apenas checkpoints locais. Sem mudança no produto.
+
+- [x] [T2 e P21](F2-MEDICOES.md). Quatro rodadas com ordem alternada. Entrada local do MCP e do editor,
+  12 cliques reais e 168 cálculos em workers de Node e Edge. A mesma cavidade distingue flow, engagement e
+  auto com 52 ciclos trocoidais. Trajetórias, movimentos, ligações, visualização e bytes Mach3 por estratégia.
+  Pares JS e Rust no Faceamento Ø6,5 com a prévia de F0 preservada, 293 fragmentos e 147 movimentos.
+- [x] P51 e P52. Quatro posições indexadas, 3450 × 1757 físicos a 150%, câmera SpaceMouse sintética,
+  Canvas 2D para os percursos e NC inalterado. WebGL em controle separado de 40 mil segmentos.
+  Duas camadas da sonda Rust em Vulkan, WebGPU e WebGL2. [Dados, hashes e vínculos](F2-DADOS.json),
+  SHA-256 do JSON em LF `5f1712288f554e2b19a541ea9da57df06cd9fefeb95ce89eecbd68bca26fb93f`.
+  Tempos frios e quentes, P95, maiores pausas, variação, CPU e memória por host. Nenhum ganho extrapolado.
+- [x] Provas em `artifacts/131/f2-BEpI0q` e `artifacts/131/f2-safety-KgxY2R`. 82 testes dirigidos e 205
+  da bateria crítica, zero falhas e saltos. Cancelamento e resposta tardia, volume WebGL2, quadrado 3D e
+  cena em carga também passaram. Revisão independente de dados e limites. 106 registros originais com destino.
+
+**Limites.** A bancada separa editor, workers, despacho local e sondas. CPU acumulada por lote, memória
+residente nas extremidades. Um lote com troca de processo excluído da mediana de CPU. O perfil `scene`
+isolado não resolve `operation_status`. Usado `inspector-reopen`, já validado em F1.
+A integração do cliente fica em F3, cálculo das famílias em F5, segurança e NC em F6, cena completa em F7,
+serviço MCP, B01 e plugins WASM em F10 e aparelhos físicos em F11. Sem certificação de fabricação ou distribuição.
+
+**Entrada de F3.** Conferir pasta, branch, HEAD, pendências, #131 e main. Revalidar estes controles antes
+de alterar código. Para nova coleta consultar [reprodução](F2-MEDICOES.md#rastreio-e-reprodução).
+Não recompilar por documentação.
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+git status --short
+node tests/parity/f0-check.cjs
+node tests/parity/f1-check.cjs
+node tests/parity/f2-check.mjs
+```
+
+Primeiro teste no próprio cliente experimental, [FRT-01–08](FACE-ROTAS-F0.md) com P02–04.
+Partir do exemplo limpo, acessar Operações → Faceamento → Ferramenta pela interface e editar Ø4 para
+`6,5` com Tab. Conferir recusas, unidades, cálculo, prévia e Adicionar contra os controles selados.
+Ligar a árvore e os comandos de F1, preservar o resultado ao cancelar. Completar FRT-10–15,
+P49, V-XY/TAB/MENU/CALC, navegação, salvar cópia, reabrir e recalcular nos três layouts em Windows e WASM,
+dez idiomas. Manter o bloqueio de simulação e NC da candidata e validar o fluxo antes de expandir.
+
+## Histórico de F1 · encerrada em 01/01/2027
 
 Abertura conferida em `experiment/131-rust-paridade`, árvore limpa, `1c6014c0b66898f3f8d10086293281aba11bf5b8`,
 referência GitHub `fe9df17bdc9875d3366f924650b79fb10d4da0c5` inalterada e #131 aberta.
