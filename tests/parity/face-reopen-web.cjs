@@ -173,6 +173,9 @@ async function play(browser,assets,test,row,put,hash,dir) {
   put(mode+'.web.txt',log);
   row.log=hash(log);
   await page.evaluate(()=>window.command131.stop());
+  if(process.env.OFICINA_F1_SELECTION){
+   await require('./f1-selection-web.cjs')({page,start,touch,route,tape,press,download,mode,settle,put,backend});
+  }
   assert.deepEqual(row.errors,[]);
   row.passed=true;
  } finally {await context.close();}

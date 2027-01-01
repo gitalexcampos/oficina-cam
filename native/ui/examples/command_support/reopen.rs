@@ -3,7 +3,7 @@
 mod observation;
 use super::{canvas::Canvas, operation::Operation};
 use egui::{Context, Ui};
-use oficina_project_probe::{face_host::Recalculated, PendingRecalculation};
+use oficina_project_probe::face_host::FaceSession;
 use oficina_ui::{
     localization::Language,
     operation_status,
@@ -16,12 +16,7 @@ use oficina_ui::{
 };
 
 struct Document {
-    pending: PendingRecalculation,
-    result: Option<Recalculated>,
-    // The parity port is volatile. A scheduled snapshot is not a durable
-    // recovery receipt, and never grants permission to update the source.
-    recovery: Vec<u8>,
-    revision: u32,
+    face: FaceSession,
     session: u32,
 }
 
@@ -68,7 +63,7 @@ impl Flow {
         }
         match &self.document {
             None => "clean",
-            Some(d) if d.result.is_none() => "opened",
+            Some(d) if d.face.result().is_none() => "opened",
             Some(_) if self.completed => "done",
             Some(_) => "returned",
         }
@@ -93,13 +88,9 @@ impl Flow {
             .reopen(bytes)
             .map_err(|e| format!("{e:?}"))?;
         let info = pending.saved_face().map_err(|e| format!("{e:?}"))?;
-        let recovery = pending.bytes().map_err(|e| format!("{e:?}"))?;
         self.source.identity.title = format!("{} · {}", info.project, info.model);
         self.document = Some(Document {
-            pending,
-            result: None,
-            recovery,
-            revision: 0,
+            face: FaceSession::open(pending).map_err(|e| format!("{e:?}"))?,
             session: 1,
         });
         // Leave the previous editor and install the new project. No previous
@@ -111,17 +102,10 @@ impl Flow {
 
     fn calculate(&mut self) -> Result<(), String> {
         let doc = self.document.as_mut().ok_or("no open project")?;
-        if self.selecting || doc.result.is_some() {
+        if self.selecting || doc.face.result().is_some() {
             return Err("not pending".into());
         }
-        let view = doc
-            .pending
-            .recalculate_face()
-            .map_err(|e| format!("{e:?}"))?;
-        let snapshot = doc.pending.bytes().map_err(|e| format!("{e:?}"))?;
-        doc.result = Some(view);
-        doc.recovery = snapshot;
-        doc.revision += 1;
+        doc.face.calculate().map_err(|e| format!("{e:?}"))?;
         self.version += 1;
         self.completed = true;
         Ok(())
@@ -130,13 +114,47 @@ impl Flow {
     pub fn bytes(&self) -> Vec<u8> {
         self.document
             .as_ref()
-            .map_or_else(Vec::new, |d| d.recovery.clone())
+            .map_or_else(Vec::new, |d| d.face.bytes().expect("qualified input"))
+    }
+
+    /// Read-only projection for the output inspector. Its service is outside this host.
+    pub fn selection(&self) -> String {
+        let Some(doc) = self.document.as_ref() else {
+            return String::new();
+        };
+        let face = &doc.face;
+        let l = Language::Pt;
+        let count = l.selected_operations(1, Some(1));
+        let summary = if !face.selected() {
+            l.text("Nenhuma operação selecionada. Marque as caixas na árvore para simular ou exportar.").to_owned()
+        } else if !face.eligible() {
+            let pending = l.text(
+                "percurso(s) pendente(s). Recalcule as selecionadas antes de simular ou exportar.",
+            );
+            format!("{count} · 1 {pending}")
+        } else {
+            let changes = l.text("troca(s) manual(is) · retração comum Z");
+            let note = l
+                .text("Somente as operações marcadas entram no arquivo final, na ordem da árvore.");
+            format!("{count} · 0 {changes}{:.3} (G54). {note}", face.safe_z())
+        };
+        format!(
+            "{}|{}|{}|{}|{}|{}|{}|{}",
+            face.selected(),
+            face.revision(),
+            self.version,
+            face.highlighted(),
+            face.state(),
+            face.eligible(),
+            face.result().is_some(),
+            summary
+        )
     }
 
     pub fn preview(&self) -> Vec<u8> {
         self.document
             .as_ref()
-            .and_then(|d| d.result.as_ref())
+            .and_then(|d| d.face.visible())
             .map_or_else(Vec::new, |v| {
                 super::face::transfer(&v.drawing).expect("validated preview")
             })
@@ -171,10 +189,10 @@ impl Flow {
         let screen = ui.ctx().content_rect();
         let doc = self.document.as_ref();
         let info = doc
-            .map(|d| d.pending.saved_face())
+            .map(|d| d.face.saved_face())
             .transpose()
             .map_err(|e| format!("{e:?}"))?;
-        let result = doc.and_then(|d| d.result.as_ref());
+        let result = doc.and_then(|d| d.face.result());
         let estimate = result.map(|v| v.estimate);
         let duration = estimate.map(|e| e.seconds);
         let project = info
@@ -208,19 +226,22 @@ impl Flow {
             }),
             timing: l.face_reopen_timing(duration),
             pending: result.is_none(),
+            selected: doc.is_some_and(|d| d.face.selected()),
+            highlighted: doc.is_some_and(|d| d.face.highlighted()),
         });
         workspace::draw(ui, t, &self.source.identity, Stage::Closed);
         oficina_ui::project_reopen::current_tab(
             ui,
             t,
             project,
-            doc.is_some_and(|d| d.revision != 0),
+            doc.is_some_and(|d| d.face.revision() != 0),
         );
         let left = self.inspector.width(t, screen.width());
         let key = (left, screen.width(), self.version);
         if self.projection != Some(key) {
             let diameter = info.as_ref().map_or(4., |f| f.diameter);
-            canvas.reopened_view(ui.ctx(), left, diameter, result.map(|v| &v.drawing))?;
+            let visible = doc.and_then(|d| d.face.visible());
+            canvas.reopened_view(ui.ctx(), left, diameter, visible.map(|v| &v.drawing))?;
             self.projection = Some(key);
         }
         canvas.show(ui);
@@ -270,7 +291,15 @@ impl Flow {
         } else if tree.open && !self.selecting && self.document.is_none() {
             self.selecting = true;
             return Ok(true);
-        } else if tree.calculate && !self.selecting {
+        } else if tree.toggle && !self.selecting && !self.completed {
+            if let Some(doc) = self.document.as_mut() {
+                doc.face
+                    .select(!doc.face.selected())
+                    .map_err(|e| format!("{e:?}"))?;
+                self.projection = None;
+                ui.ctx().request_repaint();
+            }
+        } else if tree.calculate && !self.selecting && !self.completed {
             self.calculate()?;
             ui.ctx().request_repaint();
         }

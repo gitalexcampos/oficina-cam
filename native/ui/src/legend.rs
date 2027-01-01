@@ -361,7 +361,7 @@ pub(crate) fn paint_checkbox(p: &Painter, rect: Rect, checked: bool, hover: bool
     checkbox_mark(p, rect, checked, hover, ring, 1.);
 }
 
-fn checkbox_mark(p: &Painter, rect: Rect, checked: bool, hover: bool, ring: bool, scale: f32) {
+pub(crate) fn checkbox_mark(p: &Painter, rect: Rect, checked: bool, hover: bool, ring: bool, scale: f32) {
     if ring {
         p.rect_stroke(
             rect.expand(6.),

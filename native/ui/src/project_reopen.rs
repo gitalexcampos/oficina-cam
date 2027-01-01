@@ -17,6 +17,8 @@ pub struct Entry {
     pub badge: &'static str,
     pub timing: String,
     pub pending: bool,
+    pub selected: bool,
+    pub highlighted: bool,
 }
 
 /// The sole tab in the clean-session exercise is a readout. It does

@@ -1,4 +1,6 @@
 //! Windows replay of the Faceamento file-open and recalculation controls.
+#[path = "selection.rs"]
+mod selection;
 use super::*;
 use egui::{MouseWheelSource, MouseWheelUnit, Pos2, TouchDeviceId, TouchId, TouchPhase};
 use std::{
@@ -129,6 +131,9 @@ fn replay(root: &Path, out: &Path, profile: FaceProfile) {
     save_face(root, out, profile);
     // Start from a fresh host only after Save has finished in the previous one.
     let copy = fs::read(out.join(format!("{mode}-saved.native.ofcam"))).unwrap();
+    if env::var_os("OFICINA_F1_SELECTION").is_some() {
+        selection::check(root, out, profile, &copy);
+    }
     let save = root.join("save-dock");
     let expected_preview = fs::read(save.join(format!("{mode}-draft.oracle"))).unwrap();
     let mut h = command_harness(

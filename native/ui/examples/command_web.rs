@@ -381,6 +381,9 @@ impl BrowserCommand {
     pub fn open_metrics(&self) -> Vec<f64> {
         self.reopen.borrow().as_ref().unwrap().borrow().metrics()
     }
+    pub fn open_selection(&self) -> String {
+        self.reopen.borrow().as_ref().unwrap().borrow().selection()
+    }
     pub fn open_labels(&self) -> String {
         self.reopen.borrow().as_ref().unwrap().borrow().labels()
     }

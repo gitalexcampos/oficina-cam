@@ -68,11 +68,11 @@ impl Flow {
         labels: String,
     ) -> Sample {
         let doc = self.document.as_ref();
-        let saved = doc.and_then(|d| d.pending.saved_face().ok());
-        let calculated = doc.and_then(|d| d.result.as_ref());
-        let revision = doc.map_or(0, |d| d.revision);
+        let saved = doc.and_then(|d| d.face.saved_face().ok());
+        let calculated = doc.and_then(|d| d.face.result());
+        let revision = doc.map_or(0, |d| d.face.revision());
         let mut values = vec![
-            f64::from(revision),
+            revision as f64,
             f64::from(self.version),
             doc.map_or(0., |d| f64::from(d.session)),
             0., // fixed view, no camera edits in this flow
@@ -81,9 +81,9 @@ impl Flow {
             0.,
             1., // input file has no write handle; one active document
             f64::from(saved.is_some()),
-            doc.map_or(0., |d| d.pending.operation_id() as f64),
+            doc.map_or(0., |d| d.face.operation_id() as f64),
             saved.as_ref().map_or(0., |op| op.diameter),
-            f64::from(saved.is_some()),
+            f64::from(doc.is_some_and(|d| d.face.selected())),
             f64::from(calculated.is_some()), // single flat path
             calculated.map_or(0., |r| r.estimate.points as f64),
             calculated.map_or(0., |r| r.estimate.passes as f64),

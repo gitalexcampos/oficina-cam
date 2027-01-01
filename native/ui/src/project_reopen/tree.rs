@@ -20,6 +20,7 @@ pub struct Navigator {
 pub struct Browse {
     pub open: bool,
     pub calculate: bool,
+    pub toggle: bool,
     pub project_tab: Option<Rect>,
     pub opener: Option<Rect>,
     pub frame: Option<Rect>,
@@ -191,6 +192,37 @@ impl Navigator {
         );
         out.row = Some(row);
         paint_row(ui, clip, row, entry, tablet);
+        let (offset, side) = if tablet {
+            (vec2(17., 22.), 18.)
+        } else {
+            (vec2(13.5, 18.5), 13.)
+        };
+        let check = Rect::from_center_size(row.min + offset, vec2(side, side));
+        let hit = check.expand(if tablet { 4. } else { 3. }).intersect(clip);
+        if hit.is_positive() {
+            let mut response = ui.interact(
+                hit,
+                ui.make_persistent_id("operation-selection"),
+                Sense::click(),
+            );
+            if response.clicked() {
+                response.request_focus();
+                response.mark_changed();
+                out.toggle = true;
+            }
+            let label = language.text("Selecionar Faceamento");
+            response.widget_info(|| {
+                WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), entry.selected, label)
+            });
+            crate::legend::checkbox_mark(
+                &p,
+                check,
+                entry.selected,
+                response.hovered(),
+                self.keyboard && response.has_focus(),
+                side / 13.,
+            );
+        }
         if pending {
             let r = Rect::from_min_size(
                 pos2(ops.left(), row.bottom() + 27.),
@@ -250,7 +282,11 @@ fn paint_row(ui: &Ui, clip: Rect, r: Rect, entry: &Entry, tablet: bool) {
         r,
         4.,
         RGB(42, 51, 63),
-        Stroke::new(1., RGB(85, 107, 125)),
+        if entry.highlighted {
+            Stroke::new(1.5, RGB(155, 211, 255))
+        } else {
+            Stroke::new(1., RGB(85, 107, 125))
+        },
         StrokeKind::Inside,
     );
     let left = r.left() + if tablet { 29. } else { 31. };
