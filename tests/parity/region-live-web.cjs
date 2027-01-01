@@ -28,8 +28,9 @@ async function exercise(browser,mode,route){
  const tablet=mode!=='classic';
  const input=read(mode+'.input').toString('utf8').trim().split(/\s+/).map(Number);
  assert.ok(input.length===88&&input[0]===5&&input.every(Number.isFinite));
- const sceneWidth=Math.round(input[13]),height=Math.round(input[14]);
- const width=sceneWidth+(tablet?316:360);
+ const tree=!tablet&&process.env.OFICINA_LIVE_PICKER==='classic-tree';
+ const sceneWidth=Math.round(input[13]),height=Math.round(input[14])+(tree?35:0);
+ const width=sceneWidth+(tablet?316:360)+(tree?260:0);
  assert.ok(sceneWidth>0&&height>0);
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,
   locale:'pt-BR',hasTouch:tablet,serviceWorkers:'block',offline:true,acceptDownloads:false});

@@ -14,6 +14,7 @@ pub struct Readout {
     expanded: Option<bool>,
     by_keyboard: bool,
     description: String,
+    unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -32,6 +33,12 @@ fn millimetres([x, y, z]: [f64; 3]) -> String {
 }
 
 impl Readout {
+    pub fn set_unit(
+        &mut self,
+        unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
+    ) {
+        self.unit = unit;
+    }
     /// Host focus returns through the last tab stop in the tablet picker.
     pub fn restore_button_focus(&mut self, ui: &Ui) {
         self.by_keyboard = true;
@@ -44,6 +51,8 @@ impl Readout {
     }
     pub fn show(&mut self, ui: &Ui, view: Rect, tablet: bool, dims: Dimensions) -> Display {
         self.description.clear();
+        let inch =
+            self.unit == oficina_parity::editor::detail_readout::display_unit::DisplayUnit::In;
         let mut state = Display::default();
         // The tablet CSS container query has a different layout below this point.
         if tablet && view.width() <= 400. {
@@ -125,14 +134,27 @@ impl Readout {
             Rect::from_min_size(view.min + vec2(9., 60.), vec2(394.703125, 32.5))
         } else {
             // The texture starts on a physical pixel. Match the CSS scene origin.
-            Rect::from_min_size(view.min + vec2(15., 12.296875), vec2(175.359375, 68.5))
+            Rect::from_min_size(
+                view.min + vec2(15., 12.296875),
+                vec2(if inch { 225.703125 } else { 175.359375 }, 68.5),
+            )
         };
         let id = ui.make_persistent_id("viewport-dimensions");
         let group = ui.interact(rect, id, Sense::click());
         if group.clicked() {
             group.request_focus()
         }
-        group.widget_info(|| WidgetInfo::labeled(Role::Group, true, ARIA));
+        group.widget_info(|| {
+            WidgetInfo::labeled(
+                Role::Group,
+                true,
+                if inch {
+                    "Dimensões em polegadas, na ordem X, Y e Z"
+                } else {
+                    ARIA
+                },
+            )
+        });
         state.group = Some(rect);
         state.group_focus = group.has_focus();
         if state.group_focus && self.by_keyboard {
@@ -164,7 +186,7 @@ impl Readout {
         label(
             ui,
             title + vec2(40.0625, 0.),
-            "· mm",
+            if inch { "· in" } else { "· mm" },
             FontId::proportional(9.),
             Color32::from_rgb(142, 162, 183),
             0.,
@@ -187,7 +209,11 @@ impl Readout {
                 Color32::from_rgb(155, 182, 205),
                 0.,
             );
-            let value = millimetres(dimensions);
+            let value = if inch {
+                dimensions.map(|v| self.unit.length(v, 2)).join(" × ")
+            } else {
+                millimetres(dimensions)
+            };
             label(
                 ui,
                 at + vec2(42., 0.),

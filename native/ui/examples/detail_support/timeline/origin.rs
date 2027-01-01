@@ -7,6 +7,7 @@ mod finish;
 mod inspector;
 mod surface;
 mod view;
+mod workspace;
 use super::{super::host_trig, Player};
 use egui::{vec2, Pos2, Rect, Ui};
 use oficina_parity::editor::simulation_exit::SavedView;

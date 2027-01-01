@@ -8,8 +8,8 @@ use oficina_parity::editor::tablet_dock::{Drawer, Request};
 impl Probe {
     pub fn ui(&mut self, ui: &mut Ui, slot: &mut Option<Player>) {
         let active = self.player().or(slot.as_ref());
-        // The classic recording starts at the same first stop. Its crop starts
-        // below the view header and excludes the tree, not the inspector.
+        // A partial classic capture includes just the right column. Give any
+        // remaining horizontal room to the persistent project tree.
         if let Some(p) = active.filter(|p| {
             !p.tablet
                 && p.inspection.is_some()
@@ -18,19 +18,26 @@ impl Probe {
         }) {
             let area = ui.ctx().content_rect();
             let [w, h] = p.scene.overlays.as_ref().unwrap().view.viewport;
+            let tree_width = (area.width() - w as f32 - 360.).max(0.);
             let view = Rect::from_min_size(
-                pos2(area.left(), area.bottom() - h as f32),
+                pos2(area.left() + tree_width, area.bottom() - h as f32),
                 vec2(w as f32, h as f32),
             );
             let inspector =
                 Rect::from_min_max(view.right_top() - vec2(0., 35.), area.right_bottom());
+            let tree = (tree_width > 0.).then(|| {
+                Rect::from_min_max(pos2(area.left(), inspector.top()), view.left_bottom())
+            });
             self.panels = Some(Frame {
                 view,
                 inspector: Some(inspector),
-                tree: None,
+                tree,
                 tabs: Default::default(),
             });
             self.content(ui, slot);
+            if let (Some(frame), Some(player)) = (tree, slot.as_mut()) {
+                self.workspace(ui, frame, view, inspector, player);
+            }
             self.body_focus = ui.memory(|m| m.focused().is_none());
             return;
         }

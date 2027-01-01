@@ -48,6 +48,12 @@ impl Panel {
     pub(super) fn description(&self) -> &str {
         self.readout.description()
     }
+    pub fn set_unit(
+        &mut self,
+        unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
+    ) {
+        self.readout.set_unit(unit);
+    }
     pub fn dimensions(&mut self, ui: &Ui, view: Rect, tablet: bool) {
         self.display = self.readout.show(ui, view, tablet, self.dims);
     }

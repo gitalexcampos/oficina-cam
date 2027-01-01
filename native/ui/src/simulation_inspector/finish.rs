@@ -31,6 +31,7 @@ impl Finish {
         language: Language,
         quality: Quality,
         grid: &DetailGrid,
+        unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
     ) -> bool {
         let rect = Rect::from_min_size(after.left_bottom() + vec2(0., 10.), after.size());
         self.rect = Some(rect);
@@ -78,6 +79,19 @@ impl Finish {
         );
         self.description =
             language.detail_description(quality, grid.cells, grid.pitch, grid.sampling_limited);
+        if unit == oficina_parity::editor::detail_readout::display_unit::DisplayUnit::In {
+            // The portable caption first publishes a three-place pitch in mm.
+            let step = grid.pitch[0].max(grid.pitch[1]);
+            let metric = oficina_parity::editor::detail_readout::display_unit::DisplayUnit::Mm
+                .length(step, 3);
+            if let Ok(value) = metric.parse() {
+                self.description = self.description.replacen(
+                    &format!("{metric} mm"),
+                    &format!("{} in", unit.length(value, 3)),
+                    1,
+                );
+            }
+        }
         super::paint::paragraph(
             ui.painter(),
             rect.left_bottom() + vec2(0., 9.),

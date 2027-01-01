@@ -2,6 +2,8 @@
 //! Single operation with no program suffix. No commands, playback, monitor
 //! decisions or unit conversion. These labels never feed geometry or NC.
 
+pub mod display_unit;
+
 /// Resolved by the caller from the live cursor and monitor, never inferred
 /// from coordinates, elapsed time, progress or the amount removed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

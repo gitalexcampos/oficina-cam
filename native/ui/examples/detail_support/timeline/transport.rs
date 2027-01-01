@@ -206,6 +206,11 @@ impl Player {
                 .set_whole_volume(scene.playback.material().removed())
                 .unwrap();
         }
+        if let Some(info) = &self.inspection {
+            info.panel
+                .unit
+                .apply(&mut self.readout, pos, scene.playback.material().removed());
+        }
         self.transport.label = label;
         self.transport.dirty = true;
         scene.report.message = self.readout.contact.clone();

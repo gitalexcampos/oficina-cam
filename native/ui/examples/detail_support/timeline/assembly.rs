@@ -310,6 +310,7 @@ impl Player {
                     info.panel.lighting.language,
                     quality,
                     self.scene.playback.grid(),
+                    info.panel.unit,
                 )
             });
         let end = self

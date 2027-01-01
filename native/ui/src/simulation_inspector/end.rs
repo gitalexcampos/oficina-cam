@@ -112,6 +112,13 @@ impl End {
             crate::region_fields::focus_ring(ui, rect);
         }
         self.note = language.simulation_note(top);
+        if layout.unit == oficina_parity::editor::detail_readout::display_unit::DisplayUnit::In {
+            self.note = self.note.replacen(
+                &format!("{top:.3} mm"),
+                &format!("{} in", layout.unit.length(top, 3)),
+                1,
+            );
+        }
         let ink = rgb(178, 189, 203);
         let mut job = egui::text::LayoutJob::simple(
             self.note.clone(),

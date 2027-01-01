@@ -1,16 +1,17 @@
 //! Workspace CSS dimensions for the current XYZ draft, in scroll-port coordinates.
 //! Rows keep the same IDs, interaction handlers and order on both form factors.
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) enum Layout {
-    Classic,
-    #[default]
-    Tablet,
+pub(super) struct Layout {
+    pub tablet: bool,
+    pub extra: f32,
+    pub unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
 }
 impl Layout {
     pub fn size(self, classic: f32, tablet: f32) -> f32 {
-        match self {
-            Self::Classic => classic,
-            Self::Tablet => tablet,
+        if self.tablet {
+            tablet
+        } else {
+            classic
         }
     }
     pub fn padding(self) -> f32 {
@@ -23,10 +24,11 @@ impl Layout {
         self.size(37., 44.)
     }
     pub fn lighting(self) -> f32 {
-        self.size(724.171875, 839.765625)
+        self.extra + self.size(724.171875, 839.765625)
     }
     pub fn card_bottom(self, open: bool) -> f32 {
-        self.size(751.171875, 896.765625)
+        self.extra
+            + self.size(751.171875, 896.765625)
             + if open {
                 self.size(262.1875, 302.1875)
             } else {

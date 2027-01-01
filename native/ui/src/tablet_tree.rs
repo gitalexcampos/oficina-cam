@@ -1,6 +1,10 @@
 //! Project disclosures in a single active XYZ configuration.
-//! Mirrors the tablet tree, not file operations or the configuration menu.
+//! Shared mouse, keyboard and touch behavior for the two workspace layouts.
+mod classic;
 mod paint;
+mod unit;
+use crate::localization::Language;
+use oficina_parity::editor::detail_readout::display_unit::DisplayUnit;
 
 use crate::panel_scroll::Scroll;
 use egui::{pos2, Rect, Role, Sense, Ui, WidgetInfo};
@@ -40,6 +44,8 @@ pub struct Tree {
     layout: Option<Layout>,
     focused: Option<Section>,
     keyboard: bool,
+    unit_focus: bool,
+    unit_open: bool,
     touch: Option<egui::Pos2>,
 }
 
@@ -51,6 +57,8 @@ impl Default for Tree {
             layout: None,
             focused: None,
             keyboard: false,
+            unit_focus: false,
+            unit_open: false,
             touch: None,
         }
     }
@@ -108,7 +116,42 @@ impl Tree {
 
     pub fn show(&mut self, ui: &mut Ui, frame: Rect, shown: bool, data: &Contents<'_>) {
         let layout = self.arrange(ui, frame, shown, data.draft.is_some());
+        self.sections(ui, frame, shown, data, layout, None);
+    }
+
+    pub fn show_classic(
+        &mut self,
+        ui: &mut Ui,
+        frame: Rect,
+        data: &Contents<'_>,
+        current: DisplayUnit,
+        language: Language,
+    ) -> Option<DisplayUnit> {
+        let layout = classic::arrange(
+            ui,
+            frame,
+            self.expanded,
+            &mut self.scroll,
+            data.draft.is_some(),
+        );
+        self.sections(ui, frame, true, data, layout, Some((current, language)))
+    }
+    pub fn unit_focus(&self) -> (bool, bool) {
+        (self.unit_focus, self.unit_focus && self.keyboard)
+    }
+    fn sections(
+        &mut self,
+        ui: &mut Ui,
+        frame: Rect,
+        shown: bool,
+        data: &Contents<'_>,
+        layout: Layout,
+        classic: Option<(DisplayUnit, Language)>,
+    ) -> Option<DisplayUnit> {
         self.layout = shown.then_some(layout);
+        self.unit_focus = false;
+        let mut changed = None;
+        let language = classic.map(|(_, l)| l).unwrap_or_default();
         self.focused = None;
         if !shown {
             self.touch = None;
@@ -131,7 +174,15 @@ impl Tree {
         if shown {
             paint::frame(ui, frame, layout.crop, data);
         }
-        let labels = [data.project, data.configuration, "Modelos", "Operações"];
+        if classic.is_some() {
+            classic::heading(ui, frame, data.unit, language);
+        }
+        let labels = [
+            data.project,
+            data.configuration,
+            language.text("Modelos"),
+            language.text("Operações"),
+        ];
         for section in ORDER {
             let index = section as usize;
             let id = ui.make_persistent_id(("project-tree", index));
@@ -152,6 +203,42 @@ impl Tree {
                 self.focused = Some(section);
             }
             let hover = response.hovered() || self.touch.is_some_and(|p| hit.contains(p));
+            if let Some((unit, lang)) = classic {
+                let painter = ui.painter_at(layout.crop);
+                classic::section(
+                    &painter,
+                    section,
+                    r,
+                    data,
+                    self.expanded[index],
+                    hover,
+                    self.keyboard && response.has_focus(),
+                    lang,
+                );
+                if section == Project {
+                    let id = ui.make_persistent_id("project-unit");
+                    if self.expanded[index] {
+                        let unit_rect = Rect::from_min_size(
+                            r.right_top() + egui::vec2(-69., 39.),
+                            egui::vec2(64., 28.),
+                        );
+                        (self.unit_focus, changed) = unit::selector(
+                            ui,
+                            id,
+                            unit_rect,
+                            layout.crop,
+                            unit,
+                            &mut self.unit_open,
+                            lang,
+                            self.keyboard,
+                        );
+                    } else {
+                        ui.memory_mut(|m| m.surrender_focus(id));
+                        self.unit_open = false;
+                    }
+                }
+                continue;
+            }
             paint::section(
                 &ui.painter_at(layout.crop),
                 section,
@@ -162,6 +249,7 @@ impl Tree {
                 self.keyboard && response.has_focus(),
             );
         }
+        changed
     }
 
     pub fn disclosures(&self) -> [bool; 4] {

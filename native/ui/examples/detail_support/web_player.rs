@@ -206,6 +206,13 @@ impl TimelineProbe {
     pub fn classic_labels(&self) -> String {
         self.playback(Player::classic_labels)
     }
+    pub fn classic_tree_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .classic_tree_metrics(self.state.borrow().as_ref())
+    }
     pub fn classic_metrics(&self) -> Vec<f64> {
         self.picker
             .borrow()

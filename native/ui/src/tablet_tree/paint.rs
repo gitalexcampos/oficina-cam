@@ -8,7 +8,16 @@ use egui::{
 const RGB: fn(u8, u8, u8) -> Color32 = Color32::from_rgb;
 const INK: Color32 = Color32::from_rgb(225, 229, 234);
 
-fn text(p: &Painter, r: Rect, x: f32, y: f32, size: f32, bold: bool, ink: Color32, value: &str) {
+pub(super) fn text(
+    p: &Painter,
+    r: Rect,
+    x: f32,
+    y: f32,
+    size: f32,
+    bold: bool,
+    ink: Color32,
+    value: &str,
+) {
     let font = if bold {
         FontId::new(size, FontFamily::Name(FACE.into()))
     } else {
@@ -16,7 +25,7 @@ fn text(p: &Painter, r: Rect, x: f32, y: f32, size: f32, bold: bool, ink: Color3
     };
     p.text(r.min + vec2(x, y), Align2::LEFT_CENTER, value, font, ink);
 }
-fn badge(p: &Painter, r: Rect, count: usize, active: bool) {
+pub(super) fn badge(p: &Painter, r: Rect, count: usize, active: bool) {
     let ink = if active { RGB(189, 210, 226) } else { INK };
     if active {
         p.rect_filled(r, 4., RGB(35, 51, 67));
@@ -36,7 +45,7 @@ fn badge(p: &Painter, r: Rect, count: usize, active: bool) {
         ink,
     );
 }
-fn stripe(p: &Painter, r: Rect) {
+pub(super) fn stripe(p: &Painter, r: Rect) {
     p.rect_filled(
         Rect::from_min_size(r.min + vec2(1., 1.), vec2(3., r.height() - 2.)),
         1.,

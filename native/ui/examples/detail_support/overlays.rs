@@ -50,6 +50,7 @@ pub struct Overlays {
     bounds: ToolBounds,
     planes: [f64; 3],
     pub(super) view: DetailView,
+    unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
     labels: std::cell::OnceCell<Annotations>,
     shown_planes: std::cell::Cell<usize>,
 }
@@ -81,11 +82,21 @@ impl Overlays {
             },
             planes: [top, bottom, safe],
             view,
+            unit: Default::default(),
             labels: std::cell::OnceCell::new(),
             shown_planes: std::cell::Cell::default(),
         }
     }
 
+    pub fn set_unit(
+        &mut self,
+        unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
+    ) {
+        if self.unit != unit {
+            self.labels.take();
+            self.unit = unit;
+        }
+    }
     /// A proximity warning uses the current position, not a paused contact.
     pub fn set_near(&mut self, near: bool) {
         self.tool.set_near(near);
@@ -106,10 +117,15 @@ impl Overlays {
     ) -> [bool; 2] {
         let translucent = show_tool && self.tool.paint_holder(p, base, self.label, transparent);
         let annotations = self.labels.get_or_init(|| {
-            // Only the verified pt-BR, mm, G54, X+ test case is in scope.
+            // The view stays in G54 millimetres, only the caption changes.
             let names = ["Superior", "Inferior", "Segurança"];
-            let words: [String; 3] =
-                std::array::from_fn(|i| format!("{} · G54 Z{:.3}", names[i], self.planes[i]));
+            let words: [String; 3] = std::array::from_fn(|i| {
+                format!(
+                    "{} · G54 Z{}",
+                    names[i],
+                    self.unit.length(self.planes[i], 3)
+                )
+            });
             let frame = self.view.camera().unwrap();
             let labels = Labels {
                 heights: words.each_ref().map(String::as_str),

@@ -62,15 +62,15 @@ pub struct Inspector {
     keyboard: bool,
     scroll: Scroll,
     layout: Layout,
+    pub unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
 }
 
 impl Inspector {
     pub fn new(tablet: bool) -> Self {
         Self {
-            layout: if tablet {
-                Layout::Tablet
-            } else {
-                Layout::Classic
+            layout: Layout {
+                tablet,
+                ..Default::default()
             },
             ..Self::default()
         }
@@ -171,6 +171,9 @@ impl Inspector {
             }
             return None;
         };
+        self.layout.unit = self.unit;
+        let width = frame.width() - 1. - 2. * self.layout.padding();
+        self.layout.extra = crate::safety_message::wrapped_extra(ui, width, &text.alert_hit);
         let (tab, crop) = self.bounds(ui, frame, initial_scroll);
         let l = self.layout;
         paint::background(
@@ -212,7 +215,7 @@ impl Inspector {
         ];
         let holder = label(
             l.padding(),
-            l.size(282.59375, 318.59375),
+            l.extra + l.size(282.59375, 318.59375),
             l.size(16.796875, 38.),
         );
         let holder_box = Rect::from_min_size(
@@ -267,7 +270,11 @@ impl Inspector {
                     ui,
                     Some((
                         crop,
-                        label(l.inset(), l.size(412.171875, 484.765625), l.control()),
+                        label(
+                            l.inset(),
+                            l.extra + l.size(412.171875, 484.765625),
+                            l.control(),
+                        ),
                     )),
                     self.lighting.language,
                 );

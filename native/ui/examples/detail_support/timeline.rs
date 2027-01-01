@@ -179,6 +179,12 @@ impl Player {
             return;
         };
         if let Some(info) = self.inspection.as_mut() {
+            self.panel.set_unit(info.panel.unit);
+            self.scene
+                .overlays
+                .as_mut()
+                .unwrap()
+                .set_unit(info.panel.unit);
             let light = &info.panel.lighting;
             if let Err(error) =
                 self.scene

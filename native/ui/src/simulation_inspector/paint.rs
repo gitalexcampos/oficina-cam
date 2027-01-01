@@ -81,16 +81,16 @@ pub(super) fn background(
     // The actual collision message is drawn by the playback inspector.
     paragraph(
         &painter,
-        origin + vec2(0., l.size(304.390625,361.59375)),
+        origin + vec2(0., l.extra+l.size(304.390625,361.59375)),
         width,
-        language.text("Alerta a 1 mm do limite. O material é verificado na resolução e na área simuladas. Apenas componentes cadastrados."),
+        &match l.unit {oficina_parity::editor::detail_readout::display_unit::DisplayUnit::Mm=>language.text("Alerta a 1 mm do limite. O material é verificado na resolução e na área simuladas. Apenas componentes cadastrados.").to_owned(),unit=>language.text("Alerta a 1 mm do limite. O material é verificado na resolução e na área simuladas. Apenas componentes cadastrados.").replace("1 mm",&format!("{} in",unit.length(1.,0)))},
         11.,
         RGB(191, 206, 222),
     );
 
     let card_bottom = l.card_bottom(open);
     let card = Rect::from_min_max(
-        origin + vec2(0., l.size(349.171875, 421.765625)),
+        origin + vec2(0., l.extra + l.size(349.171875, 421.765625)),
         origin + vec2(width, card_bottom),
     );
     painter.rect(
@@ -103,14 +103,14 @@ pub(super) fn background(
 
     let inset = origin + vec2(13., 0.);
     painter.text(
-        inset + vec2(0., l.size(362.171875, 434.765625)),
+        inset + vec2(0., l.extra + l.size(362.171875, 434.765625)),
         Align2::LEFT_TOP,
         language.text("Inspeção da superfície"),
         bold(11.),
         RGB(216, 234, 250),
     );
     painter.text(
-        inset + vec2(card_width, l.size(365.171875, 437.765625)),
+        inset + vec2(card_width, l.extra + l.size(365.171875, 437.765625)),
         Align2::RIGHT_TOP,
         language.text("PREVISUALIZAÇÃO"),
         FontId::proportional(8.),
@@ -118,7 +118,7 @@ pub(super) fn background(
     );
     paragraph(
         &painter,
-        inset + vec2(0., l.size(459.171875, 538.765625)),
+        inset + vec2(0., l.extra + l.size(459.171875, 538.765625)),
         card_width,
         language.text("Altera somente a aparência do material simulado."),
         10.,
@@ -132,7 +132,7 @@ pub(super) fn background(
     if open {
         paragraph(
             &painter,
-            inset + vec2(0., l.size(965.171875,1150.765625)),
+            inset + vec2(0., l.extra+l.size(965.171875,1150.765625)),
             card_width,
             language.text("Gire e aproxime a peça com o mouse. A luz rasante ajuda a enxergar degraus e marcas entre passadas."),
             11.,

@@ -296,7 +296,12 @@ fn live_assembly_switch_and_first_stops() {
         let tablet = mode != "classic";
         let width = input[13].round() as f32;
         let height = input[14].round() as f32;
-        let size = vec2(width + if tablet { 316. } else { 360. }, height);
+        let full = !tablet && env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("classic-tree");
+        let size = if full {
+            vec2(width + 260. + 360., height + 35.)
+        } else {
+            vec2(width + if tablet { 316. } else { 360. }, height)
+        };
         let park = pos2(width / 2., height / 2.);
         let state = create_render_state(
             default_wgpu_setup(),

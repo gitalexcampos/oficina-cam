@@ -4,6 +4,7 @@ mod finish;
 mod lighting;
 mod material;
 mod view;
+mod workspace;
 
 /// Language order from the frozen interface catalog. The tablet probe selects
 /// Portuguese by default. Host preference resolution belongs to the host.
@@ -31,6 +32,7 @@ impl Language {
             .chain(finish::ROWS)
             .chain(view::ROWS)
             .chain(end::ROWS)
+            .chain(workspace::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
     }
@@ -150,6 +152,7 @@ mod tests {
         assert_eq!(finish::ROWS.len(), 11);
         assert_eq!(view::ROWS.len(), 3);
         assert_eq!(end::ROWS.len(), 2);
+        assert_eq!(workspace::ROWS.len(), 24);
         for (index, language) in languages.into_iter().enumerate() {
             for &(source, translations) in lighting::ROWS
                 .iter()
@@ -157,6 +160,7 @@ mod tests {
                 .chain(finish::ROWS)
                 .chain(view::ROWS)
                 .chain(end::ROWS)
+                .chain(workspace::ROWS)
             {
                 assert_eq!(
                     language.text(source),

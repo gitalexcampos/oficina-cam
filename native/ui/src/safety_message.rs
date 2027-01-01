@@ -6,6 +6,19 @@ use oficina_parity::editor::detail_readout::DetailReadout;
 const LINE: f32 = 16.796875; // 12px × 1.4 in 1/64 CSS px
 const GAP: f32 = 3.;
 
+/// The alert and the controls below it share the increment of a wrapped line.
+pub(crate) fn wrapped_extra(ui: &Ui, width: f32, hit: &str) -> f32 {
+    if hit.is_empty() {
+        return 0.;
+    }
+    let galley = ui.painter().layout(
+        hit.to_owned(),
+        FontId::new(12., FontFamily::Name("Segoe UI".into())),
+        Color32::WHITE,
+        (width - 23.).max(1.),
+    );
+    galley.rows.len().saturating_sub(1) as f32 * LINE
+}
 pub struct Message {
     clip_top: f32,
     padding: f32,
@@ -62,7 +75,9 @@ impl Message {
         shift: f32,
     ) -> f32 {
         let hit = !text.alert_hit.is_empty();
-        let delta = self.layout(x, width, hit, paused) + shift;
+        let wrap = wrapped_extra(ui, width, &text.alert_hit);
+        let delta = self.layout(x, width, hit, paused) + shift + wrap;
+        self.rect.max.y += wrap;
         self.rect = self.rect.translate(vec2(0., shift));
         let signal = if text.collision {
             Color32::from_rgb(255, 130, 123)
@@ -88,7 +103,16 @@ impl Message {
             );
         };
         line(0., "Segoe UI Bold", text.alert_title, signal);
-        if hit {
+        if wrap > 0. {
+            let ink = Color32::from_rgb(242, 246, 250);
+            let galley = painter.layout(
+                text.alert_hit.clone(),
+                FontId::new(12., FontFamily::Name("Segoe UI".into())),
+                ink,
+                width - 23.,
+            );
+            painter.galley(r.min + vec2(13., 8. + LINE + GAP), galley, ink);
+        } else if hit {
             line(
                 LINE + GAP,
                 "Segoe UI",

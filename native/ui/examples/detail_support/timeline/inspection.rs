@@ -18,7 +18,6 @@ pub(super) struct Inspection {
     pub model: Option<SimulationModel>,
     pub painted: Option<Display>,
     pub rendered: [bool; 3],
-    holder_label: String,
     pub edits: u32,
     pub finish_edits: u32,
     scroll_at_stop: f32,
@@ -73,11 +72,6 @@ impl Player {
             model: None,
             painted: None,
             rendered: [false; 3],
-            holder_label: format!(
-                "Porta-ferramentas translúcido · Ø{} × {} mm",
-                self.mounting[8] * 2.,
-                self.mounting[7] - self.mounting[6]
-            ),
             edits: 0,
             finish_edits: 0,
             upper,
@@ -121,6 +115,20 @@ impl Player {
             reframe = true;
         }
         info.paused = paused;
+        let unit = info.panel.unit;
+        let measure = |v: f64| {
+            if unit == oficina_parity::editor::detail_readout::display_unit::DisplayUnit::Mm {
+                v.to_string()
+            } else {
+                unit.length(v, 0)
+            }
+        };
+        let holder_label = format!(
+            "Porta-ferramentas translúcido · Ø{} × {} {}",
+            measure(self.mounting[8] * 2.),
+            measure(self.mounting[7] - self.mounting[6]),
+            unit.suffix()
+        );
         if let Some(change) = info.panel.show(
             ui,
             side,
@@ -130,7 +138,7 @@ impl Player {
             info.model
                 .as_ref()
                 .map(|_| self.assembly.as_ref().unwrap().display),
-            &info.holder_label,
+            &holder_label,
             self.contacts.browser.as_deref().unwrap_or_default(),
         ) {
             info.edits += 1;
