@@ -1,5 +1,12 @@
 # F5 · Revisão local de origem, rampas e recusas
 
+**Adendo local à revisão 1 em `363d1957`.** [Testemunhas, alturas e
+limites da prova](p24-p31-c64a2453/P31-TESTEMUNHAS-9c409485.md).
+Há 4.194 pontos XYZ de contato e 888 duplas de alturas recuperados na
+referência. Faltam as normais e subintervalos do certificado da bancada
+e a prova independente do bruto. Examinar primeiro as 36 ligações que
+exigem maior altura na outra grade. B22 e revisão 5 inalteradas.
+
 **Verificação numérica posterior em `48b0614e`.** A [cópia corrigida e a
 prova dos dois tetos](p24-p31-c64a2453/DELTA-af404f31.md) resolvem o erro
 de π no cálculo isolado da ferramenta e delimitam a divergência da sobra

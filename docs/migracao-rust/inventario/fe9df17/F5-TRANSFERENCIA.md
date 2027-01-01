@@ -1,5 +1,13 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Checkpoint em `363d1957`.** Os [registros recuperados](p24-p31-c64a2453/P31-TESTEMUNHAS-9c409485.md)
+incluem as alturas de referência de `x+flat` e dos outros onze pedidos.
+Para retomar, obter os dados originais de `cut`, `link` e `cover` por
+pedido com hashes, ou autorização técnica específica para uma nova captura.
+Os pontos de contato do JS não os substituem. São prioritárias as 36
+ligações identificadas na verificação do bruto. Sem novo material ou
+parecer, não repetir o levantamento. As 22 divergências continuam abertas.
+
 **Checkpoint de evidência em `48b0614e`.** A [correção de π na cópia e o
 delta dos tetos de P24](p24-p31-c64a2453/DELTA-af404f31.md) foram conferidos.
 Usar a cópia corrigida para futuras verificações autorizadas. O pacote não

@@ -1,5 +1,11 @@
 # Revisão 1 · Segunda solicitação para P31
 
+**Adendo de evidência da referência, em `363d1957`.**
+[Índice das testemunhas, pares de altura, divergências entre grades e
+material faltante](P31-TESTEMUNHAS-9c409485.md). A conferência identifica os
+dados de entrada para a revisão. Não houve implementação funcional
+ou autorização para integrar. Mantido o pedido original abaixo.
+
 **Situação em 01/01/2027.** Pedido local sobre `c64a2453`, sem autorização
 funcional. [Relatório recebido](recebido/P31.md) e [prova independente](README.md).
 Escopo restrito aos doze desbastes. Preservar a grade fixa, `rough_refusal`,

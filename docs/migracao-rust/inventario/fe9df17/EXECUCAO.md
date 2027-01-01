@@ -2,6 +2,34 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · dados de contato e alturas de P31
+
+Base limpa `9c4094859c0ebe6b0c843e5a3737468bd171dff3`. [Teste, índice
+e evidências de referência](p24-p31-c64a2453/P31-TESTEMUNHAS-9c409485.md)
+em `363d195778cf3186bb7ef1f7bad29cb8d2c886e6`. Node 24.21.0 no Windows.
+Cópia de π e DELTA preservados.
+
+- [x] `node --check tests/parity/f5-p31-reference-witnesses.mjs` e
+  conferência de leitura com as assinaturas da referência. Recuperados
+  4.194 pontos testemunha em 5.582 contatos. Os outros 1.388 contatos
+  mantêm testemunha nula. Arquivo local de consultas sob
+  `artifacts/131/p31-reference-9c409485`.
+- [x] 888 duplas de alturas JS conferidas e 876 travessias vinculadas
+  ao simulador. 810 travessias dependem do bruto restante. A verificação
+  de transferência do JS pede mais altura em 36 ligações, até 11 µm.
+  As grades diferem. Isso não comprova colisão nem constitui prova exata.
+- [ ] A revisão 1 deve definir o contrato de contato e autorizar o escopo
+  da primeira comparação Rust de alturas em `x+flat`. Solicitar à bancada
+  as testemunhas originais por face e trecho. Falta a prova independente
+  exata do bruto.
+- [ ] A manutenção CAM precisa decidir D1 e D2 em B22 e a revisão 5
+  precisa delimitar a primeira prova de `multiple`. O acréscimo de 4 µm
+  no gerador original não define uma tolerância para a sobra binária.
+
+Sem integração, ensaio de novo percurso Rust ou reexecução da bateria
+do editor. Mantidas as 22 divergências da matriz, F5 aberta e exportação
+bloqueada. Não houve parecer de aprovação ou pedido externo.
+
 ## F5 em andamento · 01/01/2027 · correção numérica isolada
 
 Base limpa `af404f31d41c517c845fb214e8357366dcfba8ea`. [Medições, hashes,
