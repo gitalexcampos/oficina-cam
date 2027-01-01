@@ -77,7 +77,7 @@ fn xy(h: &Value) -> Option<[f64; 2]> {
 }
 
 impl Assembly {
-    fn center_targets(&self) -> Option<Vec<Value>> {
+    pub(super) fn center_targets(&self) -> Option<Vec<Value>> {
         let p = &self.state["draft"]["parameters"];
         if !matches!(
             p["operation"].as_str(),

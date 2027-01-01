@@ -235,7 +235,11 @@ impl Assembly {
                 }
             }
             self.drawing_button(ui);
+            self.target_button(ui);
         });
+        if self.showing_targets {
+            self.target_controls(ui);
+        }
         if !self.reason.is_empty() {
             ui.colored_label(ui.visuals().error_fg_color, self.text("asm-feedback"));
         }

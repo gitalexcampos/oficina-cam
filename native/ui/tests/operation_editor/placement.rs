@@ -192,6 +192,10 @@ fn assembly_canvas() {
     replay("assembly-canvas")
 }
 #[test]
+fn assembly_targets() {
+    replay("assembly-targets")
+}
+#[test]
 fn rotary_controls() {
     replay("rotary")
 }

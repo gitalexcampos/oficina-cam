@@ -44,7 +44,7 @@ impl Assembly {
         };
     }
 
-    pub(super) fn has_step_target(&self, ids: &[Value]) -> bool {
+    pub(in crate::placement::assembly) fn has_step_target(&self, ids: &[Value]) -> bool {
         self.state["geometry"]["parts"]
             .as_array()
             .is_some_and(|parts| {
