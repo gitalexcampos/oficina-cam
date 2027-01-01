@@ -1,5 +1,8 @@
 //! Standard 3D model layer. No selection overlay, path data or CAM authority.
+use super::machine::MachinePass;
 use oficina_parity::render::display_mesh::DisplayMesh;
+#[cfg(feature = "detail-scene")]
+use oficina_parity::render::guides::Frame;
 use wgpu::{util::DeviceExt, *};
 
 /// Maps model coordinates to the clip basis supplied by the existing viewport.
@@ -8,6 +11,37 @@ pub struct ModelView {
     pub light: [f32; 3],
     pub view: [f32; 3],
     pub highlight_all: bool,
+}
+
+/// Combine the rendered layer's box and the neutral machine envelope before clipping.
+#[cfg(feature = "detail-scene")]
+pub(super) fn clip_depth(
+    frame: &Frame,
+    min: [f64; 3],
+    max: [f64; 3],
+    machine: &[[f64; 3]],
+) -> Result<[f64; 2], &'static str> {
+    let corners = [min[0], max[0]].into_iter().flat_map(|x| {
+        [min[1], max[1]]
+            .into_iter()
+            .flat_map(move |y| [min[2], max[2]].into_iter().map(move |z| [x, y, z]))
+    });
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
+    for point in corners.chain(machine.iter().copied()) {
+        let depth = frame.project(point)[2];
+        if !depth.is_finite() {
+            return Err("invalid XYZ clip depth");
+        }
+        lo = lo.min(depth);
+        hi = hi.max(depth);
+    }
+    let middle = (lo + hi) / 2.;
+    let span = ((hi - lo) / 2.).max(1.) * 1.1;
+    if !middle.is_finite() || !span.is_finite() {
+        return Err("invalid XYZ clip interval");
+    }
+    Ok([middle, span])
 }
 
 fn bytes(values: impl Iterator<Item = f32>) -> Vec<u8> {
@@ -23,6 +57,18 @@ pub fn draw_model(
     mesh: &DisplayMesh,
     flags: &[f32],
     view: &ModelView,
+) -> Result<(), &'static str> {
+    draw_model_with_machine(device, encoder, output, size, mesh, flags, (view, None))
+}
+
+pub(super) fn draw_model_with_machine(
+    device: &Device,
+    encoder: &mut CommandEncoder,
+    output: &TextureView,
+    size: [u32; 2],
+    mesh: &DisplayMesh,
+    flags: &[f32],
+    (view, machine): (&ModelView, Option<&MachinePass>),
 ) -> Result<(), &'static str> {
     let [width, height] = size;
     if width == 0
@@ -168,5 +214,8 @@ pub fn draw_model(
     pass.set_vertex_buffer(0, vertices.slice(..));
     pass.set_vertex_buffer(1, selected.slice(..));
     pass.draw(0..flags.len() as u32, 0..1);
+    if let Some(machine) = machine {
+        machine.draw(&mut pass);
+    }
     Ok(())
 }

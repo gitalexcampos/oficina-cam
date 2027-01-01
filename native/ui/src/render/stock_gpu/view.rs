@@ -1,6 +1,6 @@
 //! src/simulation/stock-renderer.js:355-369. XYZ stock, studio and raking light.
-//! The camera framing may include safe Z and the tool, but the depth range
-//! for this pass uses only the eight corners of the displayed stock.
+//! Clip depth includes the displayed stock and any active machine envelope.
+use super::super::model::clip_depth;
 use oficina_parity::render::{guides::Frame, stock_surface::Surface};
 
 /// Pixel extent of the untextured layer at the reference device scale of 1.
@@ -56,6 +56,15 @@ impl Uniforms {
         Ok(true)
     }
 
+    pub(super) fn set_depth(&mut self, frame: &Frame, depth: [f64; 2]) -> Result<(), &'static str> {
+        let row = depth_row(frame, depth);
+        if !row.into_iter().all(f32::is_finite) {
+            return Err("invalid stock projection");
+        }
+        self.rows[2] = row;
+        Ok(())
+    }
+
     pub(super) fn bytes(&self) -> [u8; 80] {
         let mut bytes = [0; 80];
         for (slot, value) in bytes.chunks_exact_mut(4).zip(self.rows.iter().flatten()) {
@@ -65,29 +74,35 @@ impl Uniforms {
     }
 }
 
-pub(super) fn uniforms(
-    frame: &Frame,
-    viewport: [f64; 2],
-    surface: &Surface<'_>,
-    max_height: f64,
-) -> Result<Uniforms, &'static str> {
-    let [w, h] = viewport;
+pub(super) fn stock_bounds(surface: &Surface<'_>, max_height: f64) -> [[f64; 3]; 2] {
     let [x0, y0] = surface.origin_xy;
     let [dx, dy] = surface.pitch;
     let [nx, ny] = surface.cells;
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for x in [x0, x0 + nx as f64 * dx] {
-        for y in [y0, y0 + ny as f64 * dy] {
-            for z in [surface.bottom, max_height] {
-                let depth = frame.project([x, y, z])[2];
-                lo = lo.min(depth);
-                hi = hi.max(depth);
-            }
-        }
-    }
-    let middle = (lo + hi) / 2.;
-    let span = ((hi - lo) / 2.).max(1.) * 1.1;
+    [
+        [x0, y0, surface.bottom],
+        [x0 + nx as f64 * dx, y0 + ny as f64 * dy, max_height],
+    ]
+}
+
+fn depth_row(frame: &Frame, [middle, span]: [f64; 2]) -> [f32; 4] {
+    let oz = frame.project([0.; 3])[2];
+    let view = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]].map(|axis| frame.project(axis)[2] - oz);
+    [
+        -view[0] / span,
+        -view[1] / span,
+        -view[2] / span,
+        (middle - oz) / span,
+    ]
+    .map(|value| value as f32)
+}
+
+pub(super) fn uniforms(
+    frame: &Frame,
+    viewport: [f64; 2],
+    [min, max]: [[f64; 3]; 2],
+) -> Result<Uniforms, &'static str> {
+    let [w, h] = viewport;
+    let depth = clip_depth(frame, min, max, &[])?;
     let [[xx, xy, xz, ox], [yx, yy, yz, oy]] = frame.rows();
     let oz = frame.project([0.; 3])[2];
     let view = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]].map(|axis| frame.project(axis)[2] - oz);
@@ -99,12 +114,7 @@ pub(super) fn uniforms(
     let rows = [
         [2. * xx / w, 2. * xy / w, 2. * xz / w, 2. * ox / w - 1.],
         [-2. * yx / h, -2. * yy / h, -2. * yz / h, 1. - 2. * oy / h],
-        [
-            -view[0] / span,
-            -view[1] / span,
-            -view[2] / span,
-            (middle - oz) / span,
-        ],
+        [0.; 4],
         [0.; 4],
         [vx, vy, vz, 0.],
     ]
@@ -113,6 +123,7 @@ pub(super) fn uniforms(
         return Err("invalid stock projection");
     }
     let mut uniforms = Uniforms { rows };
+    uniforms.set_depth(frame, depth)?;
     // src/index.html and app.js:3072-3074.
     uniforms.set_lighting(false, 315, 60)?;
     Ok(uniforms)

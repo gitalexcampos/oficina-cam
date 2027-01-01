@@ -2,6 +2,7 @@
 mod end;
 mod finish;
 mod lighting;
+mod machine;
 mod material;
 mod view;
 mod workspace;
@@ -25,6 +26,13 @@ pub enum Language {
 }
 
 impl Language {
+    pub fn machine_text(self, key: &str) -> &'static str {
+        let rows = machine::ROWS;
+        rows.iter()
+            .find(|(id, _)| *id == key)
+            .unwrap_or_else(|| rows.last().unwrap())
+            .1[self as usize]
+    }
     pub fn text(self, source: &'static str) -> &'static str {
         lighting::ROWS
             .iter()

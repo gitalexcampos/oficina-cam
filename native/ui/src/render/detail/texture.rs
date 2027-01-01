@@ -1,6 +1,9 @@
 //! Holds a registered stock texture and its reusable pass for egui. The texture ID is
 //! owned by this layer, not by the simulation or the viewport's background.
-use super::super::stock_gpu::{layer_size, StockPass, StockStats};
+use super::super::{
+    machine::MachineScene,
+    stock_gpu::{layer_size, StockPass, StockStats},
+};
 use egui::{pos2, Color32, Painter, Rect, TextureId};
 use egui_wgpu::RenderState;
 use oficina_parity::render::{guides::Frame, stock_surface::Surface};
@@ -84,6 +87,28 @@ impl StockTexture {
             Self::render(&self.state, &self.pass, &self.view);
         }
         Ok(())
+    }
+
+    pub fn set_machine(
+        &mut self,
+        scene: Option<&MachineScene<'_>>,
+        frame: &Frame,
+        viewport: [f64; 2],
+    ) -> Result<(), &'static str> {
+        if self.pass.set_machine(
+            &self.state.device,
+            &self.state.queue,
+            scene,
+            frame,
+            viewport,
+        )? {
+            Self::render(&self.state, &self.pass, &self.view);
+        }
+        Ok(())
+    }
+
+    pub fn machine_rows(&self) -> Option<[[f32; 4]; 3]> {
+        self.pass.machine_rows()
     }
 
     pub fn lighting(&self) -> [f32; 5] {

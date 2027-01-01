@@ -6,6 +6,7 @@ pub mod contact;
 #[cfg(feature = "detail-scene")]
 pub mod detail;
 pub mod guides;
+pub mod machine;
 pub mod model;
 pub mod paths;
 mod planes;

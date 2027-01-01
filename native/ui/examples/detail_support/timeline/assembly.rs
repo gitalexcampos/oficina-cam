@@ -167,6 +167,7 @@ impl Assembly {
         let [yaw, pitch, roll] = camera.angles;
         let [width, depth, _] = source.size;
         let view = DetailView {
+            machine_bounds: None,
             block: Stock {
                 size: source.size,
                 margin: [0.; 2],
@@ -363,6 +364,7 @@ impl Player {
                 } else {
                     choice.unwrap()
                 };
+                let bounds = self.scene.overlays.as_ref().unwrap().view.machine_bounds;
                 match assembly.build(
                     ui.ctx(),
                     &self.renderer,
@@ -371,7 +373,14 @@ impl Player {
                     time,
                     request,
                 ) {
-                    Ok(scene) => self.scene = scene,
+                    Ok(mut scene) => {
+                        if bounds.is_some() {
+                            scene.overlays.as_mut().unwrap().view.machine_bounds = bounds;
+                            self.buttons
+                                .reframe(ui, &mut scene, &self.renderer, &self.mounting);
+                        }
+                        self.scene = scene;
+                    }
                     Err(error) => {
                         self.refuse(super::transport::Refusal::Seek(error));
                         return None;

@@ -5,6 +5,7 @@ mod classic;
 mod dock;
 mod finish;
 mod inspector;
+mod machine;
 mod surface;
 mod view;
 mod workspace;

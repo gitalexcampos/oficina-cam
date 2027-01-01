@@ -5,7 +5,9 @@ mod finish;
 mod layout;
 mod lighting;
 use layout::Layout;
+mod machine;
 mod material;
+pub use machine::Machine;
 mod paint;
 mod view;
 pub use lighting::Lighting;
@@ -22,6 +24,7 @@ use oficina_parity::editor::detail_readout::DetailReadout;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Change {
+    Machine,
     Display(Display),
     Paths,
     Tool,
@@ -47,6 +50,7 @@ impl Default for Visibility {
 #[derive(Default)]
 pub struct Inspector {
     pub open: bool,
+    pub machine: Machine,
     pub finish: finish::Finish,
     pub end: end::End,
     pub view: ViewPicker,
@@ -151,10 +155,12 @@ impl Inspector {
             "sim-lighting-group",
             "sim-show-tool",
             "sim-transparent",
+            "sim-machine",
         ]
         .map(|s| ui.make_persistent_id(s));
         self.boxes = [None; 7];
         self.holder = [None; 2];
+        self.machine.rects = [None; 3];
         self.focused = 0;
         self.light_inputs = 0;
         self.material_inputs = 0;
@@ -173,7 +179,9 @@ impl Inspector {
         };
         self.layout.unit = self.unit;
         let width = frame.width() - 1. - 2. * self.layout.padding();
-        self.layout.extra = crate::safety_message::wrapped_extra(ui, width, &text.alert_hit);
+        self.machine.update(self.lighting.language);
+        self.layout.extra = self.machine.offset()
+            + crate::safety_message::wrapped_extra(ui, width, &text.alert_hit);
         let (tab, crop) = self.bounds(ui, frame, initial_scroll);
         let l = self.layout;
         paint::background(
@@ -192,6 +200,7 @@ impl Inspector {
             Rect::from_min_size(base + vec2(x, y), vec2(crop.width() - 2. * x, height))
         };
         let paths = label(l.padding(), l.padding(), l.size(22., 38.));
+        let machine = label(l.padding(), l.size(186., 206.), paths.height());
         let lighting = label(l.inset(), l.lighting(), l.size(14., 44.));
         let tool = label(
             l.inset(),
@@ -224,6 +233,7 @@ impl Inspector {
         );
         self.holder = [Some(holder_box), Some(holder)];
         let p = ui.painter_at(crop);
+        self.machine.paint(&p, machine, check(machine, 16.));
         ui.input(|i| {
             for event in &i.events {
                 match event {
@@ -241,6 +251,7 @@ impl Inspector {
                 self.lighting.language.text("Mostrar percursos"),
                 Some(state.paths),
             ),
+            (4, machine, self.machine.label, Some(self.machine.checked)),
             (3, holder, holder_label, Some(state.transparent)),
             (
                 1,
@@ -257,7 +268,7 @@ impl Inspector {
         ] {
             let id = ids[index];
             // Immediately after paths in both pointer and keyboard order.
-            if index == 3 {
+            if index == 4 {
                 let field =
                     display.map(|d| (crop, label(l.padding(), l.size(133., 146.), l.control()), d));
                 if let Some(d) = self.view.show(ui, field, self.lighting.language) {
@@ -304,7 +315,11 @@ impl Inspector {
                     })
                 });
             }
-            let enabled = index != 3 || state.tool;
+            let enabled = match index {
+                3 => state.tool,
+                4 => self.machine.enabled(),
+                _ => true,
+            };
             if !enabled {
                 ui.memory_mut(|m| m.surrender_focus(id));
             }
@@ -323,6 +338,7 @@ impl Inspector {
                     0 => change = Some(Change::Paths),
                     1 => self.open = !self.open,
                     2 => change = Some(Change::Tool),
+                    4 => change = Some(Change::Machine),
                     _ => change = Some(Change::Holder),
                 }
                 response.mark_changed();
@@ -339,7 +355,7 @@ impl Inspector {
                 });
                 let box_rect = match index {
                     3 => holder_box,
-                    0 => check(r, 16.),
+                    0 | 4 => check(r, 16.),
                     _ => check(r, 13.),
                 };
                 let ink = if enabled {

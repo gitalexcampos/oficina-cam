@@ -203,6 +203,19 @@ impl TimelineProbe {
     pub fn end_labels(&self) -> String {
         self.playback(Player::end_labels)
     }
+    pub fn machine_metrics(&self) -> Vec<f64> {
+        self.picker
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .machine_metrics(self.state.borrow().as_ref())
+    }
+    pub fn machine_labels(&self) -> String {
+        self.playback(Player::machine_labels)
+    }
+    pub fn machine_vertices(&self, tool: bool) -> Vec<u8> {
+        self.playback(|p| p.machine_vertices(tool))
+    }
     pub fn classic_labels(&self) -> String {
         self.playback(Player::classic_labels)
     }

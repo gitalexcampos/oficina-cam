@@ -5,6 +5,8 @@ use super::*;
 mod classic;
 #[path = "panel/classic_tree.rs"]
 mod classic_tree;
+#[path = "panel/machine.rs"]
+mod machine;
 
 #[path = "panel/finish_resume.rs"]
 mod finish_resume;
@@ -53,6 +55,7 @@ pub(super) enum Route {
     FinishResume,
     ClassicInspector,
     ClassicTree,
+    Machine,
 }
 
 impl Route {
@@ -69,6 +72,7 @@ impl Route {
             "finish-resume" => Some(Self::FinishResume),
             "classic-inspector" => Some(Self::ClassicInspector),
             "classic-tree" => Some(Self::ClassicTree),
+            "machine" => Some(Self::Machine),
             _ => None,
         }
     }
@@ -89,6 +93,7 @@ impl Route {
             Self::FinishResume => ("finish-resume", 0, 27), // State count comes from the tape.
             Self::ClassicInspector => ("inspector", 19, 170),
             Self::ClassicTree => ("tree", 24, 199),
+            Self::Machine => ("machine", 0, 214),
         }
     }
 }
@@ -107,7 +112,7 @@ pub(super) fn load_motion(h: &mut Live<'_>, dir: &Path, mode: &str, route: Route
     let mesh_input = format!("{mode}-mesh.f64");
     if matches!(
         route,
-        Route::View | Route::ClassicInspector | Route::ClassicTree
+        Route::View | Route::ClassicInspector | Route::ClassicTree | Route::Machine
     ) || matches!(route, Route::FinishResume) && dir.join(&mesh_input).is_file()
     {
         let input = read_floats(dir, &mesh_input);
@@ -131,6 +136,9 @@ fn read_floats(dir: &Path, name: &str) -> Vec<f64> {
 }
 
 pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Probe>, route: Route) {
+    if matches!(route, Route::Machine) {
+        return machine::run(h, dir, mode, probe);
+    }
     if matches!(route, Route::ClassicTree) {
         return classic_tree::run(h, dir, mode, probe);
     }
@@ -193,7 +201,10 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::Finish => origin.finish_metrics(slot),
                 Route::View => origin.view_metrics(slot),
                 Route::End => origin.end_metrics(slot),
-                Route::FinishResume | Route::ClassicInspector | Route::ClassicTree => {
+                Route::FinishResume
+                | Route::ClassicInspector
+                | Route::ClassicTree
+                | Route::Machine => {
                     unreachable!("dedicated driver")
                 }
             };

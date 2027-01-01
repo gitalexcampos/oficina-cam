@@ -1,8 +1,8 @@
 //! egui view of the existing untextured Canvas stock path for an XYZ detail.
 //! The caller selects this path only for a single-valued field with no voids.
 mod texture;
-use super::stock_gpu::StockStats;
 use super::{background::gradient, guides::Guides};
+use super::{machine::MachineScene, stock_gpu::StockStats};
 use egui::{pos2, Color32, Context, Painter, Rect, TextureHandle};
 use egui_wgpu::RenderState;
 use oficina_parity::cam::region_playback::DetailPlayback;
@@ -17,6 +17,8 @@ pub struct DetailView {
     /// Camera extent only. Zero for a detail, holder radius for the
     /// checked whole-block setup. Never expand guides or stock material.
     pub holder_extent: f64,
+    /// Illustrative neutral machine envelope for framing, in part coordinates.
+    pub machine_bounds: Option<[[f64; 3]; 8]>,
     /// max of mounted tool, stock top and active safety plane.
     pub upper: f64,
     pub viewport: [f64; 2],
@@ -27,6 +29,17 @@ pub struct DetailView {
 
 impl DetailView {
     pub fn camera(&self) -> Result<Frame, &'static str> {
+        if let Some(bounds) = self.machine_bounds {
+            return Frame::fit_for(
+                self.block.size,
+                self.viewport,
+                self.rotation,
+                self.pan,
+                self.zoom,
+                bounds,
+                Framing::Machine,
+            );
+        }
         self.camera_for(Framing::Standard)
     }
 
@@ -60,6 +73,7 @@ impl DetailView {
 pub struct DetailLayer {
     backdrop: TextureHandle,
     guides: Guides,
+    show_guides: bool,
     fills: Vec<Polygon>,
     gpu: Option<StockTexture>,
 }
@@ -76,6 +90,26 @@ fn stock_surface(detail: &DetailPlayback) -> Surface<'_> {
 }
 
 impl DetailLayer {
+    /// Retain the stock buffers and redraw with the same frame that prepared this layer.
+    pub fn set_machine(
+        &mut self,
+        scene: Option<&MachineScene<'_>>,
+        frame: &Frame,
+        viewport: [f64; 2],
+    ) -> Result<(), &'static str> {
+        match (&mut self.gpu, scene) {
+            (Some(gpu), scene) => gpu.set_machine(scene, frame, viewport)?,
+            (None, Some(_)) => return Err("machine display requires a GPU stock layer"),
+            (None, None) => (),
+        }
+        self.show_guides = scene.is_none();
+        Ok(())
+    }
+
+    pub fn machine_rows(&self) -> Option<[[f32; 4]; 3]> {
+        self.gpu.as_ref().and_then(StockTexture::machine_rows)
+    }
+
     pub fn material_id(&self) -> Option<u8> {
         self.gpu.as_ref().map(StockTexture::material_id)
     }
@@ -100,7 +134,8 @@ impl DetailLayer {
     }
 
     /// Some selects the untextured studio path at DPR 1. None selects Canvas.
-    /// Both require a plain height field with no fixtures or machine scene.
+    /// Both require a plain height field with no fixtures. Bind a machine scene
+    /// separately to a GPU layer using the same frame.
     pub fn prepare(
         ctx: &Context,
         view: &DetailView,
@@ -135,6 +170,7 @@ impl DetailLayer {
         Ok(Self {
             backdrop,
             guides,
+            show_guides: view.machine_bounds.is_none(),
             fills,
             gpu,
         })
@@ -173,8 +209,10 @@ impl DetailLayer {
         let paint = painter.with_clip_rect(rect);
         let uv = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
         paint.image(self.backdrop.id(), rect, uv, Color32::WHITE);
-        for line in &self.guides.grid {
-            line.paint(&paint, rect.min);
+        if self.show_guides {
+            for line in &self.guides.grid {
+                line.paint(&paint, rect.min);
+            }
         }
     }
 
@@ -229,8 +267,10 @@ impl DetailLayer {
 
     pub fn paint_edges(&self, painter: &Painter, rect: Rect) {
         let paint = painter.with_clip_rect(rect);
-        for line in &self.guides.edges {
-            line.paint(&paint, rect.min);
+        if self.show_guides {
+            for line in &self.guides.edges {
+                line.paint(&paint, rect.min);
+            }
         }
     }
 }

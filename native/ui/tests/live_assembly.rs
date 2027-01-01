@@ -296,7 +296,11 @@ fn live_assembly_switch_and_first_stops() {
         let tablet = mode != "classic";
         let width = input[13].round() as f32;
         let height = input[14].round() as f32;
-        let full = !tablet && env::var("OFICINA_LIVE_PICKER").as_deref() == Ok("classic-tree");
+        let full = !tablet
+            && matches!(
+                env::var("OFICINA_LIVE_PICKER").as_deref(),
+                Ok("classic-tree" | "machine")
+            );
         let size = if full {
             vec2(width + 260. + 360., height + 35.)
         } else {

@@ -5,6 +5,7 @@ mod assembly;
 mod camera;
 mod dock;
 mod inspection;
+mod machine;
 mod mouse_drag;
 pub mod origin;
 mod panel;
@@ -203,7 +204,18 @@ impl Player {
                 return self.refuse(transport::Refusal::Material(error));
             }
             let display = self.assembly.as_ref().unwrap().display;
-            if let Err(error) = info.paint(&self.scene, ui.ctx(), view, before, display) {
+            if let Err(error) = info.paint(&mut self.scene, ui.ctx(), view, before, display) {
+                if info.router.is_some() {
+                    info.stop_machine(
+                        &mut self.scene.overlays.as_mut().unwrap().view,
+                        &mut self.buttons,
+                    );
+                    info.panel.machine.failure = Some("graphics");
+                    self.buttons
+                        .reframe(ui, &mut self.scene, &self.renderer, &self.mounting);
+                    ui.ctx().request_repaint();
+                    return;
+                }
                 return self.refuse(transport::Refusal::Model(error));
             }
         } else {

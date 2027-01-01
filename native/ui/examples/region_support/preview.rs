@@ -122,6 +122,7 @@ impl Preview {
             let [width, depth, _] = self.size;
             let projection = camera.active.projection;
             let view = DetailView {
+                machine_bounds: None,
                 block: Stock {
                     size: self.size,
                     margin: [0.; 2],

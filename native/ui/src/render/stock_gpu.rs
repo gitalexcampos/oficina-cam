@@ -4,6 +4,10 @@ mod maps;
 mod material;
 mod view;
 
+use super::{
+    machine::{MachinePass, MachineScene},
+    model::clip_depth,
+};
 use oficina_parity::render::{
     guides::Frame,
     stock_mesh::{chunks, Indices, Tile},
@@ -162,7 +166,9 @@ pub(super) struct StockPass {
     depth: TextureView,
     camera: Buffer,
     uniforms: view::Uniforms,
+    bounds: [[f64; 3]; 2],
     appearance: Option<material::MaterialPass>,
+    machine: Option<MachinePass>,
 }
 
 impl StockPass {
@@ -192,7 +198,8 @@ impl StockPass {
         if surface.heights.len() * 96 + tiles.edges * 256 > BYTE_LIMIT {
             return Err("stock mesh estimate exceeds the renderer memory limit");
         }
-        let uniforms = view::uniforms(frame, viewport, surface, tiles.max_height)?;
+        let bounds = view::stock_bounds(surface, tiles.max_height);
+        let uniforms = view::uniforms(frame, viewport, bounds)?;
         let camera = device.create_buffer_init(&util::BufferInitDescriptor {
             label: Some("stock projection"),
             contents: &uniforms.bytes(),
@@ -237,8 +244,38 @@ impl StockPass {
             depth,
             camera,
             uniforms,
+            bounds,
             appearance: None,
+            machine: None,
         })
+    }
+
+    pub(super) fn set_machine(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        scene: Option<&MachineScene<'_>>,
+        frame: &Frame,
+        viewport: [f64; 2],
+    ) -> Result<bool, &'static str> {
+        if scene.is_none() && self.machine.is_none() {
+            return Ok(false);
+        }
+        let [min, max] = self.bounds;
+        let bounds = scene.map_or(&[][..], |scene| scene.frame.bounds.as_slice());
+        let depth = clip_depth(frame, min, max, bounds)?;
+        let [middle, span] = depth;
+        let machine = scene
+            .map(|scene| MachinePass::new(device, frame, viewport, middle, span, scene))
+            .transpose()?;
+        self.uniforms.set_depth(frame, depth)?;
+        queue.write_buffer(&self.camera, 0, &self.uniforms.bytes());
+        self.machine = machine;
+        Ok(true)
+    }
+
+    pub(super) fn machine_rows(&self) -> Option<[[f32; 4]; 3]> {
+        self.machine.as_ref().map(MachinePass::rows)
     }
 
     pub(super) fn lighting(&self) -> [f32; 5] {
@@ -292,6 +329,9 @@ impl StockPass {
             pass.set_vertex_buffer(0, tile.vertices.slice(..));
             pass.set_index_buffer(tile.indices.slice(..), tile.format);
             pass.draw_indexed(0..tile.count, 0, 0..1);
+        }
+        if let Some(machine) = &self.machine {
+            machine.draw(&mut pass);
         }
     }
 }

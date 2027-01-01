@@ -124,6 +124,7 @@ impl Scene {
             readouts::Report::default()
         };
         let view = DetailView {
+            machine_bounds: None,
             block,
             region: region.bounds,
             holder_extent: 0.,

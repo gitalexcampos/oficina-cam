@@ -115,7 +115,13 @@ impl Overlays {
         show_tool: bool,
         transparent: bool,
     ) -> [bool; 2] {
-        let translucent = show_tool && self.tool.paint_holder(p, base, self.label, transparent);
+        // The machine pass already depth-tested the assembly with the stock.
+        let translucent = show_tool
+            && if self.view.machine_bounds.is_some() {
+                transparent
+            } else {
+                self.tool.paint_holder(p, base, self.label, transparent)
+            };
         let annotations = self.labels.get_or_init(|| {
             // The view stays in G54 millimetres, only the caption changes.
             let names = ["Superior", "Inferior", "Segurança"];

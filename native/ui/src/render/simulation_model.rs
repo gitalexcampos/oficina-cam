@@ -1,8 +1,11 @@
-//! Paused XYZ simulation, ordinary STL view without face selection or machine.
+//! Paused XYZ simulation, ordinary STL view without face selection.
 //! The caller supplies the same frame as the path layer. Stock appearance,
 //! playback state and the original CAM triangles remain outside this layer.
 
-use super::model::{draw_model, ModelView};
+use super::{
+    machine::{MachinePass, MachineScene},
+    model::{clip_depth, draw_model_with_machine, ModelView},
+};
 use egui::{pos2, Color32, Painter, Rect, TextureId};
 use egui_wgpu::RenderState;
 use oficina_parity::render::{
@@ -22,6 +25,7 @@ struct Layer {
     id: TextureId,
     size: [u32; 2],
     camera: ModelView,
+    machine_rows: Option<[[f32; 4]; 3]>,
 }
 
 pub struct SimulationModel {
@@ -98,7 +102,21 @@ impl SimulationModel {
         Some(values)
     }
 
+    pub fn machine_rows(&self) -> Option<[[f32; 4]; 3]> {
+        self.layer.as_ref()?.machine_rows
+    }
+
     pub fn paint(&mut self, p: &Painter, rect: Rect, frame: &Frame) -> Result<(), &'static str> {
+        self.paint_with_machine(p, rect, frame, None)
+    }
+
+    pub fn paint_with_machine(
+        &mut self,
+        p: &Painter,
+        rect: Rect,
+        frame: &Frame,
+        scene: Option<&MachineScene<'_>>,
+    ) -> Result<(), &'static str> {
         let viewport = [f64::from(rect.width()), f64::from(rect.height())];
         if p.pixels_per_point() != 1.0 || !rect.is_finite() || !rect.is_positive() {
             return Err("XYZ model requires a finite viewport at DPR 1");
@@ -112,14 +130,26 @@ impl SimulationModel {
         if size.into_iter().any(|n| n > limit) {
             return Err("XYZ model exceeds the device texture dimensions");
         }
-        let camera = model_view(frame, viewport, &self.mesh)?;
-        if !self.layer.as_ref().is_some_and(|layer| {
-            layer.size == size
-                && layer.camera.rows == camera.rows
-                && layer.camera.light == camera.light
-                && layer.camera.view == camera.view
-        }) {
-            let next = self.render(size, camera)?;
+        let bounds = scene.map_or(&[][..], |scene| scene.frame.bounds.as_slice());
+        let depth = clip_depth(frame, self.mesh.min, self.mesh.max, bounds)?;
+        let camera = model_view(frame, viewport, depth)?;
+        // An unchanged projection does not imply an unchanged moving machine, tool or alert.
+        if scene.is_some()
+            || !self.layer.as_ref().is_some_and(|layer| {
+                layer.machine_rows.is_none()
+                    && layer.size == size
+                    && layer.camera.rows == camera.rows
+                    && layer.camera.light == camera.light
+                    && layer.camera.view == camera.view
+            })
+        {
+            let [middle, span] = depth;
+            let machine = scene
+                .map(|scene| {
+                    MachinePass::new(&self.state.device, frame, viewport, middle, span, scene)
+                })
+                .transpose()?;
+            let next = self.render(size, camera, machine.as_ref())?;
             if let Some(old) = self.layer.replace(next) {
                 self.state.renderer.write().free_texture(&old.id);
             }
@@ -131,7 +161,12 @@ impl SimulationModel {
         Ok(())
     }
 
-    fn render(&self, size: [u32; 2], camera: ModelView) -> Result<Layer, &'static str> {
+    fn render(
+        &self,
+        size: [u32; 2],
+        camera: ModelView,
+        machine: Option<&MachinePass>,
+    ) -> Result<Layer, &'static str> {
         let device = &self.state.device;
         let target = device.create_texture(&TextureDescriptor {
             label: Some("XYZ simulation model resolve target"),
@@ -149,14 +184,14 @@ impl SimulationModel {
         });
         let view = target.create_view(&Default::default());
         let mut encoder = device.create_command_encoder(&Default::default());
-        draw_model(
+        draw_model_with_machine(
             device,
             &mut encoder,
             &view,
             size,
             &self.mesh,
             &self.flags,
-            &camera,
+            (&camera, machine),
         )?;
         self.state.queue.submit([encoder.finish()]);
         let id =
@@ -164,7 +199,12 @@ impl SimulationModel {
                 .renderer
                 .write()
                 .register_native_texture(device, &view, FilterMode::Nearest);
-        Ok(Layer { id, size, camera })
+        Ok(Layer {
+            id,
+            size,
+            camera,
+            machine_rows: machine.map(MachinePass::rows),
+        })
     }
 }
 
@@ -176,26 +216,12 @@ impl Drop for SimulationModel {
     }
 }
 
-/// src/ui/model-renderer.js, draw(). Only the mesh bounds determine clip
-/// depth. The camera frame itself still includes the visible tool and limits.
+/// src/ui/model-renderer.js, draw(). Clip and machine share the same depth interval.
 fn model_view(
     frame: &Frame,
     [w, h]: [f64; 2],
-    mesh: &DisplayMesh,
+    [middle, span]: [f64; 2],
 ) -> Result<ModelView, &'static str> {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for x in [mesh.min[0], mesh.max[0]] {
-        for y in [mesh.min[1], mesh.max[1]] {
-            for z in [mesh.min[2], mesh.max[2]] {
-                let depth = frame.project([x, y, z])[2];
-                lo = lo.min(depth);
-                hi = hi.max(depth);
-            }
-        }
-    }
-    let middle = (lo + hi) / 2.;
-    let span = ((hi - lo) / 2.).max(1.) * 1.1;
     let [[xx, xy, xz, ox], [yx, yy, yz, oy]] = frame.rows();
     let oz = frame.project([0.; 3])[2];
     let view = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]].map(|axis| frame.project(axis)[2] - oz);

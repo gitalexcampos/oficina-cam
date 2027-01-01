@@ -82,6 +82,7 @@ impl Rotation {
 pub enum Framing {
     Standard,
     StockOrigin,
+    Machine,
 }
 
 #[derive(Clone, Copy)]
@@ -133,6 +134,7 @@ impl Frame {
         let padding_y = match framing {
             Framing::Standard => 65.,
             Framing::StockOrigin => 125.,
+            Framing::Machine => 140.,
         };
         let center = [size[0] / 2., size[1] / 2.];
         let mut lo = [f64::INFINITY; 2];
@@ -172,6 +174,7 @@ impl Frame {
         let y = match self.framing {
             Framing::Standard => y,
             Framing::StockOrigin => y - 10.,
+            Framing::Machine => y - 55.,
         };
         [
             self.viewport[0] / 2. + self.pan[0] + (a - self.mid[0]) * self.scale,

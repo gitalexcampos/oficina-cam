@@ -21,7 +21,9 @@ pub(super) struct Inspection {
     pub edits: u32,
     pub finish_edits: u32,
     scroll_at_stop: f32,
-    upper: f64,
+    pub(super) upper: f64,
+    pub(super) router: Option<super::machine::Router>,
+    pub(super) drawn_machine: bool,
     pub(super) paused: bool,
 }
 
@@ -75,6 +77,8 @@ impl Player {
             edits: 0,
             finish_edits: 0,
             upper,
+            router: None,
+            drawn_machine: false,
             scroll_at_stop: if self.tablet {
                 assembly.first_stop_scroll()
             } else {
@@ -143,6 +147,14 @@ impl Player {
         ) {
             info.edits += 1;
             match change {
+                Change::Machine => {
+                    info.toggle_machine(
+                        &mut self.scene.overlays.as_mut().unwrap().view,
+                        &mut self.buttons,
+                        &self.mounting,
+                    );
+                    reframe = true;
+                }
                 Change::Display(display) => {
                     self.assembly.as_mut().unwrap().display = display;
                 }
@@ -188,11 +200,11 @@ impl Inspection {
     }
 
     pub fn shift(&self) -> f32 {
-        self.scroll_at_stop - self.panel.scroll()[0]
+        self.scroll_at_stop - self.panel.scroll()[0] + self.panel.machine.offset()
     }
     pub fn paint(
         &mut self,
-        scene: &Scene,
+        scene: &mut Scene,
         ctx: &Context,
         view: Rect,
         planes: bool,
@@ -203,8 +215,23 @@ impl Inspection {
             .with_clip_rect(view);
         let overlay = scene.overlays.as_ref().unwrap();
         self.painted = None;
+        self.drawn_machine = false;
+        let camera = overlay.view.camera()?;
+        let machine = self
+            .router
+            .as_ref()
+            .map(|router| router.current(scene, self.state))
+            .transpose()?;
         match display {
-            Display::Stock => scene.paint_stock(&p, view),
+            Display::Stock => {
+                if machine.is_some() {
+                    scene
+                        .layer
+                        .set_machine(machine.as_ref(), &camera, overlay.view.viewport)?;
+                    self.drawn_machine = scene.layer.machine_rows().is_some();
+                }
+                scene.paint_stock(&p, view);
+            }
             Display::Model => {
                 let model = self
                     .model
@@ -212,9 +239,13 @@ impl Inspection {
                     .ok_or("missing XYZ assembly triangles")?;
                 p.rect_filled(view, 0., egui::Color32::BLACK);
                 scene.layer.paint_grid(&p, view);
-                model.paint(&p, view, &overlay.view.camera().unwrap())?;
+                model.paint_with_machine(&p, view, &camera, machine.as_ref())?;
+                self.drawn_machine = model.machine_rows().is_some();
                 scene.layer.paint_edges(&p, view);
             }
+        }
+        if machine.is_some() != self.drawn_machine {
+            return Err("graphics");
         }
         self.painted = Some(display);
         self.rendered = [false; 3];
