@@ -16,11 +16,11 @@ pub(super) fn arrange(
     frame: Rect,
     [root, config, models, ops]: [bool; 4],
     scroll: &mut Scroll,
-    draft: bool,
+    extent: super::Extent,
 ) -> Layout {
     let crop = Rect::from_min_max(
         frame.min + vec2(0., 37.),
-        frame.max - vec2(1., super::STATUS),
+        frame.max - vec2(1., extent.footer),
     );
     let row = |left, top, right, h| {
         Rect::from_min_size(
@@ -47,12 +47,16 @@ pub(super) fn arrange(
             buttons[3] = Some(row(31., y, 7., 31.));
             y += 31.;
             if ops {
-                y += 8. + 4. + if draft { 54. } else { 0. } + 23.;
+                y += 8. + 4. + extent.entries + 23.;
             }
         }
     }
     scroll.layout(crop.height().round(), (y + 13.).round());
     scroll.input(ui, Some(crop));
+    // CSS clamps the fractional overflow before reporting integer scrollTop.
+    if extent.document {
+        scroll.top = scroll.top.min((y + 13. - crop.height()).round().max(0.));
+    }
     for b in buttons.iter_mut().flatten() {
         *b = b.translate(vec2(0., -scroll.top));
     }

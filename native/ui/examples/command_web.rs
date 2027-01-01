@@ -1,12 +1,19 @@
 //! WASM test transport. The editor, button and preview share the native code.
 #![cfg(target_arch = "wasm32")]
 mod command_support;
-use command_support::{fonts, CommandProbe};
+use command_support::{fonts_with_symbols, CommandProbe};
 use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::prelude::*;
 
+#[cfg(feature = "inspector-reopen")]
+type Opening = Rc<RefCell<command_support::reopen::Flow>>;
+
 #[wasm_bindgen]
 pub struct BrowserCommand {
+    #[cfg(feature = "inspector-reopen")]
+    reopen: Rc<RefCell<Option<Opening>>>,
+    #[cfg(feature = "inspector-reopen")]
+    fresh: std::cell::Cell<bool>,
     #[cfg(feature = "inspector-save")]
     save: Rc<RefCell<command_support::save::SaveFlow>>,
     runner: eframe::WebRunner,
@@ -86,6 +93,10 @@ impl BrowserCommand {
     pub fn new() -> Self {
         Self {
             runner: eframe::WebRunner::new(),
+            #[cfg(feature = "inspector-reopen")]
+            reopen: Rc::default(),
+            #[cfg(feature = "inspector-reopen")]
+            fresh: Default::default(),
             #[cfg(feature = "inspector-save")]
             save: Rc::default(),
             trace: Rc::default(),
@@ -113,11 +124,14 @@ impl BrowserCommand {
         labels: Option<Vec<u8>>,
         project: Option<Vec<u8>>,
         semibold: Option<Vec<u8>>,
+        symbols: Option<Vec<u8>>,
     ) -> Result<(), JsValue> {
         #[cfg(not(feature = "inspector-project"))]
         let _ = project;
         #[cfg(feature = "inspector-save")]
         let save = self.save.clone();
+        #[cfg(feature = "inspector-reopen")]
+        let fresh = self.fresh.get().then(|| self.reopen.clone());
         let added = self.added.clone();
         let session = self.session.clone();
         #[cfg(feature = "inspector-time")]
@@ -143,7 +157,7 @@ impl BrowserCommand {
                 canvas,
                 options,
                 Box::new(move |cc| {
-                    fonts(&cc.egui_ctx, font, bold, labels, semibold);
+                    fonts_with_symbols(&cc.egui_ctx, font, bold, labels, semibold, symbols);
                     let render = cc.wgpu_render_state.as_ref().ok_or("no render state")?;
                     let gpu = format!("{:?}", render.adapter.get_info().backend);
                     let probe = CommandProbe::new(touch, fixture);
@@ -158,6 +172,11 @@ impl BrowserCommand {
                         #[cfg(feature = "inspector-project")]
                         if let Some(input) = project {
                             p.set_project(&input)?;
+                            #[cfg(feature = "inspector-reopen")]
+                            if let Some(flow) = fresh {
+                                p.start_reopen();
+                                *flow.borrow_mut() = p.reopen.clone();
+                            }
                         }
                         p
                     };
@@ -320,4 +339,49 @@ pub fn check_recovery(before: &[u8], candidate: &[u8]) -> Result<u32, JsValue> {
         .reopen(candidate)
         .map_err(|e| JsValue::from_str(&format!("{e:?}")))?;
     Ok(pending.operation_id() as u32)
+}
+#[cfg(feature = "inspector-reopen")]
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(catch,js_namespace=window,js_name=oficinaOpenProject)]
+    fn open_project() -> Result<(), JsValue>;
+}
+#[cfg(feature = "inspector-reopen")]
+#[wasm_bindgen]
+impl BrowserCommand {
+    pub fn start_reopen(&self) {
+        self.fresh.set(true);
+    }
+    pub fn open_phase(&self) -> String {
+        self.reopen
+            .borrow()
+            .as_ref()
+            .map_or("starting", |f| f.borrow().phase())
+            .to_owned()
+    }
+    pub fn open_cancel(&self) {
+        if let Some(f) = self.reopen.borrow().as_ref() {
+            f.borrow_mut().cancel();
+        }
+    }
+    pub fn open_file(&self, bytes: &[u8]) -> Result<(), String> {
+        self.reopen
+            .borrow()
+            .as_ref()
+            .ok_or("no session")?
+            .borrow_mut()
+            .file(bytes)
+    }
+    pub fn open_bytes(&self) -> Vec<u8> {
+        self.reopen.borrow().as_ref().unwrap().borrow().bytes()
+    }
+    pub fn open_preview(&self) -> Vec<u8> {
+        self.reopen.borrow().as_ref().unwrap().borrow().preview()
+    }
+    pub fn open_metrics(&self) -> Vec<f64> {
+        self.reopen.borrow().as_ref().unwrap().borrow().metrics()
+    }
+    pub fn open_labels(&self) -> String {
+        self.reopen.borrow().as_ref().unwrap().borrow().labels()
+    }
 }

@@ -4,18 +4,21 @@
 
 #[path = "../examples/command_support/mod.rs"]
 mod command_support;
+#[cfg(feature = "inspector-reopen")]
+#[path = "command/reopen.rs"]
+mod reopen;
 #[cfg(feature = "inspector-time")]
 #[path = "command/typed.rs"]
 mod typed;
 
-use command_support::{fonts, CommandProbe};
+use command_support::{fonts_with_symbols, CommandProbe};
 use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton};
 use egui_kittest::Harness;
 use std::{env, fs, path::PathBuf};
 
 fn setup_fonts(ctx: &egui::Context) {
     let dir = PathBuf::from(env::var_os("WINDIR").expect("Windows directory")).join("Fonts");
-    fonts(
+    fonts_with_symbols(
         ctx,
         fs::read(dir.join("segoeui.ttf")).expect("Segoe UI"),
         fs::read(dir.join("segoeuib.ttf")).expect("Segoe UI Bold"),
@@ -23,6 +26,8 @@ fn setup_fonts(ctx: &egui::Context) {
             .map(|_| fs::read(dir.join("arialbd.ttf")).expect("Arial Bold")),
         cfg!(feature = "inspector-save")
             .then(|| fs::read(dir.join("seguisb.ttf")).expect("Segoe UI Semibold")),
+        cfg!(feature = "inspector-reopen")
+            .then(|| fs::read(dir.join("seguisym.ttf")).expect("Segoe UI Symbol")),
     );
 }
 

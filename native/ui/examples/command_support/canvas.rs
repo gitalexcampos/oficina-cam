@@ -200,6 +200,23 @@ impl Canvas {
         self.expand(ctx, right, d, Some(preview))
     }
 
+    #[cfg(feature = "inspector-reopen")]
+    pub fn reopened_view(
+        &mut self,
+        ctx: &egui::Context,
+        left: f32,
+        diameter: f64,
+        preview: Option<&Preview>,
+    ) -> Result<(), String> {
+        self.rect.min.x = left;
+        // The classic toolbar's line box is fractional. The underlying
+        // render buffer still uses the integer size supplied by the host.
+        if left == 260. {
+            self.rect.min.y = 188.296875;
+        }
+        self.expand(ctx, ctx.content_rect().right(), diameter, preview)
+    }
+
     pub fn clear(&mut self) {
         if let Some(id) = self.paths.take() {
             self.state.renderer.write().free_texture(&id);

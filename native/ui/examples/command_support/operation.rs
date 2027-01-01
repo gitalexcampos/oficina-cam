@@ -32,7 +32,7 @@ pub struct Operation {
     pub display: Display,
     dimensions: oficina_project_probe::dimensions::Dimensions,
     readout: Readout,
-    source: Example,
+    pub(super) source: Example,
     computed: Option<Calculation>,
     pub result: ResultState,
     changed: bool,

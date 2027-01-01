@@ -8,6 +8,7 @@ mod legend;
 mod lighting;
 mod machine;
 mod material;
+mod project_reopen;
 mod simulation_command;
 mod view;
 mod workspace;
@@ -77,8 +78,93 @@ impl Language {
             .chain(simulation_command::ROWS)
             .chain(legend::ROWS)
             .chain(empty::ROWS)
+            .chain(project_reopen::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
+    }
+
+    /// Count at the top of the recalculation dialog (workspace.js).
+    pub fn recalculation_count(self, completed: u32, total: u32) -> String {
+        self.recalculation_counter(
+            completed,
+            total,
+            &project_reopen::COUNT_ONE,
+            &project_reopen::COUNT_MANY,
+        )
+    }
+
+    /// Completed progress/status label (app.js).
+    pub fn recalculation_done_label(self, completed: u32, total: u32) -> String {
+        self.recalculation_counter(
+            completed,
+            total,
+            &project_reopen::DONE_LABEL_ONE,
+            &project_reopen::DONE_LABEL_MANY,
+        )
+    }
+
+    fn recalculation_counter(
+        self,
+        completed: u32,
+        total: u32,
+        one: &[&str; 10],
+        many: &[&str; 10],
+    ) -> String {
+        let template = if total == 1 { one } else { many };
+        template[self as usize]
+            .replace("{done}", &completed.to_string())
+            .replace("{total}", &total.to_string())
+    }
+
+    pub fn recalculation_done_status(self, count: u32) -> String {
+        project_reopen::DONE_STATUS[self as usize].replace("{count}", &count.to_string())
+    }
+
+    /// Display title for a default Faceamento row. User-authored names are
+    /// kept by the caller. The ordinal follows the current sequence.
+    pub fn face_reopen_title(self, index: u32) -> String {
+        project_reopen::TITLE[self as usize].replace("{index}", &index.to_string())
+    }
+
+    /// The diameter is the canonical display number and remains untranslated.
+    pub fn face_reopen_detail(self, tool: u32, diameter: &str, passes: Option<u32>) -> String {
+        let template = if passes.is_some() {
+            &project_reopen::READY_DETAIL
+        } else {
+            &project_reopen::PENDING_DETAIL
+        };
+        let text = template[self as usize].replace("{tool}", &tool.to_string());
+        let text = match passes {
+            Some(count) => text.replace("{passes}", &count.to_string()),
+            None => text,
+        };
+        text.replace("{diameter}", diameter)
+    }
+
+    /// Estimate for the saved row, using seconds from the actual result.
+    pub fn face_reopen_timing(self, duration: Option<f64>) -> String {
+        match duration {
+            Some(seconds) => project_reopen::TIMING[self as usize]
+                .replace("{duration}", &crate::operation_status::hours(seconds)),
+            None => self.text("Estimativa: aguardando recálculo").to_owned(),
+        }
+    }
+
+    /// Totals for the reopened sequence. The caller omits the view when it has no operations.
+    pub fn face_reopen_total(self, duration: Option<f64>, pending: u32) -> String {
+        let template = match (duration, pending) {
+            (None, 0) => return self.text("Total: aguardando cálculo").to_owned(),
+            (None, 1) => &project_reopen::PENDING_TOTAL_ONE,
+            (None, _) => &project_reopen::PENDING_TOTAL_MANY,
+            (Some(_), 0) => &project_reopen::TOTAL,
+            (Some(_), 1) => &project_reopen::SUBTOTAL_ONE,
+            (Some(_), _) => &project_reopen::SUBTOTAL_MANY,
+        };
+        let text = template[self as usize].replace("{pending}", &pending.to_string());
+        match duration {
+            Some(seconds) => text.replace("{duration}", &crate::operation_status::hours(seconds)),
+            None => text,
+        }
     }
 
     /// app.js::chooseZeroOnBlock. Pass the original z_label from the resolved

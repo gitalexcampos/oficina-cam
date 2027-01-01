@@ -10,6 +10,8 @@ pub(crate) mod face;
 mod framing;
 #[cfg(feature = "inspector-project")]
 mod operation;
+#[cfg(feature = "inspector-reopen")]
+pub mod reopen;
 #[cfg(feature = "inspector-save")]
 pub mod save;
 use egui::{pos2, vec2, FontData, FontDefinitions, FontFamily, Rect};
@@ -25,6 +27,17 @@ pub fn fonts(
     bold: Vec<u8>,
     labels: Option<Vec<u8>>,
     semibold: Option<Vec<u8>>,
+) {
+    fonts_with_symbols(ctx, normal, bold, labels, semibold, None)
+}
+
+pub fn fonts_with_symbols(
+    ctx: &egui::Context,
+    normal: Vec<u8>,
+    bold: Vec<u8>,
+    labels: Option<Vec<u8>>,
+    semibold: Option<Vec<u8>>,
+    symbols: Option<Vec<u8>>,
 ) {
     let mut f = FontDefinitions::empty();
     f.font_data
@@ -56,10 +69,20 @@ pub fn fonts(
     f.families
         .entry(FontFamily::Name("Segoe UI Semibold".into()))
         .or_insert_with(|| vec!["Segoe UI".into()]);
+    if let Some(symbols) = symbols {
+        let name = "Segoe UI Symbol";
+        f.font_data
+            .insert(name.into(), FontData::from_owned(symbols).into());
+        for family in f.families.values_mut() {
+            family.push(name.into());
+        }
+    }
     ctx.set_fonts(f);
 }
 
 pub struct CommandProbe {
+    #[cfg(feature = "inspector-reopen")]
+    pub reopen: Option<std::rc::Rc<std::cell::RefCell<reopen::Flow>>>,
     #[cfg(feature = "inspector-save")]
     pub save: std::rc::Rc<std::cell::RefCell<save::SaveFlow>>,
     #[cfg(feature = "inspector-project")]
@@ -78,6 +101,8 @@ impl CommandProbe {
         Self {
             #[cfg(feature = "inspector-save")]
             save: Default::default(),
+            #[cfg(feature = "inspector-reopen")]
+            reopen: None,
             #[cfg(feature = "inspector-scene")]
             canvas: None,
             #[cfg(feature = "inspector-project")]
@@ -149,7 +174,28 @@ impl CommandProbe {
             .unwrap_or_default()
     }
 
+    #[cfg(feature = "inspector-reopen")]
+    pub fn start_reopen(&mut self) {
+        let operation = self.operation.take().expect("fresh qualified input");
+        self.reopen = Some(std::rc::Rc::new(std::cell::RefCell::new(
+            reopen::Flow::new(operation, self.touch),
+        )));
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        #[cfg(feature = "inspector-reopen")]
+        if let Some(flow) = &self.reopen {
+            let request = flow
+                .borrow_mut()
+                .show(ui, self.canvas.as_mut().expect("attached canvas"));
+            #[cfg(target_arch = "wasm32")]
+            if request && super::open_project().is_err() {
+                flow.borrow_mut().cancel();
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let _ = request;
+            return;
+        }
         self.content(ui);
         #[cfg(feature = "inspector-time")]
         if self.operation.is_some() {

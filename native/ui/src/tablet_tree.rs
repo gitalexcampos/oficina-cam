@@ -66,15 +66,31 @@ impl Default for Tree {
 
 // CSS flow in src/ui/tablet.css at the measured Segoe UI scale.
 // The file strip and project status remain fixed during scrolling.
+#[derive(Clone, Copy)]
+struct Extent {
+    footer: f32,
+    entries: f32,
+    document: bool,
+}
+impl Extent {
+    fn editor(draft: bool) -> Self {
+        Self {
+            document: false,
+            footer: STATUS,
+            entries: if draft { 54. } else { 0. },
+        }
+    }
+}
+
 const FILES: f32 = 121.;
 const STATUS: f32 = 64.;
 const HIT: f32 = 44.;
 
 impl Tree {
-    fn arrange(&mut self, ui: &Ui, frame: Rect, shown: bool, draft: bool) -> Layout {
+    fn arrange(&mut self, ui: &Ui, frame: Rect, shown: bool, extent: Extent) -> Layout {
         let crop = Rect::from_min_max(
             pos2(frame.left(), frame.top() + FILES),
-            pos2(frame.right() - 1., frame.bottom() - STATUS),
+            pos2(frame.right() - 1., frame.bottom() - extent.footer),
         );
         let [root, config, models, ops] = self.expanded;
         let mut buttons = [None; 4];
@@ -102,11 +118,16 @@ impl Tree {
                 add(Operations, 26., 10., y);
                 y += HIT;
                 if ops {
-                    y += 8. + 4. + if draft { 54. } else { 0. } + 23.;
+                    y += 8. + 4. + extent.entries + 23.;
                 }
             }
         }
-        self.scroll.layout(crop.height(), y - crop.top() + 13.);
+        let content = y - crop.top() + 13.;
+        if !extent.document {
+            self.scroll.layout(crop.height(), content);
+        } else {
+            self.scroll.layout(crop.height().round(), content.round());
+        }
         self.scroll.input(ui, shown.then_some(crop));
         for r in buttons.iter_mut().flatten() {
             *r = r.translate(egui::vec2(0., -self.scroll.top));
@@ -115,7 +136,7 @@ impl Tree {
     }
 
     pub fn show(&mut self, ui: &mut Ui, frame: Rect, shown: bool, data: &Contents<'_>) {
-        let layout = self.arrange(ui, frame, shown, data.draft.is_some());
+        let layout = self.arrange(ui, frame, shown, Extent::editor(data.draft.is_some()));
         self.sections(ui, frame, shown, data, layout, None);
     }
 
@@ -132,10 +153,51 @@ impl Tree {
             frame,
             self.expanded,
             &mut self.scroll,
-            data.draft.is_some(),
+            Extent::editor(data.draft.is_some()),
         );
-        self.sections(ui, frame, true, data, layout, Some((current, language)))
+        self.sections(
+            ui,
+            frame,
+            true,
+            data,
+            layout,
+            Some((Some(current), language)),
+        )
     }
+    /// A single committed operation reserves room for the card and, only
+    /// while pending, its recalculate command. The document owns the unit.
+    #[cfg(feature = "inspector-reopen")]
+    pub(crate) fn document(
+        &mut self,
+        ui: &mut Ui,
+        frame: Rect,
+        shown: bool,
+        data: &Contents<'_>,
+        tablet: bool,
+        language: Language,
+        footer: f32,
+        entries: f32,
+    ) {
+        let extent = Extent {
+            footer,
+            entries,
+            document: true,
+        };
+        let layout = if tablet {
+            self.arrange(ui, frame, shown, extent)
+        } else {
+            classic::arrange(ui, frame, self.expanded, &mut self.scroll, extent)
+        };
+        self.sections(
+            ui,
+            frame,
+            shown,
+            data,
+            layout,
+            (!tablet).then_some((None, language)),
+        );
+    }
+
     pub fn unit_focus(&self) -> (bool, bool) {
         (self.unit_focus, self.unit_focus && self.keyboard)
     }
@@ -146,7 +208,7 @@ impl Tree {
         shown: bool,
         data: &Contents<'_>,
         layout: Layout,
-        classic: Option<(DisplayUnit, Language)>,
+        classic: Option<(Option<DisplayUnit>, Language)>,
     ) -> Option<DisplayUnit> {
         self.layout = shown.then_some(layout);
         self.unit_focus = false;
@@ -215,7 +277,7 @@ impl Tree {
                     self.keyboard && response.has_focus(),
                     lang,
                 );
-                if section == Project {
+                if let Some(unit) = unit.filter(|_| section == Project) {
                     let id = ui.make_persistent_id("project-unit");
                     if self.expanded[index] {
                         let unit_rect = Rect::from_min_size(

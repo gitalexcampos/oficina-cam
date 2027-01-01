@@ -19,6 +19,8 @@ pub mod legend;
 pub mod operation_status;
 #[cfg(feature = "detail-scene")]
 mod panel_scroll;
+#[cfg(feature = "inspector-reopen")]
+pub mod project_reopen;
 #[cfg(feature = "inspector-save")]
 pub mod project_save;
 #[cfg(feature = "detail-scene")]
