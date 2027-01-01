@@ -92,6 +92,18 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   Não reduza critérios, pule testes necessários, contorne aprovações nem retome após interrupção intencional sem nova autorização.
   Preserve a main e os demais trabalhos. Não faça push, PR de integração, merge, publicação ou release sem autorização específica.
 
+### Plugins e passagem de fase da #131
+
+- Só na F10, adote WebAssembly como único formato executável de plugin, inspirado no SolidCraft, sem runtime
+  JavaScript próprio. Preserve SDK, catálogo, instalação e recursos. Consulte o [registro](docs/migracao-rust/inventario/fe9df17/EXECUCAO.md#decisões-de-continuidade-e-plugins)
+  para contrato, migração dos legados, Setup Sheet, isolamento e provas em desktop, web e tablet.
+- Prossiga pelos lotes até fechar formalmente uma fase. Registre bloqueios obrigatórios e avance em trabalho
+  independente autorizado. Verifique os critérios, testes e checkout antes da passagem. Registre em EXECUCAO.md
+  os itens, SHA do código testado, artefatos, resultados, limitações, decisões, pendências, próxima fase e comandos.
+  Não referencie o próprio commit documental nem recompile só por documentação. Faça o checkpoint local e atualize a #131.
+- Somente após o fechamento verificado, termine com `FASE_CONCLUIDA: [ID]; COMMIT: [HEAD final]; PROXIMA_FASE: [ID]`
+  (ou FINAL). Apenas o Dot verifica e abre uma sucessora com contexto limpo na mesma pasta e branch, sem escritas simultâneas.
+
 ### Delegação por complexidade
 
 - Mantenha o Astra 6.3 Ultra como agente principal, responsável pela arquitetura, integração e revisão.

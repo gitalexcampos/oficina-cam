@@ -15,6 +15,31 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
 
 > Durante desenvolvimento futuro, o objetivo é SOMENTE converter o código e interface atuais para Rust nativo mantendo a paridade; sem otimizações oportunistas, mudanças de design, novas funções nem correções de defeitos preexistentes. Registre tudo que encontrar no backlog, com evidência, e continue as demais tarefas. Corrija somente regressões causadas pelo porte. Proibido liberar risco crítico sem revisão; escale o ponto específico sem desviar o restante.
 
+## Decisões de continuidade e plugins
+
+- [x] **Retomada de REG-ZERO-28.** Código testado em `6d640092a48e3c26ae0e7ce6b6fc66c3b69e15e0`.
+  [Resultados e comandos](MATERIAL-PAUSA-RUST.md). F0 global permanece aberto. A coleta de acabamento
+  do portátil está salva. Próxima prova em REG-ZERO-29 com o botão real seguido de Shift+Tab e ArrowUp.
+- [ ] **F10, somente planejamento por enquanto.** Adotar um executável de plugin WebAssembly comum,
+  inspirado no SolidCraft, sem runtime JS próprio. Manter Rust/egui nativo e Rust/WASM no navegador,
+  com apenas a ligação gerada de carregamento indispensável. Não iniciar a implementação antes desta fase.
+  - [ ] Relacionar SDK 1 e relatórios do SDK 2, catálogo, instalação, atualização, recusa e remoção
+    às permissões e restrições reais de cada edição. Definir versão, imports permitidos, formatos e erros,
+    limites de tempo, memória e saída, interrupção, isolamento e interface declarativa renderizada pelo host.
+  - [ ] Converter Setup Sheet de JS para WASM. Comparar dados, ordem, ficha, impressão, traduções, falhas
+    e permissões. Provar carregamento e isolamento reais por alvo, inclusive web, tablet e modo offline
+    quando disponível. Não declarar runtime de navegador viável sem evidência.
+  - [ ] Mapear plugins legados, dependências JS, equivalentes, conversão, avisos, retorno e incompatibilidades.
+    Não perder dados ou compatibilidade em silêncio. Bloquear substituição do fluxo afetado se faltar
+    equivalência. Preservar o legado na transição e os demais contratos de integração da fase.
+- [ ] **Passagem formal.** Concluir cada fase segundo a matriz e a bateria do marco. Consolidar aqui o ID,
+  itens, versão de código testada, comandos, resultados e artefatos, decisões, limites e pendências,
+  incluindo o primeiro teste da próxima fase. Um commit apenas de evidência aponta ao código testado
+  e dispensa recompilação por si só. Conferir HEAD local, branch, estado seguro e registro na #131.
+  Um lote parcial não encerra fase. Seguir trabalho independente durante bloqueios. Ao fechar, aplicar
+  a passagem definida em [AGENTS.md](../../../../AGENTS.md#plugins-e-passagem-de-fase-da-131).
+  O Dot valida a passagem e inicia somente uma sucessora na mesma worktree, sem concorrência.
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.
