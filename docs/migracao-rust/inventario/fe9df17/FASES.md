@@ -41,14 +41,22 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Montagem, 3+1, centros e ciclos](F5-PAINEIS.md) · [dados](F5-PAINEIS-DADOS.json).
+  Código `b252ea15c42f5978caae3ae1432f1da6fa07a70d`, prova complementar
+  `8c4e7a9afa6ee78b3b4bf04fac411f1f7588e2e0`. Passaram 3.183 casos por alvo,
+  com 854 recusas e os hashes dos lotes anteriores. Em egui, 136 cenários nos dez idiomas.
+  No Edge, mais 19 cenários de montagem STEP e quatro interrupções durante o cálculo.
+  Revalidar com `node tests/parity/f5-placement-check.mjs` e `node tests/parity/f5-step-controls.mjs`.
+- [ ] As 14 diferenças permanecem fora do total. A resolução adaptativa depende dos contatos do
+  paralelo e a entrada helicoidal exige a projeção por nível. Revisar as negativas de escopo
+  do núcleo e o transporte da autorização de mergulho antes de retomar os trabalhos bloqueados.
+  Furação plana e perfil vertical continuam síncronos no painel web. Não transferir a escolha
+  por parâmetros. Manter B20 bloqueado e prosseguir na F5 conforme [os limites](F5-PAINEIS.md).
 - [x] [Editor e posicionamento](F5-EDITOR.md) · [dados](F5-EDITOR-DADOS.json).
   Código `ace597dc351c534ea4bc148522bb6ef1d4c6ddd4`. Windows e WASM conferidos em
   2.985 casos por alvo, incluindo os 1.959 do primeiro lote. O painel isolado cobre exemplos de
   17 famílias. Edição de bloco e zero, perfis verticais DXF/SVG, montagem e posições A/B.
-  Revalidar com `node tests/parity/f5-editor-check.mjs` antes de reutilizar o destino Cargo.
-- [ ] Quatorze divergências separadas do total, envolvendo reabertura de desbaste em camadas
-  e entrada helicoidal no desbaste 3D. Integrar ao egui os comandos de montagem e posições
-  conferidos e o cancelamento do worker. Manter B20 e as três negativas de revisão registrados.
+  O verificador `node tests/parity/f5-editor-check.mjs` foi conferido na árvore deste segundo lote.
 - [x] [Primeiro lote de cálculos isolados](F5-OPERACOES.md) e [provas locais](F5-DADOS.json).
   Em Windows e WASM, 1.959 casos dirigidos por alvo com 420 cálculos aceitos nas 18 famílias,
   86.587 pontos e 648 recusas. Um descarte tardio por família. Cancelamento pelo cliente de

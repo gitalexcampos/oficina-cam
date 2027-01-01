@@ -2,6 +2,31 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · painéis, centros e interrupção
+
+Entrada limpa em `experiment/131-rust-paridade`, `7c9dda5233720e84eb91c582896ca1dc58420df8`.
+**Código testado em `b252ea15c42f5978caae3ae1432f1da6fa07a70d`**.
+Roteiro STEP do canvas e provas em `8c4e7a9afa6ee78b3b4bf04fac411f1f7588e2e0`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+[Escopo, comandos e revisões necessárias](F5-PAINEIS.md) · [Contagens e hashes](F5-PAINEIS-DADOS.json).
+
+- [x] P16–17, P21, P25, P27–30, P33, V-IMP e FRT-16 em casos dirigidos.
+  São 3.183 comparações por alvo, incluindo 854 recusas. Os 2.985 casos anteriores conservaram
+  os hashes. O lote acrescentou 198 entradas, incluindo 27 recusas. Passaram também os 217
+  controles de limites, 103 testes do JS e 35 testes Rust. Conferir os três lotes com
+  `node tests/parity/f5-placement-check.mjs` antes de reutilizar os destinos de compilação.
+- [x] Windows com egui e Edge com canvas WASM nos dez idiomas. Foram 136 cenários de montagem,
+  posições A/B, centros e ciclos. Interrupção no painel web por cancelamento, mudança de passo
+  e cancelamento de lotes de 20 posições. A prova complementar `node tests/parity/f5-step-controls.mjs`
+  confere 19 cenários STEP e 38 eventos no Edge. A instalação e o tablet físico não foram testados.
+- [ ] Permanecem 12 diferenças de reabertura de `rough` e duas de entrada helicoidal em `adaptive3d`,
+  fora do total. Não se repetiram as negativas de projeção, paralelo e entalhe em V. A revisão
+  automática também negou autorizar o cálculo web de furação plana ou perfil vertical por dados
+  serializados. A autorização continua na sessão e a execução protegida continua síncrona.
+  Revisar a exposição dos dados geométricos e a preservação de `PlungeChoices` antes de retomar
+  as respectivas integrações. Faltam as demais variantes indicadas em [F5-PAINEIS](F5-PAINEIS.md).
+  B20 bloqueado. F6 não iniciada. Atualização pública da #131 ainda sem autorização.
+
 ## F5 em andamento · 01/01/2027 · editor e posicionamento
 
 Entrada limpa em `experiment/131-rust-paridade`, `b430ba3754aabdc21a6f2315c1fa07dfde0b16ec`.
