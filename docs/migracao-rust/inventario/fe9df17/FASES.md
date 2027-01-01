@@ -47,7 +47,9 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 - [x] [Painel STEP em peça única e serviço de clique](F5-PAINEL-STEP.md) em `2ac41fc9585ba0217e9e1696aa439e230173bb7b`.
   Windows e WASM conferiram 20 cenários gráficos por alvo nos dez idiomas e, em separado,
   101 eventos no serviço de seleção. Inclui limites de mil centros e recusa de profundidade incerta.
-- [ ] Integrar o clique à câmera e ao canvas do cliente e verificar a seleção após mudar de peça.
+- [x] [Clique no canvas do editor F5](F5-PAINEL-STEP.md#clique-no-canvas-do-editor-f5) em
+  `633effa3944b5eb16fd753c4a279647314dfd14e`. Testados o enquadramento, a troca da peça e a perda de validade
+  durante o clique no painel Windows e no Edge. O executável restrito de F3 permanece separado.
 - [x] [Provas independentes P24 e P31](F5-ALTERNATIVAS.md) em `05b955e0348f9230a8df85f32efbf3a6bfd4894e`.
   Nove testemunhas de recusa em amostras do JS e 14.504 varreduras reproduzidas por alvo.
 - [ ] As 33 divergências continuam abertas. Avaliar as [revisões pendentes](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes),

@@ -2,6 +2,22 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · clique no editor de operações
+
+Entrada limpa `32d0ccdd5010e1c0b7951b8f31a18ba3004d1f54`. Código testado `633effa3944b5eb16fd753c4a279647314dfd14e`
+na branch local `experiment/131-rust-paridade`. Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+
+- [x] [Vista STEP de peça única](F5-PAINEL-STEP.md#clique-no-canvas-do-editor-f5). Malha, aros e clique
+  no mesmo quadro. Em Windows com egui e wgpu e em WASM no Edge passaram os três grupos gráficos,
+  30 cenários por alvo. Inclui troca da peça durante o clique, alteração de zoom, vista inclinada,
+  edição da margem e descarte da confirmação ao mudar a seleção. Nenhuma geração ou gravação.
+- [ ] O executável instalado e o fluxo de montagem por instância ficam fora deste teste. Próximo recorte
+  independente é conferir a identidade das instâncias da lista de furos de montagem antes de ligá-la ao painel.
+  Não habilitar cálculos por essa via.
+- [ ] **0/33 resolvidos no editor.** Mantidas [as cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
+  e B20. A consulta Max depende da confirmação de login pessoal de Alex. A sessão não foi acessada neste lote.
+  Sem edição pública, mudança do núcleo, publicação ou avanço formal a F6.
+
 ## F5 em andamento · 01/01/2027 · retorno às 33 divergências
 
 Entrada limpa `0e5e32cd85e3174cfe3d257ce2bee5ff497c6761`. Código testado `e3aa17c358a1708fb562994193619cf67161f9fc`

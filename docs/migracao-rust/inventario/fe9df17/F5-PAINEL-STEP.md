@@ -120,12 +120,67 @@ $ex='native/ui/target/wasm32-unknown-unknown/debug/examples'
 & $bind "$ex/operation_web.wasm" --target web --out-dir artifacts/131/step-panel-03
 ```
 
-## Limites
+## Clique no canvas do editor F5
 
-O teste de clique mede o serviço com quadros de câmera conhecidos. Continua pendente ligar o
-ponteiro do canvas do cliente ao mesmo quadro da peça exibida, inclusive após reenquadrar,
-mudar a seleção ou trocar o modelo. A comparação de tela não cobre o aplicativo instalado,
-tablet, toque ou caneta. A lista de montagem por instância, 3+1 e B21 permanecem separados.
-O lote não gera percursos, simulação, NC ou comandos de máquina. Os avisos existentes de
-depreciação de `cam-core` foram preservados. As [33 divergências](F5-REVISAO.md) e B20
-continuam fora da contagem.
+Entrada `32d0ccdd5010e1c0b7951b8f31a18ba3004d1f54` e código testado
+`633effa3944b5eb16fd753c4a279647314dfd14e` em 01/01/2027. A referência JS continua em
+`fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Este incremento liga o serviço acima ao
+[canvas do editor](../../../../native/ui/src/operation_editor/canvas.rs) em Rust.
+
+- O anfitrião fornece o renderizador e as funções trigonométricas da plataforma a
+  `OperationPanel::bind_step_canvas`. A [vista](../../../../native/project/src/machining/editor/step/view.rs)
+  lê a malha orientada da peça aberta, o bruto, o zero e os limites atuais. A câmera
+  `Navigation` enquadra a peça. A camada wgpu de modelo, as guias, os círculos, os centros
+  numerados e o clique compartilham o mesmo `Frame`. O editor mantém os valores originais
+  do modelo em precisão dupla para a seleção.
+- O botão de seleção entra na vista superior orientada por G54. As vistas, o ajuste, a roda e
+  o arrasto mudam a câmera. A área útil exclui os comandos de vista. A ação só vale para a
+  peça, a revisão, o retângulo e a câmera do início do clique. O diálogo de alturas e o
+  cálculo impedem nova seleção. Encerrar o modo de seleção conserva os centros.
+- A [prova de ponteiro](../../../../tests/parity/f5/step-canvas-panel.mjs) deriva as posições de
+  `stepProfilesForModel`, `resolveOrigin`, `viewportBounds` e `projectViewDirection` do JS.
+  As bancadas leem os dois cantos da área efetiva do desenho e enviam eventos de ponteiro.
+  O resultado esperado do JS permanece fora da operação Rust.
+
+### Resultados por alvo
+
+Windows com `egui_kittest` e renderizador wgpu, mais Edge local com `BrowserOperation` em
+WASM, a 1.180 × 820 e escala 1. As séries `step-holes` e `step-matching` acima voltaram
+a passar com a malha na tela. A série `step-canvas` passou nos dez idiomas, totalizando
+30 cenários STEP por alvo sem somar reexecuções. Na nova série houve 131 cliques em
+comandos ou desenho, 10 edições de margem, 80 leituras de campo e 20 recusas esperadas
+por vista lateral ou clique distante da borda. Nenhum cálculo ou gravação foi solicitado.
+
+A P01 foi testada com duas orientações, origens distintas, alteração da margem X de 1 para 9,
+remoção por repetição e saída do modo de seleção. Alterar o zoom entre pressionar e soltar
+preservou a seleção vazia e a confirmação inicial. Em outro teste, o botão foi pressionado
+sobre a borda de uma peça com furo passante. A troca de sessão para a P01 antes da soltura
+não inseriu o centro anterior. Depois, o primeiro clique válido selecionou a borda superior
+na peça nova. Em Windows foram conferidos também os objetos completos de seleção, a regressão
+de centros DXF e o catálogo de 179 chaves em dez idiomas.
+
+| Evidência | SHA-256 |
+|---|---|
+| step-canvas e oráculos | `fc83fd081a568381fb11854cc573a96dd933f1e715f2d2ed95a7a47003767698` |
+| step-canvas-02/operation_web.js | `255117dea9434cd24c8af10dba34651dbf12346a2beb29242ba3bb22fd5f9a84` |
+| step-canvas-02/operation_web_bg.wasm | `bb67cd9ef2c64c9d78a85cbad78c33a81678f99e5db210122682da4146a9c6ee` |
+
+Usar `@ui`, `$bind`, Node, Cargo e variáveis de [F5-EDITOR](F5-EDITOR.md#reprodução).
+A revisão final do teste de troca de peça reutilizou o mesmo WASM do lote gráfico.
+Na reconstrução em bancada separada, usar a receita anterior para `operation_web`,
+trocando o destino por `artifacts/131/step-canvas-02`. Com o artefato preservado,
+
+```powershell
+$env:OFICINA_REGION_FIELDS=Join-Path $PWD 'artifacts/131/f5-review'
+$env:OFICINA_F5_PANEL=Join-Path $PWD 'artifacts/131/step-canvas-02'
+cargo test @ui --lib -- grid_and_hole_controls_use_the_shared_catalog
+cargo test @ui --test operation_editor -- centers::xyz_step_ centers::xyz_centers --test-threads=1
+node tests/parity/f5/panels.mjs step-holes step-matching step-canvas
+```
+
+A entrada web exercitada foi o editor de operações experimental. A bancada nativa usa
+o mesmo painel e o renderizador real com eventos de teste. O executável `client_windows`
+de F3 permanece limitado à amostra de faceamento. Não foram qualificados o aplicativo instalado,
+tablet físico, toque, caneta ou outras escalas de tela. A troca de sessão aqui substitui o painel,
+sem importar ou salvar arquivos de produção. Ficam separados a seleção por instância em montagem,
+3+1, B21, a revisão dos 33 casos e B20. Não houve mudança de permissão ou de cálculo CAM.
