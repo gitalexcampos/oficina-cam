@@ -16,6 +16,20 @@ const LIGHTING = [
  'Gire e aproxime a peça com o mouse. A luz rasante ajuda a enxergar degraus e marcas entre passadas.',
 ];
 
+const FINISH = [
+ 'Inspecionar acabamento',
+ 'Qualidade da remoção',
+ 'Rápida',
+ 'Detalhada',
+ 'Acabamento · mais detalhe',
+ 'Acabamento',
+ 'amostras XY a cada',
+ 'Limite de detalhe para este tamanho de bloco.',
+ 'Detalhes próximos desse espaçamento ou menores podem não aparecer.',
+ 'A qualidade altera apenas a simulação. O percurso e o G-code são preservados.',
+ 'Visualização simplificada neste navegador.',
+];
+
 const args = process.argv.slice(2);
 assert.ok(
  args.length === 0 || (args.length === 1 && args[0] === '--write'),
@@ -45,6 +59,40 @@ assert.equal(options.length, 11, 'Unexpected count of material options');
 const materialLabels = ['Material do bloco', 'Altera somente a aparência do material simulado.'];
 for (const label of materialLabels) {
  assert.ok(html.includes(label), 'Missing material text in the frozen inspector: ' + label);
+}
+
+// Run only the frozen inspector readout with an isolated DOM slot. These
+// fixtures cover the observed whole-stock settings and the optional suffixes.
+const app = git(['show', BASE + ':src/app/app.js']);
+const detailBody = app.match(/^function updateSimulationDetail\(basic=false\)\{[^]*?^\}/mu)?.[0];
+assert.ok(detailBody, 'Missing frozen portable stock description');
+const portableDetail = new Function('sim', '$', 'basic', detailBody + '\nupdateSimulationDetail(basic);');
+const detailCases = [
+ ['standard', 'Rápida', [100, 100], [0.72, 0.72], false, false],
+ ['detail', 'Detalhada', [288, 288], [0.25, 0.25], false, false],
+ ['finish', 'Acabamento', [576, 576], [0.125, 0.125], false, false],
+ ['standard', 'Rápida', [18, 33], [0.0625, 0.04], true, true],
+];
+for (const [quality, label, [nx, ny], [dx, dy], samplingLimited, basic] of detailCases) {
+ const slot = {};
+ const displayStock = {quality, nx, ny, dx, dy, samplingLimited};
+ portableDetail({stock: {quality: 'detail', nx: 1, ny: 1, dx: 1, dy: 1}, displayStock}, id => {
+  assert.equal(id, 'sim-detail');
+  return slot;
+ }, basic);
+ for (const language of LANGUAGES) {
+  const t = source => translateText(source, language);
+  let expected = t(label) + ' · ' + t('amostras XY a cada') + ' ' + Math.max(dx, dy).toFixed(3) +
+   ' mm · ' + nx + ' × ' + ny + '. ';
+  if (samplingLimited) {
+   expected += t('Limite de detalhe para este tamanho de bloco.') + ' ';
+  }
+  expected += t('Detalhes próximos desse espaçamento ou menores podem não aparecer.');
+  if (basic) {
+   expected += ' ' + t('Visualização simplificada neste navegador.');
+  }
+  assert.equal(t(slot.textContent), expected, language + ' / stock detail ' + quality);
+ }
 }
 
 const quote = text => {
@@ -89,8 +137,9 @@ function generate(keys) {
 const groups = [
  ['lighting', LIGHTING],
  ['material', [...materialLabels, ...options]],
+ ['finish', FINISH],
 ];
-// Validate both groups before replacing either generated file.
+// Validate all groups before replacing a generated file.
 const tables = groups.map(([name, keys]) => ({
  output: new URL('../../native/ui/src/localization/' + name + '.rs', import.meta.url),
  expected: generate(keys),
@@ -107,4 +156,4 @@ for (const {output, expected} of tables) {
  );
 }
 const count = tables.reduce((total, table) => total + table.count, 0);
-console.log('PASS: ' + count + ' lighting and material entries match ' + BASE + '.');
+console.log('PASS: ' + count + ' inspector entries and stock descriptions match ' + BASE + '.');

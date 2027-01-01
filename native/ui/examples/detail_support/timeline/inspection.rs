@@ -16,6 +16,7 @@ pub(super) struct Inspection {
     pub rendered: [bool; 3],
     holder_label: String,
     pub edits: u32,
+    pub finish_edits: u32,
     scroll_at_stop: f32,
     upper: f64,
     paused: bool,
@@ -74,6 +75,7 @@ impl Player {
                 self.mounting[7] - self.mounting[6]
             ),
             edits: 0,
+            finish_edits: 0,
             upper,
             scroll_at_stop: assembly.first_stop_scroll(),
             paused: false,
@@ -139,6 +141,15 @@ impl Player {
 }
 
 impl Inspection {
+    // app.js:3066. Only a fresh safety presentation can re-enable the tool.
+    pub fn inspect_finish(&mut self) {
+        self.state.tool = false;
+        self.state.paths = false;
+        self.panel.lighting.grazing = true;
+        self.paused = false;
+        self.finish_edits += 1;
+    }
+
     pub fn shift(&self) -> f32 {
         self.scroll_at_stop - self.panel.scroll()[0]
     }

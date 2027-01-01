@@ -8,7 +8,7 @@ use oficina_parity::editor::detail_readout::DetailReadout;
 
 const RGB: fn(u8, u8, u8) -> Color32 = Color32::from_rgb;
 const INK: Color32 = Color32::from_rgb(225, 229, 234);
-const MUTED: Color32 = Color32::from_rgb(189, 208, 221);
+pub(super) const MUTED: Color32 = Color32::from_rgb(189, 208, 221);
 
 /// Measurements are relative to the paused whole-block simulation content,
 /// after the 12 px scroll padding. The parent owns all interactive rows.
@@ -123,15 +123,6 @@ pub(super) fn background(
         10.,
         MUTED,
     );
-    paragraph(
-        &painter,
-        inset + vec2(0., 759.765625),
-        card_width,
-        "Detalhada · amostras XY a cada 0.250 mm · 288 × 288. Detalhes próximos desse espaçamento ou menores podem não aparecer.",
-        10.,
-        MUTED,
-    );
-
     let lighting_line = inset + vec2(0., 816.765625);
     painter.line_segment(
         [lighting_line, lighting_line + vec2(card_width, 0.)],
@@ -153,7 +144,14 @@ fn bold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(BUTTON_FACE.into()))
 }
 
-fn paragraph(p: &Painter, pos: egui::Pos2, width: f32, text: &str, size: f32, ink: Color32) {
+pub(super) fn paragraph(
+    p: &Painter,
+    pos: egui::Pos2,
+    width: f32,
+    text: &str,
+    size: f32,
+    ink: Color32,
+) {
     let galley = p.layout(text.to_owned(), FontId::proportional(size), ink, width);
     p.galley(pos, galley, ink);
 }

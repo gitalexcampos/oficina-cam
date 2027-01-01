@@ -7,18 +7,29 @@ const {dir} = require('./region-origin-surface-input.cjs');
 
 module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow}) => {
  assert.ok(tablet);
- const [portrait,fields] = {tree:[13,182], inspector:[10,200],holder:[22,210],light:[38,232],material:[29,240]}[flow];
+ const [portrait,fields] = {
+  tree:[13,182], inspector:[10,200], holder:[22,210], light:[38,232], material:[29,240], finish:[4,78]
+ }[flow];
+ const finish = flow === 'finish';
  const stem = mode + '-' + flow;
  const commands = fs.readFileSync(join(dir,stem+'.actions'),'utf8').trim().split('\n');
- assert.equal(commands.length,portrait + Number(mode === 'landscape' && !['light','material'].includes(flow)));
+ assert.equal(commands.length,portrait + Number(mode === 'landscape' && !['light','material','finish'].includes(flow)));
  const sample = () => page.evaluate(flow => {
   const p = window.detailProbe;
   if(p.playing() || p.playback_refusal())throw Error('unexpected playback transition');
-  return {values: Array.from(p[flow+'_metrics']()),labels: p.labels()};
+  return {values: Array.from(p[flow+'_metrics']()),labels: flow === 'finish' ? p.finish_labels() : p.labels()};
  },flow);
  const rows=[];
  for(const [i, command] of commands.entries()) {
   const [name,...args]=command.split(' ');
+  if(finish) {
+   assert.equal(name,['stop','inspect-finish','quality-focus','return-detailed'][i]);
+   if(i===1) {
+    assert.equal(args.length,3);
+    assert.equal(args[0],'tap');
+    assert.ok(args.slice(1).every(x=>Number.isFinite(Number(x))));
+   } else assert.deepEqual(args,i===0?[]:['key',i===2?'Shift+Tab':'ArrowUp']);
+  }
   if(!i)assert.equal(name,'stop');
   else {
    const [kind,x,y,dy]=args;
@@ -45,15 +56,22 @@ module.exports = async ({page,mode,tablet,write,route,hash,settle,initial,flow})
   const next = await sample();
   const v = next.values;
   assert.equal(v.length,fields,name);
-  assert.deepEqual(v.slice(144,146),[1,0]);
-  assert.equal(v[152],1);
-  assert.equal(await hash(),initial);
+  if(finish) {
+   const paused = name === 'return-detailed' ? 0 : 1;
+   assert.deepEqual(v.slice(4,6),[paused,0],name+' pause and acknowledgment');
+   const side = i === 1 || i === 2 ? 576 : 288;
+   write(stem+'-'+name+'.'+route+'.sha256',await hash(side));
+  } else {
+   assert.deepEqual(v.slice(144,146),[1,0]);
+   assert.equal(v[152],1);
+   assert.equal(await hash(),initial);
+  }
   rows.push([name,v.join(' '),next.labels].join('|'));
-  console.log(mode,route,name,v.slice(153,162));
+  console.log(mode,route,name,finish?v.slice(0,6):v.slice(153,162));
   write(stem+'-'+name+'.'+route+'.png',await page.screenshot());
   assert.deepEqual(await sample(),next);
  }
- write(stem+'.'+route+'.sha256',initial);
+ if(!finish)write(stem+'.'+route+'.sha256',initial);
  write(stem+'.'+route+'.txt',rows.join('\n')+'\n');
 };
 

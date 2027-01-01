@@ -5,12 +5,12 @@ const assert=require('node:assert/strict');
 
 module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,settle})=>{
  const read=()=>page.evaluate(()=>Array.from(window.detailProbe.origin_metrics()));
- const hash=()=>page.evaluate(async()=>{
+ const hash=(side=288)=>page.evaluate(async side=>{
   const heights=window.detailProbe.heights();
-  if(!(heights instanceof Float64Array)||heights.length!==288*288)throw Error('unexpected material');
+  if(!(heights instanceof Float64Array)||heights.length!==side*side)throw Error('unexpected material');
   const bits=await crypto.subtle.digest('SHA-256',heights);
   return Array.from(new Uint8Array(bits),x=>x.toString(16).padStart(2,'0')).join('');
- });
+ },side);
  const click=async([x,y,w,h],next)=>{
   assert.ok(x>=0&&y>=0&&w>0&&h>0);
   if(next===2)await page.evaluate(()=>{
@@ -35,10 +35,10 @@ module.exports=async({page,mode,tablet,write,route,press,focus,park,metrics,sett
   }
  };
  const flow=process.env.OFICINA_LIVE_PICKER;
- const surface=['surface','motion','dismiss','touch','paused-touch','dock','tree','inspector','holder','light','material'].includes(flow);
+ const inspector=['inspector','holder','light','material','finish'].includes(flow);
+ const surface=inspector||['surface','motion','dismiss','touch','paused-touch','dock','tree'].includes(flow);
  const continuation=flow==='resume'||surface
   ?await require('./region-origin-resume-web.cjs')({page,mode,tablet,hash,settle,write,route}):null;
- const inspector=['inspector','holder','light','material'].includes(flow);
  if(inspector)await require('./region-tablet-panel-web.cjs').loadMotion(page,mode,route,write,flow);
  const speed=()=>page.evaluate(()=>window.detailProbe.panel()[14]);
  for(let i=0;i<40&&await speed()!==3;i++)await press('Shift+Tab');

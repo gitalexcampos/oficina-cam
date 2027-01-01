@@ -39,6 +39,7 @@ pub(super) enum Route {
     Holder,
     Light,
     Material,
+    Finish,
 }
 
 impl Route {
@@ -49,6 +50,7 @@ impl Route {
             "holder" => Some(Self::Holder),
             "light" => Some(Self::Light),
             "material" => Some(Self::Material),
+            "finish" => Some(Self::Finish),
             _ => None,
         }
     }
@@ -63,6 +65,7 @@ impl Route {
             Self::Holder => ("holder", 22, 210),
             Self::Light => ("light", 38, 232),
             Self::Material => ("material", 29, 240),
+            Self::Finish => ("finish", 4, 78),
         }
     }
 }
@@ -88,29 +91,40 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
     let (panel, portrait_states, fields) = route.format();
     let stem = format!("{mode}-{panel}");
     let actions = fs::read_to_string(dir.join(format!("{stem}.actions"))).unwrap();
-    let stock = h.state().as_ref().unwrap().heights().to_vec();
+    let finish = matches!(route, Route::Finish);
+    let stock = (!finish).then(|| h.state().as_ref().unwrap().heights().to_vec());
     let mut file = File::create_new(dir.join(format!("{stem}.native.txt"))).unwrap();
+    let extra =
+        mode == "landscape" && matches!(route, Route::Tree | Route::Inspector | Route::Holder);
     assert_eq!(
         actions.lines().count(),
-        portrait_states
-            + usize::from(mode == "landscape" && !matches!(route, Route::Light | Route::Material))
+        portrait_states + usize::from(extra)
     );
     for (i, line) in actions.lines().enumerate() {
         let mut tokens = line.split_whitespace();
         let state = tokens.next().unwrap();
+        let args = tokens.collect::<Vec<_>>();
+        if finish {
+            match (i, state, args.as_slice()) {
+                (0, "stop", [])
+                | (1, "inspect-finish", ["tap", _, _])
+                | (2, "quality-focus", ["key", "Shift+Tab"])
+                | (3, "return-detailed", ["key", "ArrowUp"]) => {}
+                _ => panic!("unexpected finish action: {line}"),
+            }
+        }
         if i == 0 {
             assert_eq!(state, "stop");
+            assert!(args.is_empty());
         } else {
-            drive(h, &tokens.by_ref().collect::<Vec<_>>());
+            drive(h, &args);
         }
-        assert!(tokens.next().is_none());
         h.run_steps(4);
         {
             let origin = probe.borrow();
             let slot = h.state().as_ref();
             assert_ne!(slot.is_some(), origin.player().is_some());
             let player = origin.player().or(slot).unwrap();
-            assert!(player.heights() == stock);
             assert!(!player.playing() && player.playback_refusal().is_empty());
             let row = match route {
                 Route::Tree => origin.tree_metrics(slot),
@@ -118,16 +132,29 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
                 Route::Holder => origin.holder_metrics(slot),
                 Route::Light => origin.light_metrics(slot),
                 Route::Material => origin.material_metrics(slot),
+                Route::Finish => origin.finish_metrics(slot),
             };
             assert_eq!(row.len(), fields, "{state}");
-            assert_eq!(&row[144..146], &[1., 0.]);
-            assert_eq!(row[152], 1.);
-            println!("{stem} {state} {:?} {:?}", &row[..5], &row[153..162]);
+            let labels = if let Some(stock) = &stock {
+                assert!(player.heights() == stock.as_slice());
+                assert_eq!(&row[144..146], &[1., 0.]);
+                assert_eq!(row[152], 1.);
+                println!("{stem} {state} {:?} {:?}", &row[..5], &row[153..162]);
+                player.labels()
+            } else {
+                // Refining stops again. Returning to detail leaves only a proximity warning.
+                let paused = if state == "return-detailed" { 0. } else { 1. };
+                assert_eq!(&row[4..6], &[paused, 0.], "{state}: paused, ack");
+                let side = if matches!(i, 1 | 2) { 576 } else { 288 };
+                assert_eq!(player.heights().len(), side * side);
+                write_stock(dir, &format!("{stem}-{state}"), player.heights());
+                println!("{stem} {state} {:?}", &row[..6]);
+                player.finish_labels()
+            };
             writeln!(
                 file,
-                "{state}|{}|{}",
-                row.iter().map(f64::to_string).collect::<Vec<_>>().join(" "),
-                player.labels()
+                "{state}|{}|{labels}",
+                row.iter().map(f64::to_string).collect::<Vec<_>>().join(" ")
             )
             .unwrap();
         }
@@ -137,6 +164,12 @@ pub(super) fn run(h: &mut Live<'_>, dir: &Path, mode: &str, probe: &RefCell<Prob
             .write_to(&mut image, image::ImageFormat::Png)
             .unwrap();
     }
+    if let Some(stock) = stock {
+        write_stock(dir, &stem, &stock);
+    }
+}
+
+fn write_stock(dir: &Path, stem: &str, stock: &[f64]) {
     let mut raw = File::create_new(dir.join(format!("{stem}.native.bin"))).unwrap();
     raw.write_all(
         &stock

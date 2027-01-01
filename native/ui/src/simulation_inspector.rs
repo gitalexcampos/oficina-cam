@@ -1,5 +1,6 @@
 //! Tablet simulation settings in the paused whole-assembly view.
 //! Controls only emit presentation commands. The host owns CAM and clock state.
+mod finish;
 mod lighting;
 mod material;
 mod paint;
@@ -39,6 +40,7 @@ impl Default for Visibility {
 #[derive(Default)]
 pub struct Inspector {
     pub open: bool,
+    pub finish: finish::Finish,
     pub lighting: Lighting,
     pub material: Material,
     pub material_inputs: u32,
@@ -102,6 +104,7 @@ impl Inspector {
         self.material_inputs = 0;
         self.ring = false;
         let Some(frame) = frame else {
+            self.finish.hide(ui);
             self.scroll.input(ui, None);
             self.lighting.show(ui, None, 0., contacts);
             self.material.show(ui, None, self.lighting.language);

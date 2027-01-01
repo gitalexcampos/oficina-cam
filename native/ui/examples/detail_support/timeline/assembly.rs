@@ -28,13 +28,13 @@ struct Source {
 pub(super) struct Assembly {
     source: Source,
     pub(super) region: Option<Region<'static>>,
-    quality: Quality,
+    pub(super) quality: Quality,
     whole: Option<View>,
     fields: RegionFields,
     origin: Pos2,
     width: f32,
-    last: FieldsResponse,
-    message: oficina_ui::safety_message::Message,
+    pub(super) last: FieldsResponse,
+    pub(super) message: oficina_ui::safety_message::Message,
 }
 
 impl Assembly {
@@ -90,7 +90,7 @@ impl Assembly {
         mounting: &[f64; 17],
         at: f64,
         choice: Choice,
-    ) -> Scene {
+    ) -> Result<Scene, oficina_parity::cam::detail_seek::SeekError> {
         let (id, quality) = match &choice {
             Choice::Region(id) => (id.as_str(), self.quality),
             Choice::Quality(q) => {
@@ -108,9 +108,7 @@ impl Assembly {
             RegionInspector::new_stock(source.size, stage, source.resolution, id, quality)
                 .expect("fixed parallel assembly");
         let mut cursor = pause::decode(0., stage.section_width / 2., &source.prefix);
-        cursor
-            .seek(&mut stock, at)
-            .expect("verified prefix, stopping at first contact");
+        cursor.seek(&mut stock, at)?;
 
         let mut camera = buttons.camera();
         let restored = RegionView {
@@ -145,7 +143,7 @@ impl Assembly {
         self.whole = restored.whole;
         self.region = region;
         self.quality = quality;
-        scene
+        Ok(scene)
     }
 
     fn show(
@@ -237,23 +235,76 @@ impl Player {
             self.scene.cursor.as_ref().unwrap().paused(),
             shift,
         );
+        let finish = self
+            .inspection
+            .as_mut()
+            .filter(|_| panels.is_some())
+            .is_some_and(|info| {
+                let field = assembly.last.boxes[5]
+                    .or(assembly.last.boxes[3])
+                    .expect("quality or region hint");
+                let quality = if assembly.region.is_some() {
+                    Quality::Finish
+                } else {
+                    assembly.quality
+                };
+                info.panel.finish.show(
+                    ui,
+                    field,
+                    info.panel.lighting.language,
+                    quality,
+                    self.scene.playback.grid(),
+                )
+            });
         ui.set_clip_rect(previous_clip);
-        if let Some(choice) = choice {
-            // app.js:2999-3017. A pending target belongs to the new grid;
-            // the old scheduled frame and its timestamp do not.
-            let time = if self.transport.clock.playing() {
+        if finish || choice.is_some() {
+            if self.transport.refusal.is_some() {
+                return Some(view);
+            }
+            // app.js:2999-3017,3066. Only Inspect requests the end. It
+            // never acknowledges the contact or disarms its automatic stop.
+            let time = if finish {
+                self.duration
+            } else if self.transport.clock.playing() || self.transport.clock.updating_material() {
                 self.transport.clock.target().min(self.duration)
             } else {
                 self.scene.cursor.as_ref().unwrap().time()
             };
-            self.scene = assembly.build(
-                ui.ctx(),
-                &self.renderer,
-                &mut self.buttons,
-                &self.mounting,
-                time,
-                choice,
-            );
+            if finish && (assembly.region.is_some() || assembly.quality == Quality::Finish) {
+                let cursor = self.scene.cursor.as_mut().unwrap();
+                if let Err(error) = cursor.seek(&mut self.scene.playback, time) {
+                    self.refuse(super::transport::Refusal::Seek(error));
+                    return None;
+                }
+                assembly.quality = Quality::Finish;
+            } else {
+                let request = if finish {
+                    Choice::Quality(Quality::Finish)
+                } else {
+                    choice.unwrap()
+                };
+                match assembly.build(
+                    ui.ctx(),
+                    &self.renderer,
+                    &mut self.buttons,
+                    &self.mounting,
+                    time,
+                    request,
+                ) {
+                    Ok(scene) => self.scene = scene,
+                    Err(error) => {
+                        self.refuse(super::transport::Refusal::Seek(error));
+                        return None;
+                    }
+                }
+            }
+            if let Some(info) = &mut self.inspection {
+                info.edits += 1;
+                if finish {
+                    self.legend.set_visible_planes(false);
+                    info.inspect_finish();
+                }
+            }
             self.transport.drain = false;
             self.transport.clock = Default::default();
             self.transport

@@ -1,4 +1,5 @@
 //! Authored interface translations shared by the native and WASM UI.
+mod finish;
 mod lighting;
 mod material;
 
@@ -25,14 +26,85 @@ impl Language {
         lighting::ROWS
             .iter()
             .chain(material::ROWS)
+            .chain(finish::ROWS)
             .find(|(key, _)| *key == source)
             .map_or(source, |(_, translations)| translations[self as usize])
     }
+
+    /// Describe the current visual XYZ grid in millimetres, as in the portable inspector.
+    #[cfg(feature = "detail-scene")]
+    pub fn detail_description(
+        self,
+        quality: oficina_parity::cam::whole_grid::Quality,
+        cells: [usize; 2],
+        pitch: [f64; 2],
+        limited: bool,
+    ) -> String {
+        use oficina_parity::cam::whole_grid::Quality;
+        let quality = self.text(match quality {
+            Quality::Standard => "Rápida",
+            Quality::Detail => "Detalhada",
+            Quality::Finish => "Acabamento",
+        });
+        let [nx, ny] = cells;
+        let step = grid_step(pitch[0].max(pitch[1]));
+        let samples = self.text("amostras XY a cada");
+        let mut description = format!("{quality} · {samples} {step} mm · {nx} × {ny}. ");
+        if limited {
+            description.push_str(self.text("Limite de detalhe para este tamanho de bloco."));
+            description.push(' ');
+        }
+        description.push_str(
+            self.text("Detalhes próximos desse espaçamento ou menores podem não aparecer."),
+        );
+        description
+    }
+}
+
+// Number.toFixed(3) rounds exact ties away from zero. Scale the integer
+// significand to avoid rounding a near-midpoint twice.
+#[cfg(feature = "detail-scene")]
+fn grid_step(pitch: f64) -> String {
+    let value = pitch.abs();
+    if value >= 1e21 {
+        return oficina_parity::length::format_length(pitch, "mm");
+    }
+    if !value.is_finite() {
+        return value.to_string();
+    }
+    let bits = value.to_bits();
+    let shift = 1075 - (bits >> 52) as i32;
+    let scaled = u128::from((1 << 52) | (bits & ((1 << 52) - 1))) * 1000;
+    let rounded = if shift >= 128 {
+        0
+    } else if shift > 0 {
+        (scaled >> shift) + ((scaled >> (shift - 1)) & 1)
+    } else {
+        scaled << -shift
+    };
+    let sign = if pitch < 0. { "-" } else { "" };
+    format!("{sign}{}.{:03}", rounded / 1000, rounded % 1000)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "detail-scene")]
+    #[test]
+    fn describes_the_visual_grid_and_formats_the_larger_stock_pitch() {
+        use oficina_parity::cam::whole_grid::Quality;
+        assert_eq!(
+            Language::Pt.detail_description(Quality::Finish, [576, 576], [0.125, 0.125], false),
+            "Acabamento · amostras XY a cada 0.125 mm · 576 × 576. \
+             Detalhes próximos desse espaçamento ou menores podem não aparecer."
+        );
+        let limited =
+            Language::En.detail_description(Quality::Standard, [18, 33], [0.0625, 0.04], true);
+        assert!(limited.contains("0.063 mm · 18 × 33."));
+        assert!(limited.contains("Detail limit for this stock size."));
+        assert_eq!(grid_step(1.2345), "1.234");
+    }
 
     #[test]
     fn resolves_each_generated_key_at_its_language_index() {
@@ -50,8 +122,13 @@ mod tests {
         ];
         assert_eq!(lighting::ROWS.len(), 7);
         assert_eq!(material::ROWS.len(), 13);
+        assert_eq!(finish::ROWS.len(), 11);
         for (index, language) in languages.into_iter().enumerate() {
-            for &(source, translations) in lighting::ROWS.iter().chain(material::ROWS) {
+            for &(source, translations) in lighting::ROWS
+                .iter()
+                .chain(material::ROWS)
+                .chain(finish::ROWS)
+            {
                 assert_eq!(
                     language.text(source),
                     translations[index],

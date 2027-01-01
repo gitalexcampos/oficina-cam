@@ -40,6 +40,10 @@ pub struct Display {
 }
 
 impl Legend {
+    pub fn set_visible_planes(&mut self, visible: bool) {
+        self.checked = visible;
+    }
+
     pub fn visible_planes(&self) -> bool {
         self.checked
     }

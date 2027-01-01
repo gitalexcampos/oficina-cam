@@ -85,7 +85,9 @@ impl Player {
         let (mut scene, assembly) = if input[0] == 5. {
             let mut model = assembly::Assembly::new(input);
             let start = oficina_ui::region_fields::Choice::Region(String::new());
-            let scene = model.build(ctx, renderer, &mut buttons, &mounting, 0., start);
+            let scene = model
+                .build(ctx, renderer, &mut buttons, &mounting, 0., start)
+                .expect("initial stock at t=0");
             (scene, Some(model))
         } else {
             let mut v = input.to_owned();
@@ -162,6 +164,14 @@ impl Player {
         self.ui_with_origin(ui, false, None);
     }
 
+    fn can_pick_origin(&self) -> bool {
+        self.assembly.as_ref().is_some_and(|a| a.region.is_none())
+            && self.scene.cursor.as_ref().is_some_and(|c| {
+                c.paused()
+                    || (self.inspection.is_some() && !self.playing() && c.contact().is_some())
+            })
+    }
+
     fn ui_with_origin(&mut self, ui: &mut Ui, origin: bool, panels: Option<dock::Frame>) {
         self.present(ui.ctx());
         let before = self.legend.visible_planes();
@@ -213,10 +223,8 @@ impl Player {
         self.scene.paint_contact(ui.painter(), view);
         // The origin command sits above the canvas only in the whole-block
         // exercise. A press starting there must not claim camera focus.
-        let toggle = (origin
-            && self.assembly.as_ref().is_some_and(|a| a.region.is_none())
-            && self.scene.cursor.as_ref().is_some_and(|c| c.paused()))
-        .then(|| oficina_ui::stock_picker::scene::toggle_rect(css, self.tablet, false));
+        let toggle = (origin && self.can_pick_origin())
+            .then(|| oficina_ui::stock_picker::scene::toggle_rect(css, self.tablet, false));
         if self.buttons.show(
             ui,
             view,

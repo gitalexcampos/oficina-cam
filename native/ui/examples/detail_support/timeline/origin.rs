@@ -2,6 +2,7 @@
 //! holds the original Player while picking. No copied stock or second clock.
 //! The clip only qualifies the origin layer; there is no NC or file action.
 mod dock;
+mod finish;
 mod inspector;
 mod surface;
 use super::{super::host_trig, Player};
@@ -241,26 +242,27 @@ impl Probe {
             });
             let before = player.buttons.edits();
             let panel_inputs = player.inspection.as_ref().map_or(0, |p| p.edits);
+            let finish = player.inspection.as_ref().map_or(0, |p| p.finish_edits);
             let moved = player.buttons.motion_edits;
             player.ui_with_origin(ui, true, self.panels);
             // The exercise has a single fixed XYZ block, no region editor.
-            if !player.scene.cursor.as_ref().is_some_and(|c| c.paused())
-                || !player.assembly.as_ref().is_some_and(|a| a.region.is_none())
-            {
+            let pick = player.can_pick_origin();
+            if !pick && (self.draft.is_none() || player.inspection.is_none()) {
                 self.toggle = None;
                 return;
             }
             let view = player.scene.overlays.as_ref().unwrap().view;
             let size = view.block.size;
             let draft = self.draft.get_or_insert_with(|| fixture(size));
-            self.motion_edits += player.buttons.motion_edits - moved;
+            self.motion_edits += player.buttons.motion_edits - moved
+                + (player.inspection.as_ref().map_or(0, |p| p.finish_edits) - finish);
             let changes = player.inspection.as_ref().map_or(0, |p| p.edits) - panel_inputs;
             for _ in
                 before..player.buttons.edits() + (player.buttons.motion_edits - moved) + changes
             {
                 draft.project.mark();
             }
-            if view.region != [0., size[0], 0., size[1]] {
+            if !pick || view.region != [0., size[0], 0., size[1]] {
                 self.toggle = None;
                 return;
             }
