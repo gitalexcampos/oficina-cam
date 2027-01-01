@@ -44,9 +44,10 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 - [x] [Seletor da operação e controles de furação](F5-FERRAMENTAS.md).
   Seletor em `dc97871f`, ciclos com fresa plana e Z seguro em `e5c35e39`, reconfirmação
   de pré-furo em `04dbaabd`. Conferência dirigida em Windows e Edge, dez idiomas.
-- [ ] Próximos controles do editor com substituição automática da ferramenta.
-  Conferir disponibilidade de T no programa e na biblioteca. As 31 divergências
-  permanecem pausadas. Não reabrir diagnósticos sem orientação e evidência nova.
+- [x] [Numeração T no programa completo](F5-FERRAMENTAS.md#numeração-t-no-programa-completo)
+  em `48eb92ea`. Passaram 14 comparações por alvo e cinco testes nativos.
+- [ ] Ligar o editor ao programa completo e validar o aviso de T, as trocas de
+  família de broca e o alojamento cônico. O editor isolado ainda não possui esse contexto.
 
 - [x] [Clique nas peças da montagem fixa](F5-FUROS-STEP.md#clique-nas-peças-da-montagem-fixa)
   em `c54b5448c461dba32e787168dd9a7a7fedf47eac`. Doze cenários nos dois alvos e dez idiomas.

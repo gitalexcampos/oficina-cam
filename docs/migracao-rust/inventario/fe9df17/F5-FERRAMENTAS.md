@@ -159,20 +159,82 @@ cargo test @ui --test operation_editor -- centers::xyz_step --test-threads=1
 node tests/parity/f5/panels.mjs step-holes step-matching step-canvas
 ```
 
+## Numeração T no programa completo
+
+Em 01/01/2027, `48eb92ea9cd3e32d8a82f28feb6046f423609a6a` acrescentou
+`Program::preview_tool_number` em `native/project/src/program/tools/numbers.rs`.
+A consulta usa o editor ativo do programa e a biblioteca atual. Não altera a
+operação, não reserva T, não escolhe ferramenta, não calcula e não autoriza saída.
+
+O teste `tests/parity/f5/tool-numbers-entry.mjs` abriu um .ofcam sintético pelo
+comando de abertura do portátil congelado no Edge offline. Usou o catálogo novo
+com 29 registros e cinco operações salvas, na ordem T30, T31 desmarcada, T33,
+T10 e T4. A comparação em Windows e WASM recebeu estado e comando separados do
+resultado esperado. Conferiu T, vínculo de cadastro, retenção, IDs das demais
+operações com o mesmo T e preservação do programa.
+
+- **11 transições pelos controles do portátil** em português. Segundo
+  `drill-cycles-ui.js` e `app.js::exampleToolNumber`, as brocas de centro,
+  escareamento e alargamento sem cadastro recebem T32 sem vínculo. O retorno
+  à profunda usa T4 registrado, mantido entre quebra de cavaco, espera e simples.
+  `screw-seat-ui.js` e `app.js::selectSeatTool` passam a T10 para o cone.
+  O exemplo explícito de V 90° Ø16 recebe T32 temporário. O retorno ao plano usa T1.
+  A comparação inclui os nomes indicados pelo portátil nas trocas para T4 e T10.
+- **3 consultas adicionais de catálogo** em `tool-library.js::defaultToolForOperation`.
+  Entre brocas de centro T77 e T40 prevalece a primeira registrada. Para V de 90°
+  prevalece o maior comprimento de corte e, no empate, a primeira, T65. Sem V
+  adequada, a troca comum usa o primeiro T livre apenas no catálogo, aqui T10,
+  já presente no programa. O aviso de repetição continua necessário.
+- **14/14 por alvo** com `tool_numbers.exe` e `tool_numbers_web` no Edge.
+  **5/5 testes Rust** cobrem a própria linha em edição, ordem e seleção das outras
+  linhas, fresa plana, contexto, troca de editor, ocupação, exemplo de 90° e o
+  primeiro T livre com 500 registros e 20 operações, T521. Ao procurar número
+  livre conta-se a própria linha salva. Ao indicar as outras operações, ela sai.
+
+| Arquivo local em `artifacts/131/tool-numbers-01` | SHA-256 |
+|---|---|
+| tool-numbers.json | `34a2faeb3046875d102401ae5cf3bec7883c76dcd98147a444122a6dc014e76e` |
+| tool_numbers.exe | `6d8c91b3e7187f0458847ba8b950b442852993f6446d8911ad1c8d2ba12a0fe5` |
+| tool_numbers_web.js | `a5e8cf4923a539ac44651486483dd97e649226b24076925b8c3accca817511a3` |
+| tool_numbers_web_bg.wasm | `40a72d38ed295e926c382ef23b4bf0f92208b202d72452ead7444451a8f5f4b4` |
+
+Reutilizar apenas as definições de ambiente, `$project`, `$ex` e `$bind` da seção
+anterior. Mesmas versões, licenças e dependências. Não há compilação do painel.
+Usar pasta inédita para capturar ou passar `--replay` ao Node para ler uma captura
+já feita nessa pasta.
+
+```powershell
+$num=Join-Path $PWD 'artifacts/131/tool-numbers-repeat'
+if (Test-Path -LiteralPath $num) {throw 'Escolha uma pasta nova'}
+New-Item -ItemType Directory -Path $num | Out-Null
+$env:OFICINA_NUMBERS=$num
+cargo build @project --example tool_numbers
+if ($LASTEXITCODE -ne 0) {throw 'Windows'}
+cargo build @project --example tool_numbers_web --target wasm32-unknown-unknown
+if ($LASTEXITCODE -ne 0) {throw 'WASM'}
+& $bind "$ex/tool_numbers_web.wasm" --target web --no-typescript --out-dir $num
+if ($LASTEXITCODE -ne 0) {throw 'wasm-bindgen'}
+Copy-Item -LiteralPath 'native/ui/target/debug/examples/tool_numbers.exe' -Destination "$num/tool_numbers.exe"
+node tests/parity/f5/tool-numbers-entry.mjs
+if ($LASTEXITCODE -ne 0) {throw 'paridade de T'}
+cargo test @project --test tool_numbers -- --test-threads=1
+```
+
 ## Limites e continuação
 
 A bancada usa um editor de operação isolada no Windows e `operation_web` no Edge.
 O estoque do exemplo, os cadastros de fábrica e os casos sintéticos não comprovam
 a integração de um projeto real. Não foram exercitados instalação, tablet, máquina,
 armazenamento pessoal, gerenciamento completo da biblioteca, conversão de unidades
-no seletor, aviso de T repetido entre várias operações ou o cliente completo de F3.
+no seletor, aviso completo de T no painel Rust ou o cliente completo de F3.
 
-As próximas variantes que exigem substituir a ferramenta automaticamente são
-a troca de família de broca e o alojamento cônico. Conferir `initDrillCyclesUI`,
-`selectSeatTool` e `exampleToolNumber` com a biblioteca atual e os T das demais
-operações. Um exemplo temporário precisa de número livre, sem vínculo com um cadastro.
-Uma escolha automática não pode ser tratada como o clique em Aplicar. O editor
-isolado ainda não recebe a sequência completa para verificar conflitos de T.
+O editor isolado em `native/project/src/machining/editor.rs` abre um programa
+vazio ou só com a linha atual. Nessa condição perderia T30 e T31 do exemplo.
+Antes da troca automática de família de broca e do alojamento cônico, integrar
+o programa completo do setup ativo e sua biblioteca. Validar o aviso em dez idiomas
+com a assinatura da ferramenta, o pós e a pausa manual. Testar também a geometria
+do exemplo, a perda de confirmação e as recusas. Escolha automática não vale como
+clique em Aplicar. Nenhum controle novo foi habilitado neste lote.
 
 F5 aberta. [Pausa dos 31](F5-PAUSA-31.md) e
 [verificação independente de material](F5-VERIFICACAO-MATERIAL.md) preservadas.

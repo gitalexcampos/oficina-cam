@@ -2,6 +2,20 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · consulta de T do programa
+
+Entrada limpa `6fecc7357e9cc02277f5fbc9bedf52abaff616f8`. Código local
+`48eb92ea9cd3e32d8a82f28feb6046f423609a6a`. [Provas, comandos e limites](F5-FERRAMENTAS.md#numeração-t-no-programa-completo).
+Onze transições do portátil e três decisões da biblioteca conferidas em Windows
+e WASM no Edge. Cinco testes Rust passaram. A consulta mantém as operações
+desmarcadas na ocupação e distingue os exemplos temporários do cadastro.
+Sem mudança de interface, cálculo ou autorização de saída. A integração das trocas
+depende da sequência completa que falta ao editor isolado e do aviso de T repetido.
+
+Alex priorizou voltar aos 19 pares P24 depois deste lote. Conferir os requisitos
+de B22 e revisão 5 com a evidência admissível. Os 12 desbastes continuam pausados.
+Preservar as duas hélices só no editor e a exportação bloqueada. F5 aberta.
+
 ## F5 em andamento · 01/01/2027 · direção de produto para B22
 
 Entrada limpa `bde044876ee9aa5279602b05e0e177e871b666b4`. Alex definiu a proteção
