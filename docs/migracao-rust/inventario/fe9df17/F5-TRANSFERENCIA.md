@@ -1,5 +1,11 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Revisões dos 22 casos em 01/01/2027.** [Pacote conferido e prova independente](p24-p31-9d1e9125/README.md)
+em `6db42216`. Pedidos locais para [2A, revisão 5](p24-p31-9d1e9125/REVISAO-5-2A.md)
+e [P31, revisão 1](p24-p31-9d1e9125/REVISAO-1-P31.md). Aguardar decisões técnicas
+antes de gerar candidatos. O lote 2B exige decisão de produto separada e não
+pode reduzir a proteção. Nenhuma mudança de resultado ou autorização de saída.
+
 **Atualização após o [lote 1 de P24](F5-DIAGNOSTICO-P24.md)** em `aabb2c4316a3ebfa745b8d658ec7d0114276df65`.
 Das 33 divergências, nove recusas já têm diagnóstico comprovado nos dois alvos
 e duas hélices foram validadas somente no editor. Restam dez pares de círculos

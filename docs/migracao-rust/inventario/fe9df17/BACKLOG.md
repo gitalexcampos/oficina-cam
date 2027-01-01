@@ -94,3 +94,8 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   em casos que passariam pela guarda inicial. A menor folga relatada foi 1,028 µm.
   É um alerta a conferir separadamente. Não foi reproduzido no editor Rust.
   Preservar o bloqueio de saída e a exigência de verificar o movimento completo.
+  A [revisão local de 2A](p24-p31-9d1e9125/REVISAO-5-2A.md) documenta a perda
+  de informação de continuidade e o limite da estimativa de 707 nm.
+  O piso de 2,293 µm não se deduz desse arredondamento aproximado. Nenhuma
+  margem foi alterada. A proposta 2B de reduzir a folga própria de cálculo
+  permanece fora do escopo admitido.

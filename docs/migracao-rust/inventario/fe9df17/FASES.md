@@ -41,6 +41,10 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Conferência do pacote e das premissas](p24-p31-9d1e9125/README.md)
+  em `6db42216`. O lote 2A trata de seis casos, o 2B de quatro, P31 de doze.
+  Mantidas as 22 divergências até decisão técnica e prova pelo editor.
+
 - [x] [Seletor da operação e controles de furação](F5-FERRAMENTAS.md).
   Seletor em `dc97871f`, ciclos com fresa plana e Z seguro em `e5c35e39`, reconfirmação
   de pré-furo em `04dbaabd`. Conferência dirigida em Windows e Edge, dez idiomas.

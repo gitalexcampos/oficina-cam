@@ -2,6 +2,35 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · propostas para os 22 casos
+
+Entrada limpa `9d1e9125d7ee4ef8eb0b088deb00d1122309611a`. Alex pediu avaliar os
+relatórios do Claude Code e implementar os lotes com aprovação aplicável.
+[Verificação, arquivos e reprodução](p24-p31-9d1e9125/README.md) em
+`6db422164b4974c733dd041d939f9840e78e23ac`. ZIP preservado sob `artifacts/131`.
+Trinta hashes conferidos. Nenhum programa recebido foi executado.
+
+- [x] `node tests/parity/f5-proposal-invariants.mjs` passou em Node 24.21.0.
+  Mesmos XY e alturas declaradas, decisões opostas de continuidade no JS
+  conforme a marca e o Z. Conferidas a conta de arredondamento em dois eixos
+  e nove tangências horizontais com 18 controles adjacentes.
+- [ ] [P24 2A](p24-p31-9d1e9125/REVISAO-5-2A.md). Seis variantes sem ajuste
+  proposto. Aguardar B22 e revisão 5 sobre os pisos, o movimento efetivo
+  e a autorização da primeira comparação dos dez candidatos sem ajuste.
+- [ ] P24 2B. Quatro variantes com deslocamento. A redução de folga proposta
+  conflita com as proteções vigentes. D5 ampliaria o domínio além do permitido.
+  Manter bloqueado, com decisão de produto e revisão própria pendentes.
+- [ ] [P31](p24-p31-9d1e9125/REVISAO-1-P31.md). Os 12 resultados de bancada
+  não incluem no Rust as 876 ligações. A revisão 1 precisa resolver escopo,
+  cobertura independente, tangência, limites de trabalho e cancelamento.
+
+Os pedidos estão registrados localmente, sem parecer de aprovação funcional.
+A revisão automática das gravações documentais e do teste de premissas não
+decide a segurança de um cálculo. Os critérios de revisão precedem os testes
+de integração no editor Windows e Edge. Nenhum candidato foi gerado.
+Zero novas divergências encerradas. Permanecem 22 de 33, nove diagnósticos
+e duas hélices já comprovados no editor, B20, F5 aberta e saída bloqueada.
+
 ## F5 em andamento · 01/01/2027 · nove diagnósticos P24
 
 Entrada limpa `258d036498b22f15b95d52eba8c74137b83282fe`. Alex pediu prosseguir
