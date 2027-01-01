@@ -1,5 +1,12 @@
 # F5 aberta · pausa dos 31 casos e transferência para contexto novo
 
+**Atualização após o [lote 1 de P24](F5-DIAGNOSTICO-P24.md)** em `aabb2c4316a3ebfa745b8d658ec7d0114276df65`.
+Das 33 divergências, nove recusas já têm diagnóstico comprovado nos dois alvos
+e duas hélices foram validadas somente no editor. Restam dez pares de círculos
+sem percurso Rust e doze desbastes pausados. A revisão automática permitiu a
+ação restrita ao diagnóstico após recusa. B22 e a revisão 5 para o lote 2
+continuam pendentes. Exportação bloqueada. O texto abaixo preserva o histórico.
+
 **Decisão de Alex em 01/01/2027.** Pausar os 19 pares de círculos P24 e os 12
 desbastes P31. Preservar as duas hélices comprovadas no editor e o bloqueio de
 exportação. A [matriz de entrada](F5-TRANSFERENCIA.md#matriz-de-divergências-na-entrada)

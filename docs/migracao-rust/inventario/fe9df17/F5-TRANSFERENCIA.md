@@ -1,5 +1,12 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Atualização após o [lote 1 de P24](F5-DIAGNOSTICO-P24.md)** em `aabb2c4316a3ebfa745b8d658ec7d0114276df65`.
+Das 33 divergências, nove recusas já têm diagnóstico comprovado nos dois alvos
+e duas hélices foram validadas somente no editor. Restam dez pares de círculos
+sem percurso Rust e doze desbastes pausados. A revisão automática permitiu a
+ação restrita ao diagnóstico após recusa. B22 e a revisão 5 para o lote 2
+continuam pendentes. Exportação bloqueada. O texto abaixo preserva o histórico.
+
 **Atualização de transferência.** Os 31 casos restantes estão [pausados por decisão de Alex](F5-PAUSA-31.md).
 A próxima sessão em contexto novo seguirá uma frente independente da F5.
 As seções de entrada abaixo conservam o histórico.

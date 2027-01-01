@@ -54,16 +54,20 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   Entrada do portátil e destaque das faces no Edge. Sem cálculo de montagem.
   Após este lote, Alex autorizou prosseguir nos controles independentes da F5.
 
-- [ ] [31 casos pausados e transferência de contexto](F5-PAUSA-31.md).
+- [x] [Lote 1 de P24](F5-DIAGNOSTICO-P24.md) em `aabb2c4316a3ebfa745b8d658ec7d0114276df65`.
+  Nove diagnósticos após recusa nos dez idiomas, Windows e WASM no Edge.
+  100 cenários e 53 de regressão por alvo. Nenhum novo aceite em 6.025 pares.
+- [ ] Da [pausa original de 31 casos](F5-PAUSA-31.md) restam 22 divergências.
+  Dez pares P24 dependem de B22 e revisão 5. Doze desbastes P31 continuam pausados.
   Preservar as duas hélices comprovadas no editor. F5 permanece aberta e a exportação bloqueada.
 
 - [ ] [Equivalência dos 19 pares P24](F5-TRANSFERENCIA.md#critério-de-produto-para-os-19-pares-p24).
   Alex autorizou percursos diferentes com peça e condições de usinagem equivalentes
-  e segurança comprovada. Os 19 continuam pendentes. Revisão 5 e B22 permanecem.
+  e segurança comprovada. As nove recusas coincidem. Faltam os dez aceites.
 
 - [x] [Aviso adicional em três recusas P24](F5-AVISO-CIRCULOS.md) em `29cf1c8523a948de76b0908f64732e399d7caaa9`.
-  Primeiro ponto dentro da vizinha em `crossing`, `tangent` e `nested`. A recusa original
-  permanece. Nenhuma alteração na contagem das 31 divergências.
+  Primeiro ponto dentro da vizinha em `crossing`, `tangent` e `nested`. O lote 1
+  substituiu esse aviso provisório pela mensagem principal.
 
 - [x] [Duas hélices no editor](F5-HELICES-EDITOR.md) em `741f7c522777ae0943133eae2f20e720ab5a1050`.
   Comprovados 2 dos 33 casos no editor experimental. Oito trajetórias e 2.412 pontos, com
@@ -82,7 +86,7 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   durante o clique no painel Windows e no Edge. O executável restrito de F3 permanece separado.
 - [x] [Provas independentes P24 e P31](F5-ALTERNATIVAS.md) em `05b955e0348f9230a8df85f32efbf3a6bfd4894e`.
   Nove testemunhas de recusa em amostras do JS e 14.504 varreduras reproduzidas por alvo.
-- [ ] Restam 31 divergências no editor. Avaliar as [revisões pendentes](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes),
+- [ ] Restam 22 divergências na matriz do editor. Avaliar as [revisões pendentes](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes),
   o acesso a certificados de faixa e a margem de [B22](BACKLOG.md). A exceção de estratégia registrada em
   `AGENTS.md` não libera resultados. B20 segue bloqueado.
 - [x] [Detecção STEP e lista em G54](F5-FUROS-STEP.md) em `0aaae41ec33ca6760a078a2a080f5483628bceb3`.
@@ -102,7 +106,7 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   em Edge, dez idiomas. Cobertura da lista das cinco operações de furo, sem cálculo
   ou liberação das pendências geométricas.
 - [ ] [Transferência dentro da F5 e matriz de 33 casos](F5-TRANSFERENCIA.md).
-  Duas hélices comprovadas após a transferência. Mantidas as revisões e proteções.
+  Duas hélices e nove diagnósticos comprovados. Mantidas as revisões e proteções.
 - [x] [Comparação de consultas de P24 e P31](F5-CONSULTAS.md) · [dados](F5-CONSULTAS-DADOS.json).
   Prova `7be79511eb366d759400ef68748015eb2b5fcc5d` com as sondas de cálculo preservadas.
   As duas implementações da referência coincidem nas consultas observadas. Esse lote
@@ -111,7 +115,7 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   Revisão testada `895d9c576d305eb74ef8f3855864666b5dfe57d4`. Windows e WASM no Edge
   conferiram 39 cenários, 311 estados e quatro giros com interrupção e retomada
   por alvo. Painel em dez idiomas com driver simulado. A integração real continua
-  pendente. As 31 divergências estão pausadas. P14 mantém gestos e redesenho independentes.
+  pendente. P14 mantém gestos e redesenho independentes.
 - [x] [Prova de leitura de P24](F5-PARES.md) · [dados](F5-PARES-DADOS.json).
   Os 19 pares mantiveram suas decisões. As 6.086 consultas em cada ordem e os três
   limites exatos explicam as diferenças da amostragem nos casos angulares medidos.
@@ -125,7 +129,7 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   por alvo. O painel executou 56 cenários nos dez idiomas, incluindo inspeção de recusas.
   [Acesso à rosca](F5-ACESSO-DADOS.json) em `54882db8b1074860706170e5149e95f2123b5c1a`,
   com dez cenários de 860 × 570 e 31 de regressão no Windows e Edge.
-- [ ] Restam 31 diferenças fora dos totais, com 12 desbastes e 19
+- [ ] Restam 22 diferenças fora dos totais, com 12 desbastes e 10
   pares de círculos. Preservar [as cinco negativas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
   e revisar cada frente antes de retomar o cálculo correspondente. B20 segue bloqueado.
   A divergência adicional de diagnóstico em traço cilíndrico está registrada separadamente.
@@ -134,9 +138,9 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   painel complementar `462cfafb8311160ce9ab77117167deeafa79b96e`. Passaram 349 comparações novas
   e 370 de regressão por alvo. O editor ganhou 45 cenários nos dez idiomas em Windows e Edge.
   Usar os verificadores de [cada revisão](F5-PREPARACAO.md#reprodução-e-isolamento).
-- [ ] P24 tem 19 divergências adicionais documentadas em pares de círculos. A revisão automática
+- [ ] P24 teve 19 divergências documentadas em pares de círculos. A revisão automática
   negou a alteração de verificação de vizinhança em `vertical.rs` e `circle.rs` por escopo e
-  risco de segurança. Sem nova tentativa. As 14 diferenças e quatro negativas anteriores persistem.
+  risco de segurança. A ação posterior permitida é apenas de diagnóstico, sem alterar a guarda.
   Preservar os bloqueios, inclusive B20, e continuar em F5 após a revisão aplicável.
 - [x] [Montagem, 3+1, centros e ciclos](F5-PAINEIS.md) · [dados](F5-PAINEIS-DADOS.json).
   Código `b252ea15c42f5978caae3ae1432f1da6fa07a70d`, prova complementar
@@ -144,8 +148,8 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
   com 854 recusas e os hashes dos lotes anteriores. Em egui, 136 cenários nos dez idiomas.
   No Edge, mais 19 cenários de montagem STEP e quatro interrupções durante o cálculo.
   Revalidar com `node tests/parity/f5-placement-check.mjs` e `node tests/parity/f5-step-controls.mjs`.
-- [ ] As 14 diferenças permanecem fora do total. A resolução adaptativa depende dos contatos do
-  paralelo e a entrada helicoidal exige a projeção por nível. Revisar as negativas de escopo
+- [ ] Das 14 diferenças de P31, 12 desbastes seguem fora do total. A resolução adaptativa depende dos contatos do
+  paralelo. As duas hélices foram comprovadas somente no editor. Revisar as negativas de escopo
   do núcleo e o transporte da autorização de mergulho antes de retomar os trabalhos bloqueados.
   Furação plana e perfil vertical continuam síncronos no painel web. Não transferir a escolha
   por parâmetros. Manter B20 bloqueado e prosseguir na F5 conforme [os limites](F5-PAINEIS.md).

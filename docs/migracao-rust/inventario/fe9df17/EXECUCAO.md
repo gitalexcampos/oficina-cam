@@ -2,6 +2,26 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · nove diagnósticos P24
+
+Entrada limpa `258d036498b22f15b95d52eba8c74137b83282fe`. Alex pediu prosseguir
+com o plano do Claude Code. [Relatórios e hashes](p24-258d0364/README.md) em
+`2fd918d14aa142bfb6cc12a7f319a12249c2c682`. [Provas, comandos, decisões e limites](F5-DIAGNOSTICO-P24.md).
+
+- [x] Lote 1 em `aabb2c4316a3ebfa745b8d658ec7d0114276df65`. A edição permitida
+  pela revisão automática só escolhe a mensagem após a guarda recusar. Nove erros
+  iguais ao JS em Windows e Edge. Dez recusas genéricas e três controles preservados.
+  100 cenários do painel e 53 de regressão por alvo. Nos 6.025 pares adicionais,
+  nenhum novo aceite, 1.189 resultados inalterados, 4.298 recusas explicadas e
+  538 genéricas. Controle adicional de três perfis preservado.
+- [ ] Lote 2 sem implementação. A manutenção CAM precisa decidir em B22 sobre
+  margens, igualdade, comparação da peça e garantia antes e depois de arredondar.
+  Revisão 5 própria obrigatória antes de qualquer mudança no percurso.
+
+**Restam 22 divergências da matriz inicial**. Dez pares P24 e doze desbastes
+P31 pausados. Duas hélices comprovadas só no editor. B20 e demais bloqueios
+preservados. F5 aberta, sem F6, liberação de saída ou publicação.
+
 ## F5 em andamento · 01/01/2027 · consulta de T do programa
 
 Entrada limpa `6fecc7357e9cc02277f5fbc9bedf52abaff616f8`. Código local
