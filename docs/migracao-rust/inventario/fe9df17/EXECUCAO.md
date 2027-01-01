@@ -2,6 +2,19 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · verificação independente do material em P24
+
+Entrada limpa `3540878524c4c6a22c2f86295146d251d28815ba` em `experiment/131-rust-paridade`.
+[Proposta de bancada e pré-requisitos de revisão](F5-VERIFICACAO-MATERIAL.md).
+A conferência documental localizou a diferença na decisão de vizinhança já registrada.
+Os dez aceites do JS não têm trajetórias Rust correspondentes. Nas nove recusas falta
+a paridade do diagnóstico. Não foi encontrado limite dimensional de produto que permita
+julgar diferenças na peça final. Não há proposta funcional inédita admissível.
+
+Apenas documentação. Sem recálculo ou alteração de código. Os 19 pares continuam
+pendentes de B22 e revisão 5, com exportação bloqueada. Aguardar orientação antes de
+qualquer novo ensaio. F5 aberta, sem início de outra frente.
+
 ## F5 em andamento · 01/01/2027 · clique nas peças da montagem fixa
 
 Entrada limpa `43276fb7719de2ed4adb5c2541c1d04d74f6e98f`, código testado
