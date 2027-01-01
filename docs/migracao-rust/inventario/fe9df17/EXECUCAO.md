@@ -58,6 +58,8 @@ Todas as exigências funcionais, de compatibilidade, de precisão e de seguranç
 
 - [x] **REG-ZERO-37** [Saída e retorno](SAIDA-EDITOR-RUST.md) · 17b37ee. X e Escape, modelo e percurso restaurados, Topo no editor. 62 estados DX12/WASM incluindo WebGL2 sem WebGPU. Foco em Simular do clássico fora do recorte. Próximo, Definir zero no editor. F0 aberta.
 
+- [x] **REG-ZERO-38** [Definir zero no editor](ZERO-EDITOR-RUST.md) · 23d579f. 44 estados novos e 32 de regressão em DX12 e WASM. Cancelamentos, 18 caixas por escolha e invalidação após confirmar o centro da base. B17 separada. Próximo, Simular com resultado válido. F0 aberta.
+
 ## F0.1 · Base e isolamento
 
 - [x] GitHub e git ls-remote indicaram `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Nenhum delta desde a base de #131. Árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. 1.898 blobs conferidos. A cópia de trabalho difere só por finais de linha nos textos normalizados. Versão visível v0.100.2 não identifica a revisão.

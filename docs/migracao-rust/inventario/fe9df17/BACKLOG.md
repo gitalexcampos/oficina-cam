@@ -37,3 +37,8 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   com os mesmos parâmetros de luz, câmera observada, estoque e relógio. Ver `effects`
   de region-tablet-light/reference/report.json e [REG-ZERO-27](ILUMINACAO-PAUSA-RUST.md).
   Não se demonstrou erro de usinagem nem causa. Preservar a referência e avaliar separadamente.
+- B17 · Baixa, legibilidade na referência fe9df17. Em retrato 768 × 1024, DPR 1, pt-BR,
+  sair da simulação, Topo, Definir zero e centro da base. O botão Legenda cobre o começo
+  da confirmação de XY. Evidência em region-editor-origin/reference/portrait-applied.png,
+  estado applied de [REG-ZERO-38](ZERO-EDITOR-RUST.md). Avaliar fora da migração. A bancada
+  ainda não integra essa legenda de toque, não considerar a falta de sobreposição uma correção.
