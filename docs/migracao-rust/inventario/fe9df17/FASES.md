@@ -28,7 +28,16 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 - [x] [Cliente Windows e WASM](F3-CLIENTE.md) e [dados](F3-DADOS.json). P02–04, P49,
   V-XY/TAB/MENU/CALC e FRT-01–08, 10–15. Percurso, navegação, cancelamento e gravação na amostra
   com reabertura e recálculo em cada layout. Os limites de produto seguem na tabela abaixo.
-  A próxima fase é F4. A atualização pública de F2 e F3 continua pendente de autorização.
+
+## F4 · Contratos de projetos e arquivos concluídos
+
+- [x] [P01, P06–12, P50, V-REC, FRT-12–14 e 17–18](F4-PROJETOS.md) e [provas](F4-DADOS.json).
+  Os leitores integrais da referência, Windows e WASM coincidiram em 1.661 casos, com versões 1 a 54.
+  [Configurações e estoque](F4-CONFIGURACOES.md), [importação e STL](F4-IMPORTS.md),
+  [recuperação](F4-RECUPERACAO.md) e preferências com diário v1–8. Três layouts por host.
+  A validação de configurações inativas é antecipada. As pendências de domínio, host e qualificação física
+  constam do relatório. O fechamento técnico não libera cálculo geral, simulação, NC ou publicação.
+  A próxima fase é F5. A atualização pública de F2–4 continua pendente de autorização.
 
 ## Como manter a rastreabilidade
 

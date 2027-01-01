@@ -2,6 +2,37 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F4 encerrada tecnicamente · 01/01/2027 · próxima F5
+
+Entrada limpa em `experiment/131-rust-paridade`, `c555d278e53dc0032aaf93638c903c33cddb04cd`.
+Referência local `fe9df17bdc9875d3366f924650b79fb10d4da0c5`. Verificadores F0–3 reaproveitados, F1 no
+diretório histórico. **Código testado `38a4f65878c13841f2737078ef2873fe2d8e01f4`** com núcleo dos contratos
+em `9e9af48` e preferências em `e6ddb34`. Auditor `4d8fcc16afb598c7d6a335b70eb13fcb908c88c0`.
+[Rastreio, comandos, limites e retorno](F4-PROJETOS.md) · [Dados](F4-DADOS.json).
+Para conferir a prova selada usar `node tests/parity/f4-check.mjs` na raiz, sem nova compilação.
+
+- [x] P01, P06–12, P50, V-REC, FRT-12–14 e 17–18. Leitura de 1.661 entradas em Windows e WASM
+  contra o leitor integral original, 695 aceitas e 966 recusadas, com abertura das versões 1–54.
+  Preservados 692 arquivos byte a byte. Três entradas saneadas conferidas com a serialização da origem.
+  Dois erros em configurações inativas aparecem antes do modo gradual. Sem mudança de formato.
+- [x] Configurações, cópia, remoção, estoque herdado e revisão transitiva. Retomada v54, três abas,
+  preservação dos dois estados de câmera, cancelamento, seletor, cópia, descarte, recuperação e recálculo
+  no cliente egui. Windows DX12 fora da tela e Edge offline nos três layouts, 19 estados web por layout.
+  Prévia idêntica após recálculo. Exportador STL do WASM igual ao original em 66 malhas distintas.
+- [x] Índices de 9.999, 10.000 e 10.001 entradas, disputa, interrupção e reinício. Diário de preferências
+  v1–8, 26 posições de falha e recarga do navegador. 96 testes de projeto Rust e comparador explícito,
+  transporte Windows, dois fluxos egui, 214 testes dirigidos da origem e 205 críticos. As 16 chaves
+  adicionais do cliente foram conferidas nos dez idiomas. Usados os destinos Cargo existentes,
+  sem limpeza dos caches. Nenhum teste ficou pendente por armazenamento.
+
+F5 recebe P16–17, P21–34, V-IMP e FRT-16. Validar cada família de operação e suas recusas antes de
+ampliar o cálculo. F6 permanece responsável pela sequência, colisões, estoque físico, simulação e NC.
+F8/F10 exigem host autorizado para `asm-auto` e `asm-new-auto`. Permanecem em F8–11 a integração
+de perfis, seletor e associação do sistema, revisão de pós, telas integrais e aparelhos físicos.
+Permissão recusada e falhas de API injetadas em bancada. Nenhum ensaio em equipamento de usinagem.
+Aprovação de publicação pendente. Nenhuma intervenção na issue pública, main ou distribuição.
+F5 será aberta pelo Dot após a conferência.
+
 ## F3 encerrada tecnicamente · 01/01/2027 · próxima F4
 
 Entrada em `experiment/131-rust-paridade` com árvore limpa em `421d3c7613fb3ec059c7970e2b550d9ef6e1e2d0`.
