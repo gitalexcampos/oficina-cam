@@ -9,6 +9,7 @@ pub mod navigation;
 pub mod operation_editor;
 #[cfg(feature = "client")]
 pub mod placement;
+pub mod space_mouse;
 mod spinner;
 mod tool_row;
 #[cfg(feature = "inspector-project")]

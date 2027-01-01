@@ -115,6 +115,10 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
 
 ### Delegação por complexidade
 
+- Se uma dificuldade técnica complexa persistir após tentativas razoáveis, consulte o Claude Code no Windows,
+  quando disponível, como segunda opinião independente. Prefira perguntas conceituais e limite a leitura ao
+  estritamente necessário. Não permita escrita concorrente, gastos extras ou contornos de aprovações ou proteções.
+  O Codex decide, implementa e testa. Não interrompa blocos em progresso nem repita consultas sem nova evidência.
 - Mantenha o Astra 6.3 Ultra como agente principal, responsável pela arquitetura, integração e revisão.
   Antes de integrar, o principal revisa e valida cada entrega com os mesmos critérios de paridade e segurança.
 - Quando a ferramenta permitir, use modelos mais econômicos com raciocínio médio para tarefas simples e independentes,

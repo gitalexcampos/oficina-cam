@@ -1,6 +1,11 @@
 //! Orthographic camera in millimetres, from src/ui/spacemouse-camera.js.
-//! No device, connection, persisted settings or machining orientation here.
-//! The caller owns focus, the live viewport and the notification on success.
+//! The optional session supplies input state. The platform owns transport,
+//! viewport and notifications. No device or machining access here.
+pub mod automatic;
+pub mod data;
+pub mod session;
+#[cfg(test)]
+mod session_tests;
 use super::view_preset::{Camera, Preset};
 use crate::render::guides::{Frame, Point, Rotation};
 

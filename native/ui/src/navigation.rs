@@ -1,9 +1,11 @@
 //! Shared controls for a standalone XYZ view. No driver, connection or model writes.
-//! The host supplies the current visible bounds and checks device identity and focus.
+//! The host supplies the current visible bounds and editor focus.
+mod device;
 use crate::{
     localization::Language,
     view_buttons::{self, Buttons},
 };
+pub use device::DeviceFrame;
 use oficina_parity::{
     editor::{
         space_mouse::{Change, Scene, SpaceMouseCamera},
@@ -14,40 +16,7 @@ use oficina_parity::{
 
 type Checked<T> = Result<T, &'static str>;
 
-/// App.js canNavigate and the visibility/focus conditions of spacemouse.js.
-/// A host may forward events only from its current ready client.
-#[derive(Default, Clone, Copy)]
-pub struct Focus {
-    pub current: bool,
-    pub ready: bool,
-    pub focused: bool,
-    pub document_focused: bool,
-    pub hidden: bool,
-    pub writing: bool,
-    pub startup: bool,
-    pub project_busy: bool,
-    pub picking_area: bool,
-    pub picking_tabs: bool,
-    pub picking_zero: bool,
-    pub dialog: bool,
-}
-
-impl Focus {
-    pub fn available(&self) -> bool {
-        self.current
-            && self.ready
-            && self.focused
-            && self.document_focused
-            && !(self.hidden
-                || self.writing
-                || self.startup
-                || self.project_busy
-                || self.picking_area
-                || self.picking_tabs
-                || self.picking_zero
-                || self.dialog)
-    }
-}
+pub use oficina_parity::editor::space_mouse::session::Focus;
 
 #[derive(Clone, Copy)]
 pub struct Viewport<'a> {
