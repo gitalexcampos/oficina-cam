@@ -67,9 +67,16 @@ fn enter(h: &mut Harness<'_, View>, key: &str, s: &str) {
         h.input_mut().events.push(Event::Text(s.into()))
     }
     h.run_steps(2);
+    // TPI is reformatted on blur. Check the typed text here, then the
+    // reference's formatted field and unrounded pitch in the next steps.
+    if key.ends_with("-tpi") {
+        assert_eq!(h.state().panel.text(key), Some(s));
+    }
     h.key_press(Key::Tab);
     h.run_steps(3);
-    assert_eq!(h.state().panel.text(key), Some(s));
+    if !key.ends_with("-tpi") {
+        assert_eq!(h.state().panel.text(key), Some(s));
+    }
 }
 #[test]
 fn vertical_profile_with_cancel_and_stale_reply() {

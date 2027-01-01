@@ -17,9 +17,12 @@ const assets=new Map([
  ['/', ['text/html',html]],
  ['/cjk',['application/octet-stream',readFileSync(join(process.env.WINDIR,'Fonts','msjh.ttc'))]]
 ]);
+const threads=process.argv.slice(2).includes('threads');
+if(threads)assert.deepEqual(process.argv.slice(2),['threads']);
 for(const id of ['operation_web','machining_web']){
- assets.set('/'+id+'.js',['text/javascript',readFileSync(join(root,id+'.js'))]);
- assets.set('/'+id+'_bg.wasm',['application/wasm',readFileSync(join(root,id+'_bg.wasm'))]);
+ const folder=id==='operation_web'&&threads?join(root,'..','f5-pitch'):root;
+ assets.set('/'+id+'.js',['text/javascript',readFileSync(join(folder,id+'.js'))]);
+ assets.set('/'+id+'_bg.wasm',['application/wasm',readFileSync(join(folder,id+'_bg.wasm'))]);
 }
 const worker=readFileSync('native/ui/examples/operation_worker.js','utf8');
 // A deterministic observation point inside cancellation polling. The real
@@ -128,7 +131,7 @@ try{
    }finally{await stop()}
    continue;
   }
-  assert(['assembly','rotary','centers','cycles','choices'].includes(name));
+  assert(['assembly','rotary','centers','cycles','choices','threads'].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
@@ -153,7 +156,7 @@ try{
        counts.interruptions++;
       }
       await action(s.click);
-      if(['centers','cycles','choices'].includes(name)&&s.click==='calculate'){
+      if(['centers','cycles','choices','threads'].includes(name)&&s.click==='calculate'){
        await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
       }
       if(name==='rotary'&&s.click==='calculate'){

@@ -75,6 +75,16 @@ impl Editor {
                         ("axialAllowance", "Sobremetal axial · mm"),
                     ]);
                 } else {
+                    if self.setting("tool") == Some("threadMill")
+                        && self.setting("libraryToolId").unwrap_or_default().is_empty()
+                    {
+                        fields.extend([
+                            ("threadAngle", "Ângulo do perfil · °"),
+                            ("threadTeeth", "Dentes axiais · 1 = perfil único"),
+                            ("threadPitchMin", "Passo mínimo da fresa · mm"),
+                            ("threadPitchMax", "Passo máximo da fresa · mm"),
+                        ]);
+                    }
                     fields.extend([
                         ("threadDiameter", "Ø nominal · mm"),
                         ("threadPitch", "Passo da rosca · mm"),

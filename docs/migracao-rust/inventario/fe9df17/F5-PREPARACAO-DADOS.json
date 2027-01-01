@@ -1,0 +1,344 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "entry": "0a7a50a7085058d9a0f9c0350df77b557993c839",
+  "tested": "9cf9ae710687e1eba2985d91baa9b5f8c4bd7977",
+  "summary": [
+    {
+      "name": "preparation",
+      "passed": 166,
+      "errors": 101,
+      "total": 166,
+      "wasm": true,
+      "interrupted": 62,
+      "late": 3,
+      "counts": {
+        "bore": {
+          "paths": 12,
+          "points": 15108,
+          "refusals": 22
+        },
+        "screwSeat": {
+          "paths": 17,
+          "points": 11093,
+          "refusals": 35
+        },
+        "drill": {
+          "paths": 33,
+          "points": 2180,
+          "refusals": 44
+        }
+      },
+      "sha256": "eacfb052347a822012b57d685e9830267fb689cf536ef8c00f7606be96e138d1"
+    },
+    {
+      "name": "compatibility",
+      "passed": 183,
+      "errors": 115,
+      "total": 183,
+      "wasm": true,
+      "interrupted": 66,
+      "late": 2,
+      "counts": {
+        "tap": {
+          "paths": 20,
+          "points": 120,
+          "refusals": 86
+        },
+        "thread": {
+          "paths": 46,
+          "points": 29962,
+          "refusals": 29
+        }
+      },
+      "sha256": "986791ba7e5c7a740f902062bb96e3f98f84a95935da5d0e56dd4f5a424872a5"
+    }
+  ],
+  "regression": {
+    "name": "holes",
+    "passed": 370,
+    "errors": 205,
+    "total": 370,
+    "wasm": true,
+    "interrupted": 150,
+    "late": 5,
+    "counts": {
+      "drill": {
+        "paths": 34,
+        "points": 220,
+        "refusals": 63
+      },
+      "bore": {
+        "paths": 5,
+        "points": 5849,
+        "refusals": 14
+      },
+      "thread": {
+        "paths": 77,
+        "points": 17363,
+        "refusals": 78
+      },
+      "screwSeat": {
+        "paths": 27,
+        "points": 8887,
+        "refusals": 12
+      },
+      "tap": {
+        "paths": 7,
+        "points": 42,
+        "refusals": 31
+      }
+    },
+    "sha256": "2b5648b07afb5ef8f5ba07b31a714a18260140a63ab16f5619f35aba503dd5cf"
+  },
+  "profile": {
+    "controls": [
+      "profile-extra-separate",
+      "profile-extra-interior",
+      "profile-extra-above"
+    ],
+    "pending": [
+      {
+        "id": "profile-extra-below",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "66459ad72754d638242929924bdf97df07fa379ba5fd6a4c378bb375d6162ec0"
+      },
+      {
+        "id": "profile-extra-boundary",
+        "source": {
+          "paths": 8,
+          "points": 1272
+        },
+        "actual": "unsupported planar context",
+        "sha256": "7b776ee94d4d00e20c68858457f7a7968798122cd7133283796a2113fa61217d"
+      },
+      {
+        "id": "profile-extra-crossing",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "7f797dc8b1e5e22eb08db9d8cd8ca79c40ba59ae8f34e2fe08526039f46aabe0"
+      },
+      {
+        "id": "profile-extra-tangent",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "a33f9f8b17071558b9f33746e9b0d6d5d5313a032476150cf98b54022c018cfa"
+      },
+      {
+        "id": "profile-extra-nested",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "e2691356f7e91c176a4ba5d63c3e9851ef544ce3a76cd2dc1940d559710716de"
+      },
+      {
+        "id": "profile-extra-diagonal-below",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "018bab1a6438697b7d45900b595b26faf6fdf9720d7a658382b0340aa6d78182"
+      },
+      {
+        "id": "profile-extra-diagonal-above",
+        "source": {
+          "paths": 8,
+          "points": 1272
+        },
+        "actual": "unsupported planar context",
+        "sha256": "493073cf7a66edaa60147cf78fa6c429a83dd31aee57674973305d8baa2e59f1"
+      },
+      {
+        "id": "profile-extra-oblique-below",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "491231fc798d53dc32cdcca11b19fcd2e03156c1a36d3de33994bd6fb3e14f75"
+      },
+      {
+        "id": "profile-extra-oblique-above",
+        "source": {
+          "paths": 8,
+          "points": 1272
+        },
+        "actual": "unsupported planar context",
+        "sha256": "4a452d170dbff9132b3b78a19928835f8dd4431c31fe2c70406c79a7168d81a8"
+      },
+      {
+        "id": "profile-extra-y-axis",
+        "source": {
+          "paths": 8,
+          "points": 1272
+        },
+        "actual": "unsupported planar context",
+        "sha256": "76a3807b570d690b271b485185f2d68f4d3639fad31c94bfef1336a324881d6f"
+      },
+      {
+        "id": "profile-extra-multiple",
+        "source": {
+          "paths": 8,
+          "points": 1272
+        },
+        "actual": "unsupported planar context",
+        "sha256": "c6144f54a70b55cf9bd98fbae4628ee12d444b782e828fa9ca891cd56897dee7"
+      },
+      {
+        "id": "profile-extra-single",
+        "source": {
+          "paths": 4,
+          "points": 952
+        },
+        "actual": "unsupported planar context",
+        "sha256": "58adaa18689992a18bec24a8971817da5311aa5592498f6dfbcba08d06c1901c"
+      },
+      {
+        "id": "profile-extra-steep",
+        "source": {
+          "paths": 8,
+          "points": 692
+        },
+        "actual": "unsupported planar context",
+        "sha256": "de4363acecc51d46f7a831b86b5831fff71e03b41d020917a3ae5c160c614412"
+      },
+      {
+        "id": "profile-extra-directed",
+        "source": {
+          "paths": 8,
+          "points": 1272
+        },
+        "actual": "unsupported planar context",
+        "sha256": "43b8853521d8c48f6fe1627dcb792ee2644d383f280616bbd6e1ee3ac9995b98"
+      },
+      {
+        "id": "profile-extra-continuous",
+        "source": {
+          "paths": 4,
+          "points": 1584
+        },
+        "actual": "unsupported planar context",
+        "sha256": "7062f140855adfd3d82de9df6104e57dac1b94f6b0c781d9dce560076920cac7"
+      },
+      {
+        "id": "profile-extra-tabs",
+        "source": {
+          "paths": 8,
+          "points": 1292
+        },
+        "actual": "unsupported planar context",
+        "sha256": "f5c47d11f5a89ce864691ad090c7e0806c5d8ebfde670603b5aeed4c97341ff0"
+      },
+      {
+        "id": "profile-extra-width",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "9f350a48722d8eabea23842b703c238c322c57dd6e4c137ca41f158774cfab98"
+      },
+      {
+        "id": "profile-extra-offset",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "23793ab263cac6abbab96b9dad726fe49893ed0f1213d29f6cca6c8850f475f7"
+      },
+      {
+        "id": "profile-extra-allowance",
+        "source": {
+          "error": "O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa."
+        },
+        "actual": "unsupported planar context",
+        "sha256": "a4c48806b76b8a0e36a23506d21222e9c0470b8edb23f3b44b49f0f9885a29a7"
+      }
+    ],
+    "sha256": "f4e4e3d99b3cff1ef7c4970c5a304d81cfea6102297e1d76a2be7f9bc50efe85"
+  },
+  "panels": [
+    {
+      "name": "choices",
+      "cases": 32,
+      "clicks": 323,
+      "edits": 37,
+      "fields": 303,
+      "refusals": 15,
+      "outputs": 105,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "35cb576000faf8f8ffe1030da01c119dbc7a7e6a8de02b4e6d69e10b9e4bbeb6"
+    },
+    {
+      "name": "centers",
+      "cases": 11,
+      "clicks": 107,
+      "edits": 22,
+      "fields": 118,
+      "refusals": 25,
+      "outputs": 24,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "6bce2fa7b5cc4427b9e4ca02c2b948c65052f01bbeb963a11932460297f1a62e"
+    },
+    {
+      "name": "cycles",
+      "cases": 19,
+      "clicks": 168,
+      "edits": 71,
+      "fields": 181,
+      "refusals": 24,
+      "outputs": 72,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "66d1b2dcce84812e9204f7105437437e29729bd27ba499fa7b8997db833ec419"
+    }
+  ],
+  "artifacts": {
+    "windows": "0cf55aa72c70da2b7eb3c0d6f4d9360801529d492b48f2c915d38a46d9a1e4e6",
+    "worker": "fab09b2c8c3ef101fbc44cf93f2184dafb3f124a382d71ab08185a41e8b79c4c",
+    "machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "machining_web_bg.wasm": "f5fbde101fd964a8618afa85aaeea4182a57c5f7b0c306cf683815758f780cdd",
+    "operation_web.js": "04eecc2efd099bed3e913c05b823fb13b6ffae77af06a22b6721f1b052e9d3d8",
+    "operation_web_bg.wasm": "b5e99648bde2856fa1c50a2657f0a92154e3c98fafa26eb296f3d611455b9454"
+  }
+}

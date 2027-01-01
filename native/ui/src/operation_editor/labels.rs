@@ -104,6 +104,13 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         "Ângulo do piloto · °",
         "Diâmetro da ponta · mm",
         "Passo · mm/volta",
+        "Ângulo do perfil · °",
+        "Dentes axiais · 1 = perfil único",
+        "Passo mínimo da fresa · mm",
+        "Passo máximo da fresa · mm",
+        "TPI máximo",
+        "TPI mínimo",
+        "Fios por polegada · TPI",
     ];
     let script = r#"
         import {INTERFACE_LANGUAGES,translateText} from './src/i18n/i18n.js';
@@ -118,7 +125,7 @@ fn grid_and_hole_controls_use_the_shared_catalog() {
         .unwrap();
     assert!(source.status.success());
     let expected = oficina_project_probe::machining::read_input(&source.stdout).unwrap();
-    assert_eq!(keys.len(), 100);
+    assert_eq!(keys.len(), 107);
     for (i, key) in keys.into_iter().enumerate() {
         assert_eq!(Language::Pt.translated(key), key);
         for language in [

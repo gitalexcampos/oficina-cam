@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 mod centers;
 #[cfg(test)]
 mod labels;
+mod pitch;
 mod variants;
 
 const ANGLE: &str = "profileRampAngle";
@@ -14,6 +15,7 @@ struct Field {
     key: &'static str,
     label: &'static str,
     text: String,
+    tpi: Option<pitch::Pitch>,
     valid: bool,
 }
 
@@ -129,6 +131,7 @@ impl OperationPanel {
                     key,
                     label,
                     text: value.map(|v| v.to_string()).unwrap_or_default(),
+                    tpi: pitch::Pitch::new(key, value),
                     valid: value.is_some(),
                 });
             }
@@ -173,6 +176,10 @@ impl OperationPanel {
                 .centers
                 .get(i.parse::<usize>().ok()?)
                 .map(String::as_str);
+        }
+        if let Some(key) = key.strip_suffix("-tpi") {
+            let field = self.fields.iter().find(|f| f.key == key)?;
+            return Some(&field.tpi.as_ref()?.text);
         }
         self.fields
             .iter()
@@ -282,6 +289,13 @@ impl OperationPanel {
                             continue;
                         }
                         let label = ui.label(lang.text(field.label));
+                        if field.tpi.is_some() {
+                            if self.pitch_controls(i, ui, lang, label.id) {
+                                self.update(i);
+                            }
+                            ui.end_row();
+                            continue;
+                        }
                         if field.key == "feed" && self.editor.setting("operation") == Some("tap")
                             || self.editor.locked_size(field.key)
                         {

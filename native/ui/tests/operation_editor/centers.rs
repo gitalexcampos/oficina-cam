@@ -13,6 +13,10 @@ fn xyz_cycles() {
 fn same_cutter_variants() {
     replay("choices");
 }
+#[test]
+fn thread_pitch_and_tool() {
+    replay("threads");
+}
 fn replay(group: &str) {
     let cases = placement::scenarios(group);
     let rows = cases.as_array().unwrap();
