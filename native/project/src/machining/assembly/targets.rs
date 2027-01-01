@@ -1,6 +1,8 @@
 //! updateAssemblyParameters and the editor's result invalidation on geometry
 //! changes. Instance selection for positioning is independent of cutting IDs.
 use super::*;
+mod bores;
+pub use bores::{step_holes_for_model, StepHole};
 mod cad;
 mod edges;
 mod part21;

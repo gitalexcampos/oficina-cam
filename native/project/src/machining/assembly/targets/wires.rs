@@ -56,7 +56,13 @@ struct Profiles<'a> {
     used: HashSet<&'a str>,
 }
 impl<'a> Profiles<'a> {
-    fn add(&mut self, edges: &[Segment<'a>], role: &str, size: Point) {
+    fn add(
+        &mut self,
+        edges: &[Segment<'a>],
+        role: &str,
+        size: Point,
+        capture: impl FnOnce(&Value),
+    ) {
         if edges.is_empty() || self.list.len() >= 2000 {
             return;
         }
@@ -95,15 +101,17 @@ impl<'a> Profiles<'a> {
         } else {
             key.clone()
         };
-        if !self.seen.insert(descriptor) {
-            return;
-        }
         let xy = points.iter().map(|q| [q[0], q[1]]).collect::<Vec<_>>();
         let mut profile = json!({"matchKey":key,"z":points[0][2],"points":xy});
         if let Some(c) = circle {
             profile["circle"] = json!({"center":[c.origin[0],c.origin[1]],"radius":c.radius});
+            // A coincident loop can have different owners. Capture it before
+            // deduplication, while the original curve IDs are still known.
+            capture(&profile);
         }
-        self.list.push(profile);
+        if self.seen.insert(descriptor) {
+            self.list.push(profile);
+        }
     }
 }
 fn roles<'a>(records: &part21::Table<'a>) -> HashMap<&'a str, &'static str> {
@@ -139,11 +147,18 @@ fn roles<'a>(records: &part21::Table<'a>) -> HashMap<&'a str, &'static str> {
     roles
 }
 
-pub(super) fn profiles(reader: &Reader<'_>) -> Vec<Value> {
+fn loops<'a>(
+    reader: &Reader<'a>,
+    cancelled: &dyn Fn() -> bool,
+    mut capture: impl FnMut(&'a str, &[Segment<'a>], &Value),
+) -> Check<Profiles<'a>> {
     let records = &reader.records;
     let roles = roles(records);
     let mut profiles = Profiles::default();
     for id in part21::ordered(records, "EDGE_LOOP") {
+        if cancelled() {
+            return Err("cancelled".into());
+        }
         let Some(loop_edges) = part21::loop_edges(records, id) else {
             continue;
         };
@@ -155,9 +170,37 @@ pub(super) fn profiles(reader: &Reader<'_>) -> Vec<Value> {
                 &edges,
                 roles.get(id).copied().unwrap_or("unclassified"),
                 reader.size,
+                |profile| capture(id, &edges, profile),
             );
         }
     }
+    Ok(profiles)
+}
+
+pub(super) struct Ring<'a> {
+    pub profile: Value,
+    pub edges: Vec<&'a str>,
+}
+pub(super) fn circles<'a>(
+    reader: &Reader<'a>,
+    cancelled: &dyn Fn() -> bool,
+) -> Check<HashMap<&'a str, Ring<'a>>> {
+    let mut rings = HashMap::new();
+    loops(reader, cancelled, |id, edges, profile| {
+        rings.insert(
+            id,
+            Ring {
+                profile: profile.clone(),
+                edges: edges.iter().map(|e| e.id).collect(),
+            },
+        );
+    })?;
+    Ok(rings)
+}
+
+pub(super) fn profiles(reader: &Reader<'_>) -> Vec<Value> {
+    let records = &reader.records;
+    let mut profiles = loops(reader, &|| false, |_, _, _| {}).expect("no cancellation");
     // A wire may span several faces. Count the edges of known wires too:
     // any branch invalidates an inferred loop, even at a shared endpoint.
     let mut edges = Vec::new();
@@ -171,7 +214,7 @@ pub(super) fn profiles(reader: &Reader<'_>) -> Vec<Value> {
         }
         if e.start == e.end {
             if e.circle.is_some() && !profiles.used.contains(id) {
-                profiles.add(&[e], "unclassified", reader.size);
+                profiles.add(&[e], "unclassified", reader.size, |_| {});
             }
             continue;
         }
@@ -205,7 +248,7 @@ pub(super) fn profiles(reader: &Reader<'_>) -> Vec<Value> {
             vertex = e.end;
             chain.push(e);
             if vertex == first {
-                profiles.add(&chain, "unclassified", reader.size);
+                profiles.add(&chain, "unclassified", reader.size, |_| {});
                 break;
             }
             let Some(&index) = incident[vertex].iter().find(|&&index| index != next) else {

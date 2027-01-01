@@ -36,6 +36,10 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   Deixe o acabamento para depois. Não repita testes por cosmética, pixel, foco ou gesto incidental.
   Verifique já qualquer alteração que afete acesso, comportamento, dados ou segurança.
 
+- Antes de se afastar do porte direto, apresente a Alex a proposta, o motivo e o impacto esperado e aguarde
+  aprovação explícita e específica. Só os 33 casos de [F5-REVISAO](docs/migracao-rust/inventario/fe9df17/F5-REVISAO.md)
+  já têm autorização de estratégia se o porte direto for inviável. Conserve as revisões obrigatórias, negativas e proteções.
+
 - Converta o aplicativo com paridade funcional estrita e organização visual familiar à de
   [fe9df17](https://github.com/gitalexcampos/oficina-cam/tree/fe9df17bdc9875d3366f924650b79fb10d4da0c5).
   Preserve as operações, campos, valores iniciais, validações, estados condicionais, traduções, atalhos, gestos e restrições de cada edição.

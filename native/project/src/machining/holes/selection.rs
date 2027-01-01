@@ -38,6 +38,41 @@ pub(super) fn pick(hits: &[Value]) -> Result<Value> {
     Ok(hole)
 }
 
+/// stepDrillCandidate in selection-service.js. Also display unknown depths.
+fn step_drill_candidate(profile: &Value, origin: &Origin) -> Result<Value> {
+    let hole = from_profile(&json!("step"), profile)?;
+    let [x, y] = pair(&hole["xy"]).ok_or(CIRCLE)?;
+    let work = origin.to_work([x, y, n(profile, "z")]);
+    Ok(json!({"hole":hole,"work":work}))
+}
+
+/// updateSTEPDrillingUI, single-part list. The full detection is retained for
+/// matching selections even when only the first 1,000 entries fit the list.
+pub fn step_drill_list(
+    source: &Value,
+    original: &Value,
+    model: &Value,
+    parameters: &Value,
+    selected: &[Value],
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Vec<StepHole>, Vec<Value>)> {
+    let (origin, _) = crate::machining::setup::reference(model, parameters)?;
+    let profiles = step_holes_for_model(source, original, model, cancelled)?;
+    let mut rows = Vec::new();
+    for entry in profiles.iter().take(1000) {
+        check(!cancelled(), "cancelled")?;
+        let mut candidate = step_drill_candidate(&entry.profile, &origin)?;
+        let xy = pair(&candidate["hole"]["xy"]).ok_or(CIRCLE)?;
+        let active = selected
+            .iter()
+            .any(|v| pair(&v["xy"]).is_some_and(|p| distance(p, xy) < 0.0005));
+        candidate["selected"] = json!(active);
+        rows.push(candidate);
+    }
+    check(!cancelled(), "cancelled")?;
+    Ok((profiles, rows))
+}
+
 fn from_profile(kind: &Value, p: &Value) -> Result<Value> {
     let dxf = kind == "dxf";
     let circle = if dxf && p["circle"].is_null() {

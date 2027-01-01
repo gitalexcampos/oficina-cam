@@ -42,3 +42,12 @@ crate-type = ["cdylib"]
 name = "machining_web"
 crate-type = ["cdylib"]
 required-features = ["host"]
+
+[[example]]
+name = "step_holes"
+required-features = ["host"]
+
+[[example]]
+name = "step_holes_web"
+crate-type = ["cdylib"]
+required-features = ["host"]

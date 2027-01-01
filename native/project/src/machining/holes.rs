@@ -12,6 +12,8 @@ pub(super) use helix::circular_helix;
 mod milling;
 mod seat;
 mod selection;
+pub use super::assembly::{step_holes_for_model, StepHole};
+pub use selection::step_drill_list;
 mod tap;
 mod thread;
 mod tool_math;

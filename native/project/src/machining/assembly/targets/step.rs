@@ -105,6 +105,17 @@ pub(super) struct Reader<'a> {
     pub size: Point,
 }
 impl<'a> Reader<'a> {
+    pub(super) fn horizontal(&self, id: &str) -> Option<(Point, bool)> {
+        let Axes { center, normal, .. } = self.axes(id)?;
+        let a = self.map(center);
+        let b = self.map(std::array::from_fn(|i| center[i] + normal[i]));
+        let d = sub(b, a);
+        (hypot(d[0], d[1]) <= 1e-5).then_some((a, d[2] > 0.))
+    }
+    pub(super) fn radius(&self, value: &str) -> Option<f64> {
+        let radius = value.parse::<f64>().ok()? * self.scale;
+        (radius.is_finite() && radius > 0.).then_some(radius)
+    }
     fn coords(&self, id: &str, kind: &str) -> Option<Point> {
         let item = self.records.get(id)?;
         if item.tag != kind {
@@ -347,16 +358,38 @@ pub(super) fn read<T>(view: &edges::View, collect: impl FnOnce(&Reader<'_>) -> T
         rows: placed,
         size,
     } = *view;
-    let step = &source["source"]["step"];
-    let data = step["data"].as_str()?;
+    read_source(
+        &source["source"]["step"],
+        &source["model"],
+        item,
+        placed,
+        size,
+        collect,
+    )
+    .ok()
+}
+
+pub(super) fn read_source<T>(
+    step: &Value,
+    original: &Value,
+    item: &Value,
+    placed: &[Value],
+    size: Point,
+    collect: impl FnOnce(&Reader<'_>) -> T,
+) -> Check<T> {
+    let align = "Não foi possível alinhar as arestas CAD à peça.";
+    let data = step["data"].as_str().ok_or(align)?;
     if data.len() > 4 * (25usize * 1024 * 1024).div_ceil(3) {
-        return None;
+        return Err(align.into());
     }
-    let text = stripped(&decode_base64(data)?)?;
-    let records = part21::table(&text)?;
-    let scale = part21::scale(&records)?;
-    let translation = serde_json::from_value::<Point>(step["translationMM"].clone()).ok()?;
-    let transform = Transform::from_mesh(&source["model"], item, placed)?;
+    let text = stripped(&decode_base64(data).ok_or(align)?).ok_or(align)?;
+    let records =
+        part21::table(&text).ok_or("O STEP excede o limite para leitura de perfis CAD.")?;
+    let scale = part21::scale(&records)
+        .ok_or("As unidades das arestas do STEP são ambíguas ou não são suportadas.")?;
+    let translation =
+        serde_json::from_value::<Point>(step["translationMM"].clone()).map_err(|_| align)?;
+    let transform = Transform::from_mesh(original, item, placed).ok_or(align)?;
     let reader = Reader {
         records,
         scale,
@@ -364,8 +397,10 @@ pub(super) fn read<T>(view: &edges::View, collect: impl FnOnce(&Reader<'_>) -> T
         transform,
         size,
     };
-    reader.placements()?;
-    Some(collect(&reader))
+    reader
+        .placements()
+        .ok_or("Perfis de ocorrências STEP transformadas não são suportados.")?;
+    Ok(collect(&reader))
 }
 pub(super) fn pool(view: &edges::View, lines: &[Value]) -> Option<HashMap<String, Value>> {
     let item = view.item;
