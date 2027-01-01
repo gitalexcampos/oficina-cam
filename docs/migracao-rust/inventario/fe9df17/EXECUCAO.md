@@ -2,6 +2,20 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · pausa de 31 casos e transferência
+
+Entrada limpa `2d45cd01ac82bcc8d710d38d4954ad4a827b62ab` em `experiment/131-rust-paridade`.
+Por decisão de Alex, [pausa dos 19 pares e 12 desbastes](F5-PAUSA-31.md).
+Duas hélices comprovadas apenas no editor. A matriz histórica permanece intacta.
+O registro consolida o parecer do Claude Máx das 15h35, os 90 cruzamentos já
+conferidos, os limites da prova e os requisitos das revisões 1 e 5 e de B22.
+Mantidas as cinco negativas, B20, inelegibilidade e exportação bloqueada.
+
+Apenas documentação. Conferir vínculos, IDs da matriz e `git diff --check`.
+Sem novos testes de usinagem, nova consulta externa, alteração funcional ou publicação.
+Nenhum lote independente iniciado. Após verificação da parada pela Dot, retomar
+em contexto novo. Próximo bloco sugerido em F5 é `asm-pick-parts` na montagem fixa.
+
 ## F5 em andamento · 01/01/2027 · especificação da validação de entrada P24
 
 Entrada limpa `50b26f1d81d923240f54e9a79166dc5afc29e1fb`.

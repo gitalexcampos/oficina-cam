@@ -41,6 +41,10 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [ ] [31 casos pausados e transferência de contexto](F5-PAUSA-31.md).
+  Preservar as duas hélices comprovadas no editor. Retomar o trabalho independente
+  em nova sessão após verificação da Dot. F5 permanece aberta e a exportação bloqueada.
+
 - [ ] [Equivalência dos 19 pares P24](F5-TRANSFERENCIA.md#critério-de-produto-para-os-19-pares-p24).
   Alex autorizou percursos diferentes com peça e condições de usinagem equivalentes
   e segurança comprovada. Os 19 continuam pendentes. Revisão 5 e B22 permanecem.

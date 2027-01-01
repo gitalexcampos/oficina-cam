@@ -1,5 +1,9 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Atualização de transferência.** Os 31 casos restantes estão [pausados por decisão de Alex](F5-PAUSA-31.md).
+A próxima sessão em contexto novo seguirá uma frente independente da F5.
+As seções de entrada abaixo conservam o histórico.
+
 **2/33 casos comprovados no editor experimental.** A [prova das duas hélices,
 o complemento do Claude Máx e os bloqueios atuais](F5-HELICES-EDITOR.md) atualizam
 a situação após esta transferência. O [aviso de inclusão em três perfis](F5-AVISO-CIRCULOS.md)
