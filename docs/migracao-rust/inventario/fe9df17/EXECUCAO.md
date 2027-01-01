@@ -2,6 +2,31 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · prova de P24 e preparação independente da câmera
+
+Entrada limpa em `experiment/131-rust-paridade`, `ae689797ada11347989d2beee5f5cfc15a2d5367`.
+Referência `fe9df17bdc9875d3366f924650b79fb10d4da0c5`.
+**Câmera e controles em `fc43c2dc68a5cf13d8224871d7693cf6a4eb45be`.**
+**Leitura de P24 em `84d1769c11007f045b48bba961bcd58ec56c0a22`.**
+**Giro complementar em `c2b614c9e3c6cf547b0a32181436c18a4a71940c`.**
+
+- [x] [Preparação independente de P14, P15 e P51](VISTA.md) · [dados](VISTA-DADOS.json).
+  Câmera, condições de foco, redesenho e controles compartilhados. Windows e WASM no Edge
+  conferiram 232 cenários, 341 eventos e 21 recusas por alvo. No painel, 40 cliques e
+  70 eventos por alvo nos dez idiomas. Quatro voltas de 24 quadros com os mesmos binários
+  no Windows e no Node com WASM. Testes de origem e de componente passaram. Conferir com
+  `node tests/parity/view-check.mjs` e `node tests/parity/view-motion.mjs`.
+- [x] [Leitura dos 19 pares](F5-PARES.md) · [dados](F5-PARES-DADOS.json).
+  `node tests/parity/profile-witness.mjs` confirmou 6.086 consultas em cada ordem.
+  Três provas com aritmética inteira distinguem o efeito das cordas do arredondamento
+  de distância. Os dois pareceres conceituais do Claude foram avaliados sem enviar código.
+- [ ] Nenhuma diferença baixada. O JS aceita dez dos 19 pares e os dois lados recusam
+  os outros nove com motivos diferentes. Permanecem os 14 casos de superfície, as cinco
+  negativas, B20, o diagnóstico cilíndrico adicional e as demais lacunas da F5. O próximo
+  confronto dessas entradas requer a revisão pertinente. Sem mudanças de trajetória,
+  núcleo, autorização ou legado. A câmera ainda exige integração de host, dispositivo,
+  SDK e foco reais. Provas em componente não iniciam outra fase. Sem ação pública ou CNC.
+
 ## F5 em andamento · 01/01/2027 · revisão dos bloqueios e acesso ao editor
 
 Entrada limpa em `experiment/131-rust-paridade`, `8f7ee2558e593aac633af0b00bec465d121bfd99`.

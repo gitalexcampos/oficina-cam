@@ -41,6 +41,14 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Prova de leitura de P24](F5-PARES.md) · [dados](F5-PARES-DADOS.json).
+  Os 19 pares mantiveram suas decisões. As 6.086 consultas em cada ordem e os três
+  limites exatos explicam as diferenças da amostragem nos casos angulares medidos.
+- [x] [Preparação independente da câmera](VISTA.md) · [dados](VISTA-DADOS.json).
+  P14, P15 e P51 apenas em componente isolado, sem abrir outra fase. Foram 341 eventos
+  por alvo, barra de vista nos dez idiomas e 96 quadros adicionais de giro.
+- [ ] Prosseguir em F5. As cinco negativas e B20 permanecem. A integração da câmera
+  com o cliente, o driver, o foco real e os dispositivos físicos continua pendente.
 - [x] [Revisão de origem, rampas e bloqueios](F5-REVISAO.md) · [dados](F5-REVISAO-DADOS.json).
   Código `6c4481cdb851be69969f6cecc4239dfc09dd212c`. Passaram 73 comparações novas
   por alvo. O painel executou 56 cenários nos dez idiomas, incluindo inspeção de recusas.
