@@ -136,7 +136,7 @@ try{
    }finally{await stop()}
    continue;
   }
-  const editors=['flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
+  const editors=['tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));

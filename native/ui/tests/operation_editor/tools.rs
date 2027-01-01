@@ -137,6 +137,30 @@ fn family_filters_keep_the_machining_context() {
 }
 
 #[test]
+fn changing_a_pilot_drill_clears_approval_and_retains_the_measurements() {
+    for (cycle, kind) in [("ream", "reamer"), ("countersink", "countersink")] {
+        let mut lib = Library::default();
+        let mut sample = lib.default_tool("drill", Some(kind)).unwrap();
+        sample["name"] = json!("Measured");
+        sample["feed"] = json!(125);
+        sample["rpm"] = json!(2500);
+        lib.save_tool(&sample, None, "drill-01").unwrap();
+        let mut editor = open(
+            json!({}),
+            json!({"operation":"drill","tool":"drill","drillCycle":cycle,
+            "drillHoles":[],"pilotDiameter":5.1,"drillPilotDepth":12,"blankConfirmed":true}),
+        );
+        let options = editor.tool_options(&lib);
+        assert_eq!(options.len(), 1);
+        editor.apply_tool(&lib, &options[0]).unwrap();
+        assert_eq!(editor.field("pilotDiameter"), Some(5.1));
+        assert_eq!(editor.field("drillPilotDepth"), Some(12.));
+        assert_eq!(editor.field("plunge"), Some(125.));
+        assert!(!editor.pilot_confirmation().unwrap().1);
+    }
+}
+
+#[test]
 fn retain_workpiece_dimensions_and_clear_confirmations() {
     let library = Library::factory().unwrap();
     for (op, kind) in [

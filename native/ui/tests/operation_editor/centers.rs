@@ -21,6 +21,11 @@ fn xyz_step_canvas() {
 }
 
 #[test]
+fn pilot_after_tool_change() {
+    replay("tool-pilot");
+}
+
+#[test]
 fn flat_cycles() {
     replay("flat-cycles");
 }

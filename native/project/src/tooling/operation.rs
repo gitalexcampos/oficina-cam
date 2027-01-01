@@ -287,9 +287,16 @@ impl Library {
             p["chamferPrepared"] = json!(false);
         }
         if op == "tap" {
+            // fillTapping carries the start height, but clears the measured pilot depth.
             p["tapConfirmed"] = json!(false);
+            p["drillPilotDepth"] = Value::Null;
         }
-        if matches!(op, "bore" | "thread" | "screwSeat") {
+        if op == "drill" && t["tool"] == "drill" {
+            p["plunge"] = p["feed"].clone();
+        }
+        if matches!(op, "bore" | "thread" | "screwSeat" | "tap")
+            || op == "drill" && matches!(text(&p["drillCycle"]), "ream" | "countersink")
+        {
             p["blankConfirmed"] = json!(false);
         }
         shape_defaults(&mut p, t);

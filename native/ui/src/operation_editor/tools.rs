@@ -165,7 +165,10 @@ impl OperationPanel {
                             ) || self.editor.setting("operation") == Some("tap")
                                 && matches!(
                                     field.key,
-                                    "pilotDiameter" | "tapLeadLength" | "threadPitch"
+                                    "pilotDiameter"
+                                        | "tapLeadLength"
+                                        | "threadPitch"
+                                        | "drillPilotDepth"
                                 )
                             {
                                 continue;

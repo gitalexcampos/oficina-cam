@@ -12,7 +12,12 @@ impl Editor {
             Some("tap") => {
                 matches!(
                     key,
-                    "rpm" | "feed" | "tapLeadLength" | "pilotDiameter" | "threadPitch"
+                    "rpm"
+                        | "feed"
+                        | "tapLeadLength"
+                        | "pilotDiameter"
+                        | "threadPitch"
+                        | "drillPilotDepth"
                 ) && self.parameters().and_then(|p| p.get(key)) == Some(&Value::Null)
             }
             Some("drill") => {
