@@ -73,6 +73,10 @@ fn compact_thread_actions() {
 fn calculate_after_automatic_changes() {
     replay("setup-paths");
 }
+#[test]
+fn manual_number_and_post_warning() {
+    replay("setup-number");
+}
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(
@@ -94,7 +98,7 @@ fn replay(group: &str) {
     for row in rows {
         let id = row["id"].as_str().unwrap();
         let step_review = row["stepReview"] == true;
-        let target = if group == "setup-paths" {
+        let target = if matches!(group, "setup-paths" | "setup-number") {
             Target {project: "example".into(), setup: "1".into(), revision: 1}
         } else {
             Target {project: "A".into(), setup: "1".into(), revision: 3}
@@ -289,6 +293,12 @@ fn replay(group: &str) {
                 panel.editor().result().is_none() && panel.target("save").is_none(),
                 "{id}"
             );
+        } else if group == "setup-number" {
+            let panel = &h.state().panel;
+            assert!(panel.failure().is_none() && !panel.editor().busy());
+            assert_eq!(panel.editor().tool_number(), Some(31));
+            assert_eq!(panel.editor().setup_rows().count(), 5);
+            assert!(panel.editor().preview().is_none() && panel.target("save").is_none());
         } else if row["blocked"] == true {
             assert!(matches!(group, "floor" | "blocked" | "profile-note"));
             let panel = &h.state().panel;

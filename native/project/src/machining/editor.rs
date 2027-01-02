@@ -489,6 +489,9 @@ impl Editor {
         }
     }
     pub fn begin(&mut self) -> Result<Pending, String> {
+        if !self.number_complete() {
+            return Err(self.language.text("Número da ferramenta deve ser inteiro de 1 a 999.").into());
+        }
         let job = if self.program.active().is_some() {
             self.program.calculate()
         } else {
@@ -556,7 +559,7 @@ impl Editor {
     }
     /// One operation in memory. This does not write a project or start a sequence.
     pub fn commit(&mut self) -> Result<u64, String> {
-        if self.preview().is_none() {
+        if !self.number_complete() || self.preview().is_none() {
             return Err("CALCULATION_REQUIRED".into());
         }
         let id = self.operation;

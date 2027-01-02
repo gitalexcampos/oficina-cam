@@ -72,6 +72,21 @@ impl<T> Program<T> {
         Ok(())
     }
 
+    pub(crate) fn edit_number(&mut self, number: Option<u64>) -> Result<(), Refusal> {
+        self.can_open()?;
+        let input = self.active().ok_or(Refusal::Missing)?;
+        if let Some(n) = number {
+            let name = input["name"].as_str().unwrap_or_default().to_owned();
+            let coolant = input["coolant"].as_str().map(str::to_owned);
+            self.metadata(&name, n, coolant.as_deref())
+        } else {
+            // Never let an invalid intermediate T retain a cutter approval or preview.
+            self.choices.edit(None);
+            self.changed(true, None);
+            Ok(())
+        }
+    }
+
     pub fn apply_preset(
         &mut self,
         ticket: &Ticket,

@@ -6,6 +6,7 @@ const INVALID: &str = "INVALID_ARGUMENT";
 
 pub(super) struct Setup {
     mach3_automatic: bool,
+    incomplete_number: bool,
 }
 
 impl Setup {
@@ -46,6 +47,7 @@ impl Setup {
         Ok((
             Self {
                 mach3_automatic: post == "mach3" && !pause,
+                incomplete_number: false,
             },
             rows,
         ))
@@ -55,6 +57,36 @@ impl Setup {
 impl Editor {
     pub fn setup_rows(&self) -> impl Iterator<Item = &Value> {
         self.program.ordered()
+    }
+
+    pub fn has_setup_program(&self) -> bool {
+        self.setup.is_some()
+    }
+
+    pub fn number_complete(&self) -> bool {
+        self.setup.as_ref().is_none_or(|s| !s.incomplete_number)
+    }
+
+    pub(super) fn number_replaced(&mut self) {
+        if let Some(setup) = &mut self.setup {
+            setup.incomplete_number = false;
+        }
+    }
+
+    // Unfinished text belongs to the input field, never to a program or worker.
+    pub fn type_tool_number(&mut self, text: &str) -> Result<(), String> {
+        let setup = self.setup.as_mut().ok_or(INVALID)?;
+        let number = text
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.fract() == 0. && (1.0..=999.0).contains(v))
+            .map(|v| v as u64);
+        self.program
+            .edit_number(number)
+            .map_err(|e| message(self.language, e))?;
+        setup.incomplete_number = number.is_none();
+        Ok(())
     }
 
     pub fn tool_warning(&self) -> Option<String> {

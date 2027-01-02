@@ -175,6 +175,7 @@ impl Editor {
         self.program
             .replace_cycle(&ticket, p, plan.number)
             .map_err(|e| message(self.language, e))?;
+        self.number_replaced();
         self.hidden_cycle = hidden;
         self.executor.cancel();
         Ok(true)

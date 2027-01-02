@@ -444,7 +444,7 @@ impl OperationPanel {
                 self.targets.insert("operation-error".into(), label.rect.center());
             }
         }
-        let valid = self
+        let valid = self.editor.number_complete() && self
             .fields
             .iter()
             .all(|f| f.valid || self.editor.hidden_pilot(f.key));

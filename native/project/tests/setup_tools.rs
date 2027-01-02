@@ -222,6 +222,36 @@ fn resolved_warning_signatures_follow_the_js_postprocessor() -> Result<(), Strin
 }
 
 #[test]
+fn partial_t_cannot_revive_the_previous_authorization() -> Result<(), String> {
+    let mut data = request();
+    data["editorSetup"]["rows"][1]["coolant"] = json!("mist");
+    let mut ed = open(data, Some(6))?;
+    ed.choose(Selection::Tool)?;
+    let reply = ed.begin()?.run(|| false);
+    assert!(ed.type_tool_number("7").is_err());
+    ed.finish(reply)?;
+    for text in ["", "0", "3.5", "-1", "1000", "NaN", "inf"] {
+        ed.type_tool_number(text)?;
+        assert!(!ed.number_complete());
+        assert_eq!(ed.tool_number(), None);
+        assert!(ed.preview().is_none() && ed.tool_warning().is_none());
+        assert!(ed.commit().is_err() && ed.begin().is_err());
+    }
+    ed.type_tool_number("3")?;
+    assert!(ed.number_complete() && ed.begin().is_err());
+    ed.type_tool_number("999")?;
+    ed.choose(Selection::Tool)?;
+    let reply = ed.begin()?.run(|| false);
+    ed.finish(reply)?;
+    assert_eq!(ed.commit()?, 6);
+    let row = ed.saved().unwrap();
+    assert_eq!(row["name"], "linha 6");
+    assert_eq!(row["coolant"], "mist");
+    assert_eq!(row["toolNumber"], 999);
+    Ok(())
+}
+
+#[test]
 fn incomplete_context_does_not_offer_automatic_tools() -> Result<(), String> {
     let lib = Library::factory().unwrap();
     let mut req = request();

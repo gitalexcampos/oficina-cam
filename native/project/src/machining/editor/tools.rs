@@ -46,6 +46,9 @@ impl Editor {
     }
 
     pub fn tool_number(&self) -> Option<u64> {
+        if !self.number_complete() {
+            return None;
+        }
         self.program.active()?["toolNumber"].as_u64()
     }
 
@@ -64,6 +67,7 @@ impl Editor {
                 Refusal::Tool(s) => s,
                 other => message(self.language, other),
             })?;
+        self.number_replaced();
         self.executor.cancel();
         Ok(())
     }

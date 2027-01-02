@@ -45,10 +45,9 @@ impl Picker {
     }
     pub(super) fn refresh(&mut self, editor: &Editor) {
         self.options = editor.tool_options(&self.library);
-        self.number = editor
-            .tool_number()
-            .map(|n| n.to_string())
-            .unwrap_or_default();
+        if let Some(number) = editor.tool_number() {
+            self.number = number.to_string();
+        }
         if self.choice().is_none() {
             self.selected.clear();
         }
@@ -183,6 +182,26 @@ impl OperationPanel {
                     }
                 }
             }
+        }
+        if self.editor.has_setup_program() {
+            ui.horizontal_wrapped(|ui| {
+                let label = ui.label(lang.text("Ferramenta nº"));
+                let response = ui.add_enabled(
+                    enabled,
+                    egui::TextEdit::singleline(&mut self.picker.number)
+                        .id_salt("tool-number")
+                        .desired_width(65.),
+                ).labelled_by(label.id);
+                if enabled {
+                    self.targets.insert("tool-number".into(), response.rect.center());
+                }
+                if response.changed() {
+                    self.failure = self.editor.type_tool_number(&self.picker.number).err();
+                }
+                if !self.editor.number_complete() {
+                    ui.colored_label(ui.visuals().error_fg_color, lang.text("Número da ferramenta deve ser inteiro de 1 a 999."));
+                }
+            });
         }
         self.picker.warning = self.editor.tool_warning().unwrap_or_default();
         if !self.picker.warning.is_empty() {
