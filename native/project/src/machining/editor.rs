@@ -4,6 +4,8 @@ use super::*;
 mod centers;
 pub use centers::{center_rows, manual_center};
 mod cycles;
+mod mapped;
+pub use mapped::MappedFaces;
 mod setup_tools;
 mod stock_face;
 pub use stock_face::FaceNote;
@@ -80,6 +82,11 @@ impl OrdinaryJob {
                 // surface/raster.rs can only refuse adaptive roughing. A worker
                 // success cannot substitute for a verified adaptive result.
                 if p["operation"] == "rough" && p["meshMode"] == "adaptive" {
+                    return Err("INVALID_PATH".into());
+                }
+                // The current raster accepts only stock. A positive reply cannot
+                // stand in for the missing projected face region.
+                if p["operation"] == "parallel" && p["areaMode"] == "faces" {
                     return Err("INVALID_PATH".into());
                 }
                 serde_json::from_str(&v).map_err(|_| "INVALID_PATH".to_string())

@@ -18,6 +18,14 @@ pub(super) struct Source {
     original: Value,
 }
 impl Source {
+    pub(super) fn original_matches(&self, model: &Value) -> bool {
+        let step = &self.project["step"];
+        step["encoding"] == "base64"
+            && step["data"].as_str().is_some_and(|data| !data.is_empty())
+            && step["toleranceMM"].as_f64().is_some_and(|v| v.is_finite() && v > 0.)
+            && step["toleranceMM"] == model["cadTessellationToleranceMM"]
+            && &self.original == model
+    }
     pub(super) fn take(fields: &mut serde_json::Map<String, Value>) -> Option<Self> {
         let original = fields.shift_remove("originalModel").unwrap_or(Value::Null);
         let project = fields.shift_remove("projectSource")?;

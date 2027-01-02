@@ -41,6 +41,14 @@ impl StepView {
     }
 
     pub fn from_model(model: &Value, p: &Value) -> Result<Self, String> {
+        Self::for_view(model, p, p["drillHoles"].as_array().map(Vec::as_slice))
+    }
+
+    pub(in crate::machining::editor) fn mapped(model: &Value, p: &Value) -> Result<Self, String> {
+        Self::for_view(model, p, Some(&[]))
+    }
+
+    fn for_view(model: &Value, p: &Value, holes: Option<&[Value]>) -> Result<Self, String> {
         let (origin, size) = setup::reference(model, p)?;
         let [w, d, h] = size;
         let axis = origin.axes[0];
@@ -80,7 +88,7 @@ impl StepView {
             }));
         }
         let mut markers = Vec::new();
-        for hole in p["drillHoles"].as_array().ok_or(MISSING)? {
+        for hole in holes.ok_or(MISSING)? {
             let [x, y] = xy(hole).ok_or(MISSING)?;
             markers.push([x, y, marker_top]);
         }

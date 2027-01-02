@@ -34,6 +34,13 @@ impl OperationPanel {
         trig: fn(f64) -> (f64, f64),
         exp: fn(f64) -> f64,
     ) -> Result<(), String> {
+        if let Some(map) = self.editor.mapped_faces() {
+            let model = SimulationModel::new(state, map.vertices())?;
+            let angle = map.view(&self.editor)?.axis_angle;
+            self.canvas = Some(Canvas::new(model, angle, trig, exp));
+            self.mapped = Some(mapped::Mapped::new(map));
+            return Ok(());
+        }
         if !self.editor.step_available() {
             return Ok(());
         }
@@ -69,6 +76,16 @@ impl Canvas {
             outlines: Vec::new(),
             pressed: None,
         }
+    }
+
+    pub(super) fn capture_faces(&mut self, active: bool) {
+        self.pressed = None;
+        self.active = active;
+    }
+
+    pub(super) fn highlight_faces(&mut self, faces: &[usize]) {
+        self.pressed = None;
+        self.model.select_faces(faces);
     }
 
     pub(crate) fn camera(&self) -> Camera {

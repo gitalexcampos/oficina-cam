@@ -11,6 +11,8 @@ pub(crate) use centers::center_label;
 #[cfg(test)]
 mod labels;
 mod origin;
+mod mapped;
+pub(crate) mod visible;
 mod pitch;
 mod tap_post;
 mod stock_face;
@@ -32,6 +34,7 @@ struct Field {
 pub struct OperationPanel {
     editor: Editor,
     canvas: Option<canvas::Canvas>,
+    mapped: Option<mapped::Mapped>,
     fields: Vec<Field>,
     targets: BTreeMap<String, Pos2>,
     xy: [String; 2],
@@ -84,6 +87,7 @@ impl OperationPanel {
             picker: tools::Picker::new(&editor, library),
             editor,
             canvas: None,
+            mapped: None,
             fields: vec![],
             targets: BTreeMap::new(),
             xy: Default::default(),
@@ -246,6 +250,7 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if key == "cad-summary" { return self.mapped_label(); }
         if matches!(key, "face-summary" | "faceMultiPass" | "direction" | "facePattern"
             | "limits-summary" | "limitTopRef" | "limitBottomRef") {
             return self.face_text(key);
@@ -393,6 +398,18 @@ impl OperationPanel {
         self.targets.clear();
         self.centers.clear();
         let lang = Language::from(self.editor.language());
+        if self.mapped.is_some() && self.editor.mapped_area() {
+            return ui.columns(2, |cols| {
+                self.mapped_controls(&mut cols[0]);
+                let job = self.form(&mut cols[0], lang);
+                if job.is_none() {
+                    if let Err(error) = self.mapped_canvas(&mut cols[1], lang) {
+                        self.failure = Some(error);
+                    }
+                }
+                job
+            });
+        }
         if self.canvas.is_some() && self.editor.step_available() {
             return ui.columns(2, |cols| {
                 let job = self.form(&mut cols[0], lang);

@@ -43,6 +43,7 @@ self.postMessage=value=>{
 };
 `;
 let blocks=0;
+let unexpectedFaceReply=false;
 const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
 try{
  const context=await browser.newContext({serviceWorkers:'block',viewport});
@@ -51,6 +52,11 @@ try{
   if(url.origin!==origin)return route.abort();
   const headers={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'};
   if(url.pathname==='/operation_worker.js'){
+   if(unexpectedFaceReply){
+    unexpectedFaceReply=false;
+    const body=`self.onmessage=()=>self.postMessage('={"paths":[[[0,0,0],[1,1,1]]]}');`;
+    return route.fulfill({body,headers,contentType:'text/javascript'});
+   }
    const body=blocks>0?barrier+worker:worker;
    if(blocks>0)blocks--;
    return route.fulfill({body,headers,contentType:'text/javascript'});
@@ -138,7 +144,7 @@ try{
   }
   const editors=['face-limits','stock-face','setup-clearance','setup-post','setup-centers','setup-library','setup-number','setup-paths','setup-tools',
    'tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked',
-   'step-holes','step-matching','step-canvas'];
+   'step-faces','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
@@ -260,6 +266,9 @@ try{
       assert(coords[0]>=0&&coords[0]<viewport.width&&coords[1]>=0&&coords[1]<viewport.height,at+'.'+s.enabled);
      }else if(s.disabled){
       assert.equal(await page.evaluate(key=>globalThis.app.action(key).length,s.disabled),0,at+'.'+s.disabled);
+     }else if(s.faceSelection){
+      deep(await page.evaluate(()=>JSON.parse(globalThis.app.face_selection())),s.faceSelection,at+'.cad')
+      counts.fields++
      }else if(s.program){
       deep(await page.evaluate(()=>JSON.parse(globalThis.app.program_rows())),s.program,at+'.program')
       counts.fields++
@@ -275,6 +284,17 @@ try{
       deep(JSON.parse(JSON.stringify(await output())),s.expected,at);
       counts.outputs++;
      }
+    }
+    if(name==='step-faces'&&id===rows[0].id){
+     // Negative control after the genuine worker refusal. A plausible but
+     // unsupported success must never enable a preview.
+     unexpectedFaceReply=true;
+     await action('calculate');
+     await page.waitForFunction(()=>globalThis.app.error()==='INVALID_PATH',null,{timeout:5000});
+     assert.equal(unexpectedFaceReply,false);
+     assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0,id);
+     assert.equal(await page.evaluate(()=>globalThis.app.output().length),0,id);
+     console.log(JSON.stringify({negative:'parallel-cad-unexpected-success',error:'INVALID_PATH',outputs:0}));
     }
     if(name==='flat-cycles')assert.equal(await page.evaluate(()=>globalThis.app.polls()),0,id);
    }catch(e){

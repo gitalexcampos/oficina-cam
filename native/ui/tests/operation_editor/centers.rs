@@ -101,6 +101,48 @@ fn stock_face_passes_and_recovery() {
 fn stock_face_limits_and_refusals() {
     replay("face-limits");
 }
+#[test]
+fn whole_step_face_on_a_parallel_draft() {
+    replay("step-faces");
+}
+#[test]
+fn mapped_faces_are_bound_to_the_session_and_frame() {
+    use oficina_project_probe::machining::json;
+
+    let cases = placement::scenarios("step-faces");
+    let mut data = cases[0]["request"].clone();
+    data["p"]["leads"] = json!({"enabled":false, "precleared":true});
+    let open = || {
+        Editor::open(
+            data.clone(),
+            Target { project: "A".into(), setup: "1".into(), revision: 3 },
+            None,
+            3,
+            Language::parse("pt").unwrap(),
+        )
+        .unwrap()
+    };
+    let mut editor = open();
+    let map = editor.mapped_faces().unwrap();
+    let frame = editor.step_revision();
+    let mut reopened = open();
+    assert!(map.toggle(&mut reopened, frame, Some(0)).is_err());
+    assert!(reopened.parameters().unwrap().get("cadFaces").is_none());
+    map.toggle(&mut editor, frame, Some(0)).unwrap();
+    assert!(editor.parameters().unwrap()["leads"].get("precleared").is_none());
+    let kept = map.selected(&editor).unwrap();
+    assert_eq!(kept["cadFaces"].as_array().unwrap().len(), 1);
+    assert_eq!(map.toggle(&mut editor, frame, Some(0)).unwrap_err(), "REQUEST_EXPIRED");
+    let current = editor.step_revision();
+    assert!(map.toggle(&mut editor, current, None).is_err());
+    assert!(map.toggle(&mut editor, current, Some(usize::MAX)).is_err());
+    editor.update_setup(&json!({"marginX":2.5})).unwrap();
+    assert_eq!(map.toggle(&mut editor, current, Some(0)).unwrap_err(), "REQUEST_EXPIRED");
+    assert_eq!(map.selected(&editor).unwrap(), kept);
+    assert!(editor.preview().is_none());
+    assert!(editor.commit().is_err());
+}
+
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(
@@ -294,6 +336,9 @@ fn replay(group: &str) {
                 assert_eq!(h.state().panel.failure(), Some(error), "{at}");
             } else if let Some(field) = step["disabled"].as_str() {
                 assert!(h.state().panel.target(field).is_none(), "{at}.{field}");
+            } else if step["faceSelection"].is_object() {
+                let got = h.state().panel.mapped_selection().unwrap();
+                placement::equal(&got, &step["faceSelection"], &at);
             } else if step["program"].is_array() {
                 let rows = h.state().panel.editor().setup_rows().cloned().collect();
                 placement::equal(&oficina_project_probe::machining::Value::Array(rows), &step["program"], &at);
@@ -328,6 +373,10 @@ fn replay(group: &str) {
                 panel.editor().result().is_none() && panel.target("save").is_none(),
                 "{id}"
             );
+        } else if group == "step-faces" {
+            let panel = &h.state().panel;
+            assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
+            assert!(panel.editor().result().is_none() && panel.target("save").is_none(), "{id}");
         } else if group == "setup-library" {
             let panel = &h.state().panel;
             let original = row["request"]["editorSetup"]["rows"].as_array().unwrap();

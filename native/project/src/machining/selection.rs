@@ -265,11 +265,14 @@ pub(crate) fn chain(edges: &[Value]) -> Result<Vec<Value>, String> {
 }
 
 pub(super) fn cad_faces(input: &Value) -> Result<Value, String> {
+    cad_faces_for(&input["model"], &input["ids"])
+}
+
+pub(super) fn cad_faces_for(model: &Value, ids: &Value) -> Result<Value, String> {
     const BAD: &str = "Seleção de faces CAD inválida.";
     const LOST: &str =
         "Uma face CAD selecionada não está disponível neste modelo. Selecione novamente.";
-    let model = &input["model"];
-    let ids = input["ids"].as_array().ok_or(BAD)?;
+    let ids = ids.as_array().ok_or(BAD)?;
     if ids.iter().any(|v| !v.is_string()) {
         return Err(BAD.into());
     }
