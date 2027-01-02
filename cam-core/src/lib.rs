@@ -10,7 +10,7 @@ mod image;
 mod isolines;
 mod link;
 #[cfg(feature = "rust-links")]
-pub use link::{link_cut, link_heights, link_init, link_plan, link_stats};
+pub use link::{link_cut, link_heights, link_init, link_plan, link_stats, LinkReplay};
 mod nc;
 mod parallel;
 mod passage;

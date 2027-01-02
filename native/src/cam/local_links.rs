@@ -1,7 +1,8 @@
 //! Transfer heights of one raster operation, as src/cam/local-links.js asks
 //! from cam-core/src/link.rs. The reserve of 4 um and the clearance of 0.5 mm
 //! belong to that grid and have no parameter here. Nothing is certified.
-use oficina_cam_core::{link_cut, link_heights, link_init, link_plan, link_stats};
+use oficina_cam_core::{LinkReplay, link_cut, link_heights, link_init, link_plan, link_stats};
+use oficina_cam_core::{timing_init, timing_plan, timing_push, timing_run};
 
 type Point = [f64; 3];
 
@@ -39,10 +40,9 @@ const CLEARANCE: f64 = 0.5;
 const CELLS: f64 = 65_000.;
 const WORK: u32 = 12_000_000;
 
-/// Entry and retract height of each row. This replays the thread-local grid
-/// of the core from the start to the end without any call to the outside, so
-/// no other request can touch that grid. Its budget bounds the whole replay.
-pub fn heights(cutter: &Cutter, blank: &Blank, rows: &[Row]) -> Option<Vec<[f64; 2]>> {
+/// Starts the grid of the core. `mounted` carries the shank and holder radii
+/// of a scallop, whose rapids may leave the straight line between two rows.
+fn start(cutter: &Cutter, blank: &Blank, mounted: Option<[f64; 2]>) -> Option<()> {
     let [width, height] = blank.size;
     let mut h = (cutter.radius / 8.)
         .min(0.5)
@@ -55,6 +55,7 @@ pub fn heights(cutter: &Cutter, blank: &Blank, rows: &[Row]) -> Option<Vec<[f64;
         h *= 1.025;
     }
     let [nx, ny] = [width, height].map(|v| (v / h).ceil() as usize);
+    let [shank, holder] = mounted.unwrap_or_default();
     let output = link_init(
         nx,
         ny,
@@ -67,9 +68,9 @@ pub fn heights(cutter: &Cutter, blank: &Blank, rows: &[Row]) -> Option<Vec<[f64;
         CLEARANCE,
         blank.safe,
         blank.zero,
-        false,
-        0.,
-        0.,
+        mounted.is_some(),
+        shank,
+        holder,
         cutter.flute,
         cutter.reach,
         cutter.kind,
@@ -80,9 +81,14 @@ pub fn heights(cutter: &Cutter, blank: &Blank, rows: &[Row]) -> Option<Vec<[f64;
         cutter.slope,
         0.,
     );
-    if output.is_null() {
-        return None;
-    }
+    (!output.is_null()).then_some(())
+}
+
+/// Entry and retract height of each row. This replays the thread-local grid
+/// of the core from the start to the end without any call to the outside, so
+/// no other request can touch that grid. Its budget bounds the whole replay.
+pub fn heights(cutter: &Cutter, blank: &Blank, rows: &[Row]) -> Option<Vec<[f64; 2]>> {
+    start(cutter, blank, None)?;
     let mut out = Vec::with_capacity(rows.len());
     let mut last: Option<(Point, f64)> = None;
     for row in rows {
@@ -117,4 +123,69 @@ pub fn heights(cutter: &Cutter, blank: &Blank, rows: &[Row]) -> Option<Vec<[f64;
         last = Some((end, row.ends[1]));
     }
     (link_stats() <= WORK).then_some(out)
+}
+
+/// The same grid, one call at a time. The caller decides which connections are
+/// cuts, because those also lower the stock seen by the next rows. Past the
+/// budget no cell is lowered and each height comes from the full blank.
+pub struct Replay(LinkReplay);
+
+impl Replay {
+    pub fn new(cutter: &Cutter, blank: &Blank, mounted: Option<[f64; 2]>) -> Option<Self> {
+        start(cutter, blank, mounted)?;
+        LinkReplay::take().map(Self)
+    }
+
+    pub fn cut(&mut self, a: Point, b: Point) {
+        self.0.cut(a, b);
+    }
+
+    /// Entry and retract. `ends` are the planned heights before rounding.
+    pub fn plan(&mut self, a: Point, b: Point, ends: [f64; 2]) -> [f64; 2] {
+        self.0.plan(a, b, ends[0], ends[1])
+    }
+}
+
+/// One straight move of an operation, with its direction in work axes.
+#[derive(Clone, Copy, Debug)]
+pub struct Move {
+    pub rapid: bool,
+    pub exact: bool,
+    pub feed: f64,
+    pub length: f64,
+    pub tangent: Point,
+}
+
+const RAPID: u32 = 1;
+const DWELL: u32 = 2;
+const EXACT: u32 = 16;
+
+/// Seconds of one operation on the machine of defaultMachineProfile, with the
+/// spindle pause of simulation.js. It only compares two sets of heights.
+pub fn seconds(moves: &[Move]) -> Option<f64> {
+    let (feed, acceleration) = (3000., 150.);
+    timing_init(
+        feed,
+        feed,
+        acceleration,
+        0.02,
+        feed,
+        feed,
+        feed,
+        acceleration,
+        acceleration,
+        acceleration,
+    );
+    if timing_push(DWELL, 3., 0., 0., 0., 0., 0., 0., 0., 0.) != 0 {
+        return None;
+    }
+    for m in moves {
+        let flags = if m.rapid { RAPID } else { 0 } | if m.exact { EXACT } else { 0 };
+        let [x, y, z] = m.tangent;
+        if timing_push(flags, m.length, m.feed, 0., x, y, z, x, y, z) != 0 {
+            return None;
+        }
+    }
+    timing_plan();
+    Some(timing_run(0, moves.len() + 1, 0.))
 }

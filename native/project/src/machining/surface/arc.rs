@@ -1,0 +1,199 @@
+//! arc-motion.js, G17 only. One candidate over points already rounded in work
+//! axes, its samples and the bounded search for the longest accepted window.
+use super::*;
+use crate::imports::trig;
+use crate::machining::indexed::angle::{acos, atan2};
+use std::f64::consts::PI;
+
+pub(super) type XY = [f64; 2];
+
+pub(super) fn xy(p: Point) -> XY {
+    [p[0], p[1]]
+}
+
+pub(super) fn sub(a: XY, b: XY) -> XY {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
+pub(super) fn dot(a: XY, b: XY) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+pub(super) fn cross(a: XY, b: XY) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+pub(super) fn dist(a: XY, b: XY) -> f64 {
+    length(sub(a, b))
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct Arc {
+    pub start: usize,
+    pub end: usize,
+    pub center: XY,
+    pub clockwise: bool,
+    pub radius: f64,
+    pub sweep: f64,
+    pub first: Point,
+    pub last: Point,
+    pub tolerance: f64,
+    pub deviation: f64,
+}
+
+pub(super) fn round6(v: f64) -> f64 {
+    let lower = (v.abs() * 1e6).floor();
+    let up = v.abs().mul_add(1e6, -lower) >= 0.5;
+    ((lower + f64::from(u8::from(up))) / 1e6).copysign(v)
+}
+
+/// arcCandidate without a known center.
+pub(super) fn candidate(row: &[Point], start: usize, end: usize, tolerance: f64) -> Option<Arc> {
+    let z = row[start][2];
+    let a = xy(row[start]);
+    let b = xy(row[(start + end) / 2]);
+    let c = xy(row[end]);
+    let u = sub(b, a);
+    let v = sub(c, a);
+    let det = cross(u, v);
+    if row[end][2] != z || dist(c, a) < 0.002 || det.abs() < 1e-10 * (length(u) * length(v)).max(1.)
+    {
+        return None;
+    }
+    let target = [
+        a[0] + (dot(u, u) * v[1] - dot(v, v) * u[1]) / (2. * det),
+        a[1] + (u[0] * dot(v, v) - v[0] * dot(u, u)) / (2. * det),
+    ];
+    let center = std::array::from_fn(|i| a[i] + round6(target[i] - a[i]));
+    let radius = dist(a, center);
+    if !(0.05..=1e6).contains(&radius) || (dist(c, center) - radius).abs() > 0.000002 {
+        return None;
+    }
+    let mut sign = 0.;
+    let mut sweep = 0.;
+    let mut deviation = 0_f64;
+    for w in row[start..=end].windows(2) {
+        if w[1][2] != z {
+            return None;
+        }
+        let (p, q) = (xy(w[0]), xy(w[1]));
+        let (u, v) = (sub(p, center), sub(q, center));
+        let angle = atan2(cross(u, v), dot(u, v));
+        if angle.abs() < 1e-10 {
+            if dist(p, q) > 0.000002 {
+                return None;
+            }
+            continue;
+        }
+        if sign == 0. {
+            sign = angle.signum();
+        }
+        if sign != angle.signum() || angle.abs() > PI / 2. {
+            return None;
+        }
+        sweep += angle;
+        if sweep.abs() > PI + 1e-8 {
+            return None;
+        }
+        let d = sub(q, p);
+        let sq = dot(d, d);
+        let t = if sq > 0. {
+            (-dot(u, d) / sq).clamp(0., 1.)
+        } else {
+            0.
+        };
+        let low = length([u[0] + t * d[0], u[1] + t * d[1]]);
+        let high = length(u).max(length(v));
+        deviation = deviation
+            .max((radius - low).abs())
+            .max((high - radius).abs());
+        if deviation + 0.000002 > tolerance {
+            return None;
+        }
+    }
+    if sweep.abs() < PI / 360. {
+        return None;
+    }
+    Some(Arc {
+        start,
+        end,
+        center,
+        clockwise: sign < 0.,
+        radius,
+        sweep: sweep.abs(),
+        first: row[start],
+        last: row[end],
+        tolerance,
+        deviation: deviation + 0.000002,
+    })
+}
+
+/// The longest window of fitMach3Arcs from one point, with its doubling and
+/// bisection. `last` already excludes blocked segments and feed changes.
+pub(super) fn longest(row: &[Point], start: usize, last: usize, limit: f64) -> Option<Arc> {
+    let mut best: Option<Arc> = None;
+    let mut end = start + 4;
+    while end <= last {
+        if let Some(arc) = candidate(row, start, end, limit) {
+            best = Some(arc);
+            if end == last {
+                break;
+            }
+            end = (end + (end - start)).min(last);
+            continue;
+        }
+        if let Some(arc) = &best {
+            let mut lo = arc.end + 1;
+            let mut hi = end - 1;
+            while lo <= hi {
+                let mid = (lo + hi) / 2;
+                if let Some(better) = candidate(row, start, mid, limit) {
+                    best = Some(better);
+                    lo = mid + 1;
+                } else {
+                    hi = mid - 1;
+                }
+            }
+        }
+        break;
+    }
+    best
+}
+
+impl Arc {
+    pub(super) fn count(&self, sagitta: f64) -> usize {
+        let step = 2. * acos((1. - sagitta / self.radius).clamp(-1., 1.));
+        (self.sweep / step.max(1e-6)).ceil().max(2.) as usize
+    }
+
+    /// mach3ArcSamples. Both ends are the rounded program points themselves.
+    pub(super) fn samples(&self, origin: &Origin, sagitta: f64) -> Vec<Point> {
+        let count = self.count(sagitta);
+        let [x, y, z] = self.first;
+        let angle = atan2(y - self.center[1], x - self.center[0]);
+        let turn = if self.clockwise {
+            -self.sweep
+        } else {
+            self.sweep
+        };
+        let mut points = vec![origin.from_work(self.first)];
+        for i in 1..count {
+            let (s, c) = trig(angle + turn * i as f64 / count as f64);
+            points.push(origin.from_work([
+                self.center[0] + self.radius * c,
+                self.center[1] + self.radius * s,
+                z,
+            ]));
+        }
+        points.push(origin.from_work(self.last));
+        points
+    }
+
+    /// Fields in the order of arcCandidate. `offset` moves a local row.
+    pub(super) fn json(&self, offset: usize) -> Value {
+        json!({"start":offset+self.start,"end":offset+self.end,"center":self.center,
+            "clockwise":self.clockwise,"radius":self.radius,"sweep":self.sweep,"z":self.first[2],
+            "startPoint":self.first,"endPoint":self.last,"tolerance":self.tolerance,
+            "maxDeviation":self.deviation})
+    }
+}

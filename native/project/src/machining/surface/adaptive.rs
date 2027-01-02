@@ -190,5 +190,5 @@ pub(super) fn calculate(
     if super::floor_scope::matches(input, cancelled)? {
         return super::levels::calculate(model, p, origin, limits, data, cancelled);
     }
-    super::slot::calculate(model, p, origin, limits, target, data, cancelled)
+    super::slot::calculate(model, p, origin, limits, (target, h), data, cancelled)
 }

@@ -475,12 +475,30 @@ impl SweepReader {
         base: f64,
         guard: f64,
     ) -> Option<Self> {
+        // A flat end is kind 0 and a ball is kind 1 of cutterKernelParameters.
+        let cutter = [radius, radius, 0., 0., 0.];
+        Self::for_cutter(triangles, order, u32::from(ball), cutter, base, guard)
+    }
+
+    /// Radius, tip, tangent, join and slope of parallel_start, in that order.
+    pub fn for_cutter(
+        triangles: &[[Point; 3]],
+        order: Vec<u32>,
+        kind: u32,
+        [radius, tip, tangent, join_z, slope]: [f64; 5],
+        base: f64,
+        guard: f64,
+    ) -> Option<Self> {
         let n = triangles.len();
         if !(1..=2_000_000).contains(&n)
             || order.len() != n
             || !triangles.iter().flatten().flatten().all(|v| v.is_finite())
-            || ![radius, base, guard].iter().all(|v| v.is_finite())
+            || ![radius, tip, tangent, join_z, slope, base, guard]
+                .iter()
+                .all(|v| v.is_finite())
             || radius <= 0.
+            || kind > 2
+            || (kind == 2 && slope <= 0.)
             || guard < 0.
         {
             return None;
@@ -492,12 +510,12 @@ impl SweepReader {
             }
         }
         let tool = Tool {
-            kind: u32::from(ball),
+            kind,
             radius,
-            tip: radius,
-            tangent: 0.,
-            join_z: 0.,
-            slope: 0.,
+            tip,
+            tangent,
+            join_z,
+            slope,
         };
         let mut tree = Tree {
             tool,

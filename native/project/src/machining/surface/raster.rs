@@ -320,6 +320,31 @@ pub(super) fn rough_refusal(
     reason
 }
 
+/// parallel-frame.js. Directions of the passes and across them, in model XY.
+/// Roughing keeps the two directions of its `direction` field.
+pub(super) fn scan(p: &Value, origin: &Origin) -> [[f64; 2]; 2] {
+    let angle = if p["operation"] == "rough" || p.get("parallelAngle").is_none() {
+        if p["direction"] == "y" {
+            90.
+        } else {
+            0.
+        }
+    } else {
+        ((number(&p["parallelAngle"]) % 360.) + 360.) % 360.
+    };
+    let quadrant = (angle / 90.).round();
+    let (s, c) = if (angle - quadrant * 90.).abs() < 1e-12 {
+        [(0., 1.), (1., 0.), (0., -1.), (-1., 0.), (0., 1.)][quadrant as usize]
+    } else {
+        trig(angle * std::f64::consts::PI / 180.)
+    };
+    let [x, y, _] = origin.axes;
+    [
+        [c * x[0] + s * y[0], c * x[1] + s * y[1]],
+        [-s * x[0] + c * y[0], -s * x[1] + c * y[1]],
+    ]
+}
+
 pub(super) fn calculate(
     model: &Value,
     p: &Value,
@@ -348,25 +373,10 @@ pub(super) fn calculate(
     let ds = step.min(h);
     let tool = profile(p);
     let mut grid = Grid::new(model, h, cancelled)?;
-    let angle = if rough || p.get("parallelAngle").is_none() {
-        if p["direction"] == "y" {
-            90.
-        } else {
-            0.
-        }
-    } else {
-        ((number(&p["parallelAngle"]) % 360.) + 360.) % 360.
-    };
-    let quadrant = (angle / 90.).round();
-    let (s, c) = if (angle - quadrant * 90.).abs() < 1e-12 {
-        [(0., 1.), (1., 0.), (0., -1.), (-1., 0.), (0., 1.)][quadrant as usize]
-    } else {
-        trig(angle * std::f64::consts::PI / 180.)
-    };
-    let [x, y, _] = origin.axes;
+    let [along, cross] = scan(p, origin);
     let frame = Frame {
-        along: [c * x[0] + s * y[0], c * x[1] + s * y[1]],
-        cross: [-s * x[0] + c * y[0], -s * x[1] + c * y[1]],
+        along,
+        cross,
         lo: [-mx, -my],
         hi: [w + mx, d + my],
     };

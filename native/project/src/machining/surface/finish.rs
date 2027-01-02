@@ -107,8 +107,37 @@ fn select(
     Ok(result)
 }
 
+// The rounded difference used below is not a total order for every mesh, and
+// slice::sort_by may panic then. This stable merge never does.
+fn sort(ids: &mut [u32], after: impl Fn(u32, u32) -> bool) {
+    let mut width = 1;
+    while width < ids.len() {
+        for part in ids.chunks_mut(2 * width) {
+            if part.len() <= width {
+                continue;
+            }
+            let (left, right) = part.split_at(width);
+            let mut merged = Vec::with_capacity(part.len());
+            let (mut i, mut j) = (0, 0);
+            while i < left.len() && j < right.len() {
+                if after(left[i], right[j]) {
+                    merged.push(right[j]);
+                    j += 1;
+                } else {
+                    merged.push(left[i]);
+                    i += 1;
+                }
+            }
+            merged.extend_from_slice(&left[i..]);
+            merged.extend_from_slice(&right[j..]);
+            part.copy_from_slice(&merged);
+        }
+        width *= 2;
+    }
+}
+
 // parallel-kernel.js::orderSurfaceIds, including stable order at ties.
-fn order(ids: &mut [u32], triangles: &[Triangle]) {
+pub(super) fn order(ids: &mut [u32], triangles: &[Triangle]) {
     if ids.len() <= 8 {
         return;
     }
@@ -127,10 +156,10 @@ fn order(ids: &mut [u32], triangles: &[Triangle]) {
         let [a, b, c] = triangles[id as usize].map(|p| p[axis]);
         [a.min(b).min(c), a.max(b).max(c)]
     };
-    ids.sort_by(|&u, &v| {
+    sort(ids, |u, v| {
         let [a, b] = extent(u);
         let [c, d] = extent(v);
-        (a + b - c - d).partial_cmp(&0.).expect("finite sample")
+        a + b - c - d > 0.
     });
     let (left, right) = ids.split_at_mut(ids.len() / 2);
     order(left, triangles);
@@ -445,4 +474,30 @@ pub(super) fn calculate(
     data["zContour"] = json!({"layers":layers,"facets":facets.len(),"rejected":rejected,"safety":safety,
         "stepdown":step/1000.,"cadPatches":0,"undercuts":0,"checkedShank":shank>0.,"checkedHolder":holder>0.});
     Ok(paths)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sort;
+
+    #[test]
+    fn the_merge_equals_the_stable_sort_and_bears_a_bad_order() {
+        let mut state = 7u32;
+        for size in [0, 1, 2, 9, 64, 257] {
+            let keys: Vec<u32> = (0..size)
+                .map(|_| {
+                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    (state >> 16) % 23
+                })
+                .collect();
+            let mut ids: Vec<u32> = (0..size).collect();
+            let mut expected = ids.clone();
+            expected.sort_by_key(|&i| keys[i as usize]);
+            sort(&mut ids, |a, b| keys[a as usize] > keys[b as usize]);
+            assert_eq!(ids, expected);
+            sort(&mut ids, |a, b| (a ^ b) % 3 != 0);
+            ids.sort_unstable();
+            assert!(ids.iter().copied().eq(0..size));
+        }
+    }
 }

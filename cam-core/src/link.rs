@@ -308,6 +308,29 @@ pub fn link_heights() -> Option<[f64; 2]> {
     JOB.with(|slot| slot.borrow().as_ref().map(|job| job.output))
 }
 
+/// One grid taken out of the slot above, so that no other request can reach it
+/// while the caller asks its own surface queries between two rows.
+#[cfg(feature = "rust-links")]
+pub struct LinkReplay(Job);
+
+#[cfg(feature = "rust-links")]
+impl LinkReplay {
+    pub fn take() -> Option<Self> {
+        JOB.with(|slot| slot.borrow_mut().take()).map(Self)
+    }
+
+    pub fn cut(&mut self, a: Point, b: Point) {
+        if self.0.tested <= self.0.budget {
+            self.0.cut(Segment::new(a, b));
+        }
+    }
+
+    pub fn plan(&mut self, a: Point, b: Point, raw_from: f64, raw_to: f64) -> [f64; 2] {
+        self.0.plan(Segment::new(a, b), raw_from, raw_to);
+        self.0.output
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn link_stats() -> u32 {
     JOB.with(|slot| slot.borrow().as_ref().unwrap().tested)

@@ -120,7 +120,8 @@ fn prefix(s: &str, max: usize) -> &str {
     }
     s
 }
-fn number(x: f64) -> String {
+/// A finite number as JSON.stringify writes it.
+pub(crate) fn number(x: f64) -> String {
     if x == 0.0 {
         return "0".into();
     }

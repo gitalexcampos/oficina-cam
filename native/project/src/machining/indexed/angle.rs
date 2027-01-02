@@ -79,3 +79,48 @@ pub(in crate::machining) fn atan2(y: f64, x: f64) -> f64 {
     })
     .copysign(y)
 }
+
+/// Arc cosine in [-1, 1], from acos.rs of the same library.
+pub(in crate::machining) fn acos(v: f64) -> f64 {
+    const TAIL: f64 = 6.12323399573676603587e-17;
+    const P: [f64; 6] = [
+        1.66666666666666657415e-1,
+        -3.25565818622400915405e-1,
+        2.01212532134862925881e-1,
+        -4.00555345006794114027e-2,
+        7.91534994289814532176e-4,
+        3.47933107596021167570e-5,
+    ];
+    const Q: [f64; 4] = [
+        -2.40339491173441421878,
+        2.02094576023350569471,
+        -6.88283971605453293030e-1,
+        7.70381505559019352791e-2,
+    ];
+    let ratio = |z: f64| {
+        let p = z * (P[0] + z * (P[1] + z * (P[2] + z * (P[3] + z * (P[4] + z * P[5])))));
+        p / (1. + z * (Q[0] + z * (Q[1] + z * (Q[2] + z * Q[3]))))
+    };
+    if v.is_nan() || v.abs() > 1. {
+        return f64::NAN;
+    }
+    if v.abs() == 1. {
+        return if v > 0. { 0. } else { PI + 2. * TAIL };
+    }
+    if v.abs() < 0.5 {
+        if v.abs().to_bits() >> 32 <= 0x3c600000 {
+            return FRAC_PI_2 + TAIL;
+        }
+        return FRAC_PI_2 - (v - (TAIL - v * ratio(v * v)));
+    }
+    if v < 0. {
+        let z = (1. + v) * 0.5;
+        let s = z.sqrt();
+        return PI - 2. * (s + (ratio(z) * s - TAIL));
+    }
+    let z = (1. - v) * 0.5;
+    let s = z.sqrt();
+    let head = f64::from_bits(s.to_bits() & 0xffff_ffff_0000_0000);
+    let c = (z - head * head) / (s + head);
+    2. * (head + (ratio(z) * s + c))
+}

@@ -1,11 +1,14 @@
 //! P31–32. Isolated toolpath calculations for the F5 comparison harness.
 //! No persisted motion, fixture certification, simulation or NC authority.
 mod adaptive;
+mod arc;
 mod engagement;
 mod finish;
 mod floor_scope;
 #[path = "surface/level_inputs.rs"]
 mod levels;
+mod links;
+mod loops;
 mod photo;
 mod raster;
 mod rough;
@@ -130,11 +133,17 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Value> 
             rough::calculate(input, &origin, &limits, &mut data, cancelled)?
         }
         Some("parallel" | "rough") => {
-            raster::calculate(model, p, &origin, &limits, &mut data, cancelled)?
+            let paths = raster::calculate(model, p, &origin, &limits, &mut data, cancelled)?;
+            links::apply(model, p, &origin, &limits, &paths, &mut data, cancelled)?;
+            paths
         }
         Some("photo") => photo::calculate(model, p, &origin, &mut limits, &mut data, cancelled)?,
         Some("scallop" | "zContour") => {
-            finish::calculate(model, p, &origin, &limits, &mut data, cancelled)?
+            let paths = finish::calculate(model, p, &origin, &limits, &mut data, cancelled)?;
+            if p["operation"] == "scallop" {
+                links::scallop(model, p, &origin, &limits, &paths, &mut data, cancelled)?;
+            }
+            paths
         }
         Some("adaptive3d") => {
             adaptive::calculate(input, p, &origin, &limits, &mut data, cancelled)?

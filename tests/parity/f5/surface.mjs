@@ -32,15 +32,18 @@ export function cases(){
   assert(!bad,id+' expected the reference to reject this case');
   const {paths,origin,limits,modelSize,motionOptimization,stockEnvelope,photoInfo,zContour}=result;
   assert(paths.length>0,id);
-  const slot=result.adaptive3d?{pathEntryHeights:result.pathEntryHeights,pathFeeds:result.pathFeeds,
-   pathRampEnds:result.pathRampEnds}:{};
+  // The heights and links are compared in every family, including their
+  // absence: an undefined field here must not exist in the Rust reply.
+  const {pathEntryHeights,pathRetractHeights,pathDirectLinks,pathSmoothLinks}=result;
+  const slot={pathEntryHeights,pathRetractHeights,pathDirectLinks,pathSmoothLinks};
+  if(result.adaptive3d)Object.assign(slot,{pathFeeds:result.pathFeeds,pathRampEnds:result.pathRampEnds});
   if(result.adaptive3d?.strategy==='engagement'){
    const {strategy,experimental,spirals,cuts,verifiedLinks,rejected,verifiedLength,mainLayers,fineLayers,
     levels,loops,entries,resolution,stepover,target,unreachableContours}=result.adaptive3d;
    assert(spirals>0,id);
    assert.equal(unreachableContours,0,id);
    if(name==='engaged-retry')assert.equal(rejected,1,id);
-   Object.assign(slot,{pathControl:result.p.pathControl,pathRetractHeights:result.pathRetractHeights,
+   Object.assign(slot,{pathControl:result.p.pathControl,
     pathContinuations:result.pathContinuations,pathSegmentFeeds:result.pathSegmentFeeds,
     adaptive3d:{strategy,experimental,spirals,cuts,verifiedLinks,rejected,verifiedLength,mainLayers,fineLayers,
      levels,loops,entries,resolution,stepover,target,unreachableContours}});
@@ -61,6 +64,10 @@ export function cases(){
  }
  sample('upper',ridge,{limitTopRef:'custom',limitTopOffset:-1.3,limitBottomOffset:.1,parallelAngle:37});
  sample('lower',ridge,{limitBottomOffset:1.5,limitBottomRef:'model-bottom',parallelAngle:123});
+ // The stock replay stops at its work limit and the remaining heights come
+ // from the full blank.
+ sample('rough-limit',{size:[100,60,6],triangles:rectangle(0,0,100,60,-2)},{operation:'rough',tool:'flat',diameter:10,
+  step:.8,resolution:50,depth:.17,marginX:0,marginY:0});
  const refusals=[{step:1.601},{resolution:.0001},{feed:0},{plunge:-1},{diameter:-1},{parallelAngle:null},
   {parallelAngle:'37'},{parallelAngle:100000001},{originAxis:'bad'},{originPoint:9},{safe:.001},
   {top:4,safe:4},{flute:5,reach:4},{flute:2,reach:3},{flute:2,reach:null},{meshMode:'bad'},
@@ -86,6 +93,9 @@ export function cases(){
   originRef:'model',originZ:'model-top'};
  sample('scallop-flat',floor,scallop);
  sample('scallop-height',floor,{...scallop,scallopHeight:.04,allowance:.12,holderDiameter:10,zRegion:[[11,7],[1,1]]});
+ // One row keeps the safe plane and returns no heights.
+ sample('scallop-single',{size:floor.size,triangles:rectangle(0,0,12,8,-2)},
+  {...scallop,diameter:4,scallopHeight:.1,zRegion:[[2,2],[4,3]]});
  const scallopInvalid=[{tool:'flat'},{zPrecleared:false},{scallopHeight:.002},{scallopHeight:.501},
   {scallopRefine:'yes'},{meshTolerance:.004},{zSlopeMax:86},{zSlopeMin:25,zSlopeMax:15},
   {zRegion:undefined},{zSlopeMin:10}];
@@ -102,6 +112,7 @@ export function cases(){
      Object.assign(p,{originRef:'custom',originX:.1234,originY:-.2345,originAxis:'y-'});
     }
     sample('slot-'+key+'-'+meshMode+'-'+turn,stock,{...p,meshMode});
+    if(turn)sample('slot-layers-'+key+'-'+meshMode,stock,{...p,meshMode,depth:.6,safe:3});
    }
   }
  }

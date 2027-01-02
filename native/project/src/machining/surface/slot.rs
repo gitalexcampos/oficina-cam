@@ -269,12 +269,91 @@ impl Slot {
     }
 }
 
+/// The stock part of conventional.rs: cells of one blank, each lowered only
+/// by a sweep that covers it entirely and read by every capsule touching it.
+struct Stock {
+    start: [f64; 2],
+    count: [usize; 2],
+    h: f64,
+    diagonal: f64,
+    cells: Vec<f64>,
+}
+
+impl Stock {
+    fn new(dims: Point, margin: [f64; 2], h: f64, top: f64) -> Self {
+        // A selection keeps one cell of padding around the blank.
+        let start = margin.map(|m| -((m + h) / h).ceil() * h);
+        let count: [usize; 2] =
+            std::array::from_fn(|i| ((dims[i] + margin[i] + h - start[i]) / h).ceil() as usize + 1);
+        let mut cells = vec![f64::NEG_INFINITY; count[0] * count[1]];
+        for j in 1..count[1] - 1 {
+            for i in 1..count[0] - 1 {
+                let low = [start[0] + i as f64 * h, start[1] + j as f64 * h];
+                if (0..2).all(|k| low[k] + h > -margin[k] && low[k] < dims[k] + margin[k]) {
+                    cells[j * count[0] + i] = top;
+                }
+            }
+        }
+        Self {
+            start,
+            count,
+            h,
+            diagonal: h * std::f64::consts::SQRT_2 / 2.,
+            cells,
+        }
+    }
+
+    fn visit(&mut self, a: Point, b: Point, radius: f64, mut each: impl FnMut(f64, &mut f64)) {
+        let range = |k: usize| {
+            let low = ((a[k].min(b[k]) - radius - self.start[k]) / self.h).floor() as usize;
+            let high = (((a[k].max(b[k]) + radius - self.start[k]) / self.h).ceil() + 1.) as usize;
+            low..high.min(self.count[k])
+        };
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let q = dx * dx + dy * dy;
+        let (columns, rows) = (range(0), range(1));
+        for j in rows {
+            let v = self.start[1] + (j as f64 + 0.5) * self.h - a[1];
+            for i in columns.clone() {
+                let u = self.start[0] + (i as f64 + 0.5) * self.h - a[0];
+                let t = if q > 0. {
+                    ((u * dx + v * dy) / q).clamp(0., 1.)
+                } else {
+                    0.
+                };
+                let distance = length([u - t * dx, v - t * dy]);
+                each(distance, &mut self.cells[j * self.count[0] + i]);
+            }
+        }
+    }
+
+    fn cut(&mut self, a: Point, b: Point, radius: f64, z: f64) {
+        let diagonal = self.diagonal;
+        self.visit(a, b, radius, |distance, cell| {
+            if distance + diagonal <= radius {
+                *cell = cell.min(z);
+            }
+        });
+    }
+
+    fn highest(&mut self, a: Point, b: Point, radius: f64) -> f64 {
+        let reach = radius + self.diagonal;
+        let mut top = f64::NEG_INFINITY;
+        self.visit(a, b, radius, |distance, cell| {
+            if distance <= reach {
+                top = top.max(*cell);
+            }
+        });
+        top
+    }
+}
+
 pub(super) fn calculate(
     model: &Value,
     p: &Value,
     origin: &Origin,
     limits: &Value,
-    target: f64,
+    (target, h): (f64, f64),
     data: &mut Value,
     cancelled: &dyn Fn() -> bool,
 ) -> Checked<Paths> {
@@ -288,7 +367,14 @@ pub(super) fn calculate(
     let oz = origin.position[2];
     let mut upper = number(&limits["stockTop"]);
     let mut paths = Vec::new();
-    let mut entries = Vec::new();
+    let mut entries: Vec<f64> = Vec::new();
+    let mut retracts = Vec::new();
+    let safe = number(&p["safe"]);
+    let radius = number(&p["diameter"]) / 2.;
+    // adaptive-3d.js credits a smaller disk, which leaves room for the arcs.
+    let swept = (radius - 0.004 - if radius >= 0.05 { 0.025 } else { 0. }).max(0.);
+    let mut stock = Stock::new(size(model)?, margins(p), h, number(&p["top"]));
+    let mut last: Option<Point> = None;
     let mut count = 0;
     while upper > target + 1e-8 {
         check(cancelled)?;
@@ -301,11 +387,27 @@ pub(super) fn calculate(
         if count > 350000 {
             return Err(OUTSIDE.into());
         }
-        entries.push(row[0][2].max(number(&p["safe"]).min(z + 0.5)));
+        let entry = row[0][2].max(safe.min(z + 0.5));
+        let mut retract = safe;
+        if let Some(from) = last.filter(|_| entry < safe) {
+            let highest = stock.highest(from, row[0], radius + 0.004);
+            let needed = from[2].max(entry).max(highest + 0.5);
+            let needed = oz + ((needed - oz) * 1000. - 1e-8).ceil() / 1000.;
+            if needed.is_finite() && needed < safe - 0.001 {
+                retract = needed;
+            }
+        }
+        for w in row.windows(2) {
+            stock.cut(w[0], w[1], swept, z);
+        }
+        last = row.last().copied();
+        entries.push(entry);
+        retracts.push(retract);
         paths.push(row);
         upper = z;
     }
     data["pathEntryHeights"] = json!(entries);
+    data["pathRetractHeights"] = json!(retracts);
     data["pathFeeds"] = json!(vec![number(&p["feed"]); paths.len()]);
     data["pathRampEnds"] = json!(vec![0; paths.len()]);
     Ok(paths)

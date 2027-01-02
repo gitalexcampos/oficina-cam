@@ -6,6 +6,7 @@ use super::selection::Selection;
 use super::*;
 use crate::imports::trig;
 use crate::machining::indexed::angle::atan2;
+use crate::machining::surface::arc::{XY, cross, dist, dot, sub, xy};
 use std::f64::consts::{PI, SQRT_2, TAU};
 
 #[path = "floor_arcs.rs"]
@@ -17,27 +18,11 @@ mod refine;
 #[path = "floor_stock.rs"]
 mod stock;
 
-type XY = [f64; 2];
-fn xy(p: Point) -> XY {
-    [p[0], p[1]]
-}
 fn at([x, y]: XY, z: f64) -> Point {
     [x, y, z]
 }
-fn sub(a: XY, b: XY) -> XY {
-    [a[0] - b[0], a[1] - b[1]]
-}
 fn mix(a: XY, b: XY, t: f64) -> XY {
     std::array::from_fn(|i| a[i] + t * (b[i] - a[i]))
-}
-fn dot(a: XY, b: XY) -> f64 {
-    a[0] * b[0] + a[1] * b[1]
-}
-fn cross(a: XY, b: XY) -> f64 {
-    a[0] * b[1] - a[1] * b[0]
-}
-fn dist(a: XY, b: XY) -> f64 {
-    length(sub(a, b))
 }
 fn gap(p: XY, a: XY, b: XY) -> f64 {
     let u = sub(b, a);
