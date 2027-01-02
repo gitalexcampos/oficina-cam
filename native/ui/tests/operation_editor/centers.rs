@@ -201,6 +201,11 @@ fn chamfer_edges_and_chains_from_single_step_source() {
 }
 
 #[test]
+fn chamfer_edge_links_and_height_conflicts() {
+    replay("step-edge-links");
+}
+
+#[test]
 fn whole_step_face_on_a_parallel_draft() {
     replay("step-faces");
 }
@@ -498,7 +503,7 @@ fn replay(group: &str) {
             assert_eq!(panel.editor().tool_number(), Some(31));
             assert_eq!(panel.editor().setup_rows().count(), 5);
             assert!(panel.editor().preview().is_none() && panel.target("save").is_none());
-        } else if group == "step-edges" {
+        } else if matches!(group, "step-edges" | "step-edge-links") {
             let panel = &h.state().panel;
             assert!(!panel.editor().busy() && panel.editor().result().is_none());
             assert!(panel.target("edit").is_none() && panel.target("save").is_none());

@@ -258,6 +258,9 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if key == "operation-error" {
+            return Some(Language::from(self.editor.language()).translated(self.failure()?));
+        }
         if key == "cad-summary" { return self.mapped_label(); }
         if matches!(key, "face-summary" | "faceMultiPass" | "direction" | "facePattern"
             | "limits-summary" | "limitTopRef" | "limitBottomRef") {
@@ -549,8 +552,8 @@ impl OperationPanel {
             }
             return None;
         }
-        if let Some(error) = self.failure() {
-            let label = ui.colored_label(ui.visuals().error_fg_color, lang.translated(error));
+        if let Some(error) = self.text("operation-error") {
+            let label = ui.colored_label(ui.visuals().error_fg_color, error);
             if ui.is_rect_visible(label.rect) {
                 self.targets.insert("operation-error".into(), label.rect.center());
             }
