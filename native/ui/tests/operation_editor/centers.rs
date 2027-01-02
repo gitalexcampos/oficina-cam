@@ -97,6 +97,10 @@ fn stock_edit_revokes_finishing_clearance_in_the_other_rows() {
 fn stock_face_passes_and_recovery() {
     replay("stock-face");
 }
+#[test]
+fn stock_face_limits_and_refusals() {
+    replay("face-limits");
+}
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(

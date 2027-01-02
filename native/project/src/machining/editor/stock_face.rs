@@ -27,6 +27,13 @@ impl Editor {
 
     pub fn change_face_setting(&mut self, key: &str, v: Value) -> Result<(), String> {
         let ok = match key {
+            "limitTopRef" | "limitBottomRef" => matches!(
+                v.as_str(),
+                Some("stock-top" | "model-top" | "model-bottom" | "custom")
+            ),
+            "limitTopOffset" | "limitBottomOffset" => {
+                self.field(key).is_some() && v.as_f64().is_some_and(f64::is_finite)
+            }
             "direction" => matches!(v.as_str(), Some("x" | "y")),
             "facePattern" => matches!(v.as_str(), Some("zigzag" | "oneway")),
             "faceMultiPass" => v.is_boolean(),
@@ -58,6 +65,24 @@ impl Editor {
             p["faceExtraPasses"] = json!(1);
         }
         self.change(p, None)
+    }
+
+    /// Same references and rounding as the worker, without copying a mesh.
+    pub fn stock_face_limits(&self) -> Option<Result<[f64; 2], String>> {
+        if !self.stock_face() {
+            return None;
+        }
+        let input = json!({"model":{"size":self.source["model"]["size"]},"p":self.parameters()?});
+        Some(setup(&input).and_then(|(origin, limits)| {
+            let value = |key: &str| {
+                limits[key]
+                    .as_f64()
+                    .map(|v| v - origin.position[2])
+                    .filter(|v| v.is_finite())
+                    .ok_or_else(|| "INVALID_ARGUMENT".to_string())
+            };
+            Ok([value("top")?, value("bottom")?])
+        }))
     }
 
     /// Resolve only the levels for the form. Full calculation still checks

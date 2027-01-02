@@ -14,6 +14,7 @@ mod origin;
 mod pitch;
 mod tap_post;
 mod stock_face;
+mod stock_limits;
 mod step;
 pub(crate) use step::{step_label, StepDialog};
 mod tools;
@@ -112,6 +113,8 @@ impl OperationPanel {
             ("profileRampStep", "Descida máxima por volta · mm"),
             ("profileRampFeed", "Avanço da rampa · mm/min"),
             ("profileFinishTurns", "Voltas de acabamento"),
+            ("limitTopOffset", "Deslocamento · mm"),
+            ("limitBottomOffset", "Deslocamento · mm"),
             ("faceMarginX", "Margem externa X · mm"),
             ("faceMarginY", "Margem externa Y · mm"),
             ("faceExtension", "Extensão além da fresa · mm"),
@@ -140,7 +143,7 @@ impl OperationPanel {
             if mounting && op != Some("face") {
                 continue;
             }
-            if !stock_face && matches!(key, "faceMarginX" | "faceMarginY" | "faceExtension" | "faceExtraPasses" | "safe") {
+            if !stock_face && stock_face::number(key) {
                 continue;
             }
             let mut label = if stock_face && key == "depth" { "Descida máxima por camada · mm" } else { label };
@@ -243,7 +246,8 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
-        if matches!(key, "face-summary" | "faceMultiPass" | "direction" | "facePattern") {
+        if matches!(key, "face-summary" | "faceMultiPass" | "direction" | "facePattern"
+            | "limits-summary" | "limitTopRef" | "limitBottomRef") {
             return self.face_text(key);
         }
         if key == "post-processor" {
@@ -273,7 +277,7 @@ impl OperationPanel {
             return self.editor.setting(key);
         }
         match key {
-            "step-drill-tip" | "limitBottomOffset" => return self.step.text(key),
+            "step-drill-tip" | "limitBottomOffset" if !self.editor.stock_face() => return self.step.text(key),
             "drill-x" => return Some(&self.xy[0]),
             "drill-y" => return Some(&self.xy[1]),
             "pilot" => {
@@ -349,8 +353,7 @@ impl OperationPanel {
         let mut result = match number {
             _ if cycle => self.editor.edit_cycle(key, number),
             None => self.editor.incomplete(key),
-            Some(n) if self.editor.stock_face()
-                && matches!(key, "faceMarginX" | "faceMarginY" | "faceExtension" | "faceExtraPasses" | "safe") =>
+            Some(n) if self.editor.stock_face() && stock_face::number(key) =>
                 self.editor.change_face_setting(key, n.into()),
             Some(angle) if key == ANGLE => self.editor.contour_angle(angle),
             Some(n) => self.editor.set_number(key, n),
@@ -424,6 +427,7 @@ impl OperationPanel {
             let stock_face = self.editor.stock_face();
             if stock_face {
                 self.face_choices(ui, lang);
+                self.stock_limits(ui, lang);
             }
             if self.editor.setting("operation") == Some("thread") || self.editor.step_available()
                 || (stock_face && (ui.available_height() < 510. || ui.available_width() < 980.)) {
@@ -432,7 +436,7 @@ impl OperationPanel {
                 let row = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
                 egui::ScrollArea::vertical()
                     .id_salt("thread-parameters")
-                    .max_height((ui.available_height() - 5. * row).max(row))
+                    .max_height((ui.available_height() - (if stock_face { 9. } else { 5. }) * row).max(row))
                     .show(ui, |ui| self.parameters_ui(ui, lang));
             } else {
                 self.parameters_ui(ui, lang);
@@ -459,6 +463,7 @@ impl OperationPanel {
                 for i in 0..self.fields.len() {
                     let field = &mut self.fields[i];
                     if self.editor.hidden_pilot(field.key)
+                        || (face && matches!(field.key, "limitTopOffset" | "limitBottomOffset"))
                         || (top_only && matches!(field.key, "depth" | "faceExtraPasses")) {
                         continue;
                     }

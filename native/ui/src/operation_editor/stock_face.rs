@@ -3,10 +3,24 @@ use super::*;
 use centers::fixed;
 use oficina_project_probe::machining::Value;
 
+pub(super) fn number(key: &str) -> bool {
+    matches!(
+        key,
+        "faceMarginX"
+            | "faceMarginY"
+            | "faceExtension"
+            | "faceExtraPasses"
+            | "safe"
+            | "limitTopOffset"
+            | "limitBottomOffset"
+    )
+}
+
 #[derive(Default)]
 pub(super) struct Face {
     last: Option<Value>,
     note: Option<String>,
+    limits: Option<String>,
 }
 
 impl OperationPanel {
@@ -15,7 +29,10 @@ impl OperationPanel {
             return None;
         }
         match key {
-            "direction" | "facePattern" => self.editor.setting(key),
+            "direction" | "facePattern" | "limitTopRef" | "limitBottomRef" => {
+                self.editor.setting(key)
+            }
+            "limits-summary" => self.face.limits.as_deref(),
             "faceMultiPass" => Some(if self.face_multi() { "true" } else { "false" }),
             "face-summary" => self.face.note.as_deref(),
             _ => None,
@@ -100,6 +117,16 @@ impl OperationPanel {
         let p = self.editor.parameters();
         if self.face.last.as_ref() != p {
             self.face.last = p.cloned();
+            self.face.limits = self.editor.stock_face_limits().map(|result| match result {
+                Ok([upper, lower]) => format!(
+                    "{}{} mm\n{}{} mm",
+                    lang.text("Superior: G54 Z"),
+                    fixed(upper),
+                    lang.text("Inferior: G54 Z"),
+                    fixed(lower)
+                ),
+                Err(error) => lang.translated(&error).to_owned(),
+            });
             self.face.note = self.editor.face_note().map(|result| match result {
                 Err(reason) => lang.translated(reason).to_owned(),
                 Ok(f) if f.extra > 0 => format!(
@@ -131,7 +158,15 @@ impl OperationPanel {
                 }
             });
         }
-        if let Some(note) = self.face.note.as_deref() {
+        if let Some(limits) = self.face.limits.as_deref() {
+            ui.label(limits);
+        }
+        if let Some(note) = self
+            .face
+            .note
+            .as_deref()
+            .filter(|n| Some(*n) != self.face.limits.as_deref())
+        {
             ui.label(note);
         }
     }
