@@ -20,7 +20,7 @@ continuam ativos. Não há aprovação de fabricação, de distribuição ou da 
 ## Como o cliente trabalha
 
 O [controlador](../../../../native/project/src/face_host/client.rs) usa o programa e o controle de edição da F1.
-O [cliente](../../../../native/ui/examples/command_support/client.rs) recebe eventos, desenha a árvore, o inspetor,
+O [cliente](../../../../native/ui/src/app.rs) recebe eventos, desenha a árvore, o inspetor,
 o estado do cálculo e a cena. O arquivo inicial vem de `project-oracle/sample/<layout>-before.ofcam`,
 validado por hash. A bancada `save-dock` fornece o enquadramento e os triângulos originais da vista.
 A cena refaz a projeção, as guias e os segmentos a partir do estado do cliente. A seleção XY parte da malha do
@@ -40,7 +40,7 @@ O host reutiliza as pontes de teste de abertura e gravação. Essa origem não i
 
 As linhas abaixo herdam os IDs de botão, evento, campo, estado e teste da [matriz FRT](FACE-ROTAS-F0.md).
 Os casos Windows estão em [client.rs](../../../../native/ui/tests/command/client.rs), [languages.rs](../../../../native/ui/tests/command/languages.rs)
-e [navigation/tests.rs](../../../../native/ui/examples/command_support/navigation/tests.rs). No navegador estão em
+e [navigation/tests.rs](../../../../native/ui/src/app/navigation/tests.rs). No navegador estão em
 [web.cjs](../../../../tests/parity/f3/web.cjs), [variants.cjs](../../../../tests/parity/f3/variants.cjs) e
 [area.cjs](../../../../tests/parity/f3/area.cjs).
 

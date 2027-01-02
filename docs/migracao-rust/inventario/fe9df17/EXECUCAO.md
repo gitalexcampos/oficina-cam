@@ -2,6 +2,20 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## Tela · Etapa T1, formato clássico · 02/01/2027
+
+De `5099ec81` a `6d45a21a`, trazidos da frente da tela sem mudança. [Plano, áreas e divergências](TELA-PLANO.md).
+Cabeçalho, abas, faixa, navegador, cena, painel do Faceamento com quatro abas, rodapé e barra de estado na organização
+antiga. Nenhuma lógica de cálculo mudou. Feita em Opus 5.6, esforço alto.
+
+Na cópia da frente passaram os testes do cliente no Windows, o roteiro F3 na web no clássico e nos dois sentidos do
+tablet, e a comparação do editor inteiro em quatro resoluções. O clássico falhou na primeira rodada por perder o foco
+na troca de formato. Corrigido, só ele foi repetido. Na junção, o cliente compila com a etapa D no Windows.
+
+Não foram repetidos depois disso os tablets na web, os idiomas e os testes da biblioteca. A janela do Windows não foi
+aberta à mão. `edit_tab_and_calculate` e `reopen_saved_face` não rodaram. No Faceamento só diâmetro e número de cortes
+mudam. O resto aparece desabilitado até receber os comandos.
+
 ## Frentes em paralelo e levantamentos de F6, F7 e F10 · 02/01/2027
 
 Cada frente tem a sua cópia do repositório e arquivos exclusivos. Compila uma por vez, com uma trava comum.
@@ -9,8 +23,8 @@ Cada frente tem a sua cópia do repositório e arquivos exclusivos. Compila uma 
 | Frente | Branch | Execução | Situação |
 |---|---|---|---|
 | F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A, B, C e D concluídas |
-| Tela igual à antiga | `experiment/131-tela`, só local | Claude Code, Opus 5.6, esforço alto | Clássico em andamento |
-| Começo da F6 | `experiment/131-f6`, só local | Codex, `gpt-6.3-astra`, esforço alto | Primeiro pacote em andamento |
+| Tela igual à antiga | `experiment/131-tela`, só local | Claude Code, Sonnet 5.6, esforço médio | Clássico junto, tablet em andamento |
+| Começo da F6 | `experiment/131-f6`, só local | Codex, `gpt-6.3-astra`, esforço alto | Primeiro pacote em revisão, movimentos em andamento |
 
 Alex autorizou as duas frentes novas no mesmo dia. A coordenação confere cada entrega, pede a revisão independente,
 faz os commits da F6 e junta tudo nesta branch.
