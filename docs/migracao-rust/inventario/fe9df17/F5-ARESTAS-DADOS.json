@@ -1,0 +1,42 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "58056191d8c1c6b7ad2b6254a4a02d03666665e2",
+  "files": {
+    "windows-27.log": "9b9ac405735ca43b19dc27ce65d767622d5384006c595fb965243f95ddbf7741",
+    "worker14.log": "9d73a14f4f7485ddc3edbd61a5de40d65e38bc077885b5bea8fadb76551911d5",
+    "operation14.log": "c3935648332ac7e453c8a6d5932b83e017550be93b454e81c61f764f57730b7a",
+    "edge-16.log": "d4794f5e2da814fe81ae62f639d05c86349ccf62009452933a3ad23a5d0496c4",
+    "panel14/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "panel14/machining_web_bg.wasm": "dc60674031002481494082592e8b1ea5d62a791ad484373d8861beaae4e0a67f",
+    "panel14/operation_web.js": "f01eb419fc2328bbcddb9332f0ed742c68c224ca4395486372628e715df9fa58",
+    "panel14/operation_web_bg.wasm": "55cbb56114737e5233b49817f9ffcc8148f2273ac72ed85833be438a8fa38586"
+  },
+  "negative": {
+    "negative": "chamfer-step-unexpected-success",
+    "error": "INVALID_PATH",
+    "outputs": 0
+  },
+  "edge": {
+    "name": "step-edges",
+    "cases": 21,
+    "clicks": 210,
+    "edits": 0,
+    "fields": 151,
+    "refusals": 20,
+    "outputs": 0,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "e9b1fe136f89572574d00760ef58ea81f08f768da2dd33a5f88450c9301eb545"
+  }
+}

@@ -2,6 +2,24 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · V-IMP, seleção de arestas em STEP · 02/01/2027
+
+Código `58056191d8c1c6b7ad2b6254a4a02d03666665e2`. [Escopo e reprodução](F5-ARESTAS.md) e
+[dados](F5-ARESTAS-DADOS.json). O painel de Chanfro 2D recebeu 21 cenários
+por alvo no Windows e no Edge/WASM. Foram 151 conferências de estado, dez
+recusas por ambiguidade e dez por falta de cálculo STEP. Sem trajetória.
+O controle negativo do worker foi bloqueado. Regressões de 14 cenários de
+faces e 12 de montagem nos dois alvos. Artefatos em
+`artifacts/131/setup-9e2fa0a5`, módulos em `panel14`.
+
+F5 permanece aberta no [recorte vigente](BACKLOG.md#f5-22).
+[Próximas comparações](F5-PENDENCIAS.md) incluem a extensão de uma aresta
+com lado manual para cadeia, o lado automático e a origem do setup P17.
+Continuam sem aceite o cálculo desse chanfro, as reaberturas adaptativas
+de P32 e as frentes com revisão pendente. Não iniciar F6.
+O espaço livre em C chegou a 1,26 GiB durante a compilação e se recuperou
+sem limpeza. Verificar espaço, cota e destino antes de outro lote de compilação.
+
 ## F5 · Ângulos de passe e prévia na reabertura · 02/01/2027
 
 Código `de788893ea7f80cd6833031e7787db607a1c343f`. [Prova de P32](F5-PASSES.md)

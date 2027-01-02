@@ -102,6 +102,12 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
 - [ ] B23 e P32. Dez reaberturas com quatro referências distintas ainda exigem
   cálculo adaptativo. Conferir as demais [pendências por rota e dependência](F5-PENDENCIAS.md).
 
+- [x] [Aresta e cadeia em STEP original](F5-ARESTAS.md), `58056191`.
+  V-IMP e P25 parciais. Seleção e lado manual de uma aresta em 21 cenários
+  por alvo. Sem cálculo de chanfro STEP ou saída de usinagem.
+- [ ] Conferir lado automático, várias arestas e contornos CAD fechados.
+  Faltam cálculo e integração no cliente.
+
 - [ ] Ligar o retrato do setup ativo ao cliente completo, com revisão, armazenamento da
   biblioteca e mudança de pós durante a edição. A prova do componente não habilita
   persistência ou homologação da sequência.
