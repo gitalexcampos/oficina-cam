@@ -8,7 +8,7 @@ use std::f64::consts::{PI, TAU};
 mod drill;
 mod helix;
 mod options;
-pub(super) use helix::circular_helix;
+pub(super) use helix::{circular_helix, helix_from};
 mod milling;
 mod seat;
 pub(super) fn incompatible_seat(p: &Value) -> bool {

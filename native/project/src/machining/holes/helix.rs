@@ -187,13 +187,26 @@ pub(in crate::machining) fn circular_helix(
     z1: f64,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Vec<[f64; 3]>, Vec<Value>)> {
+    helix_from(0., center, radius, turns, clockwise, [z0, z1], cancelled)
+}
+
+/// The same helix from any angle of the circle.
+pub(in crate::machining) fn helix_from(
+    start_angle: f64,
+    center: XY,
+    radius: f64,
+    turns: usize,
+    clockwise: bool,
+    [z0, z1]: [f64; 2],
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Vec<[f64; 3]>, Vec<Value>)> {
     let mut row = Row::default();
     row.sample_arc(
         cancelled,
         &json!({"meshTolerance":0.003}),
         center,
         radius,
-        0.,
+        start_angle,
         turns as f64 * TAU,
         clockwise,
         z0,

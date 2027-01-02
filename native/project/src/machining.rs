@@ -17,6 +17,7 @@ mod planar;
 #[cfg(feature = "geometry-review")]
 pub use planar::selection_rings::review_rings;
 mod pockets;
+mod refine;
 mod region;
 mod rotary;
 mod selection;

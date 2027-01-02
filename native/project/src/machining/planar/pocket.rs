@@ -25,7 +25,7 @@ pub(super) fn contains(q: Point, wire: &[Point]) -> bool {
     hit
 }
 
-fn seed(wire: &[Point], holes: &[Vec<Point>]) -> Plan<Point> {
+pub(super) fn seed(wire: &[Point], holes: &[Vec<Point>]) -> Plan<Point> {
     for pair in wire.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         let length = distance(a, b);

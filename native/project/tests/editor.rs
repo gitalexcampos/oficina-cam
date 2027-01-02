@@ -13,11 +13,12 @@ fn reference() -> &'static [Value] {
     DATA.get_or_init(|| {
         let js = r#"
         import {authorizedCases} from './tests/parity/f5/profile.mjs';
+        import {authorized} from './tests/parity/f5/closed.mjs';
         import {flat} from './tests/parity/f5/editor.mjs';
         import {generate} from './src/cam/engine.js';
         const input=flat();
         const {paths,limits,origin}=generate(input.model,input.p,undefined,{flatDrillAuthorized:true});
-        console.log(JSON.stringify([{id:'flat',input,expected:{paths,limits,origin}},...await authorizedCases()]));
+        console.log(JSON.stringify([{id:'flat',input,expected:{paths,limits,origin}},...await authorizedCases(),...authorized()]));
         "#;
         let out=Command::new("node").current_dir(concat!(env!("CARGO_MANIFEST_DIR"),"/../.."))
             .args(["--input-type=module","-e",js]).output().unwrap();
@@ -63,7 +64,7 @@ fn check(editor: &Editor, row: &Value) {
 }
 #[test]
 fn authorized_worker_matches_js() {
-    assert_eq!(reference().len(), 60);
+    assert_eq!(reference().len(), 77);
     let mut errors = Vec::new();
     for row in reference() {
         let outcome = open(&row["input"]).and_then(|mut editor| {

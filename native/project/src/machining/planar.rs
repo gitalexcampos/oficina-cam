@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 mod carve;
 mod chamfer;
 mod circle;
+mod closed;
 mod form_lateral;
 mod joint;
 mod lateral;
@@ -393,9 +394,7 @@ fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Va
         "trace" => trace(input, &job, cancelled),
         "vcarve" => carve::generate(input, origin, &limits, cancelled),
         "profile2d" if p["areaMode"] == "model-lines" => lines::generate(input, &job, cancelled),
-        "profile2d" if dxf && p["areaMode"] == "dxf-profile" => {
-            circle::generate(input, origin, &limits, cancelled)
-        }
+        "profile2d" => closed::generate(input, &job, cancelled),
         _ => Err(UNSUPPORTED.into()),
     }?;
     check(cancelled)?;

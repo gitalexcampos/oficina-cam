@@ -5,30 +5,30 @@ use crate::imports::trig;
 use crate::machining::indexed::angle::{acos, atan2};
 use std::f64::consts::PI;
 
-pub(super) type XY = [f64; 2];
+pub(in crate::machining) type XY = [f64; 2];
 
-pub(super) fn xy(p: Point) -> XY {
+pub(in crate::machining) fn xy(p: Point) -> XY {
     [p[0], p[1]]
 }
 
-pub(super) fn sub(a: XY, b: XY) -> XY {
+pub(in crate::machining) fn sub(a: XY, b: XY) -> XY {
     [a[0] - b[0], a[1] - b[1]]
 }
 
-pub(super) fn dot(a: XY, b: XY) -> f64 {
+pub(in crate::machining) fn dot(a: XY, b: XY) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 
-pub(super) fn cross(a: XY, b: XY) -> f64 {
+pub(in crate::machining) fn cross(a: XY, b: XY) -> f64 {
     a[0] * b[1] - a[1] * b[0]
 }
 
-pub(super) fn dist(a: XY, b: XY) -> f64 {
+pub(in crate::machining) fn dist(a: XY, b: XY) -> f64 {
     length(sub(a, b))
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Arc {
+pub(in crate::machining) struct Arc {
     pub start: usize,
     pub end: usize,
     pub center: XY,
@@ -41,29 +41,53 @@ pub(super) struct Arc {
     pub deviation: f64,
 }
 
-pub(super) fn round6(v: f64) -> f64 {
+pub(in crate::machining) fn round6(v: f64) -> f64 {
     let lower = (v.abs() * 1e6).floor();
     let up = v.abs().mul_add(1e6, -(lower + 0.5)) >= 0.;
     ((lower + f64::from(u8::from(up))) / 1e6).copysign(v)
 }
 
-/// arcCandidate without a known center.
-pub(super) fn candidate(row: &[Point], start: usize, end: usize, tolerance: f64) -> Option<Arc> {
-    let z = row[start][2];
-    let a = xy(row[start]);
-    let b = xy(row[(start + end) / 2]);
-    let c = xy(row[end]);
+/// arcCircle: the center of the circle by three points.
+fn through(a: XY, b: XY, c: XY) -> Option<XY> {
     let u = sub(b, a);
     let v = sub(c, a);
     let det = cross(u, v);
-    if row[end][2] != z || dist(c, a) < 0.002 || det.abs() < 1e-10 * (length(u) * length(v)).max(1.)
-    {
+    if det.abs() < 1e-10 * (length(u) * length(v)).max(1.) {
         return None;
     }
-    let target = [
+    Some([
         a[0] + (dot(u, u) * v[1] - dot(v, v) * u[1]) / (2. * det),
         a[1] + (u[0] * dot(v, v) - v[0] * dot(u, u)) / (2. * det),
-    ];
+    ])
+}
+
+/// arcCandidate without a known center.
+pub(in crate::machining) fn candidate(
+    row: &[Point],
+    start: usize,
+    end: usize,
+    tolerance: f64,
+) -> Option<Arc> {
+    around(row, start, end, tolerance, None)
+}
+
+fn around(
+    row: &[Point],
+    start: usize,
+    end: usize,
+    tolerance: f64,
+    known: Option<XY>,
+) -> Option<Arc> {
+    let z = row[start][2];
+    let a = xy(row[start]);
+    let c = xy(row[end]);
+    if row[end][2] != z || dist(c, a) < 0.002 {
+        return None;
+    }
+    let target = match known {
+        Some(center) => center,
+        None => through(a, xy(row[(start + end) / 2]), c)?,
+    };
     let center = std::array::from_fn(|i| a[i] + round6(target[i] - a[i]));
     let radius = dist(a, center);
     if !(0.05..=1e6).contains(&radius) || (dist(c, center) - radius).abs() > 0.000002 {
@@ -130,7 +154,12 @@ pub(super) fn candidate(row: &[Point], start: usize, end: usize, tolerance: f64)
 
 /// The longest window of fitMach3Arcs from one point, with its doubling and
 /// bisection. `last` already excludes blocked segments and feed changes.
-pub(super) fn longest(row: &[Point], start: usize, last: usize, limit: f64) -> Option<Arc> {
+pub(in crate::machining) fn longest(
+    row: &[Point],
+    start: usize,
+    last: usize,
+    limit: f64,
+) -> Option<Arc> {
     let mut best: Option<Arc> = None;
     let mut end = start + 4;
     while end <= last {
@@ -160,14 +189,70 @@ pub(super) fn longest(row: &[Point], start: usize, last: usize, limit: f64) -> O
     best
 }
 
+fn rounded(row: &[Point], origin: &Origin) -> Vec<Point> {
+    row.iter().map(|&p| origin.to_work(p).map(round3)).collect()
+}
+
+/// fitMach3Arcs for one row at a single feed. `accept` receives the samples of
+/// each candidate in model coordinates.
+pub(in crate::machining) fn fit(
+    row: &[Point],
+    origin: &Origin,
+    tolerance: f64,
+    accept: &mut dyn FnMut(&[Point]) -> Checked<bool>,
+) -> Checked<Vec<Value>> {
+    let limit = 0.02_f64.min(tolerance / 4.);
+    let mut arcs = Vec::new();
+    if row.len() < 5 || limit < 0.00001 {
+        return Ok(arcs);
+    }
+    let points = rounded(row, origin);
+    let mut start = 0;
+    while start + 4 < points.len() {
+        let last = (points.len() - 1).min(start + 512);
+        if let Some(arc) = longest(&points, start, last, limit) {
+            if accept(&arc.samples(origin, 0.001))? {
+                start = arc.end;
+                arcs.push(arc.json(0));
+                continue;
+            }
+        }
+        start += 1;
+    }
+    Ok(arcs)
+}
+
+/// stepCircleArcs: the four quadrants of a CAD circle on the output grid.
+pub(in crate::machining) fn step_circle(row: &[Point], origin: &Origin, center: XY) -> Vec<Value> {
+    let stride = (row.len() - 1) / 4;
+    if (row.len() - 1) % 4 != 0 || stride < 4 {
+        return Vec::new();
+    }
+    let points = rounded(row, origin);
+    let center = xy(origin
+        .to_work([center[0], center[1], row[0][2]])
+        .map(round3));
+    let quarter = |i: usize| around(&points, i * stride, (i + 1) * stride, 0.002, Some(center));
+    let Some(arcs) = (0..4).map(quarter).collect::<Option<Vec<_>>>() else {
+        return Vec::new();
+    };
+    arcs.iter()
+        .map(|arc| {
+            let mut arc = arc.json(0);
+            arc["kind"] = json!("step-circle");
+            arc
+        })
+        .collect()
+}
+
 impl Arc {
-    pub(super) fn count(&self, sagitta: f64) -> usize {
+    pub(in crate::machining) fn count(&self, sagitta: f64) -> usize {
         let step = 2. * acos((1. - sagitta / self.radius).clamp(-1., 1.));
         (self.sweep / step.max(1e-6)).ceil().max(2.) as usize
     }
 
     /// mach3ArcSamples. Both ends are the rounded program points themselves.
-    pub(super) fn samples(&self, origin: &Origin, sagitta: f64) -> Vec<Point> {
+    pub(in crate::machining) fn samples(&self, origin: &Origin, sagitta: f64) -> Vec<Point> {
         let count = self.count(sagitta);
         let [x, y, z] = self.first;
         let angle = atan2(y - self.center[1], x - self.center[0]);
@@ -190,7 +275,7 @@ impl Arc {
     }
 
     /// Fields in the order of arcCandidate. `offset` moves a local row.
-    pub(super) fn json(&self, offset: usize) -> Value {
+    pub(in crate::machining) fn json(&self, offset: usize) -> Value {
         json!({"start":offset+self.start,"end":offset+self.end,"center":self.center,
             "clockwise":self.clockwise,"radius":self.radius,"sweep":self.sweep,"z":self.first[2],
             "startPoint":self.first,"endPoint":self.last,"tolerance":self.tolerance,

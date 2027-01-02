@@ -1,7 +1,7 @@
 //! P31–32. Isolated toolpath calculations for the F5 comparison harness.
 //! No persisted motion, fixture certification, simulation or NC authority.
 mod adaptive;
-mod arc;
+pub(super) mod arc;
 mod engagement;
 mod finish;
 mod floor_scope;

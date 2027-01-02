@@ -166,6 +166,9 @@ fn options(p: &Value, dxf: bool) -> Plan<()> {
     {
         return Err("Área de usinagem inválida.".into());
     }
+    if op == Some("profile2d") && area == Some("cavity") {
+        super::super::area::validate(p)?;
+    }
     if op == Some("profile2d")
         && p.get("silhouetteSide")
             .is_some_and(|v| !matches!(v.as_str(), Some("inside" | "outside")))
@@ -284,15 +287,9 @@ pub(super) fn common(model: &Value, p: &Value, cutter: Option<Cutter>) -> Plan<J
     if !known || !matches!(p["direction"].as_str(), Some("x" | "y")) {
         return Err(INVALID.into());
     }
-    if op == "profile2d" {
-        if p["areaMode"] == "model-lines" {
-            lines::validate(p, &limits, cutter.as_ref())?;
-        } else if let Some(cutter) = &cutter {
-            // The edge checks hold for any contour. The closed ones with
-            // these mills are still to come.
-            lines::validate_edge(p, &limits, cutter)?;
-            return Err(UNSUPPORTED.into());
-        }
+    // The checks of a closed contour belong to its own planner.
+    if op == "profile2d" && p["areaMode"] == "model-lines" {
+        lines::validate(p, &limits, cutter.as_ref())?;
     }
     Ok(Job {
         origin,

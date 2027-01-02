@@ -13,7 +13,7 @@ const base='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 execFileSync('git',['diff','--exit-code',base,'--','src','tests/auto','tests/browser','tests/helpers','tests/fixtures']);
 const native='native/ui/target/debug/examples/machining.exe';
 const modules=process.argv.slice(2);
-const all=['setup','selection','step','assembly','indexed','rotary','holes','planar','lines','surface','area','pockets'];
+const all=['setup','selection','step','assembly','indexed','rotary','holes','planar','lines','closed','surface','area','pockets'];
 const summary=[];
 const url=process.env.OFICINA_F5_WASM?pathToFileURL(resolve(process.env.OFICINA_F5_WASM)):null;
 const wasm=url?await import(url.href):null;
