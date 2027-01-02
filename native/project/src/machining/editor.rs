@@ -163,10 +163,12 @@ impl Editor {
     /// geometry-bound zeros with the original selection and review flow.
     pub fn plain_origin_available(&self) -> bool {
         self.setup_available()
-            && matches!(
+            && (matches!(
                 self.setting("operation"),
                 Some("face" | "parallel" | "rough" | "adaptive3d" | "zContour" | "scallop")
-            )
+            ) || self.has_setup_program()
+                && self.has_centers()
+                && self.setting("workbench").is_none_or(|v| v == "xyz"))
             && self
                 .parameters()
                 .is_some_and(|p| p.get("originGeometry").is_none())

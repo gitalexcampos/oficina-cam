@@ -210,6 +210,16 @@ impl BrowserOperation {
             Screen::Placement(p) => p.error(),
         }
     }
+    // Read the saved inputs in the test harness. No results or worker authority.
+    pub fn program_rows(&self) -> String {
+        match &*self.panel.borrow() {
+            Screen::Operation(p) if p.editor().has_setup_program() => {
+                oficina_project_probe::machining::Value::Array(p.editor().setup_rows().cloned().collect()).to_string()
+            }
+            _ => String::new(),
+        }
+    }
+
     pub fn output(&self) -> Vec<u8> {
         match &*self.panel.borrow() {
             Screen::Operation(p) => p.editor().result_bytes().unwrap_or_default(),

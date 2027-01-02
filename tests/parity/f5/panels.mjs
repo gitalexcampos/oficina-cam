@@ -136,7 +136,7 @@ try{
    }finally{await stop()}
    continue;
   }
-  const editors=['setup-library','setup-number','setup-paths','setup-tools','tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
+  const editors=['setup-centers','setup-library','setup-number','setup-paths','setup-tools','tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
@@ -244,6 +244,9 @@ try{
       assert(coords[0]>=0&&coords[0]<viewport.width&&coords[1]>=0&&coords[1]<viewport.height,at+'.'+s.enabled);
      }else if(s.disabled){
       assert.equal(await page.evaluate(key=>globalThis.app.action(key).length,s.disabled),0,at+'.'+s.disabled);
+     }else if(s.program){
+      deep(await page.evaluate(()=>JSON.parse(globalThis.app.program_rows())),s.program,at+'.program')
+      counts.fields++
      }else if(s.invalidated){
       assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0,at);
       assert.equal(await page.evaluate(()=>globalThis.app.output().length),0,at);

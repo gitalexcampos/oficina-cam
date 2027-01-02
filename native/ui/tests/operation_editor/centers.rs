@@ -81,6 +81,10 @@ fn manual_number_and_post_warning() {
 fn active_library_owns_defaults_and_example_numbers() {
     replay("setup-library");
 }
+#[test]
+fn g54_holes_change_the_whole_setup_without_moving_a_center() {
+    replay("setup-centers");
+}
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(
@@ -102,7 +106,7 @@ fn replay(group: &str) {
     for row in rows {
         let id = row["id"].as_str().unwrap();
         let step_review = row["stepReview"] == true;
-        let target = if matches!(group, "setup-paths" | "setup-number" | "setup-library") {
+        let target = if matches!(group, "setup-paths" | "setup-number" | "setup-library" | "setup-centers") {
             Target {project: "example".into(), setup: "1".into(), revision: 1}
         } else {
             Target {project: "A".into(), setup: "1".into(), revision: 3}
@@ -265,6 +269,9 @@ fn replay(group: &str) {
                 assert_eq!(h.state().panel.failure(), Some(error), "{at}");
             } else if let Some(field) = step["disabled"].as_str() {
                 assert!(h.state().panel.target(field).is_none(), "{at}.{field}");
+            } else if step["program"].is_array() {
+                let rows = h.state().panel.editor().setup_rows().cloned().collect();
+                placement::equal(&oficina_project_probe::machining::Value::Array(rows), &step["program"], &at);
             } else if step["invalidated"] == true {
                 assert!(h.state().panel.target("save").is_none(), "{at}");
                 assert!(h.state().panel.editor().result().is_none(), "{at}");
