@@ -87,6 +87,12 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   em `0cc245b2` e `d4ae90a0`. [Revogação por margem](F5-PROGRAMA-T.md#autorizações-de-acabamento-e-margem)
   em `c4392152`, incluindo a linha desmarcada. Prova nos dois alvos com dez idiomas.
 
+- [x] [Faceamento de bloco XYZ](F5-XYZ.md) com direção, padrão, extensão, passagens,
+  margens e referências de altura em `448d9ecd` e `18da7532`. Em cada alvo,
+  102 respostas completas e 40 recusas em dois grupos de dez cenários.
+- [ ] P22 continua com regiões selecionadas, integração ao host e conferência
+  de material. A prova de bloco inteiro não qualifica essas dependências.
+
 - [ ] Ligar o retrato do setup ativo ao cliente completo, com revisão, armazenamento da
   biblioteca e mudança de pós durante a edição. A prova do componente não habilita
   persistência ou homologação da sequência.

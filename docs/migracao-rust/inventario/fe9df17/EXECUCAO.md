@@ -2,6 +2,28 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · Painel XYZ de faceamento · 02/01/2027
+
+Em `448d9ecd` e `18da7532`, [faceamento de bloco XYZ](F5-XYZ.md)
+em dez idiomas. Windows egui e Edge/WASM compararam 102 resultados
+e 11.040 pontos por alvo, mais 40 recusas. Houve recálculo, edição da
+operação salva, cancelamento no Edge e regressão de altura STEP.
+O [registro das cinco baterias](F5-XYZ-DADOS.json) inclui esses dois grupos
+e três anteriores de furos. São 60 cenários, 231 resultados, 35.738 pontos e
+79 recusas por alvo, por revisão, sem somar as repetições de regressão.
+
+Conferir `node tests/parity/f5-xyz-check.mjs --local` e
+`node tests/parity/f5-scope.mjs`. Os artefatos estão em `artifacts/131/setup-9e2fa0a5`.
+Cerca de 7,1 GiB livres depois dos testes. Reavaliar antes de qualquer compilação.
+Manter o manifesto dos seis arquivos de P24 e a árvore de testes isolada.
+
+F5 aberta. Os [22 adiados](BACKLOG.md#f5-22) continuam sem aceite.
+Não há nova autorização para as cinco revisões pendentes, B20 ou B22.
+Ainda faltam a seleção geral de geometria e origem, variantes e integrações
+de operação, montagem, 3+1 e rotativo, V-IMP e FRT-16. Próxima frente
+independente, seleção inequívoca de geometria em P16 no domínio suportado.
+Nenhuma sequência, saída NC ou etapa de F6 iniciada.
+
 ## F5 · Origem, margem e controlador de macho · 02/01/2027
 
 [Provas de P17 e P27–29](F5-PROGRAMA-T.md#origem-g54-no-editor-de-furos) em

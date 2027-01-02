@@ -1,0 +1,207 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "system": "Windows egui",
+  "browser": "Edge 159.0.4402.78 WASM",
+  "groups": [
+    {
+      "revision": "0cc245b20bea9a6231dcc94f349a9363d8fc2a58",
+      "windows": {
+        "test": "g54_holes_change_the_whole_setup_without_moving_a_center",
+        "log": "windows-8.log"
+      },
+      "edgeLog": "edge-8.log",
+      "edge": {
+        "name": "setup-centers",
+        "cases": 10,
+        "clicks": 160,
+        "edits": 10,
+        "fields": 190,
+        "refusals": 10,
+        "outputs": 50,
+        "interruptions": 0,
+        "languages": [
+          "pt",
+          "en",
+          "es",
+          "de",
+          "it",
+          "fr",
+          "ru",
+          "tr",
+          "pl",
+          "zh-TW"
+        ],
+        "sha256": "8ab3f6c54ab92e255ccb5ffed52adfae8d00e143df7abaa5fafc0f9caff11ccb"
+      },
+      "points": 24240,
+      "files": {
+        "windows-8.log": "17bc7087a0735c34284203f1b69913846174a754298c645ca0bc170fcc5ab8c9",
+        "edge-8.log": "eec565b31f894146388a83027a51a6a484a4ef1bb9e440c3230e1973b571d946",
+        "panel8/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+        "panel8/machining_web_bg.wasm": "3d44b5c0b19eb038b0f6b377341dde95304e139fae0527211cdf0cb112c42e9c",
+        "panel8/operation_web.js": "7cddd7edece4e74c82879fc560ff216e4b93c86384c16ed105e0bc3e2c808033",
+        "panel8/operation_web_bg.wasm": "a8cd4b244897abbf201841a5109e683d523c6bc63993c5a5b28f26dca821aa7f"
+      }
+    },
+    {
+      "revision": "d4ae90a021e163ed5f5c891993d8ea7f459c11b0",
+      "windows": {
+        "test": "tapping_controller_tracks_the_active_setup",
+        "log": "windows-13.log"
+      },
+      "edgeLog": "edge-9.log",
+      "edge": {
+        "name": "setup-post",
+        "cases": 20,
+        "clicks": 171,
+        "edits": 0,
+        "fields": 74,
+        "refusals": 29,
+        "outputs": 39,
+        "interruptions": 0,
+        "languages": [
+          "pt",
+          "en",
+          "es",
+          "de",
+          "it",
+          "fr",
+          "ru",
+          "tr",
+          "pl",
+          "zh-TW"
+        ],
+        "sha256": "a7cdf7fb40d68da5ab8c88f218131428cde163eea3975661cf8c09136a25158d"
+      },
+      "points": 234,
+      "files": {
+        "windows-13.log": "766384ba1fd824c6c2ca31bfe024061ce6bd82054e03be6d7022d636022cd401",
+        "edge-9.log": "4e12fa5d501ea7a4a135a56d8386e9ba7178c51b935028038b8d479b29f940c5",
+        "panel9/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+        "panel9/machining_web_bg.wasm": "c5e44c2d7b8f845b672695e2229399149c1c0024b599f1759c8c27c8a0bcfe21",
+        "panel9/operation_web.js": "353550ceb500b7d1ec00cc915a56d848b0e66c54b53d9dddd00fb23a830395e5",
+        "panel9/operation_web_bg.wasm": "b2a326ea8452d64f1409c907132c98b402e8ffa09fc3df56f86213e004e8b266"
+      }
+    },
+    {
+      "revision": "c43921524b106224d904d5cac54013661e2dbb00",
+      "windows": {
+        "test": "stock_edit_revokes_finishing_clearance_in_the_other_rows",
+        "log": "windows-14.log"
+      },
+      "edgeLog": "edge-10.log",
+      "edge": {
+        "name": "setup-clearance",
+        "cases": 10,
+        "clicks": 70,
+        "edits": 20,
+        "fields": 40,
+        "refusals": 0,
+        "outputs": 40,
+        "interruptions": 0,
+        "languages": [
+          "pt",
+          "en",
+          "es",
+          "de",
+          "it",
+          "fr",
+          "ru",
+          "tr",
+          "pl",
+          "zh-TW"
+        ],
+        "sha256": "d623820dd4b4847e32e1d937d62a80ee967e6f2dbecbda523408c8bffd68ec52"
+      },
+      "points": 224,
+      "files": {
+        "windows-14.log": "67fc0889a6ac30051522e2d34408ac7743a0cd9063821c9a392fc1f3731ed323",
+        "edge-10.log": "be0ec27682b107d9d6749d07ef9cb7aa6f6839c492eec50cd8cd50946214e8ae",
+        "panel9/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+        "panel9/machining_web_bg.wasm": "c5e44c2d7b8f845b672695e2229399149c1c0024b599f1759c8c27c8a0bcfe21",
+        "panel9/operation_web.js": "353550ceb500b7d1ec00cc915a56d848b0e66c54b53d9dddd00fb23a830395e5",
+        "panel9/operation_web_bg.wasm": "b2a326ea8452d64f1409c907132c98b402e8ffa09fc3df56f86213e004e8b266"
+      }
+    },
+    {
+      "revision": "448d9ecd9a270e739587ce2f6262fa79f332eba8",
+      "windows": {
+        "test": "stock_face_passes_and_recovery",
+        "log": "windows-15.log"
+      },
+      "edgeLog": "edge-11.log",
+      "edge": {
+        "name": "stock-face",
+        "cases": 10,
+        "clicks": 147,
+        "edits": 92,
+        "fields": 325,
+        "refusals": 10,
+        "outputs": 52,
+        "interruptions": 0,
+        "languages": [
+          "pt",
+          "en",
+          "es",
+          "de",
+          "it",
+          "fr",
+          "ru",
+          "tr",
+          "pl",
+          "zh-TW"
+        ],
+        "sha256": "67a2b37c276b3931c18ce32c146c6c2a8294a3062fc937073053f37f0d897c52"
+      },
+      "points": 7600,
+      "files": {
+        "windows-15.log": "366d80bae05899e3042d1335c2c4d892875a321628b7c960b0ea256b7e936222",
+        "edge-11.log": "51223093c58817fbe92fa8a292ffd88991a1d1db45cd5c5fd1dfea6850228905",
+        "panel10/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+        "panel10/machining_web_bg.wasm": "382f822c245fa938e6a1aba45c0eb9227db89e6970c17e462d8dfd66160dd8b5",
+        "panel10/operation_web.js": "52a46ee4b2331f17d70bc7b41e14d8c9628b87874cbce9af447a0fbbb8e02e89",
+        "panel10/operation_web_bg.wasm": "3c6c1e4b5eb69bb7c514a4e595d7cecd179f116a3a1d683a6b0797caf3dcbb70"
+      }
+    },
+    {
+      "revision": "18da7532d71802dbbfbfbfb004d4777e5c9ba8bb",
+      "windows": {
+        "test": "stock_face_limits_and_refusals",
+        "log": "windows-17.log"
+      },
+      "edgeLog": "edge-12.log",
+      "edge": {
+        "name": "face-limits",
+        "cases": 10,
+        "clicks": 150,
+        "edits": 60,
+        "fields": 140,
+        "refusals": 30,
+        "outputs": 50,
+        "interruptions": 0,
+        "languages": [
+          "pt",
+          "en",
+          "es",
+          "de",
+          "it",
+          "fr",
+          "ru",
+          "tr",
+          "pl",
+          "zh-TW"
+        ],
+        "sha256": "6c46cc1bc981c531d97f2c05050f6cbfd6e34dff9b06dafc302de0deee4f7ba3"
+      },
+      "points": 3440,
+      "files": {
+        "windows-17.log": "2f9cb581f8ff0f77987cced252b7961c17a82ed5a8daeb8e3300fd6488ec4424",
+        "edge-12.log": "aacda4babe31e444732d09a0f70ac7996f7c6fa01e185a7342ec0ab975fb764d",
+        "panel11/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+        "panel11/machining_web_bg.wasm": "09c02bf454d210a5d4c09136fddd7f869afc2c5fa76f1912e0d8041c640ab9fc",
+        "panel11/operation_web.js": "4377730559dd5b92af9cea8494b4255c2a728e370a76fd35a5de20dee7b22b29",
+        "panel11/operation_web_bg.wasm": "cade89e5c827419c5f66d547aa84d80bb79c3a366bb2c046c4c557cf9e31f3f9"
+      }
+    }
+  ]
+}
