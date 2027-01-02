@@ -106,3 +106,8 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
   A manutenção precisa decidir a representação e o limite exato. Nenhuma
   tolerância foi adotada. O novo 2B mantém as duas margens propostas.
   `oblique-above` não dispõe da soma das duas folgas no pedido armazenado.
+  [Adendo de 01/01/2027](F5-CONTROLES-74df0df9.md). Reproduzido um par
+  fora dos 19, a 10,0056 mm entre centros. O JS e o editor Rust aprovado
+  em Windows e Edge permitem a posição com 1,6 µm antes e 1,2 µm depois
+  do arredondamento. A variante com guia atinge a faixa de suporte abaixo
+  do teto. Manter o bloqueio até revisão da triagem, dos movimentos e das guias.

@@ -1,5 +1,11 @@
 # F5 · Revisão local de origem, rampas e recusas
 
+**Pareceres e verificação em `8e72c9b2`.** [Prévia, folga, limites e evidências](F5-CONTROLES-74df0df9.md).
+Veto nas duas propostas. O reforço de estado em `0500d8a7` impede conservar
+a prévia de grade fixa com parâmetros adaptativos. A integridade da resposta
+do trabalhador e os cálculos das revisões 1 e 5 continuam pendentes.
+Preservar os seis arquivos locais, B20 e B22. Nenhum novo aceite dos 22.
+
 **Adendo à revisão 1 em `b63a7934`.** [Conferência da nova captura P31](p24-p31-c64a2453/P31-CONFERENCIA-74078b33.md).
 Os registros reextraídos cobrem o bruto nominal da referência nas 876 ligações.
 A prova de 500 µm não reproduz as proteções da grade. Em 66 travessias há

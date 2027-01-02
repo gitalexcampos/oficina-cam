@@ -2,6 +2,32 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · prévia restaurada e limites P24/P31
+
+Entrada em `74df0df9b6fc292e679026d62be67bc29d5a4947` com seis arquivos de P24
+fora do commit, preservados por hash. [Evidências e reprodução](F5-CONTROLES-74df0df9.md).
+
+- [x] `6f1917bf` reproduziu em Windows as 12 prévias de grade fixa graváveis
+  sob parâmetros adaptativos. Três controles de círculo no editor Windows e
+  no painel Edge confirmaram a perda de folga de B22 e o caso com guia.
+- [x] `0500d8a7` corrigiu a invalidação em `program/edit.rs`. Quatro testes de
+  estado e 12/12 por alvo pela API do editor Windows e Edge/WASM. Nenhuma
+  prévia antiga na reabertura, Salvar recusado até recálculo, grade fixa
+  preservada. A falha de integridade do trabalhador continua separada.
+- [x] `8e72c9b2` conferiu 3.552 coordenadas, 96 empates e o efeito da ordem
+  em 48 observações. Em ensaio isolado, 984 alterações de resposta escapam
+  à verificação de estrutura da bancada. Reproduzidos os dois limiares de Z.
+- [ ] Ambos os pareceres recebidos vetam a integração. A versão posterior
+  de P24 está apenas na bancada. Revisões 1 e 5 pendentes para os cálculos.
+  Preservar os controles e a recusa quando faltar demonstração. A primeira
+  comparação de cada grupo depende do escopo autorizado pela manutenção CAM.
+
+F5 aberta, 11/33 comprovados. Permanecem dez círculos P24 e doze desbastes
+P31. Nenhum novo aceite de percurso. Sem saída, publicação ou passagem de fase.
+Após comprovação técnica dos 22 nos dois alvos, registrar o checkpoint e
+encerrar o contexto antes de iniciar outro lote. A passagem para F6 exige
+fechamento formal da F5.
+
 ## F5 em andamento · 01/01/2027 · conferência das novas evidências P31
 
 Entrada limpa `74078b33f5dceb9fa9cda77f547a62c0d0d8f91e`.

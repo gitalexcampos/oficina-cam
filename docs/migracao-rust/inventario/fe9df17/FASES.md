@@ -41,6 +41,10 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Restauração de prévia e ensaios de limite](F5-CONTROLES-74df0df9.md).
+  Em `0500d8a7`, 12/12 prévias antigas descartadas na API do editor por alvo.
+  Continuam abertas as revisões 1 e 5 e as 22 diferenças de percurso.
+
 - [x] [Segunda resposta e teste de 22 recusas](p24-p31-c64a2453/README.md)
   em `bf12d818`. Adaptador do editor Windows e regressão do painel Edge.
   Revisões 5 e 1 sem decisão funcional. Permanecem dez círculos e doze

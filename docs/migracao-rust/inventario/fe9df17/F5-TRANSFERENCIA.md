@@ -1,5 +1,12 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Checkpoint em `8e72c9b2`.** [Novas provas e correção de estado](F5-CONTROLES-74df0df9.md).
+Os seis arquivos locais de P24 correspondem à versão com veto. Não compilar
+o checkout como se fosse a base aprovada. Houve também veto da proposta P31.
+Em `0500d8a7` foi corrigido o reaproveitamento de prévia fixa na reabertura.
+Faltam os dez pares e os doze desbastes. Manter o contexto até as provas
+dos 22 ou um bloqueio efetivo, sem trocar de fase por exclusão de casos.
+
 **Checkpoint P31 em `b63a7934`.** A [nova captura](p24-p31-c64a2453/P31-CONFERENCIA-74078b33.md)
 trouxe as testemunhas de separação e cobertura e uma prova do bruto nominal.
 Não é necessário pedir os mesmos registros nem repetir o levantamento.
