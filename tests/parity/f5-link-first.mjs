@@ -16,6 +16,10 @@ assert.equal(hash(raw),'36ed5bd71a47154824a27d4f35ec95f149e6b5ab8f3689e313cfd691
 execFileSync('git',['diff','--quiet','fe9df17bdc9875d3366f924650b79fb10d4da0c5','--','src']);
 const source=readFileSync(root+'approved/cam-core/src/link.rs');
 assert.equal(hash(source),'59b79dc846bcf4726a3a1cb037b10292a51a799ce6d8d05e45718c36282c4cee');
+for(const [file,digest] of [
+ ['stock.rs','52dadd80db66dd37b5d9bce3bbc496d950d9fe39f1441f753ec11df86efb2f3f'],
+ ['cutter.rs','f04c656e1120c6a37bd5dee003e030da24a3d5b315ea69f721991b2e54ca5d87']
+])assert.equal(hash(readFileSync(root+'approved/cam-core/src/'+file)),digest);
 const wasm=readFileSync(root+'target/wasm32-unknown-unknown/debug/oficina_cam_core.wasm');
 const module=new WebAssembly.Module(wasm);
 assert.deepEqual(WebAssembly.Module.imports(module),[]);
@@ -98,7 +102,9 @@ function check(capture){
  assert(!reference.links.replayLimited);
  const n=paths.length;
  const points=paths.reduce((acc,row)=>acc+row.length,0);
- assert.deepEqual([id,n,points],['surface-rough-x+flat',88,396]);
+ assert.equal(id,'surface-rough-'+p.originAxis+p.tool);
+ assert.equal(n,p.originAxis[0]==='x'?88:60);
+ if(id==='surface-rough-x+flat')assert.equal(points,396);
  const fields=['pathEntryHeights','pathRetractHeights'];
  for(const name of fields){
   for(const r of [plan,reference,capture])assert.equal(r[name].length,n);
@@ -125,16 +131,34 @@ function check(capture){
  assert.equal(end.cells,reference.links.gridCells);
  same(end.h,reference.links.gridResolution,'grid resolution');
  assert.equal(stream.next().done,true);
- console.log(JSON.stringify({id,rows:n,points,initial:1,plans:n-1,components:results.length,
+ const record={id,rows:n,points,initial:1,plans:n-1,components:results.length,
   cuts:end.cuts,cells:end.cells,h:end.h,tested:end.work,first:results.slice(0,2),last:results.slice(-2),
-  digest:hash(results.join('')),wasm:hash(wasm)}));
+  digest:hash(results.join('')),wasm:hash(wasm)};
+ console.log(JSON.stringify(record));
+ return record;
 }
-const selected=JSON.parse(raw.toString('utf8')).filter(r=>r.id==='surface-rough-x+flat');
-assert.equal(selected.length,1);
+const all=JSON.parse(raw.toString('utf8'));
+const first=all.find(r=>r.id==='surface-rough-x+flat');
+assert(first);
+const scope=process.argv[2]??'first';
+assert(['first','sequence'].includes(scope));
 const previous=process.env.OFICINA_LINK_JS;
 try{
  process.env.OFICINA_LINK_JS='1';
- check(selected[0]);
+ const start=check(first);
+ if(scope==='sequence'){
+  const results=[start];
+  assert.equal(all.length,12);
+  const combinations=new Set();
+  for(const axis of ['x+','y+','x-','y-']){
+   for(const tool of ['ball','flat','tapered-ball'])combinations.add('surface-rough-'+axis+tool);
+  }
+  assert.deepEqual(new Set(all.map(row=>row.id)),combinations);
+  // No second case is calculated until all checks on the first one have succeeded.
+  for(const row of all)if(row!==first)results.push(check(row));
+  const total=key=>results.reduce((a,r)=>a+r[key],0);
+  assert.deepEqual([total('rows'),total('points'),total('plans'),total('components')],[888,7026,876,1776]);
+ }
 }finally{
  if(previous===undefined)delete process.env.OFICINA_LINK_JS;
  else process.env.OFICINA_LINK_JS=previous;

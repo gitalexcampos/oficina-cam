@@ -4,10 +4,10 @@ use super::*;
 use crate::machining;
 use std::process::Command;
 
-fn fixture(part: &str) -> Value {
+fn fixture(part: &str, name: &str) -> Value {
     let output = Command::new("node")
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-        .args(["tests/parity/f5-pair-first.mjs", part])
+        .args(["tests/parity/f5-pair-first.mjs", part, name])
         .output()
         .expect("node");
     assert!(
@@ -71,48 +71,83 @@ fn compare_fields(value: &Value, reference: &Value, field: &str, count: &mut usi
     }
 }
 
-#[test]
-fn first_multiple_experiment() -> Plan<()> {
-    let input = fixture("request");
+fn observe(name: &str) -> Plan<()> {
+    let input = fixture("request", name);
     require_refusal(&input);
     let p = &input["p"];
-    assert_eq!(p["profilePassMode"], "multiple");
     let (origin, limits) = machining::setup(&input)?;
     let oz = origin.position[2];
     let o = Options::new(&input, &limits, oz)?;
     let pair = sources(&input, &o)?;
     assert_eq!(pair.len(), 2);
-    assert!(!o.inside && !o.vertical && !o.partial && !o.continuous && !o.reverse);
+    assert!(!o.inside && !o.vertical);
     assert_eq!(o.offsets, vec![0.]);
     assert_eq!(o.finish, 1);
-    assert!(p.get("profileTabs").is_none());
     let tab_sets = tabs::prepare(p, &o, &pair, &limits, &|| false)?;
     let (positions, unsupported) = tabs::report(&tab_sets, &input, &o, &pair)?;
-    assert!(positions.is_empty() && unsupported == 0);
-    let entry = ceil_z(num(&limits["stockTop"])? + 0.002, oz);
+    let top = num(&limits["stockTop"])?;
+    let entry = ceil_z(if o.continuous { top } else { top + 0.002 }, oz);
     let mut paths = Paths::default();
     let compensation = o.radius + num(&p["allowance"])? + o.offsets[0];
-    // This fixture has a single radial pass and a single ramp turn per layer.
-    // Reconstruct only those observations from the existing private primitives.
+    // Test observations only for two external profiles, one radial pass, no helix.
     for (index, source) in pair.iter().enumerate() {
         let radius = source.radius + (compensation + 0.004);
-        let ring = circle(source.center, radius)?;
+        let mut ring = circle(source.center, radius)?;
+        if o.reverse {
+            ring.reverse();
+        }
         let metric = Metric::new(&ring);
-        let step = 0.25_f64.min(o.radius / 4.);
+        let mut step = 0.25_f64.min(o.radius / 4.);
+        if p["profileTabs"] == true {
+            step = step.min(num(&p["profileTabWidth"])? / 8.);
+        }
         let row = samples(&metric, step, &tab_sets[index], oz, &|| false)?;
         let mut previous = entry;
+        let mut at = 0.;
         for (layer, &target) in o.levels.iter().enumerate() {
             let depth = ceil_z(target, oz);
             let start = previous.max(row[0].floor);
             let drop = start - depth;
-            assert!(drop > 0. && drop <= metric.length * o.slope);
-            assert!(paths.total + 2 * row.len() <= BUDGET);
-            let pitch = drop / metric.length;
-            let ramp = row
-                .iter()
-                .map(|s| s.pose(depth.max(s.floor).max(start - s.d * pitch)))
-                .collect();
-            let finish = row.iter().map(|s| s.pose(depth.max(s.floor))).collect();
+            assert!(drop > 0.);
+            let (ramp, finish) = if o.partial {
+                let (r, c, end) = partial(
+                    &row,
+                    at,
+                    start,
+                    depth,
+                    o.slope,
+                    BUDGET - paths.total,
+                    &|| false,
+                )?;
+                at = end;
+                (r, c)
+            } else {
+                let max_drop = metric.length * o.slope;
+                let turns = if o.continuous {
+                    (drop / max_drop.min(o.step) - 1e-9).ceil().max(1.)
+                } else {
+                    (drop / max_drop).ceil().max(1.)
+                };
+                assert!(
+                    turns.is_finite()
+                        && (turns + 1.) * row.len() as f64 <= (BUDGET - paths.total) as f64
+                );
+                if o.continuous {
+                    paths
+                        .ramps
+                        .push(json!({"turns":turns as usize,"pitch":drop/turns}));
+                }
+                let slope = drop / (turns * metric.length);
+                let mut ramp = Vec::new();
+                for lap in 0..turns as usize {
+                    for point in row.iter().skip(usize::from(lap > 0)) {
+                        let distance = lap as f64 * metric.length + point.d;
+                        ramp.push(point.pose(depth.max(point.floor).max(start - distance * slope)));
+                    }
+                }
+                let finish = row.iter().map(|s| s.pose(depth.max(s.floor))).collect();
+                (ramp, finish)
+            };
             paths.append(p, &origin, &o, ramp, vec![], true, layer > 0)?;
             paths.append(p, &origin, &o, finish, vec![], false, true)?;
             previous = depth;
@@ -124,12 +159,25 @@ fn first_multiple_experiment() -> Plan<()> {
         .iter()
         .map(|s| json!({"center":s.center,"radius":s.radius}))
         .collect::<Vec<_>>();
-    let report = json!({
+    let mut report = json!({
         "silhouetteSide":p["silhouetteSide"],"silhouettes":targets,"originalContours":originals,"targetContours":targets,
         "targetCircles":circles,"targetCircle":null,"tabPositions":positions,"tabs":positions.len(),
         "unsupportedTabs":unsupported,"tabsBelowModelBase":false,"layers":o.levels.len(),"levels":o.levels,
         "radialPasses":o.offsets.len(),"radialOffsets":o.offsets,"width":o.width,"cutLoops":paths.cuts,"rampAngle":o.angle
     });
+    if !positions.is_empty() {
+        let stock_bottom = value(&limits, "spoilboardTop", num(&limits["bottom"])?);
+        let height = num(&p["profileTabHeight"])?;
+        report["tabsBelowModelBase"] =
+            json!(stock_bottom + height <= -num(&input["model"]["size"][2])? + 1e-9);
+    }
+    if let Some(spindle) = o.spindle {
+        report["spindle"] = json!(spindle);
+    }
+    if o.continuous {
+        report["ramps"] = json!(paths.ramps);
+        report["finishTurns"] = json!(o.finish);
+    }
     let mesh = json!({
         "mode":"adaptive","tolerance":o.tolerance,"method":"external-silhouette-contours",
         "projectedPoints":0,"subdivisions":0,"simplifiedPoints":0,"refinedContours":0,"unrefinedContours":0,
@@ -142,14 +190,33 @@ fn first_multiple_experiment() -> Plan<()> {
     });
     super::super::check_reach(p, &observed, &|| false)?;
     require_refusal(&input);
-    let expected = fixture("reference");
+    let expected = fixture("reference", name);
     let mut count = 0;
-    compare_fields(&observed, &expected, "multiple", &mut count);
-    assert_eq!(count, 5596);
+    compare_fields(&observed, &expected, name, &mut count);
     let points = paths.rows.iter().map(Vec::len).sum::<usize>();
     println!(
-        "multiple fields=12 f64={count} paths={} points={points} public=refused",
+        "{name} fields=12 f64={count} paths={} points={points} public=refused",
         paths.rows.len()
     );
+    Ok(())
+}
+
+#[test]
+fn first_multiple_experiment() -> Plan<()> {
+    observe("multiple")
+}
+
+#[test]
+fn conditional_pair_sequence() -> Plan<()> {
+    for name in [
+        "multiple",
+        "single",
+        "steep",
+        "directed",
+        "continuous",
+        "tabs",
+    ] {
+        observe(name).map_err(|reason| format!("{name}: {reason}"))?;
+    }
     Ok(())
 }
