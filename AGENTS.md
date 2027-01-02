@@ -36,6 +36,10 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   Deixe o acabamento para depois. Não repita testes por cosmética, pixel, foco ou gesto incidental.
   Verifique já qualquer alteração que afete acesso, comportamento, dados ou segurança.
 
+- Por decisão de Alex em 02/01/2027, o objetivo atual é somente portar o JavaScript para Rust. Se algo parecer errado
+  ou puder ser melhorado, não pare para implementar. Porte como está no JavaScript e registre o achado no
+  [backlog](docs/migracao-rust/inventario/fe9df17/BACKLOG.md) para uma revisão posterior.
+
 - Antes de se afastar do porte direto, apresente a Alex a proposta, o motivo e o impacto esperado e aguarde
   aprovação explícita e específica. Só os 33 casos de [F5-REVISAO](docs/migracao-rust/inventario/fe9df17/F5-REVISAO.md)
   já têm autorização de estratégia se o porte direto for inviável. Conserve as revisões obrigatórias, negativas e proteções.
