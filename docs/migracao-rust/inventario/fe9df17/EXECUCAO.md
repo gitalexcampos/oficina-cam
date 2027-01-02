@@ -2,6 +2,17 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P25, escolha por aresta no Windows · 02/01/2027
+
+[Escopo e registros](F5-LADOS-STEP.md) em `6704cac10de2fd4fcb802e5ea254f01ad48639ab`.
+Passaram os nove testes do painel nativo em `native33.out`, incluindo as
+regressões de G54 e de revogação por margem. Com o aviso de conferência
+da seleção pendente passaram novamente os dois testes específicos em
+`native34.out`. A prova JS de 12 lados nas duas peças fica registrada
+separadamente. Nenhum deles foi computado automaticamente pelo Rust.
+O próximo teste usa `step-zero` e `step-sides` no Edge. Evitar compilação
+concorrente. F5 permanece aberta. Manter as revisões e os 22 adiados.
+
 ## F5 · P17, conferência nativa do zero STEP · 02/01/2027
 
 [Prova parcial e comandos](F5-ZERO-STEP.md) em `7b98a195a76c64c0da16b689029f9b714cf0c608`.

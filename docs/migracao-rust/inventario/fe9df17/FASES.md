@@ -112,6 +112,10 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
 - [x] [Lado de uma aresta e conflito de altura](F5-ARESTAS.md#vínculo-do-lado-e-conflito-de-altura)
   em `d7bb182e`. Nas vistas superior e lateral, dez roteiros nos dois alvos.
 
+- [ ] [Edição do lado por ID em cadeias STEP](F5-LADOS-STEP.md),
+  `6704cac1`. Parâmetros e vínculos conferidos no Windows. Faltam a
+  verificação web e a determinação geométrica do lado livre.
+
 - [ ] Conferir lado automático, várias arestas e contornos CAD fechados.
   Faltam cálculo e integração no cliente.
 

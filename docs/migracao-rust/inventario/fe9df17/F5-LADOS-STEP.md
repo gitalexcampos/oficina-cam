@@ -1,0 +1,83 @@
+# F5 · Modo e escolhas de lado em várias arestas STEP
+
+P25 parcial, código `6704cac10de2fd4fcb802e5ea254f01ad48639ab`. Prova nativa.
+Complementa [arestas e cadeias](F5-ARESTAS.md). Não habilita percurso
+de chanfro STEP, exportação ou simulação da sequência.
+
+## Comportamento
+
+O painel usa os controles do aplicativo de referência para registrar o
+modo, o lado das linhas abertas e a escolha manual por aresta. A escolha
+segue o identificador orientado da curva. A seleção do item no menu não
+altera o modelo. O painel permite escolher esquerda e direita, retirar
+uma atribuição individual ou repor todas. A inversão direta continua
+limitada à aresta avulsa. Mudar o modo conserva os vínculos explícitos,
+retira a confirmação anterior e invalida a indicação de liberação prévia.
+
+Em modo automático, o lado geral das linhas fica oculto. Uma aresta sem
+lado explícito precisa da avaliação geométrica. Enquanto não houver essa
+prova, o painel indica a necessidade de conferir as arestas. O aviso usa
+a tradução já existente do aplicativo. É uma diferença do porte em relação
+aos casos em que o JS consegue indicar o lado. Nenhum lado deduzido por JS
+entra no painel Rust. A pergunta sobre ligar a projeção geral continua
+na [revisão de região](F5-REVISAO.md).
+
+O cenário JS usa `fillChamfer`, `initChamferUI`, `readChamfer`,
+`updateChamferUI` e `createChamferEditor` com os elementos mínimos em memória.
+O painel recebe a geometria, os parâmetros do rascunho restaurado e os
+eventos. O roteiro de ponteiro parte de uma cadeia de quatro arestas da
+placa ou de oito arestas retas e curvas do bolso. A referência é `fe9df17`.
+
+## Resultados no Windows
+
+- Dez roteiros nos dez idiomas, 185 cliques, 105 conferências das listas,
+  do lado e da confirmação do bruto. O roteiro prevê 265 conferências de
+  campos incluindo as 105. O teste compara também o acesso aos controles,
+  a ocultação do lado geral, a presença do aviso e a ausência de prévia.
+  Sem solicitação de cálculo ou gravação nesta bateria de P25.
+- O teste nativo adicional rejeitou outra sessão, ID de aresta fora da
+  seleção, opção inválida, revisão anterior e mudança do lado geral
+  durante o modo automático. A reposição parcial conserva os outros IDs.
+- A referência geométrica `chamferResolvedSelections` fornece **12 lados
+  ainda não determinados pelo Rust** nas duas peças. Os testes guardam
+  o resultado JS à parte. A comparação dos parâmetros não qualifica o
+  contorno, a orientação após unir arestas ou a determinação do lado livre.
+  O DXF, onde o controle automático fica desativado, não mudou.
+
+| Peça | Esquerda no JS | Direita no JS |
+|---|---|---|
+| Placa | step-47, step-102 | step-70, step-94 |
+| Bolso | step-172, step-110, step-163, step-155 | step-121, step-129, step-146, step-138 |
+
+## Reprodução
+
+Usar a [extração isolada e arquivos STEP](F5-ARESTAS.md#reprodução),
+na revisão acima. Manter as seis fontes pendentes de P24 fora da extração.
+Conferir espaço e memória e evitar compilação simultânea. Usar um único
+processo de compilação. Não houve mudança de licença ou dependência.
+
+```powershell
+cargo test @ui --test operation_editor -- manual_sides_stay_with_the_marked_step_ids `
+  explicit_sides_when_changing_step_mode chamfer_edges_and_chains_from_single_step_source `
+  chamfer_edge_links_and_height_conflicts chamfer_side_is_bound_to_the_selected_edge_and_frame `
+  step_zero_ g54_holes_change_the_whole_setup_without_moving_a_center `
+  stock_edit_revokes_finishing_clearance_in_the_other_rows --test-threads=1
+node tests/parity/f5/panels.mjs step-zero step-sides
+```
+
+Exigir código zero. Registros em `artifacts/131/setup-9e2fa0a5`.
+O primeiro grupo nativo de nove testes
+está em `native33.out`. O aviso de revisão foi verificado na repetição
+dirigida dos dois testes de P25 em `native34.out`. A verificação em Edge/WASM
+continua pendente até o registro específico de cada grupo.
+Persistência pelo cliente completo, tablet físico e homologação continuam
+pendentes. Preservar o bloqueio do chanfro STEP e os [22 adiados](BACKLOG.md#f5-22).
+
+### SHA-256 dos registros nativos
+
+```text
+ACD281F675740AAFD635D49273FAA3E9D02EAEA6B9831DA912AB3065778BD424  native33.log
+6F94164240F903F0D4F5B1AD0674B9E05779144B7DE2999D2357BB6346E84585  native33.out
+6EBDAD6C2289A62252801EE39B754E4607F49158D052E5A8EE3CF1BFA53C6C89  native34.log
+FC4F31FD572FEF5EB9FF343C795FE912245B2C10048F005A7F6295D0A8BD4695  native34.out
+```
