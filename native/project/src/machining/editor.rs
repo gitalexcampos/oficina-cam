@@ -69,7 +69,15 @@ impl OrdinaryJob {
         let result = if work.signal.load(Ordering::Acquire) {
             Err("cancelled".into())
         } else {
-            answer.and_then(|v| serde_json::from_str(&v).map_err(|_| "INVALID_PATH".to_string()))
+            answer.and_then(|v| {
+                let p = &work.input["p"];
+                // surface/raster.rs can only refuse adaptive roughing. A worker
+                // success cannot substitute for a verified adaptive result.
+                if p["operation"] == "rough" && p["meshMode"] == "adaptive" {
+                    return Err("INVALID_PATH".into());
+                }
+                serde_json::from_str(&v).map_err(|_| "INVALID_PATH".to_string())
+            })
         };
         Reply {
             output: Delivery {
