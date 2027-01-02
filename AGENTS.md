@@ -78,6 +78,9 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   Reteste apenas o bloco afetado pela correção e reduza o lote se a falha for estrutural.
 - Teste imediatamente riscos de geometria, percursos, colisões, estoque, simulação numérica, persistência, G-code ou segurança.
   Preserve a cobertura e os critérios funcionais e numéricos do escopo de cada lote e fase.
+- Por decisão de Alex em 02/01/2027, cada etapa testa apenas o que alterou, com uma conferência única na integração.
+  Sem bateria geral a cada alteração nem rodadas extras depois de um resultado bom. Registre o que não foi repetido.
+  A regra trata da quantidade de testes. Não reduz margens, recusas nem o bloqueio de saída.
 - Para cada incremento do porte, execute testes dirigidos à funcionalidade implementada ou alterada,
   às dependências e aos riscos diretamente afetados. Inclua a entrada real do fluxo e os testes de segurança pertinentes.
   Não repita a suíte completa nem todas as combinações de plataformas a cada alteração pequena.
@@ -115,20 +118,33 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   os itens, SHA do código testado, artefatos, resultados, limitações, decisões, pendências, próxima fase e comandos.
   Não referencie o próprio commit documental nem recompile só por documentação. Faça o checkpoint local e atualize a #131.
 - Somente após o fechamento verificado, termine com `FASE_CONCLUIDA: [ID]; COMMIT: [HEAD final]; PROXIMA_FASE: [ID]`
-  (ou FINAL). Apenas o Dot verifica e abre uma sucessora com contexto limpo na mesma pasta e branch, sem escritas simultâneas.
+  (ou FINAL). O coordenador verifica e abre a sucessora, conforme a seção seguinte.
+
+### Coordenação e troca de contexto
+
+- Por decisão de Alex em 02/01/2027, o Claude Code coordena a migração e responde por arquitetura, integração,
+  revisão e registro. O parecer do Codex deixou de ser obrigatório. Antes de integrar geometria, percursos, colisões,
+  simulação ou G-code, obtenha a revisão independente de outro agente, com os mesmos critérios de paridade e segurança.
+- Ao concluir uma etapa, registre-a em EXECUCAO.md, faça o checkpoint local e abra a próxima em uma sessão nova
+  do Claude Code, com contexto limpo, na mesma pasta e branch, usando Opus 5.6 com esforço alto. Etapa é uma fase
+  ou um bloco com entrega e checkpoint próprios. No pedido, informe HEAD, objetivo, critérios de aceite, pendências,
+  comandos e restrições em vigor. Encerre as escritas da sessão anterior antes de abrir a nova.
+- Comente na #131 a cada etapa concluída e verificada, sem caminhos locais nem dados pessoais. Alex autorizou em
+  02/01/2027. Sem `gh` neste computador, use o navegador do aplicativo, onde a conta do mantenedor já entrou.
+- Alex autorizou em 02/01/2027 seguir todas as fases planejadas até o final, com autonomia e documentação contínua.
+  O trabalho é somente a migração de JavaScript para Rust. Não altere lógica. Registre no backlog o que puder melhorar.
 
 ### Delegação por complexidade
 
-- Se uma dificuldade técnica complexa persistir após tentativas razoáveis, consulte o Claude Code no Windows,
+- Se uma dificuldade técnica complexa persistir após tentativas razoáveis, consulte outro modelo ou agente,
   quando disponível, como segunda opinião independente. Prefira perguntas conceituais e limite a leitura ao
   estritamente necessário. Não permita escrita concorrente, gastos extras ou contornos de aprovações ou proteções.
-  O Codex decide, implementa e testa. Não interrompa blocos em progresso nem repita consultas sem nova evidência.
-- Mantenha o Astra 6.3 Ultra como agente principal, responsável pela arquitetura, integração e revisão.
-  Antes de integrar, o principal revisa e valida cada entrega com os mesmos critérios de paridade e segurança.
+  O coordenador decide, implementa e testa. Não interrompa blocos em progresso nem repita consultas sem nova evidência.
+- Antes de integrar, o coordenador revisa e valida cada entrega delegada com os mesmos critérios de paridade e segurança.
 - Quando a ferramenta permitir, use modelos mais econômicos com raciocínio médio para tarefas simples e independentes,
   como porte mecânico de controles, telas especificadas, documentação e testes rotineiros.
   Reserve modelos de maior capacidade com raciocínio alto ou Ultra para geometria, trajetórias, colisões, simulação,
   G-code, decisões arquiteturais complexas e situações com falha ou ambiguidade relevante.
 - Defina escopo e arquivos exclusivos por responsável. Evite escritas concorrentes e execute diretamente uma tarefa pequena
   quando o custo de delegar for maior. Se não houver a combinação solicitada de modelo e esforço, use os recursos disponíveis
-  e informe apenas a configuração efetiva. Esta regra não autoriza trocar o modelo principal, iniciar outra sessão ou ampliar o escopo.
+  e informe apenas a configuração efetiva. Esta regra não autoriza ampliar o escopo.
