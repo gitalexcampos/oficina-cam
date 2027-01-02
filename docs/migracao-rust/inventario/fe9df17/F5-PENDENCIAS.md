@@ -10,7 +10,7 @@ continuam registradas. Não estender a decisão sobre os 22 a outras divergênci
 
 | Rotas | Prova utilizável | Próxima comparação e restrição |
 | --- | --- | --- |
-| P16, V-IMP | [Face STEP](F5-FACES.md), [arestas e cadeias STEP](F5-ARESTAS.md) e [montagem](F5-PAINEIS.md). | Comparar a passagem de uma aresta marcada para cadeia e a remoção da cadeia. Conferir o vínculo da escolha manual pelo ID, a visibilidade em outra vista e a troca de instância. Faltam perfis CAD fechados e a projeção XY geral, dependente da revisão 2. |
+| P16, V-IMP | [Face STEP](F5-FACES.md), [arestas e cadeias STEP](F5-ARESTAS.md) e [montagem](F5-PAINEIS.md). | Vínculo manual e alturas conferidos em duas vistas. Faltam a troca de instância, perfis CAD fechados, vistas oblíquas e a projeção XY geral, dependente da revisão 2. |
 | P17 | [Origem XYZ](F5-REVISAO.md), [mudança do bruto com outras operações](F5-PROGRAMA-T.md). | Reabrir operações após trocar bruto, margens e origem por geometria. Verificar os resultados dependentes, as linhas desmarcadas e as confirmações de acabamento. |
 | P21, FRT-16 | [Controle de entregas](F5-OPERACOES.md), [painéis](F5-PAINEIS.md), [reabertura](F5-PASSES.md). | Intercalar os dois controles de cancelamento de editor e projeto, navegação e troca de documento no cliente completo. Não transferir escolhas de mergulho ao worker. A revisão 4 é indispensável nos dois modos protegidos. |
 | P22 | [Faceamento de bloco](F5-XYZ.md). | Provar material remanescente e regiões adicionais. Não assumir a cobertura da projeção de faces ou do estoque de sequência. |

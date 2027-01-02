@@ -105,6 +105,9 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
 - [x] [Aresta e cadeia em STEP original](F5-ARESTAS.md), `58056191`.
   V-IMP e P25 parciais. Seleção e lado manual de uma aresta em 21 cenários
   por alvo. Sem cálculo de chanfro STEP ou saída de usinagem.
+- [x] [Lado de uma aresta e conflito de altura](F5-ARESTAS.md#vínculo-do-lado-e-conflito-de-altura)
+  em `d7bb182e`. Nas vistas superior e lateral, dez roteiros nos dois alvos.
+
 - [ ] Conferir lado automático, várias arestas e contornos CAD fechados.
   Faltam cálculo e integração no cliente.
 

@@ -6,7 +6,8 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {INTERFACE_LANGUAGES} from '../../src/i18n/i18n.js'
+import {INTERFACE_LANGUAGES,translateText} from '../../src/i18n/i18n.js'
+import {scenarios as linkScenarios} from './f5/step-edge-links-panel.mjs'
 import {runInNewContext} from 'node:vm'
 import {pickChamferGeometry,toggleChamferLines} from '../../src/cam/2d/chamfer-picking.js'
 import {setChamferEdgeHeight} from '../../src/ui/chamfer-ui.js'
@@ -138,3 +139,57 @@ if(local){
   assert.deepEqual(logs.find(l=>l.name==='assembly-pick'),assembly)
 }
 console.log(JSON.stringify({scope:'V-IMP',local,cases:rows.length,checks:151,reopenings:11,outputs:0}))
+
+const proof=JSON.parse(readFileSync(join(root,'F5-VINCULOS-DADOS.json'),'utf8'))
+assert.equal(proof.base,base)
+assert.match(proof.revision,/^[a-f0-9]{40}$/)
+git('merge-base','--is-ancestor',revision,proof.revision)
+git('merge-base','--is-ancestor',proof.revision,'HEAD')
+git('diff','--quiet',proof.revision,'--','tests/parity/f5/step-edge-links-panel.mjs')
+const links=JSON.parse(JSON.stringify(await linkScenarios()))
+assert.deepEqual(links.map(r=>r.locale),INTERFACE_LANGUAGES)
+for(const [i,row] of links.entries()){
+  const {steps,request}=row
+  const states=steps.filter(s=>s.edgeSelection).map(s=>s.edgeSelection)
+  const [edge]=request.p.profileLines
+  const [manual]=request.p.chamferSides
+  assert.equal(edge.id,manual.id)
+  assert.equal(manual.side,'right')
+  assert.equal(Boolean(edge.arc),i%2===1)
+  assert.deepEqual(states.map(s=>s.selected.length),edge.arc?[1,8,7,8,0,1,1,0,1]:[1,4,0,4,0,1,1,0,1])
+  for(const s of states.slice(0,2)){
+    assert.deepEqual(s.sides,[manual])
+    assert.deepEqual(s.selected[0],edge)
+  }
+  assert(states.slice(2).every(s=>s.sides===null))
+  assert.equal(states[5].selected[0].id,'step-61')
+  assert.equal(states[5].offset,-request.model.size[2]-request.p.top)
+  assert.deepEqual(states[6],states[5])
+  assert.equal(states[8].selected[0].id,'step-70')
+  assert.equal(states[8].offset,-request.p.top)
+  assert.equal(steps.filter(s=>s.visible==='operation-error').length,1)
+  const diagnostic=steps.find(s=>s.error).error
+  assert.equal(steps.find(s=>s.field==='operation-error').text,translateText(diagnostic,row.locale))
+  assert(!steps.some(s=>s.result||s.click==='calculate'||s.click==='save'))
+  assert.equal(steps.filter(s=>s.invalidated).length,9)
+}
+assert.deepEqual(proof.edge,{
+  name:'step-edge-links',cases:10,clicks:links.flatMap(r=>r.steps).filter(s=>s.click||s.canvas).length,
+  edits:0,fields:100,refusals:10,outputs:0,interruptions:0,languages:INTERFACE_LANGUAGES,sha256:sha(JSON.stringify(links))
+})
+if(local){
+  const read=file=>readFileSync(join(dir,file))
+  assert.deepEqual(Object.keys(proof.files).sort(),[
+    'windows-28.log','windows-29.log','operation15.log','edge-17.log','panel15/machining_web.js',
+    'panel15/machining_web_bg.wasm','panel15/operation_web.js','panel15/operation_web_bg.wasm'
+  ].sort())
+  for(const [file,digest] of Object.entries(proof.files))assert.equal(sha(read(file)),digest,file)
+  for(const file of ['machining_web.js','machining_web_bg.wasm'])assert.equal(proof.files['panel15/'+file],files['panel14/'+file])
+  const test='centers::chamfer_edge_links_and_height_conflicts'
+  assert(read('windows-28.log').toString().includes(test+' ... FAILED'))
+  const passed=read('windows-29.log').toString()
+  assert(passed.includes(test+' ... ok'))
+  assert.match(passed,/test result: ok\. 1 passed; 0 failed;/)
+  assert.deepEqual(JSON.parse(read('edge-17.log').toString()),proof.edge)
+}
+console.log(JSON.stringify({scope:'V-IMP links',local,cases:10,checks:90,heightsRefused:10,visibleMessages:10,outputs:0}))

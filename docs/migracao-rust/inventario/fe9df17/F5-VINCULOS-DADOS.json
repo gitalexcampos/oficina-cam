@@ -1,0 +1,37 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "d7bb182ef0316aff16506d11d1128470c88cfcf1",
+  "files": {
+    "windows-28.log": "dd3b26cd95f8c694fda1ef25a7962234d4071fd5df836515f7e9c468b382cd29",
+    "windows-29.log": "88635decaf88adc793068fe14c17dc913bddada7cbdefe4b5ea9f6ecd8b3eb62",
+    "operation15.log": "c6c3ff7c4b4d8e81caef6cdf9fcd0ae2ffb364f941c5436e56c0bb834fd6db03",
+    "edge-17.log": "612e36ac5d206f2658e32fad47d026d4d880ee5c2c495f8f9b985e31b6652d02",
+    "panel15/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "panel15/machining_web_bg.wasm": "dc60674031002481494082592e8b1ea5d62a791ad484373d8861beaae4e0a67f",
+    "panel15/operation_web.js": "f01eb419fc2328bbcddb9332f0ed742c68c224ca4395486372628e715df9fa58",
+    "panel15/operation_web_bg.wasm": "1a9d465ed5d6a34c34a442c0d16e1e5f2366ffb166508e35a7ab5ed72e18371c"
+  },
+  "edge": {
+    "name": "step-edge-links",
+    "cases": 10,
+    "clicks": 140,
+    "edits": 0,
+    "fields": 100,
+    "refusals": 10,
+    "outputs": 0,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "e437ea16c34eccdcb0774c6d47d5f565c03e3ef26d7f1fcd0eb366ed5219bd70"
+  }
+}

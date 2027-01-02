@@ -19,8 +19,8 @@ O verificador usa ainda `pickLineAt`, `lineSourceOptions` e
 `setChamferEdgeHeight` originais, com os campos mínimos do aplicativo.
 Na placa e no bolso, o JS preserva a referência da aresta marcada ao
 ampliar para a cadeia e retira essa referência ao remover a cadeia.
-A comparação desse gesto adicional com o painel Rust ainda está pendente.
-Ele não entra nos números abaixo.
+A [comparação adicional](#vínculo-do-lado-e-conflito-de-altura) tem
+resultados próprios, separados dos 21 roteiros do primeiro lote.
 
 O leitor STEP em `assembly/targets` percorre as curvas das faces na ordem
 da fonte. O editor associa cada segmento horizontal e arco aberto à sessão,
@@ -78,6 +78,43 @@ também os hashes dos módulos de `panel14` e dos registros `windows-27.log`,
 `worker14.log`, `operation14.log` e `edge-16.log` sob
 `artifacts/131/setup-9e2fa0a5`. A regressão compara ainda `edge-13.log`.
 Esta checagem de arquivos não executa o painel.
+
+## Vínculo do lado e conflito de altura
+
+Complemento em `d7bb182ef0316aff16506d11d1128470c88cfcf1`, [dados](F5-VINCULOS-DADOS.json).
+A partir de um rascunho com um lado direito explícito, o teste reproduz
+`pickLineAt` do aplicativo e os eventos do módulo `createChamferEditor`.
+O painel recebe os mesmos parâmetros iniciais e cliques. A seleção vem
+da fonte original. A comparação usa a ordem e a geometria de cada ID.
+
+Por alvo, dez roteiros nos dez idiomas, 90 conferências de seleção e
+dez conferências da mensagem visível. Na vista superior, a ampliação
+preserva o lado da aresta escolhida. Em cinco roteiros a retirada da
+cadeia da placa remove o vínculo. Nos outros cinco, retirar apenas o arco
+do bolso remove o lado dele. Voltar a selecionar a cadeia ou o arco não
+reintroduz a escolha anterior. Não se editam vários lados nesse teste.
+
+Na vista lateral, o painel selecionou a aresta frontal inferior `step-61`
+em vez da traseira sobreposta. A tentativa de juntar a superior à inferior
+foi recusada nos dez roteiros. A inferior e a altura ficaram intactas.
+Retirar a inferior permitiu escolher a superior frontal `step-70`. O topo
+voltou a ser calculado em relação ao bruto. Sem prévia ou gravação.
+
+`windows-28.log` registra a primeira falha. O teste comparava a causa
+interna com a legenda em inglês. O painel já traduzia o texto no desenho.
+Agora o mesmo método fornece o texto para a legenda e para a conferência,
+sem mudança do catálogo, da seleção ou do cálculo. A prova verifica a
+causa original, a presença da legenda na tela e a tradução do JS.
+`windows-29.log` passou, assim como `edge-17.log`, com o painel de
+`operation15.log` e os arquivos do cálculo idênticos aos de `panel14`.
+Ambos os módulos estão em `panel15`. Para reproduzir, preparar a nova
+revisão como acima e executar em diretórios próprios.
+
+```powershell
+cargo test @ui --test operation_editor -- chamfer_edge_links_and_height_conflicts --test-threads=1
+node tests/parity/f5/panels.mjs step-edge-links
+node tests/parity/f5-arestas-check.mjs
+```
 
 ## Limites
 

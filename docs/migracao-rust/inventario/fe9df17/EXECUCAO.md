@@ -2,6 +2,20 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · V-IMP, vínculo manual e alturas · 02/01/2027
+
+Código `d7bb182ef0316aff16506d11d1128470c88cfcf1`. [Registro e comandos](F5-ARESTAS.md#vínculo-do-lado-e-conflito-de-altura),
+[dados](F5-VINCULOS-DADOS.json) e `panel15` em `artifacts/131/setup-9e2fa0a5`.
+Dez roteiros extras por alvo, 90 conferências de seleção, dez recusas de
+altura com legenda visível nos dez idiomas e zero trajetórias. Preservada
+a falha inicial na comparação entre mensagem interna e texto traduzido.
+Passaram a causa interna e o texto do painel em Windows e Edge/WASM.
+
+F5 aberta. [Próximas verificações](F5-PENDENCIAS.md) incluem P17 ao
+reabrir um setup com origem geométrica diferente e P25 com o lado automático.
+Continuam as cinco revisões e os [22 casos adiados](BACKLOG.md#f5-22).
+Nenhuma autorização de saída ou passagem a F6.
+
 ## F5 · V-IMP, seleção de arestas em STEP · 02/01/2027
 
 Código `58056191d8c1c6b7ad2b6254a4a02d03666665e2`. [Escopo e reprodução](F5-ARESTAS.md) e
