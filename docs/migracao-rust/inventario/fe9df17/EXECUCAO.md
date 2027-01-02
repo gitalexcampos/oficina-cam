@@ -2,6 +2,16 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P25 e P30, lados explícitos na montagem · 02/01/2027
+
+Em `9d2194bb452b6600573439fe8f3d3318c583386f`, [provas](F5-MONTAGEM-LADOS.md)
+e [dados](F5-MONTAGEM-LADOS-DADOS.json). Dez roteiros novos e dez de
+regressão por alvo. Em 36 estados, o painel conservou as escolhas
+verificáveis e exigiu revisão nas perdas totais e parciais.
+Sem habilitar percurso de chanfro STEP. Próximo teste de P33 com
+revalidação das posições após edição no painel 3+1. F5 aberta com as
+[pendências](F5-PENDENCIAS.md) e os [22 adiados](BACKLOG.md#f5-22).
+
 ## F5 · P30, cópias e furos na montagem · 02/01/2027
 
 Em `f38deedba00794d0125a08ae7436416808d61920`, [provas](F5-MONTAGEM-COPIAS.md)

@@ -1,0 +1,65 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "9d2194bb452b6600573439fe8f3d3318c583386f",
+  "browser": "159.0.4402.78",
+  "files": {
+    "edge-26.log": "87758534b561adc4680b12c347aa138a444e545e97e68c5278ca81f7ea4feaaa",
+    "native41.out": "760287cebe81c74cceb24bbea691ef0cd4cedab9e1ecd175ae24643bf5b5d233",
+    "native41.log": "f1a2ed1b9e973aa42e76bd1673c8056f5bd487aac2be2cfe88ef3246be436b1e",
+    "native41.resources": "9835d8976c992831ecd1634767f40c3804a24dbb7a2564a8be834b388fa32847",
+    "operation20.log": "6c6e083651111f852471a91cd4f871a355cec9f2d3893512adde922091c27e06",
+    "operation20.resources": "ec030cc5392f576462f85ce4228360ff435bdcafca001ed79e9b4f91b54c3ca0",
+    "panel20/operation_web_bg.wasm": "d9abcad0d52bb208b7a692994d4b1cd282a489ae58ff0cb181bbfd34ce0f6196",
+    "panel20/operation_web.js": "3a93b7c24c737f00ac323abcc90dac5b95ef1f902471535d1320fa54b5c2584d",
+    "panel20/machining_web_bg.wasm": "dc60674031002481494082592e8b1ea5d62a791ad484373d8861beaae4e0a67f",
+    "panel20/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1"
+  },
+  "edge": [
+    {
+      "name": "assembly-links",
+      "cases": 10,
+      "clicks": 6,
+      "edits": 20,
+      "fields": 36,
+      "refusals": 0,
+      "outputs": 36,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "a943cdd11a0260972d003dfffe7fcfb28ea526a34d0fff59532efe9f2a2bdb40"
+    },
+    {
+      "name": "assembly-copies",
+      "cases": 10,
+      "clicks": 68,
+      "edits": 0,
+      "fields": 78,
+      "refusals": 0,
+      "outputs": 78,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "35f61d3a70424b733e2afb452b21f19361983add4ab34718c8900b077d0387a3"
+    }
+  ]
+}
