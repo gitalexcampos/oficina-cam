@@ -4,6 +4,7 @@
 use super::arc::{candidate, dot, longest, round6, Arc};
 use super::*;
 use crate::imports::trig;
+use crate::machining::area::Area;
 use crate::machining::indexed::angle::acos;
 use crate::tooling;
 use std::f64::consts::PI;
@@ -20,6 +21,52 @@ pub(super) struct Scene<'a> {
     pub size: Point,
     /// Directions along and across the passes.
     pub frame: [[f64; 2]; 2],
+    /// The selected area, which replaces the stock as the domain.
+    pub area: Option<&'a Area>,
+}
+
+/// loopTouchesBox: a segment against a rectangle, touching included.
+fn touches(a: Point, b: Point, low: [f64; 2], high: [f64; 2]) -> bool {
+    let (mut lo, mut hi) = (0_f64, 1_f64);
+    for axis in 0..2 {
+        let d = b[axis] - a[axis];
+        if d.abs() < 1e-14 {
+            if a[axis] < low[axis] || a[axis] > high[axis] {
+                return false;
+            }
+            continue;
+        }
+        let (u, v) = ((low[axis] - a[axis]) / d, (high[axis] - a[axis]) / d);
+        lo = lo.max(u.min(v));
+        hi = hi.min(u.max(v));
+        if hi < lo {
+            return false;
+        }
+    }
+    true
+}
+
+/// Every cell of the mask near a segment, enlarged by the bulge of an arc.
+fn covered(area: &Area, a: Point, b: Point, extra: f64) -> bool {
+    let h = area.h;
+    let low = [0, 1].map(|i| ((a[i].min(b[i]) - extra - 1e-10) / h).floor());
+    let high = [0, 1].map(|i| ((a[i].max(b[i]) + extra + 1e-10) / h).floor());
+    if low[0] < 0.
+        || low[1] < 0.
+        || high[0] >= area.nx as f64
+        || high[1] >= area.ny as f64
+        || (high[0] - low[0] + 1.) * (high[1] - low[1] + 1.) > 100_000.
+    {
+        return false;
+    }
+    let [x0, y0, x1, y1] = [low[0], low[1], high[0], high[1]].map(|v| v as usize);
+    (y0..=y1).all(|y| {
+        (x0..=x1).all(|x| {
+            let from = [x, y].map(|v| v as f64 * h - extra);
+            let to = [x, y].map(|v| (v + 1) as f64 * h + extra);
+            area.mask[y * area.nx + x] || !touches(a, b, from, to)
+        })
+    })
 }
 
 pub(super) struct Loop {
@@ -66,7 +113,6 @@ impl Scene<'_> {
         [u * along[0] + v * cross[0], u * along[1] + v * cross[1], z]
     }
 
-    // No selected area reaches this planner, so the stock is the only domain.
     fn domain(&self, a: Point, b: Point, extra: f64) -> bool {
         if !a.iter().chain(&b).all(|v| v.is_finite()) {
             return false;
@@ -76,6 +122,9 @@ impl Scene<'_> {
                 || a[2].max(b[2]) > number(&self.limits["top"]) + 1e-9)
         {
             return false;
+        }
+        if let Some(area) = self.area {
+            return covered(area, a, b, extra);
         }
         let margin = margins(self.p);
         let room = number(&self.p["step"]) + 0.002;

@@ -10,7 +10,7 @@ mod levels;
 pub(super) mod links;
 pub(super) mod loops;
 mod photo;
-mod raster;
+pub(super) mod raster;
 mod rough;
 #[cfg(feature = "geometry-review")]
 pub(super) mod rough_queries;
@@ -61,7 +61,7 @@ fn round3(v: f64) -> f64 {
     ((lower + f64::from(u8::from(up))) / 1000.).copysign(v)
 }
 
-fn length<const N: usize>(v: [f64; N]) -> f64 {
+pub(super) fn length<const N: usize>(v: [f64; N]) -> f64 {
     let max = v.iter().fold(0f64, |a, b| a.max(b.abs()));
     if max == 0. {
         return 0.;
@@ -109,10 +109,12 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Value> 
     validate::parameters(p, model)?;
     let (origin, mut limits) = super::setup(input)?;
     validate::operation(p, &limits, dims)?;
+    // Only the planner of a fixed grid builds the area of CAD faces so far.
+    let grid = matches!(p["operation"].as_str(), Some("parallel" | "rough"))
+        && p["meshMode"] != "adaptive";
     if p.get("rotaryAngle").is_some()
         || super::active(&p["cylinderTrace"])
-        || p.get("cadParallelFaces").is_some()
-        || p.get("cadFaces").is_some()
+        || !grid && (p.get("cadParallelFaces").is_some() || p.get("cadFaces").is_some())
         || input.get("parallelCAD").is_some()
         || input.get("jobContext").is_some()
         || input.get("machine").is_some()
@@ -134,8 +136,20 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Value> 
             rough::calculate(input, &origin, &limits, &mut data, cancelled)?
         }
         Some("parallel" | "rough") => {
-            let paths = raster::calculate(model, p, &origin, &limits, &mut data, cancelled)?;
-            links::apply(model, p, &origin, &limits, &paths, &mut data, cancelled)?;
+            let (paths, area) =
+                raster::calculate(model, p, &origin, &limits, &mut data, cancelled)?;
+            let scene = loops::Scene {
+                p,
+                origin: &origin,
+                limits: &limits,
+                size: dims,
+                frame: raster::scan(p, &origin),
+                area: area.as_ref(),
+            };
+            links::apply(model, &scene, &paths, &mut data, cancelled)?;
+            if let Some(area) = &area {
+                data["area"] = area.json();
+            }
             paths
         }
         Some("photo") => photo::calculate(model, p, &origin, &mut limits, &mut data, cancelled)?,

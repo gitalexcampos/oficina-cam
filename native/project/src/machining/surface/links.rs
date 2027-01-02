@@ -5,8 +5,9 @@
 use super::arc::Arc;
 use super::loops::{Loop, Scene};
 use super::*;
-use oficina_parity::SweepReader;
+use crate::machining::{area, region};
 use oficina_parity::cam::local_links::{self, Blank, Cutter, Move, Replay};
+use oficina_parity::SweepReader;
 
 /// Optional facet checks of the direct links and turns of one operation.
 const CHECKS: u64 = 5_000_000;
@@ -31,8 +32,7 @@ impl Surface<'_> {
             .map(triangle)
             .collect::<Checked<Vec<_>>>()?;
         let kind = kind(p)?;
-        let mut order: Vec<_> = (0..source.len() as u32).collect();
-        finish::order(&mut order, &source);
+        let order = region::surface_order(&source);
         check(self.cancelled)?;
         let base = -size(self.model)?[2];
         let guard = number(&p["allowance"]) + 0.004;
@@ -104,7 +104,7 @@ fn replay(model: &Value, p: &Value, origin: &Origin, limits: &Value) -> Checked<
         reach: p["reach"].as_f64().unwrap_or(flute),
     };
     let mut margin = margins(p);
-    if p["operation"] == "face" {
+    if p["operation"] == "face" && area::mode(p) == "stock" {
         // Facing may cover stock wider than the setup. The strip is uncut.
         margin[0] += field(p, "faceMarginX", 0.);
         margin[1] += field(p, "faceMarginY", 0.);
@@ -154,28 +154,22 @@ fn cut_turn(grid: &mut Replay, turn: &Loop, origin: &Origin) {
     }
 }
 
-/// Parallel and roughing rows of raster.rs, without fixture or selected area.
+/// Parallel and roughing rows of raster.rs, without fixture.
 pub(super) fn apply(
     model: &Value,
-    p: &Value,
-    origin: &Origin,
-    limits: &Value,
+    scene: &Scene,
     paths: &Paths,
     data: &mut Value,
     cancelled: &dyn Fn() -> bool,
 ) -> Checked<()> {
+    let &Scene {
+        p, origin, limits, ..
+    } = scene;
     let parallel = p["operation"] == "parallel";
     // The turns divide their arcs by it, and JavaScript would coerce a text.
     if parallel && !(p["meshTolerance"].is_null() || p["meshTolerance"].is_number()) {
         return Err(OUTSIDE.into());
     }
-    let scene = Scene {
-        p,
-        origin,
-        limits,
-        size: size(model)?,
-        frame: raster::scan(p, origin),
-    };
     let mut surface = Surface {
         model,
         p,
@@ -209,7 +203,11 @@ pub(super) fn apply(
             let to = row[0];
             let before = &paths[i - 1];
             heights[i] = grid.plan(from, to, [before[before.len() - 1][2], source[0][2]]);
-            if parallel && near(from, to) && surface.clear(from, to, 0.)? {
+            let held = match scene.area {
+                Some(area) if parallel && near(from, to) => area.holds(from, to, cancelled)?,
+                _ => true,
+            };
+            if parallel && near(from, to) && held && surface.clear(from, to, 0.)? {
                 direct[i] = json!({"from":from,"to":to});
                 let turn = scene.turn([before, source], [from, to], &mut |a, b, sagitta| {
                     surface.clear(a, b, sagitta)

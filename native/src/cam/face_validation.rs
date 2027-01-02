@@ -40,21 +40,28 @@ use FaceValidationError::{Rejected, Unsupported};
 pub fn validate_resolved_face(
     request: &FaceRequest<'_>,
 ) -> Result<FlatStockFace, FaceValidationError> {
-    validate_stock(request, None)
+    validate_stock(request, None, false, Ok(()))
 }
 
 /// Isolated F5 worker. The original editor probe remains restricted to flat cutters.
 /// The slope function uses the included angle and the reference's rounding order.
+/// The request always describes the whole stock. With `selected` the caller cuts
+/// its rows to an area later, and `area` is the result of checking that area,
+/// reported in its place in the JavaScript sequence.
 pub fn validate_stock_mill(
     request: &FaceRequest<'_>,
     slope: fn(f64) -> f64,
+    selected: bool,
+    area: Result<(), &'static str>,
 ) -> Result<FlatStockFace, FaceValidationError> {
-    validate_stock(request, Some(slope))
+    validate_stock(request, Some(slope), selected, area)
 }
 
 fn validate_stock(
     request: &FaceRequest<'_>,
     slope: Option<fn(f64) -> f64>,
+    selected: bool,
+    area: Result<(), &'static str>,
 ) -> Result<FlatStockFace, FaceValidationError> {
     let [w, d, height] = request.size;
     if request.mode != "xyz"
@@ -212,6 +219,9 @@ fn validate_stock(
                 "O diâmetro máximo de corte não pode ultrapassar 2000 mm.",
             ));
         }
+        if selected && tool == "face-mill" {
+            return Err(Rejected("Use o bloco inteiro para facear com pastilhas. A entrada deve ocorrer fora do material."));
+        }
         if step > base + 1e-9 {
             return Err(Rejected(
                 "O passo lateral ou a hélice excede o diâmetro plano da base da fresa.",
@@ -231,6 +241,7 @@ fn validate_stock(
     if !matches!(control, "continuous" | "exact") {
         return Err(Rejected("Modo de movimento Mach3 inválido."));
     }
+    area.map_err(Rejected)?;
     if !matches!(mesh, "adaptive" | "fixed") {
         return Err(Rejected("Modo de resolução geométrica inválido."));
     }

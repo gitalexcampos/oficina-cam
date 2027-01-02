@@ -1,5 +1,6 @@
 //! Validation order from engine.validate, cutter.js and adaptive-geometry.js.
 use super::*;
+use crate::machining::area;
 
 fn check_tool(p: &Value) -> Checked<()> {
     let (diameter, flute) = (number(&p["diameter"]), number(&p["flute"]));
@@ -111,14 +112,7 @@ pub(super) fn parameters(p: &Value, model: &Value) -> Checked<()> {
     {
         return Err("Modo de movimento Mach3 inválido.".into());
     }
-    if !p["areaMode"].is_null()
-        && !matches!(
-            p["areaMode"].as_str(),
-            Some("stock" | "silhouette" | "faces" | "cavity")
-        )
-    {
-        return Err("Área de usinagem inválida.".into());
-    }
+    area::validate(p)?;
     if !p["meshMode"].is_null() && !matches!(p["meshMode"].as_str(), Some("fixed" | "adaptive")) {
         return Err("Modo de resolução geométrica inválido.".into());
     }

@@ -146,6 +146,11 @@ impl Cutter {
         Ok(Some(cutter))
     }
 
+    /// cutterProfile(p).radius, the widest part which cuts.
+    pub(super) fn widest(&self) -> f64 {
+        self.radius
+    }
+
     pub(super) fn form(&self) -> Option<&FormProfile> {
         match &self.shape {
             Shape::Form(form) => Some(form),

@@ -110,7 +110,8 @@ export function cases(){
   {points:[{r:3,z:0},{r:6,z:4},{r:6,z:2},{r:6,z:8}],allowUndercut:true},{points:shaped,allowUndercut:1},
   {points:[{r:3,z:0},{r:2,z:0},{r:6,z:8}],allowUndercut:true},{points:[{r:3,z:0,bulge:-1.2},{r:6,z:8}],allowUndercut:true},
   {points:shaped,reference:'bearing'},{points:shaped,reference:'point'},{points:shaped,reference:'point',point:{r:2,z:5}},
-  {points:shaped,reference:'other'},{points:shaped,neck:{diameter:13,height:3}},{points:shaped,bearing:{position:'side',diameter:6,height:3}}
+  {points:shaped,reference:'other'},{points:shaped,neck:{diameter:13,height:3}},
+  {points:shaped,bearing:{position:'side',diameter:6,height:3}}
  ];
  for(const [i,formProfile] of shapes.entries()){
   mark('shape-'+i,{...mills.form,formProfile:{reference:'tip',...formProfile},dxfProfileIds:[ids.low]},true);
@@ -161,7 +162,8 @@ export function cases(){
  edge('other-arc',mills.bull,false,{profileLineSources:[front,curved]});
  edge('chosen-arc',{...mills.bull,profileLines:[curved]},true,{profileLineSources:[front,curved]});
 
- const side=(id,patch,reject=false)=>add('side-'+id,board,{...trace,...mills.side,depth:6,dxfProfileIds:[ids.low,ids.blind],...patch},{},reject);
+ const side=(id,patch,reject=false)=>
+  add('side-'+id,board,{...trace,...mills.side,depth:6,dxfProfileIds:[ids.low,ids.blind],...patch},{},reject);
  const contourSide={
   ...contour,...mills.side,profilePassMode:'single',profileLineSide:'center',profileLines:[boardLines[1]],
   limitBottomRef:'stock-top',limitBottomOffset:-10,formProfile:mounted('lower')
@@ -182,7 +184,8 @@ export function cases(){
  outer('point',{profileLineSide:'right',formProfile:{...mounted('upper'),reference:'point',point:{r:4,z:6}}});
  outer('tip',{profileLineSide:'right',formProfile:{...mounted('upper'),reference:'tip'}},true);
  for(const [i,patch] of [{profileLineSide:'left'},{marginY:1},{limitBottomOffset:-3},{profilePassMode:'multiple'},{profileTabs:true},
-  {profileLines:[boardLines[0]]},{allowance:.1},{profileLineSide:'right',formProfile:{...mounted('lower'),reference:'max'},limitBottomOffset:-3.5}
+  {profileLines:[boardLines[0]]},{allowance:.1},
+  {profileLineSide:'right',formProfile:{...mounted('lower'),reference:'max'},limitBottomOffset:-3.5}
  ].entries())outer('refusal-'+i,patch,true);
  add('side-mesh',panel,{...contourSide,profileLines:[front],limitBottomOffset:-7},job);
 
@@ -212,8 +215,10 @@ export function cases(){
  mark('foreign-flat',{tool:'flat',diameter:4,flute:8,dxfProfileIds:[ids.low],adaptiveEngagement:true},true);
  edge('truthy-offset',{...mills.bull,profileOffsetEnabled:1,profileOffset:.4});
  edge('truthy-offset-center',{...mills.bull,profileOffsetEnabled:'x',profileLineSide:'center'},true);
- edge('truthy-trace',{...trace,...mills.bull,areaMode:'model-lines',profileLineSide:'center',limitBottomOffset:0,profileOffsetEnabled:1},true);
- edge('truthy-trace-tabs',{...trace,...mills.bull,areaMode:'model-lines',profileLineSide:'center',limitBottomOffset:0,profileTabs:'x'},true);
+ edge('truthy-trace',{...trace,...mills.bull,areaMode:'model-lines',
+  profileLineSide:'center',limitBottomOffset:0,profileOffsetEnabled:1},true);
+ edge('truthy-trace-tabs',{...trace,...mills.bull,areaMode:'model-lines',
+  profileLineSide:'center',limitBottomOffset:0,profileTabs:'x'},true);
  const bevel={...trace,operation:'chamfer',tool:'vbit',diameter:6,tipDiameter:.2,vAngle:90,flute:4,reach:20,dxfProfileIds:[ids.low]};
  mark('chamfer-order',{...bevel,vAngle:0,marginX:-1},true);
  mark('chamfer-side',{...bevel,...mills.side},true);

@@ -1,36 +1,36 @@
 //! Isolated calculations on resolved editor inputs. No simulation or NC authority.
 //! The coordinator owns the identity and the cancellation signal. Workers never
 //! receive a mutable document or decide whether their output is still current.
+mod area;
 mod assembly;
+mod cavity;
 mod cutter;
 pub mod editor;
+mod facing;
 mod form_profile;
 pub mod holes;
 mod indexed;
+mod js_sort;
 pub use indexed::hypot as indexed_hypot;
 pub use indexed::{indexed_access, indexed_stock, machine_differs, Position, Progress, Sequence};
 mod planar;
 #[cfg(feature = "geometry-review")]
 pub use planar::selection_rings::review_rings;
 mod pockets;
+mod region;
 mod rotary;
 mod selection;
 mod setup;
 mod standards;
 mod surface;
-#[cfg(feature = "geometry-review")]
-pub use surface::rough_queries::review_surface;
 use self::setup::{origin_json, setup};
-use self::surface::links;
-use crate::face_host::{with_fields, Failure};
-use oficina_parity::{
-    cam::{face::generate_face_until, face_validation::validate_stock_mill},
-    editor::{
-        calculation::Target,
-        commands::{Ticket, FAMILIES},
-    },
+use oficina_parity::editor::{
+    calculation::Target,
+    commands::{Ticket, FAMILIES},
 };
 pub use serde_json::{json, Value};
+#[cfg(feature = "geometry-review")]
+pub use surface::rough_queries::review_surface;
 
 pub fn read_input(bytes: &[u8]) -> Result<Value, String> {
     serde_json::from_slice(bytes).map_err(|_| "INVALID_ARGUMENT".into())
@@ -236,49 +236,7 @@ fn calculate(
         }
         Some("trace" | "profile2d" | "chamfer" | "vcarve") => planar::calculate(input, cancelled),
         Some("contours2d" | "adaptive2d") => pockets::calculate(input, cancelled),
-        Some("face") => {
-            if ["dxf", "assemblyParts", "assemblyIssues", "photo"]
-                .iter()
-                .any(|k| input["model"].get(k).is_some())
-            {
-                return Err("UNSUPPORTED_OPERATION".into());
-            }
-            let fields = p.as_object().ok_or("INVALID_ARGUMENT")?;
-            let diameter = p["diameter"].as_f64().ok_or("INVALID_ARGUMENT")?;
-            let face = with_fields(&input["model"], fields, diameter, |req| {
-                validate_stock_mill(req, holes::slope_for_angle)
-            })
-            .map_err(|e| match e {
-                Failure::OutsideFixture => "UNSUPPORTED_OPERATION",
-                Failure::Rejected(reason) => reason,
-            })?;
-            let (origin, limits) = setup(input)?;
-            let result = generate_face_until(&face, cancelled)?;
-            let f = result.passes;
-            let mut output = json!({"origin":origin_json(&origin),"limits":limits,"paths":result.paths,
-            "modelSize":input["model"]["size"],"face":{
-                "top":f.top,"target":f.target,"levels":f.levels,"layers":f.levels.len(),
-                "extraPasses":f.extra_passes,"stepdown":f.stepdown,"removed":f.removed,
-                "marginX":f.margin[0],"marginY":f.margin[1],"roundingLift":f.rounding_lift,
-                "reference":"stock-top","offset":result.offset,"lanes":result.lanes,
-                "cutPasses":result.cut_passes,"extension":result.extension
-            }});
-            planar::check_reach(p, &output, cancelled)?;
-            // engine.js keeps the safe height for the mills of isSpecialMill.
-            if p["tool"] == "flat" {
-                let heights = links::planar(
-                    &input["model"],
-                    p,
-                    &origin,
-                    &output["limits"],
-                    &result.paths,
-                    &[],
-                    cancelled,
-                )?;
-                links::record(&mut output, &heights);
-            }
-            Ok(output)
-        }
+        Some("face") => facing::calculate(input, cancelled),
         _ => Err("UNSUPPORTED_OPERATION".into()),
     }
 }
@@ -299,6 +257,7 @@ pub fn compare(mut input: Value, interrupted: impl Fn() -> bool) -> Result<Value
     let delivery = input["probe"] == "delivery";
     match input["probe"].as_str() {
         Some("delivery") => input = input["request"].take(),
+        Some("area") => return area::probe(&input, &interrupted),
         Some("pocket") => return planar::pocket(&input),
         Some("height") => return pockets::height(&input),
         Some("trim") => return rotary::trim(&input, &interrupted),

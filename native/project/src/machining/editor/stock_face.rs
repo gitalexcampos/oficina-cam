@@ -1,6 +1,8 @@
 //! P22, only the existing single-piece XYZ stock calculation.
 //! No selection, worker or output authority is created by this adapter.
 use super::*;
+use crate::face_host::{with_fields, Failure};
+use oficina_parity::cam::face_validation::validate_stock_mill;
 
 pub struct FaceNote {
     pub extra: usize,
@@ -96,7 +98,7 @@ impl Editor {
             &self.source["model"],
             fields,
             self.field("diameter")?,
-            |r| validate_stock_mill(r, holes::slope_for_angle),
+            |r| validate_stock_mill(r, holes::slope_for_angle, false, Ok(())),
         ) {
             Ok(input) => input,
             Err(Failure::Rejected(message)) => return Some(Err(message)),

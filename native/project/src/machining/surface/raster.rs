@@ -2,6 +2,7 @@
 //! path for stock surfaces. Preserve scan order, clipping and point limits.
 use super::*;
 use crate::imports::trig;
+use crate::machining::area::{self, Area};
 use crate::machining::holes::slope_for_angle;
 
 #[path = "order.rs"]
@@ -197,7 +198,7 @@ fn band(row: Vec<Point>, limits: &Value, paths: &mut Paths) {
     flush(&mut part);
 }
 
-fn compact(paths: &mut Paths, origin: &Origin) -> usize {
+pub(in crate::machining) fn compact(paths: &mut Paths, origin: &Origin) -> usize {
     let mut removed = 0;
     for row in paths {
         if row.len() < 3 {
@@ -352,16 +353,21 @@ pub(super) fn calculate(
     limits: &Value,
     data: &mut Value,
     cancelled: &dyn Fn() -> bool,
-) -> Checked<Paths> {
+) -> Checked<(Paths, Option<Area>)> {
     if p["meshMode"] == "adaptive" {
         return Err(rough_refusal(model, p, origin, limits, cancelled).into());
     }
     if p["parallelMultiLayer"] == true
         || !matches!(p["tool"].as_str(), Some("flat" | "ball" | "tapered-ball"))
-        || !(p["areaMode"].is_null() || p["areaMode"] == "stock")
     {
         return Err(OUTSIDE.into());
     }
+    let tool = profile(p);
+    let options = area::Options {
+        cutter: tool[0],
+        ..Default::default()
+    };
+    let area = area::build(model, p, &options, cancelled)?.map(|built| built.area);
     let [w, d, _] = size(model)?;
     let rough = p["operation"] == "rough";
     let [mx, my] = margins(p);
@@ -371,7 +377,6 @@ pub(super) fn calculate(
         number(&p["resolution"]),
     );
     let ds = step.min(h);
-    let tool = profile(p);
     let mut grid = Grid::new(model, h, cancelled)?;
     let [along, cross] = scan(p, origin);
     let frame = Frame {
@@ -460,6 +465,9 @@ pub(super) fn calculate(
                 .into(),
         );
     }
+    if let Some(area) = &area {
+        paths = area.restrict(&paths, false, cancelled)?;
+    }
     if !rough {
         order::arrange(&mut paths, cancelled)?;
     }
@@ -468,7 +476,7 @@ pub(super) fn calculate(
         data["stockEnvelope"] =
             json!({"cells":grid.cells,"nx":grid.nx,"ny":grid.ny,"h":h,"z":grid.z});
     }
-    Ok(paths)
+    Ok((paths, area))
 }
 
 // Only the unmodified heightGrid cells, without a cutter or motion query.

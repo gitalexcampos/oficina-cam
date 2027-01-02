@@ -2,6 +2,7 @@
 //! mesh sections and cutter/holder sweeps use independent Rust readers.
 use super::*;
 use crate::machining::indexed::angle::atan2;
+use crate::machining::region;
 use oficina_parity::{MeshSections, SweepReader};
 #[path = "rows.rs"]
 mod rows;
@@ -106,65 +107,6 @@ fn select(
         });
     }
     Ok(result)
-}
-
-// The rounded difference used below is not a total order for every mesh, and
-// slice::sort_by may panic then. This stable merge never does.
-fn sort(ids: &mut [u32], after: impl Fn(u32, u32) -> bool) {
-    let mut width = 1;
-    while width < ids.len() {
-        for part in ids.chunks_mut(2 * width) {
-            if part.len() <= width {
-                continue;
-            }
-            let (left, right) = part.split_at(width);
-            let mut merged = Vec::with_capacity(part.len());
-            let (mut i, mut j) = (0, 0);
-            while i < left.len() && j < right.len() {
-                if after(left[i], right[j]) {
-                    merged.push(right[j]);
-                    j += 1;
-                } else {
-                    merged.push(left[i]);
-                    i += 1;
-                }
-            }
-            merged.extend_from_slice(&left[i..]);
-            merged.extend_from_slice(&right[j..]);
-            part.copy_from_slice(&merged);
-        }
-        width *= 2;
-    }
-}
-
-// parallel-kernel.js::orderSurfaceIds, including stable order at ties.
-pub(super) fn order(ids: &mut [u32], triangles: &[Triangle]) {
-    if ids.len() <= 8 {
-        return;
-    }
-    let mut lo = [f64::INFINITY; 2];
-    let mut hi = [f64::NEG_INFINITY; 2];
-    for &id in ids.iter() {
-        for v in triangles[id as usize] {
-            for i in 0..2 {
-                lo[i] = lo[i].min(v[i]);
-                hi[i] = hi[i].max(v[i]);
-            }
-        }
-    }
-    let axis = usize::from(hi[0] - lo[0] < hi[1] - lo[1]);
-    let extent = |id: u32| {
-        let [a, b, c] = triangles[id as usize].map(|p| p[axis]);
-        [a.min(b).min(c), a.max(b).max(c)]
-    };
-    sort(ids, |u, v| {
-        let [a, b] = extent(u);
-        let [c, d] = extent(v);
-        a + b - c - d > 0.
-    });
-    let (left, right) = ids.split_at_mut(ids.len() / 2);
-    order(left, triangles);
-    order(right, triangles);
 }
 
 struct Certificate<'a> {
@@ -346,8 +288,7 @@ pub(super) fn calculate(
         return Err("A tolerância é menor que a margem da malha STEP. Aumente a tolerância ou refine a malha de origem.".into());
     }
     let shell = number(&p["allowance"]) + cad;
-    let mut ids: Vec<_> = (0..source.len() as u32).collect();
-    order(&mut ids, &source);
+    let ids = region::surface_order(&source);
     let mut readers = Vec::new();
     let mut add = |ball, radius, guard, height| -> Checked<()> {
         let reader =
@@ -483,30 +424,4 @@ pub(super) fn calculate(
     data["zContour"] = json!({"layers":layers,"facets":facets.len(),"rejected":rejected,"safety":safety,
         "stepdown":step/1000.,"cadPatches":0,"undercuts":0,"checkedShank":shank>0.,"checkedHolder":holder>0.});
     Ok(paths)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::sort;
-
-    #[test]
-    fn the_merge_equals_the_stable_sort_and_bears_a_bad_order() {
-        let mut state = 7u32;
-        for size in [0, 1, 2, 9, 64, 257] {
-            let keys: Vec<u32> = (0..size)
-                .map(|_| {
-                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-                    (state >> 16) % 23
-                })
-                .collect();
-            let mut ids: Vec<u32> = (0..size).collect();
-            let mut expected = ids.clone();
-            expected.sort_by_key(|&i| keys[i as usize]);
-            sort(&mut ids, |a, b| keys[a as usize] > keys[b as usize]);
-            assert_eq!(ids, expected);
-            sort(&mut ids, |a, b| (a ^ b) % 3 != 0);
-            ids.sort_unstable();
-            assert!(ids.iter().copied().eq(0..size));
-        }
-    }
 }
