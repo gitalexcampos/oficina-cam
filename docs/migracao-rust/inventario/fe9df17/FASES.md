@@ -87,9 +87,10 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   em `0cc245b2` e `d4ae90a0`. [Revogação por margem](F5-PROGRAMA-T.md#autorizações-de-acabamento-e-margem)
   em `c4392152`, incluindo a linha desmarcada. Prova nos dois alvos com dez idiomas.
 
-- [ ] [Reabertura com zero geométrico em um furo STEP](F5-ZERO-STEP.md),
-  `7b98a195`. Passaram os testes nativos. Conferir no Edge, resolver a
-  identidade do furo de malha e validar o fluxo no cliente.
+- [x] [Reabertura com zero geométrico em um furo STEP](F5-ZERO-STEP.md),
+  `7b98a195`. Prova do painel em Windows e Edge.
+- [ ] P17. Resolver a identidade do furo de malha, as outras referências
+  e o fluxo de alteração de origem no cliente.
 
 - [x] [Faceamento de bloco XYZ](F5-XYZ.md) com direção, padrão, extensão, passagens,
   margens e referências de altura em `448d9ecd` e `18da7532`. Em cada alvo,
@@ -112,11 +113,10 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
 - [x] [Lado de uma aresta e conflito de altura](F5-ARESTAS.md#vínculo-do-lado-e-conflito-de-altura)
   em `d7bb182e`. Nas vistas superior e lateral, dez roteiros nos dois alvos.
 
-- [ ] [Edição do lado por ID em cadeias STEP](F5-LADOS-STEP.md),
-  `6704cac1`. Parâmetros e vínculos conferidos no Windows. Faltam a
-  verificação web e a determinação geométrica do lado livre.
+- [x] [Escolhas manuais por ID em cadeias STEP](F5-LADOS-STEP.md),
+  `6704cac1`. Parâmetros e vínculos conferidos no Windows e no Edge.
 
-- [ ] Conferir lado automático, várias arestas e contornos CAD fechados.
+- [ ] Conferir determinação do lado automático, uniões e contornos CAD fechados.
   Faltam cálculo e integração no cliente.
 
 - [ ] Ligar o retrato do setup ativo ao cliente completo, com revisão, armazenamento da

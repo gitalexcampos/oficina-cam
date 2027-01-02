@@ -1,6 +1,6 @@
 # F5 · Modo e escolhas de lado em várias arestas STEP
 
-P25 parcial, código `6704cac10de2fd4fcb802e5ea254f01ad48639ab`. Prova nativa.
+P25 parcial, código `6704cac10de2fd4fcb802e5ea254f01ad48639ab`. [Registros Windows e Edge/WASM](F5-ZERO-LADOS-DADOS.json).
 Complementa [arestas e cadeias](F5-ARESTAS.md). Não habilita percurso
 de chanfro STEP, exportação ou simulação da sequência.
 
@@ -28,10 +28,10 @@ O painel recebe a geometria, os parâmetros do rascunho restaurado e os
 eventos. O roteiro de ponteiro parte de uma cadeia de quatro arestas da
 placa ou de oito arestas retas e curvas do bolso. A referência é `fe9df17`.
 
-## Resultados no Windows
+## Resultados por alvo
 
 - Dez roteiros nos dez idiomas, 185 cliques, 105 conferências das listas,
-  do lado e da confirmação do bruto. O roteiro prevê 265 conferências de
+  do lado e da confirmação do bruto. Foram 265 verificações de
   campos incluindo as 105. O teste compara também o acesso aos controles,
   a ocultação do lado geral, a presença do aviso e a ausência de prévia.
   Sem solicitação de cálculo ou gravação nesta bateria de P25.
@@ -63,13 +63,38 @@ cargo test @ui --test operation_editor -- manual_sides_stay_with_the_marked_step
   step_zero_ g54_holes_change_the_whole_setup_without_moving_a_center `
   stock_edit_revokes_finishing_clearance_in_the_other_rows --test-threads=1
 node tests/parity/f5/panels.mjs step-zero step-sides
+node tests/parity/f5/panels.mjs step-holes setup-centers setup-clearance step-edges step-edge-links
+node --test --test-reporter=tap --test-name-pattern="^(one exact top entrance|mesh fitting needs)" tests/auto/geometry/origin-holes.test.mjs
+node tests/parity/f5-zero-lados-check.mjs
+node tests/parity/f5-arestas-check.mjs
+node tests/parity/f5-xyz-check.mjs
 ```
 
 Exigir código zero. Registros em `artifacts/131/setup-9e2fa0a5`.
 O primeiro grupo nativo de nove testes
 está em `native33.out`. O aviso de revisão foi verificado na repetição
-dirigida dos dois testes de P25 em `native34.out`. A verificação em Edge/WASM
-continua pendente até o registro específico de cada grupo.
+dirigida dos dois testes de P25 em `native34.out`. O painel web usou `panel17` e
+o mesmo módulo de cálculo de `panel14`, com os hashes conferidos.
+Os dois alvos executaram os controles do componente de edição.
+
+## Regressões no Edge
+
+No Edge 159.0.4402.78 com canvas de 1180 × 820, o painel passou
+pelos cinco grupos de regressão abaixo. `edge-20.log` preserva os
+resultados em separado dos 34 roteiros em `edge-19.log`.
+
+| Grupo | Roteiros | Respostas | Recusas |
+| --- | ---: | ---: | ---: |
+| step-holes | 10 | 0 | 5 |
+| setup-centers | 10 | 50 | 10 |
+| setup-clearance | 10 | 40 | 0 |
+| step-edges | 21 | 0 | 20 |
+| step-edge-links | 10 | 0 | 10 |
+
+Os 61 roteiros conservaram os hashes de referência. A prova adicional de
+resposta indevida de chanfro retornou `INVALID_PATH` e manteve a prévia vazia.
+O verificador lê os dados versionados. Com `--local`, ele confere também
+os arquivos originais de teste, módulos e registros de execução.
 Persistência pelo cliente completo, tablet físico e homologação continuam
 pendentes. Preservar o bloqueio do chanfro STEP e os [22 adiados](BACKLOG.md#f5-22).
 

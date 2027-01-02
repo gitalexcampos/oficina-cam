@@ -1,0 +1,210 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "origin": "7b98a195a76c64c0da16b689029f9b714cf0c608",
+  "revision": "6704cac10de2fd4fcb802e5ea254f01ad48639ab",
+  "browser": "159.0.4402.78",
+  "panel": "panel17",
+  "native": "native34.out",
+  "logs": [
+    "edge-19.log",
+    "edge-20.log"
+  ],
+  "files": {
+    "edge-19.log": "4051efceb0c747e2a779d5c5730b80b622650a65cf946ae95e6b0399ab63ad99",
+    "edge-20.log": "535936552528af4f6feb7e2519211fb78dc99b7a18a241a427faddaa660ca424",
+    "zero-js-reference.log": "516ea39d835acd5ea71d11e9f3cfbd2ad71c231499112d7309287e47b0e34288",
+    "windows-30.log": "c8ac018ade6c9a136c3f19b0f96065730e04a3fd20058ae2c0b50a758139ea5f",
+    "windows-31.log": "faba970c71732c0fa037f180cebe64237640257ab9f85d6cd91d2c75d94a3db2",
+    "windows-32.log": "f0468659c65f73f7c358ebe6ec498cfcf43138d35ec9009b46620732a844d337",
+    "operation16.log": "a8e800f13f9c790a0803f5c60d7aaa2b010fbcc5c13d5bf741606b5eb9e7a085",
+    "operation17.log": "63fa593d1e2bad355ce84562ffa9216f8f86170a1030f933083b0f038479fda3",
+    "panel17/operation_web.js": "3a93b7c24c737f00ac323abcc90dac5b95ef1f902471535d1320fa54b5c2584d",
+    "panel17/operation_web_bg.wasm": "b1c1013427590a946a19ca379b3c74b064f85d135b5b86c9ac4fd97eea13139a",
+    "panel17/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "panel17/machining_web_bg.wasm": "dc60674031002481494082592e8b1ea5d62a791ad484373d8861beaae4e0a67f",
+    "native33.out": "6f94164240f903f0d4f5b1ad0674b9e05779144b7de2999d2357bb6346e84585",
+    "native33.log": "acd281f675740aafd635d49273faa3e9d02eaea6b9831da912ab3065778bd424",
+    "native34.out": "fc4f31fd572fef5eb9ff343c795fe912245b2c10048f005a7f6295d0a8bd4695",
+    "native34.log": "6ebdad6c2289a62252801ee39b754e4607f49158d052e5a8ee3cf1bfa53c6c89"
+  },
+  "zero": {
+    "name": "step-zero",
+    "cases": 24,
+    "clicks": 54,
+    "edits": 0,
+    "fields": 94,
+    "refusals": 14,
+    "outputs": 20,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "6055863cd6a68d535f0d81e752ac231a8b2be7681a84ae7d02de33c2b50c0910"
+  },
+  "sides": {
+    "name": "step-sides",
+    "cases": 10,
+    "clicks": 185,
+    "edits": 0,
+    "fields": 265,
+    "refusals": 0,
+    "outputs": 0,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "e8b3d6242f9f479cb2ffbea3e4905d124279a1adf992980d5f9e1276a6c6c590"
+  },
+  "negative": [
+    {
+      "negative": "step-zero-position",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "negative": "step-zero-parameters",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    }
+  ],
+  "regressions": [
+    {
+      "name": "step-holes",
+      "cases": 10,
+      "clicks": 45,
+      "edits": 4,
+      "fields": 53,
+      "refusals": 5,
+      "outputs": 0,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "be80cc53cbee899cfaa3403da9b0ac089bf34df21c0ef669ac1dedfab456a15b"
+    },
+    {
+      "name": "setup-centers",
+      "cases": 10,
+      "clicks": 160,
+      "edits": 10,
+      "fields": 190,
+      "refusals": 10,
+      "outputs": 50,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "8ab3f6c54ab92e255ccb5ffed52adfae8d00e143df7abaa5fafc0f9caff11ccb"
+    },
+    {
+      "name": "setup-clearance",
+      "cases": 10,
+      "clicks": 70,
+      "edits": 20,
+      "fields": 40,
+      "refusals": 0,
+      "outputs": 40,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "d623820dd4b4847e32e1d937d62a80ee967e6f2dbecbda523408c8bffd68ec52"
+    },
+    {
+      "negative": "chamfer-step-unexpected-success",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "name": "step-edges",
+      "cases": 21,
+      "clicks": 210,
+      "edits": 0,
+      "fields": 151,
+      "refusals": 20,
+      "outputs": 0,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "e9b1fe136f89572574d00760ef58ea81f08f768da2dd33a5f88450c9301eb545"
+    },
+    {
+      "name": "step-edge-links",
+      "cases": 10,
+      "clicks": 140,
+      "edits": 0,
+      "fields": 100,
+      "refusals": 10,
+      "outputs": 0,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "e437ea16c34eccdcb0774c6d47d5f565c03e3ef26d7f1fcd0eb366ed5219bd70"
+    }
+  ]
+}

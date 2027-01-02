@@ -74,6 +74,29 @@ F0468659C65F73F7C358EBE6EC498CFCF43138D35EC9009B46620732A844D337  windows-32.log
 A8E800F13F9C790A0803F5C60D7AAA2B010FBCC5C13D5BF741606B5EB9E7A085  operation16.log
 ```
 
+## Complemento em Edge/WASM
+
+[Verificação conjunta dos dois grupos](F5-ZERO-LADOS-DADOS.json), painel
+de `6704cac10de2fd4fcb802e5ea254f01ad48639ab`. O componente em `panel17` usou o cálculo já
+compilado em `panel14`. Os 24 cenários de P17 no navegador conferiram
+20 respostas com 40 pontos e 14 recusas. Treze eram esperadas pelo JS.
+O caso de malha sem fonte STEP continua pendente. Dois controles
+negativos adicionais alteraram a posição X ou o parâmetro Y na resposta
+do worker real em 0,001 mm. Ambos resultaram em `INVALID_PATH`, sem prévia
+ou gravação.
+
+As duas provas de referência de `tests/auto/geometry/origin-holes.test.mjs`
+passaram em `zero-js-reference.log`. A primeira confere o furo STEP
+posicionado. A segunda exige borda circular, paredes fechadas e interior
+livre na malha. No JS, `originHoles` usa `verifiedMeshBores` apenas para
+a peça sem fonte STEP ou a instância sem STEP. Uma fonte STEP inválida não
+permite recorrer à triangulação. Preservar essa distinção ao portar o caso
+aberto. A bateria de referência não comprova a implementação em Rust.
+
+Executar `node tests/parity/f5-zero-lados-check.mjs` com as referências
+de `fe9df17`. A opção `--local` confere os hashes originais e os registros
+das execuções nos dois alvos em `artifacts/131/setup-9e2fa0a5`.
+
 ## Limites
 
 A prova não cobre a restauração no cliente completo, o gesto de escolher

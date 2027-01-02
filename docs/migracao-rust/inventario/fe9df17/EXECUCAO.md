@@ -2,6 +2,36 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P17 e P25, painel no Edge · 02/01/2027
+
+Painel de `6704cac10de2fd4fcb802e5ea254f01ad48639ab`, cálculo já compilado de
+`58056191d8c1c6b7ad2b6254a4a02d03666665e2`. [Registros](F5-ZERO-LADOS-DADOS.json)
+e [reprodução](F5-LADOS-STEP.md). Em `artifacts/131/setup-9e2fa0a5`,
+`panel17`, `edge-19.log` e `edge-20.log`. [P17](F5-ZERO-STEP.md) com 24 roteiros,
+20 respostas, 14 recusas e dois controles de resposta indevida.
+[P25](F5-LADOS-STEP.md) com dez roteiros, 185 cliques, 105 conferências
+de seleção e nenhuma trajetória de chanfro STEP.
+Mais 61 roteiros de regressão no Edge com 90 respostas e 45 recusas,
+além de um controle de resposta indevida de chanfro. Conferidos os registros
+históricos de XYZ e arestas com os dois verificadores locais.
+
+O painel foi gerado na árvore isolada. Os 462 arquivos rastreados examinados
+conferem com `6704cac1` em `native/ui/{src,tests,examples}`,
+`native/project/src`, `cam-core/src`, nos três manifestos Cargo e nos
+arquivos de bloqueio de dependências dos dois módulos nativos.
+As três fontes avulsas de P24 estão ausentes da cópia. A compilação
+de um processo em `operation17.log` usou o destino existente e terminou em 41,65 s.
+O ensaio anterior interrompido em `operation16.log` permanece arquivado.
+
+Continuam abertos o furo por malha sem fonte declarada, as 12 atribuições
+de lado por inferência geométrica e o cálculo de chanfro STEP. Essas lacunas
+são separadas dos [22 adiados](BACKLOG.md#f5-22) e de P32.
+Próximas comparações em [F5-PENDENCIAS](F5-PENDENCIAS.md). Em P17,
+usar as provas de malha do JS, incluindo os controles negativos e a
+distinção de STEP inválido. Em P25, manter pendente a projeção da revisão 2.
+Verificar os recursos compartilhados antes de qualquer nova compilação.
+Sem passagem a F6, publicação ou usinagem.
+
 ## F5 · P25, escolha por aresta no Windows · 02/01/2027
 
 [Escopo e registros](F5-LADOS-STEP.md) em `6704cac10de2fd4fcb802e5ea254f01ad48639ab`.
