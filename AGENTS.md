@@ -157,6 +157,8 @@ Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais des
   quando a dificuldade permitir, conforme a delegação por complexidade. Etapa é uma fase
   ou um bloco com entrega e checkpoint próprios. No pedido, informe HEAD, objetivo, critérios de aceite, pendências,
   comandos e restrições em vigor. Encerre as escritas da sessão anterior antes de abrir a nova.
+- Por decisão de Alex em 02/01/2027, "sempre abra um novo contexto em cada etapa quando possível". Uma etapa por agente,
+  sem juntar duas no mesmo contexto, também nos subagentes e no Codex. Cada uma termina com o repasse para a seguinte.
 - Comente na #131 a cada etapa concluída e verificada, sem caminhos locais nem dados pessoais. Alex autorizou em
   02/01/2027. Sem `gh` neste computador, use o navegador do aplicativo, onde a conta do mantenedor já entrou.
 - Alex autorizou em 02/01/2027 seguir todas as fases planejadas até o final, com autonomia e documentação contínua.
@@ -186,11 +188,15 @@ Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais des
   como porte mecânico de controles, telas especificadas, documentação e testes rotineiros.
   Reserve modelos de maior capacidade com raciocínio alto ou Ultra para geometria, trajetórias, colisões, simulação,
   G-code, decisões arquiteturais complexas e situações com falha ou ambiguidade relevante.
-- Por decisão de Alex em 02/01/2027, controle o nível de cada agente para diminuir o consumo:
+- Por decisão de Alex em 02/01/2027, controle o nível de cada agente para diminuir o consumo. O maior gasto medido foi
+  reler contexto grande a cada passo.
   - Geometria, percursos, colisões, simulação, G-code e a revisão deles: Opus 5.6, esforço alto.
+  - Coordenação: Opus 5.6, esforço alto. Níveis acima disso, só a pedido de Alex.
   - Telas já especificadas, casos de teste, ligação de controles e registros: Sonnet 5.6, esforço médio.
   - Capturas, buscas e textos curtos: Haiku 5.5 ou Sonnet 5.6, esforço baixo.
+  - Codex: `gpt-6.3-astra`, esforço alto em colisões, simulação e G-code e médio no restante. Na dúvida, alto.
   - Uma revisão independente por bloco, lendo as alterações e só o contexto necessário.
+  - O fim de cada agente avisa a coordenação. A verificação automática do andamento roda só de hora em hora.
   - Leia trechos, agrupe comandos e encerre a etapa antes que o contexto fique grande. Se o nível menor falhar duas
     vezes na mesma tarefa, suba um degrau.
 - Defina escopo e arquivos exclusivos por responsável. Evite escritas concorrentes e execute diretamente uma tarefa pequena
