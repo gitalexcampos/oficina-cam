@@ -105,6 +105,63 @@ pub(super) struct Reader<'a> {
     pub size: Point,
 }
 impl<'a> Reader<'a> {
+    // stepSelectionBody and stepVerticesMatch in src/importers/step-profiles.js.
+    // This is a selection identity check, never a tolerance for cutting.
+    pub(super) fn origin_body(&self, original: &Value) -> Option<()> {
+        use std::collections::HashSet;
+        let mut solid = None;
+        let mut faces = HashSet::new();
+        for (&id, item) in &self.records {
+            match item.tag {
+                "BREP_WITH_VOIDS" | "ITEM_DEFINED_TRANSFORMATION" | "MAPPED_ITEM" => return None,
+                "MANIFOLD_SOLID_BREP" => {
+                    if solid.replace(item).is_some() {
+                        return None;
+                    }
+                }
+                "ADVANCED_FACE" => {
+                    faces.insert(id);
+                }
+                _ => {}
+            }
+        }
+        let shell = self.records.get(solid?.args.get(1)?)?;
+        if shell.tag != "CLOSED_SHELL" || faces.is_empty()
+            || part21::refs(shell.args.get(1)?).collect::<HashSet<_>>() != faces
+        {
+            return None;
+        }
+        fn key(p: Point) -> Option<[u64; 3]> {
+            let scaled = p.map(|v| v * 10000.);
+            if !scaled.iter().all(|n| n.is_finite()) {
+                return None;
+            }
+            Some(scaled.map(|v| {
+                let lo = v.floor();
+                let rounded = if v - lo >= 0.5 { lo + 1. } else { lo };
+                if rounded == 0. { 0 } else { rounded.to_bits() }
+            }))
+        }
+        let mut vertices = HashSet::new();
+        for row in original["triangles"].as_array()? {
+            let xyz = serde_json::from_value::<[f64; 9]>(row.clone()).ok()?;
+            for j in [0, 3, 6] {
+                vertices.insert(key([xyz[j], xyz[j + 1], xyz[j + 2]])?);
+            }
+        }
+        let mut any = false;
+        for (&id, item) in &self.records {
+            if item.tag == "VERTEX_POINT" {
+                let p = self.vertex(id)?;
+                let translated = std::array::from_fn(|j| p[j] + self.translation[j]);
+                if !vertices.contains(&key(translated)?) {
+                    return None;
+                }
+                any = true;
+            }
+        }
+        any.then_some(())
+    }
     pub(super) fn horizontal(&self, id: &str) -> Option<(Point, bool)> {
         let Axes { center, normal, .. } = self.axes(id)?;
         let a = self.map(center);

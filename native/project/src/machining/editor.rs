@@ -38,6 +38,7 @@ pub struct Editor {
     target: Target,
     source: Value,
     step: Option<step::Source>,
+    bound_origin: Option<step::zero::Binding>,
     operation: u64,
     language: Language,
     previous_angle: Option<f64>,
@@ -403,6 +404,7 @@ impl Editor {
         let p = fields.shift_remove("p").ok_or("INVALID_ARGUMENT")?;
         // These immutable snapshots belong to the editor, never to Work.
         let snapshot = fields.shift_remove("editorSetup");
+        let declared_step = fields.get("projectSource").is_some_and(|s| s["format"] == "step" || s.get("step").is_some());
         let step = step::Source::take(fields);
         let review = fields
             .shift_remove("needsAreaReview")
@@ -476,6 +478,7 @@ impl Editor {
             executor: Executor::default(),
             session: Ticket::issue(),
             target,
+            bound_origin: step::zero::binding(&request, step.as_ref(), declared_step),
             source: request,
             step,
             operation: selected,
@@ -540,6 +543,9 @@ impl Editor {
         }
     }
     pub fn begin(&mut self) -> Result<Pending, String> {
+        if let Some(issue) = self.origin_issue() {
+            return Err(issue.into());
+        }
         if !self.number_complete() {
             return Err(self.language.text("Número da ferramenta deve ser inteiro de 1 a 999.").into());
         }
@@ -558,6 +564,9 @@ impl Editor {
     fn dispatch(&mut self, job: Job) -> Result<Pending, String> {
         let row = job.input().map_err(|e| message(self.language, e))?;
         let mut request = self.source.clone();
+        if self.bound_origin.is_some() {
+            request.as_object_mut().ok_or("INVALID_ARGUMENT")?.shift_remove("setup");
+        }
         request["p"] = row["parameters"].clone();
         if request["p"]["operation"] == "tap" {
             if let Some(post) = self.setup_post() {
@@ -595,7 +604,7 @@ impl Editor {
             .deliver(&selected, reply.output)
             .ok_or("REQUEST_EXPIRED")?;
         let result = result.and_then(|data| {
-            if valid_paths(&data) {
+            if valid_paths(&data) && self.result_origin_matches(&data) {
                 Ok(data)
             } else {
                 Err("INVALID_PATH".into())
@@ -615,7 +624,7 @@ impl Editor {
     }
     /// One operation in memory. This does not write a project or start a sequence.
     pub fn commit(&mut self) -> Result<u64, String> {
-        if !self.number_complete() || self.preview().is_none() {
+        if !self.number_complete() || self.origin_issue().is_some() || self.preview().is_none() {
             return Err("CALCULATION_REQUIRED".into());
         }
         let id = self.operation;

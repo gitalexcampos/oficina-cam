@@ -44,6 +44,7 @@ self.postMessage=value=>{
 `;
 let blocks=0;
 let unexpectedFaceReply=false;
+let changedOrigin='';
 const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
 try{
  const context=await browser.newContext({serviceWorkers:'block',viewport});
@@ -55,6 +56,22 @@ try{
    if(unexpectedFaceReply){
     unexpectedFaceReply=false;
     const body=`self.onmessage=()=>self.postMessage('={"paths":[[[0,0,0],[1,1,1]]]}');`;
+    return route.fulfill({body,headers,contentType:'text/javascript'});
+   }
+   if(changedOrigin){
+    const field=changedOrigin;
+    changedOrigin='';
+    // Run the real calculator. Alter only one coordinate of the returned
+    // work zero to verify the gate on receipt of a stale successful reply.
+    const body=`const emit=self.postMessage.bind(self);
+self.postMessage=value=>{
+ if(typeof value==='string'&&value.startsWith('=')){
+  const result=JSON.parse(value.slice(1));
+  ${field==='position'?'result.origin.position[0]+=0.001':'result.p.originY+=0.001'};
+  value='='+JSON.stringify(result);
+ }
+ emit(value);
+};\n`+worker;
     return route.fulfill({body,headers,contentType:'text/javascript'});
    }
    const body=blocks>0?barrier+worker:worker;
@@ -144,7 +161,7 @@ try{
   }
   const editors=['pass-angle','face-limits','stock-face','setup-clearance','setup-post','setup-centers','setup-library','setup-number','setup-paths','setup-tools',
    'tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked',
-   'step-edges','step-edge-links','step-faces','step-holes','step-matching','step-canvas'];
+   'step-edges','step-edge-links','step-zero','step-faces','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
@@ -300,6 +317,16 @@ try{
      const negative=name==='step-edges'?'chamfer-step-unexpected-success':
        name==='step-faces'?'parallel-cad-unexpected-success':'parallel-adaptive-unexpected-success';
      console.log(JSON.stringify({negative,error:'INVALID_PATH',outputs:0}));
+    }
+    if(name==='step-zero'&&['step-zero-ok-pt','step-zero-ok-en'].includes(id)){
+     const field=locale==='pt'?'position':'parameters';
+     changedOrigin=field;
+     await action('calculate');
+     await page.waitForFunction(()=>globalThis.app.error()==='INVALID_PATH',null,{timeout:5000});
+     assert.equal(changedOrigin,'');
+     assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0,id);
+     assert.equal(await page.evaluate(()=>globalThis.app.output().length),0,id);
+     console.log(JSON.stringify({negative:'step-zero-'+field,error:'INVALID_PATH',outputs:0}));
     }
     if(name==='flat-cycles')assert.equal(await page.evaluate(()=>globalThis.app.polls()),0,id);
    }catch(e){

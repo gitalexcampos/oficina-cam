@@ -41,7 +41,7 @@ pub(super) fn view(v: &Value) -> Result<()> {
 }
 // checkedOriginReference in origin-geometry.js. A well-formed reference is
 // still only an input. Review against the live geometry precedes calculation.
-fn origin(setup: &Value, r: &Value) -> Result<()> {
+pub(crate) fn origin(setup: &Value, r: &Value) -> Result<()> {
     let lengths: &[usize] = match r["kind"].as_str() {
         Some("point" | "vertex") => &[0],
         Some("endpoint" | "arc" | "circle") => &[4, 5],

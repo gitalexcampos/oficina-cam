@@ -201,6 +201,48 @@ fn chamfer_edges_and_chains_from_single_step_source() {
 }
 
 #[test]
+fn step_zero_after_source_or_xy_change() -> Result<(), String> {
+    let rows = placement::scenarios("step-zero");
+    let find = |name: &str| {
+        rows.as_array().unwrap().iter().find(|r| r["id"] == name).unwrap()["request"].clone()
+    };
+    let open = |request| {
+        Editor::open(
+            request,
+            Target { project: "example".into(), setup: "1".into(), revision: 1 },
+            Some(6),
+            1,
+            Language::parse("pt").unwrap(),
+        )
+    };
+    let original = find("step-zero-ok-pt");
+    let mut current = open(original.clone())?;
+    let late = current.begin()?.run(|| false);
+    let mut replaced = open(find("step-zero-radius-pt"))?;
+    assert!(replaced.origin_issue().is_some());
+    assert!(replaced.begin().is_err());
+    assert_eq!(replaced.finish(late).unwrap_err(), "REQUEST_EXPIRED");
+    assert!(replaced.result().is_none() && replaced.commit().is_err());
+
+    let mut current = open(original.clone())?;
+    let late = current.begin()?.run(|| false);
+    current.set_number("originX", 25.)?;
+    assert!(current.origin_issue().is_some());
+    assert!(current.finish(late).is_err() && current.begin().is_err());
+    assert!(current.result().is_none() && current.commit().is_err());
+    let mut stale = original;
+    stale["editorSetup"]["rows"][0]["parameters"]["originY"] = 22.into();
+    let mut wrong_setup = open(stale)?;
+    assert!(wrong_setup.begin().is_err() && wrong_setup.result().is_none());
+    Ok(())
+}
+
+#[test]
+fn step_zero_on_reopening() {
+    replay("step-zero");
+}
+
+#[test]
 fn chamfer_edge_links_and_height_conflicts() {
     replay("step-edge-links");
 }
@@ -278,6 +320,7 @@ fn replay(group: &str) {
         let target = if matches!(
             group,
             "setup-paths" | "setup-number" | "setup-library" | "setup-centers" | "setup-post" | "setup-clearance"
+                | "step-zero"
         ) {
             Target {project: "example".into(), setup: "1".into(), revision: 1}
         } else {
@@ -491,6 +534,13 @@ fn replay(group: &str) {
             let panel = &h.state().panel;
             assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
             assert!(panel.editor().result().is_none() && panel.target("save").is_none(), "{id}");
+        } else if group == "step-zero" {
+            let panel = &h.state().panel;
+            assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
+            let valid = id.starts_with("step-zero-ok-");
+            assert_eq!(panel.editor().result().is_some(), valid, "{id}");
+            assert_eq!(panel.target("save").is_some(), valid, "{id}");
+            assert_eq!(panel.failure().is_none(), valid, "{id}");
         } else if group == "setup-library" {
             let panel = &h.state().panel;
             let original = row["request"]["editorSetup"]["rows"].as_array().unwrap();

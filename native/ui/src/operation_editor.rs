@@ -320,7 +320,7 @@ impl OperationPanel {
             .map(|f| f.text.as_str())
     }
     pub fn failure(&self) -> Option<&str> {
-        self.failure.as_deref()
+        self.failure.as_deref().or_else(|| self.editor.origin_issue())
     }
 
     pub fn receive(&mut self, reply: Reply) {

@@ -4,7 +4,7 @@
 mod fields;
 mod geometry;
 mod inputs;
-pub(crate) use inputs::machine;
+pub(crate) use inputs::{machine, origin};
 pub mod open;
 mod profile;
 pub(crate) mod rings;
