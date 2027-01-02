@@ -41,14 +41,14 @@ bloqueados.
 | Rodapé da operação | `ui/workspace.js`, `index.html` | `shell/inspector.rs` | parcial | T1, T3 |
 | Barra de estado | `ui/workspace.js` | `operation_status.rs` | feita | T1 |
 
-## Áreas do tablet em paisagem
+## Áreas do tablet (paisagem e retrato)
 
 | Área | Origem no JavaScript | Peça em Rust | Situação | Conclui em |
 | --- | --- | --- | --- | --- |
 | Barra de abas de 44 px | `ui/tablet.css` | `shell/tabs.rs` | parcial | T2, T6 |
 | Faixa: Manufatura, Configuração, atalhos, Operações, Simular, Pós e ••• | `ui/tablet.js` | `shell/tablet.rs` | parcial | T3, T6 |
 | Menus de operações, simulação e mais opções | `ui/tablet.js` | `shell/tablet/menus.rs` | parcial | T3, T6, T9 |
-| Edição de atalhos | `ui/tablet-shortcuts.js` | `shell/tablet/menus.rs`, `app/navigation/shortcuts.rs` | feita | T2 |
+| Edição de atalhos | `ui/tablet-shortcuts.js` | `shell/tablet/menus.rs` | feita | T2 |
 | Gaveta do projeto e cartões | `ui/tablet.js`, `ui/tablet.css` | `shell/tree/touch.rs` | parcial | T4 |
 | Cena, Bloco, Legenda, vistas e dica de gestos | `ui/tablet.js` | `shell/tablet.rs`, `app/classic.rs` | feita | T2 |
 | Painel da operação, quatro abas e rodapé | `ui/tablet.css` | `shell/inspector.rs` | parcial | T3 |
@@ -77,8 +77,8 @@ indicação. **Bancada** é uma peça Rust testada isolada, fora da tela integra
 | Tela | Origem no JavaScript | Em Rust | Fase | Etapa |
 | --- | --- | --- | --- | --- |
 | Editor no clássico | `ui/workspace.js` | esta etapa | F9 | T1 |
-| Editor no tablet, paisagem e retrato | `ui/tablet.js` | paisagem em `shell/tablet.rs`; retrato cru | F9 | T2 |
-| Atalhos do tablet e escolha de atalhos | `ui/tablet-shortcuts.js` | paisagem em `shell/tablet/menus.rs` | F9 | T2 |
+| Editor no tablet, paisagem e retrato | `ui/tablet.js` | `shell/tablet.rs`, `app/tablet.rs` | F9 | T2 |
+| Atalhos do tablet e escolha de atalhos | `ui/tablet-shortcuts.js` | `shell/tablet/menus.rs` | F9 | T2 |
 | Abas e fechar aba alterada | `projects/project-tabs.js` | cliente, diálogo cru | F9 | T1, T5 |
 | Salvar, salvar como, nome do arquivo e recuperar | `projects/project-files.js` | `save_flow.rs` | F8 | T5 |
 | Projeto aberto só para consulta | `projects/project-tabs.js` | `app/files.rs`, tela crua | F8 | T5 |
@@ -258,12 +258,15 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 | Configurações | só o formato do editor e a recuperação, no lugar do painel | pendente | T6 |
 | Total da sequência | com duas ou mais operações calculadas, o total não aparece | pendente | T3 |
 | Faixa em 1280×800 | Desbaste 3D cabe em uma linha, sem mudar a altura da faixa | aceita | T1 |
-| Tablet em retrato | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T2 |
 | Paisagem: menu de operações e atalhos | o que o cliente não executa aparece desabilitado; a antiga esconde o desabilitado no menu | pendente | T3 |
-| Paisagem: painel ••• | GitHub sem o desenho do ícone e engrenagem menor | pendente | T6 |
 | Paisagem: árvore | Modelos mostra a seta de recolher, que a antiga não mostra | a confirmar | T4 |
 | Paisagem: aviso do rodapé | com o painel recolhido o aviso não flutua sobre a cena | pendente | T3 |
-| Paisagem: larguras até 940 px, tela baixa e arrastar atalhos | aproximados pelo CSS, sem captura nem conferência | a confirmar | T2 |
+| Tablet em tela baixa com campo focado | o teclado virtual não recolhe o cabeçalho do painel nem as vistas | pendente | T3 |
+| Tablet em tela baixa: calculada | não capturada; os campos do painel ficam abaixo da dobra, como na antiga | a confirmar | T3 |
+| Tablet abaixo de 600 px de largura | faltam o espaçamento da faixa e as regras de 391 e 355 px; sem captura | baixa prioridade | T6 |
+| Tablet em retrato | conferido só por abertura, cálculo e F3; ajustes de medidas dispensados pelo mantenedor | baixa prioridade | T6 |
+| Navegador: ícone do projeto | o `▣` sai com outro desenho da fonte | baixa prioridade | T4 |
+| Editor de atalhos antigo | sem uso no aplicativo desde a retirada da bancada, mantido com o teste dele | pendente | T3 |
 | Número decimal digitado | o campo mantém a vírgula digitada; a antiga passa a mostrar ponto | pendente | T3 |
 
 ## Conferência da etapa T1
@@ -286,3 +289,21 @@ quando o controle está recolhido, sem mudar nenhuma verificação. Aprovado na 
 no clássico e no retrato.
 Não conferidos: os outros nove idiomas nas telas do tablet, larguras até 940 px, tela baixa, arrastar atalhos,
 aparelho físico e a janela do Windows aberta à mão.
+
+## Conferência da etapa T2b: retrato e acabamento da paisagem
+
+O tablet passou a usar uma só montagem nos dois sentidos, como o CSS antigo. A bancada crua saiu.
+Corrigido também: a cena reserva o raio da fresa só com o Faceamento escolhido, como `readViewportInputs`, o que
+igualou o enquadramento com a gaveta fechada ou aberta; os menus de opções ganharam os desenhos do E-book, do GitHub e da engrenagem; `≋` passou a ser desenhado.
+Um arrasto nos atalhos girava a cena por trás do painel; agora o gesto que começa sobre o painel não chega à cena.
+Pontos de quebra vistos ao lado da versão antiga: 900×500 (até 940 px e tela baixa) e 640×960 (até 700 px).
+Arrastar atalhos conferido por toque emulado: do catálogo para a faixa, reordenar, faixa para Operações,
+catálogo para o painel e toque para remover.
+Recalcular operações continua visível com tudo calculado: o roteiro web da F3 recalcula nesse estado.
+O mantenedor considerou o retrato não prioritário.
+Os outros nove idiomas foram vistos uma vez em paisagem 1024×768, sem corte nem sobreposição.
+O retrato não foi visto nos outros idiomas. O botão Bloco passou a acompanhar o nome, que estourava em polonês e russo.
+No código final passaram a F3 da web nos três formatos, os testes do cliente e dos idiomas e `cargo check --tests --examples`.
+Passaram também os testes de unidade da vista, legenda, navegação e enquadramento, e os de arrasto da vista.
+Não foram repetidos a F3 do Windows nem as bancadas. `tests/dimensions.rs` não rodou por faltar a evidência que ele lê.
+Depois desses testes só mudou o desenho da engrenagem, conferido pela F3 e pelas capturas do tablet.

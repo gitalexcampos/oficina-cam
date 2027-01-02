@@ -1,6 +1,8 @@
 //! F3 · src/ui/workspace.js:240–263, tablet.js and tablet-shortcuts.js.
 //! Row edits stay on the row. Its context menu sends only the existing
 //! recalculate command and must recheck its availability on every frame.
+// The shortcut editor of the former bench stays covered by its test.
+#[allow(dead_code)]
 mod shortcuts;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
@@ -60,6 +62,7 @@ impl Navigation {
         self.shortcuts.close();
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn modes(&mut self, ui: &mut Ui, lang: Language, locked: bool) -> bool {
         self.workbench.show(ui, lang, locked, None)
     }
@@ -148,6 +151,7 @@ impl Navigation {
 
     /// Supply only visible commands, in ribbon order. Pinned entries delegate to
     /// the same handler as the ribbon, including its current enabled state.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn shortcuts(
         &mut self,
         ui: &mut Ui,

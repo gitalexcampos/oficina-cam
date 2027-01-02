@@ -99,10 +99,10 @@ impl Driver {
         self.pointer(self.target(id, true));
     }
 
-    /// The landscape tablet folds the tree when the editor closes, and the
+    /// The tablet folds the tree when the editor closes, and the
     /// foot of the tree may be below the fold.
     fn reveal(&mut self, id: &str) {
-        if self.profile.mode != "landscape" {
+        if self.profile.mode == "classic" {
             return;
         }
         if self.app().borrow().target("project").len() == 5 {

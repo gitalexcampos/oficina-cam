@@ -79,6 +79,8 @@ pub struct Plan {
     post: Rect,
     more: Rect,
     column: bool,
+    pub narrow: bool,
+    pub small: bool,
 }
 
 impl Ribbon<'_> {
@@ -92,7 +94,12 @@ impl Ribbon<'_> {
         let bar = Rect::from_min_size(pos2(screen.left(), top), vec2(width, BAR));
         let y = top + 5.5;
         let column = width <= 1080.;
-        let bench = if width <= 860. {
+        // `.touch-narrow` below 940 px and the rules of `max-width:700px`.
+        let narrow = width < 940.;
+        let small = width <= 700.;
+        let bench = if small {
+            78_f32.min(width * 0.22)
+        } else if width <= 860. {
             124.
         } else if column {
             154.
@@ -101,16 +108,30 @@ impl Ribbon<'_> {
         };
         let bench = Rect::from_min_size(pos2(bar.left() + 8., y), vec2(bench, HIGH));
         let after = |left: f32, w: f32| Rect::from_min_size(pos2(left, y), vec2(w, HIGH));
-        let icon_label = |key| 2. + 18. + 22. + 6. + self.width(ui, self.lang.text(key), 13.);
+        let icon_label = |key| {
+            if small {
+                HIGH
+            } else if narrow {
+                (8. + self.width(ui, self.lang.text(key), 11.)).max(HIGH)
+            } else {
+                2. + 18. + 22. + 6. + self.width(ui, self.lang.text(key), 13.)
+            }
+        };
+        let size = if narrow { 11. } else { 13. };
+        let trigger = |name: String| {
+            if small {
+                HIGH
+            } else {
+                self.width(ui, &name, size) + if narrow { 8. } else { 20. }
+            }
+        };
         let setup = after(bench.right() + GAP, icon_label("Configuração"));
         let more = after(bar.right() - 8. - HIGH, HIGH);
         let post = icon_label("Pós-processar");
         let post = after(more.left() - GAP - post, post);
-        let simulate = format!("▷ {}", self.lang.text("Simular"));
-        let simulate = self.width(ui, &simulate, 13.) + 20.;
+        let simulate = trigger(format!("▷ {}", self.lang.text("Simular")));
         let simulate = after(post.left() - GAP - simulate, simulate);
-        let operations = format!("+ {}", self.lang.text("Operações"));
-        let operations = self.width(ui, &operations, 13.) + 20.;
+        let operations = trigger(format!("+ {}", self.lang.text("Operações")));
         let all = flat("OPERAÇÕES");
         let pinned: Vec<Operation> = self
             .pins
@@ -124,7 +145,9 @@ impl Ribbon<'_> {
         let mut shortcuts = Vec::new();
         for item in pinned {
             let label = self.lang.text(item.label);
-            let w = if column {
+            let w = if small {
+                HIGH
+            } else if column {
                 let limit = if width <= 940. { 78. } else { 106. };
                 let pad = if width <= 940. { 8. } else { 10. };
                 self.width(ui, label, 11.).min(limit).max(20.) + pad
@@ -161,6 +184,8 @@ impl Ribbon<'_> {
             post,
             more,
             column,
+            narrow,
+            small,
         }
     }
 
@@ -179,11 +204,10 @@ impl Ribbon<'_> {
         let l = self.lang;
         self.command(
             ui,
-            "setup",
-            plan.setup,
+            plan,
+            ("setup", plan.setup, false),
             l.text("Configuração"),
             "setup",
-            false,
             hits,
         );
         if plan.quick.width() > 0. {
@@ -193,7 +217,8 @@ impl Ribbon<'_> {
         if self.xyz {
             let name = format!("+ {}", l.text("Operações"));
             let on = menus.shows(menus::Panel::Operations);
-            let r = trigger(ui, "operations", plan.operations, &name, on, true, hits);
+            let face = plan.face(&name, "+", 25.);
+            let r = trigger(ui, "operations", plan.operations, face, on, true, hits);
             menus.toggle(&r, menus::Panel::Operations);
             let name = l.text("Editar atalhos de operações");
             let editing = menus.shows(menus::Panel::Shortcuts);
@@ -229,10 +254,11 @@ impl Ribbon<'_> {
         }
         let name = format!("▷ {}", l.text("Simular"));
         let on = menus.shows(menus::Panel::Simulate);
-        let r = trigger(ui, "simulate-menu", plan.simulate, &name, on, false, hits);
+        let face = plan.face(&name, "▷", 22.);
+        let r = trigger(ui, "simulate-menu", plan.simulate, face, on, false, hits);
         menus.toggle(&r, menus::Panel::Simulate);
         let name = l.text("Pós-processar");
-        self.command(ui, "post", plan.post, name, "export", false, hits);
+        self.command(ui, plan, ("post", plan.post, false), name, "export", hits);
         let on = menus.shows(menus::Panel::More);
         let spot = Spot {
             id: "more",
@@ -255,7 +281,7 @@ impl Ribbon<'_> {
         menus.toggle(&r, menus::Panel::More);
     }
 
-    fn quick(&self, ui: &mut Ui, plan: &Plan, menus: &Menus, hits: &mut Hits) {
+    fn quick(&self, ui: &mut Ui, plan: &Plan, menus: &mut Menus, hits: &mut Hits) {
         let l = self.lang;
         let p = ui.painter().clone();
         p.vline(
@@ -275,7 +301,8 @@ impl Ribbon<'_> {
         ui.set_clip_rect(plan.quick.intersect(clip));
         let editing = menus.shows(menus::Panel::Shortcuts);
         for (item, rect) in &plan.shortcuts {
-            let enabled = !editing && self.ready.contains(&item.id);
+            // While editing, a tap removes the shortcut and a drag moves it.
+            let enabled = editing || self.ready.contains(&item.id);
             let name = l.text(item.label);
             let id = if item.id == "zlevel" {
                 "quick-z".to_owned()
@@ -289,18 +316,31 @@ impl Ribbon<'_> {
                 name,
                 tip: name,
             };
-            let r = spot.add(ui, hits);
+            let mut r = spot.add(ui, hits);
+            if editing {
+                r = menus.drag(r, item.pin);
+            }
             let p = ui.painter();
             Skin::flat(NONE, NONE, 5.)
                 .hover(rgb(64, 86, 107), rgb(99, 132, 161))
                 .paint(p, *rect, enabled && r.hovered(), 1.);
-            let fade = if enabled || editing { 1. } else { 0.43 };
+            let mut fade = if enabled { 1. } else { 0.43 };
+            if menus::dragged(ui) == Some(item.pin) {
+                fade = 0.45;
+            }
             let ink = Ink::new(medium(if plan.column { 11. } else { 12. }), INK).faded(fade);
-            if plan.column {
-                let icon = Rect::from_min_size(
-                    pos2(rect.center().x - 10., rect.top() + 5.),
-                    vec2(20., 20.),
-                );
+            if plan.small {
+                let icon = Rect::from_center_size(rect.center(), vec2(24., 25.));
+                ribbon::picture(p, icon, item.icon, fade);
+            } else if plan.column {
+                // `.touch-shortcut>svg` grows again below 860 px.
+                let size = if plan.bar.width() <= 860. {
+                    vec2(24., 25.)
+                } else {
+                    vec2(20., 20.)
+                };
+                let icon =
+                    Rect::from_min_size(pos2(rect.center().x - size.x / 2., rect.top() + 3.), size);
                 ribbon::picture(p, icon, item.icon, fade);
                 let text = Rect::from_min_max(
                     pos2(rect.left() + 3., rect.top() + 26.),
@@ -321,15 +361,13 @@ impl Ribbon<'_> {
     }
 
     // Icon and label side by side, stacked on a narrow window.
-    #[allow(clippy::too_many_arguments)]
     fn command(
         &self,
         ui: &mut Ui,
-        id: &str,
-        rect: Rect,
+        plan: &Plan,
+        (id, rect, enabled): (&str, Rect, bool),
         label: &str,
         icon: &str,
-        enabled: bool,
         hits: &mut Hits,
     ) {
         let spot = Spot {
@@ -345,6 +383,25 @@ impl Ribbon<'_> {
             .hover(rgb(64, 86, 107), rgb(99, 132, 161))
             .paint(p, rect, enabled && r.hovered(), 1.);
         let fade = fade(enabled);
+        let name = icon;
+        if plan.small {
+            let icon = Rect::from_center_size(rect.center(), vec2(23., 24.));
+            ribbon::picture(p, icon, name, fade);
+            return;
+        }
+        if plan.narrow {
+            let at = pos2(rect.center().x - 9., rect.top() + 6.);
+            ribbon::picture(p, Rect::from_min_size(at, vec2(18., 18.)), name, fade);
+            let text = Rect::from_min_max(
+                pos2(rect.left() + 3., rect.top() + 26.),
+                pos2(rect.right() - 3., rect.bottom() - 4.),
+            );
+            Ink::new(medium(11.), INK)
+                .faded(fade)
+                .centred()
+                .line(p, text, label);
+            return;
+        }
         let at = pos2(rect.left() + 10., rect.center().y - 11.);
         ribbon::picture(p, Rect::from_min_size(at, vec2(22., 22.)), icon, fade);
         let text = Rect::from_min_max(
@@ -355,12 +412,23 @@ impl Ribbon<'_> {
     }
 }
 
+impl Plan {
+    /// Text and size of a trigger: below 700 px only its sign is left.
+    fn face<'a>(&self, name: &'a str, sign: &'a str, size: f32) -> (&'a str, &'a str, f32) {
+        if self.small {
+            (name, sign, size)
+        } else {
+            (name, name, if self.narrow { 11. } else { 13. })
+        }
+    }
+}
+
 /// `.touch-trigger`: light blue while its panel is open.
 fn trigger(
     ui: &mut Ui,
     id: &str,
     rect: Rect,
-    label: &str,
+    (label, text, size): (&str, &str, f32),
     open: bool,
     framed: bool,
     hits: &mut Hits,
@@ -381,7 +449,7 @@ fn trigger(
     } else if framed {
         Skin::flat(rgb(52, 77, 100), rgb(95, 147, 188), 5.).paint(p, rect, false, 1.);
     }
-    Ink::new(medium(13.), color).centred().line(p, rect, label);
+    Ink::new(medium(size), color).centred().line(p, rect, text);
     r
 }
 
@@ -420,10 +488,14 @@ pub fn bench(
         pos2(left, rect.top()),
         pos2(rect.right() - 23., rect.bottom()),
     );
-    let title = Ink::new(medium(9.), ink(rgb(177, 202, 223))).spaced(0.45);
-    let line = Rect::from_min_size(pos2(left, rect.top() + 9.), vec2(text.width(), 10.));
-    title.line(p, line, lang.text("MANUFATURA"));
-    let line = Rect::from_min_size(pos2(left, rect.top() + 21.), vec2(text.width(), 14.));
+    let titled = ui.ctx().content_rect().width() > 700.;
+    if titled {
+        let title = Ink::new(medium(9.), ink(rgb(177, 202, 223))).spaced(0.45);
+        let line = Rect::from_min_size(pos2(left, rect.top() + 9.), vec2(text.width(), 10.));
+        title.line(p, line, lang.text("MANUFATURA"));
+    }
+    let top = if titled { 21. } else { 15. };
+    let line = Rect::from_min_size(pos2(left, rect.top() + top), vec2(text.width(), 14.));
     Ink::new(super::bold(12.), ink(rgb(228, 239, 248))).line(p, line, mode);
     let arrow = Rect::from_center_size(pos2(rect.right() - 16., rect.center().y), vec2(14., 14.));
     let stroke = Stroke::new(2., ink(rgb(180, 220, 255)));

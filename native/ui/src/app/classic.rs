@@ -266,7 +266,14 @@ impl App {
             self.readout.show(ui, view, touch, size);
         }
         let buttons = if touch {
-            let buttons = crate::view_buttons::show_localized(ui, view, true, l);
+            // Up to 400 px the views take a second row, beside "Bloco".
+            let tools = if view.width() <= 400. {
+                view.with_min_y(view.top() + 50.)
+                    .with_max_x(view.right() + 2.)
+            } else {
+                view
+            };
+            let buttons = crate::view_buttons::show_localized(ui, tools, true, l);
             crate::shell::tablet::scene(ui, view, l, buttons.rects[0], hits);
             buttons
         } else {

@@ -29,8 +29,10 @@ pub struct Display {
     pub ring: bool,
     pub selected: Option<[f64; 2]>,
 }
-fn layout(view: Rect, tablet: bool) -> (Rect, Rect) {
-    let (width, right, bottom, button, offset, y) = if tablet {
+fn layout(view: Rect, tablet: bool, short: bool) -> (Rect, Rect) {
+    let (width, right, bottom, button, offset, y) = if tablet && short {
+        (74., 3., 10., 44., 70., 14.)
+    } else if tablet {
         (112., 3., 10., 44., 98., 40.)
     } else {
         (176., 12., 12., 24., 3., 4.)
@@ -100,7 +102,8 @@ impl Orientation {
         rotation: Rotation,
         covered: &[Rect],
     ) -> Display {
-        let (rect, home) = layout(view, tablet);
+        let short = ui.ctx().content_rect().height() < 530.;
+        let (rect, home) = layout(view, tablet, short);
         let cube = view_cube::project(rotation, hypot);
         let pick = |p| hit(&cube, rect, home, covered, p);
         let mut choose = None;
@@ -205,7 +208,7 @@ mod tests {
     use super::*;
     #[test]
     fn occlusion_and_blank_corners_do_not_select_a_face() {
-        let (rect, home) = layout(Rect::from_min_size(Pos2::ZERO, vec2(452., 894.)), true);
+        let (rect, home) = layout(Rect::from_min_size(Pos2::ZERO, vec2(452., 894.)), true, false);
         let cube = view_cube::project(Rotation::from_angles(0., 0., 0., f64::sin_cos), hypot);
         let point = rect.min + vec2(56., 50.);
         let panel = Some(Rect::from_min_size(pos2(12., 735.), vec2(428., 147.)));
@@ -224,7 +227,7 @@ mod tests {
         let cube = view_cube::project(Rotation::from_angles(-0.65, 0.8, 0., f64::sin_cos), hypot);
         for (w, h) in [(1024., 638.), (768., 894.)] {
             let view = Rect::from_min_size(Pos2::ZERO, vec2(w, h));
-            let (rect, home) = layout(view, true);
+            let (rect, home) = layout(view, true, false);
             let footer = crate::stock_picker::hint::Hint::layout(view, true).panel;
             let timeline = Rect::from_min_size(pos2((w - 430.) / 2., h - 159.), vec2(430., 147.));
             let above = &[timeline, footer];

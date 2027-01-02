@@ -315,7 +315,11 @@ impl Legend {
                 + 14.)
                 .max(44.)
         };
-        let rect = Rect::from_min_size(view.left_bottom() + vec2(9., -82.), vec2(width, 44.));
+        // `@container (max-width:400px)` lifts the trigger over the hint.
+        let high = view.width() <= 400. && ui.ctx().content_rect().height() >= 530.;
+        let lift = if high { 82. } else { 0. };
+        let at = view.left_bottom() + vec2(9., -82. - lift);
+        let rect = Rect::from_min_size(at, vec2(width, 44.));
         let id = ui.make_persistent_id("touch-legend");
         let r = ui.interact(rect, id, Sense::click());
         if r.clicked() {
@@ -361,7 +365,14 @@ pub(crate) fn paint_checkbox(p: &Painter, rect: Rect, checked: bool, hover: bool
     checkbox_mark(p, rect, checked, hover, ring, 1.);
 }
 
-pub(crate) fn checkbox_mark(p: &Painter, rect: Rect, checked: bool, hover: bool, ring: bool, scale: f32) {
+pub(crate) fn checkbox_mark(
+    p: &Painter,
+    rect: Rect,
+    checked: bool,
+    hover: bool,
+    ring: bool,
+    scale: f32,
+) {
     if ring {
         p.rect_stroke(
             rect.expand(6.),

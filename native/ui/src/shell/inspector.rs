@@ -161,8 +161,14 @@ impl Inspector<'_> {
         let next = self.tabs(ui, rest, hits);
         // `.operation-footer{max-height:44%}` of the work area, 45% on tablets.
         let (_, tall) = self.footer_rows(ui, area.width());
-        let share = if self.touch { 0.45 } else { 0.44 };
-        let height = tall.min(area.height() * share);
+        let share = if self.short(ui) {
+            0.42
+        } else if self.touch {
+            0.45
+        } else {
+            0.44
+        };
+        let height = tall.min((area.height() * share).max(56.));
         let foot = area.with_min_y(area.bottom() - height);
         let body = Rect::from_min_max(
             pos2(rest.left(), rest.top() + self.tab_height()),
@@ -274,6 +280,11 @@ impl Inspector<'_> {
         None
     }
 
+    /// `.touch-short`: a low window puts the commands above the fields.
+    fn short(&self, ui: &Ui) -> bool {
+        self.touch && ui.ctx().content_rect().height() < 530.
+    }
+
     /// Height of the labels and of the whole footer.
     fn footer_rows(&self, ui: &Ui, width: f32) -> (f32, f32) {
         let p = ui.painter();
@@ -313,6 +324,15 @@ impl Inspector<'_> {
         let rect =
             |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(at + vec2(x, y), vec2(w, h));
         ui.expand_to_include_rect(Rect::from_min_size(area.min, vec2(1., total - 1.)));
+        let button = if touch { 44. } else { 32. };
+        let short = self.short(ui);
+        let mut at = at;
+        if short {
+            let first = rect(0., 5., wide, button);
+            at.y += self.commands(ui, first, hits) + 2.;
+        }
+        let rect =
+            |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(at + vec2(x, y), vec2(w, h));
         let title = if self.editing {
             "Editando operação da sequência"
         } else {
@@ -372,17 +392,19 @@ impl Inspector<'_> {
         let ink = Ink::new(regular(12.), rgb(226, 232, 231)).faded(page::WAITING);
         ink.line(&p, field.shrink2(vec2(11., 0.)), &text);
         super::chevron(&p, field, ink.color);
-        self.commands(
-            ui,
-            rect(0., commands + labels, wide, if touch { 44. } else { 32. }),
-            hits,
-        );
+        if short {
+            self.notes(&p, rect(0., coolant + labels + tall + 6., wide, button));
+        } else {
+            let first = rect(0., commands + labels, wide, button);
+            let below = self.commands(ui, first, hits);
+            self.notes(&p, first.translate(vec2(0., below)));
+        }
     }
 
     // Order of the page: calculate, save, cancel and discard, in two columns.
-    fn commands(&self, ui: &mut Ui, first: Rect, hits: &mut Hits) {
+    /// Returns the height the buttons took.
+    fn commands(&self, ui: &mut Ui, first: Rect, hits: &mut Hits) -> f32 {
         let l = self.lang;
-        let p = ui.painter().clone();
         let width = (first.width() - 6.) / 2.;
         let cell = |column: usize, y: f32, height: f32| {
             let at = first.min + vec2((width + 6.) * column as f32, y);
@@ -436,24 +458,29 @@ impl Inspector<'_> {
             let text = l.text("Descartar edição");
             push(ui, hits, ("discard", rect, self.idle), text, DARK, ink);
         }
-        let y = high + if discard || self.running { 40. } else { 6. };
-        let note = Rect::from_min_size(first.min + vec2(0., y), vec2(first.width(), 33.6));
+        high + if discard || self.running { 40. } else { 6. }
+    }
+
+    // The message and the cutting range, after the buttons or the fields.
+    fn notes(&self, p: &egui::Painter, first: Rect) {
+        let l = self.lang;
+        let note = Rect::from_min_size(first.min, vec2(first.width(), 33.6));
         let ink = |color| Ink::new(regular(12.), color).lines(16.8);
         match self.note {
             Note::None => {}
-            Note::Busy(text) => lead(&p, note, &ink(rgb(242, 215, 151)), text),
-            Note::Error(text) => lead(&p, note, &ink(rgb(255, 213, 196)), text),
+            Note::Busy(text) => lead(p, note, &ink(rgb(242, 215, 151)), text),
+            Note::Error(text) => lead(p, note, &ink(rgb(255, 213, 196)), text),
         }
         if self.calculated {
             let rect =
                 Rect::from_min_size(note.left_bottom() + vec2(0., 6.), vec2(note.width(), 30.8));
             let skin = Skin::flat(rgb(28, 44, 50), rgb(69, 97, 106), 5.);
-            skin.paint(&p, rect, false, 1.);
+            skin.paint(p, rect, false, 1.);
             let [low, high] = self.limits;
             let text = l.text("Faixa de corte · G54 Z");
             let text = format!("{text}{low:.3} → Z{high:.3} mm");
             let ink = Ink::new(regular(12.), rgb(197, 226, 232));
-            ink.line(&p, rect.shrink2(vec2(7., 0.)), &text);
+            ink.line(p, rect.shrink2(vec2(7., 0.)), &text);
         }
     }
 }

@@ -5,6 +5,16 @@ mod mouse_drag;
 use egui::{pos2, CursorIcon, Event, Modifiers, PointerButton};
 use mouse_drag::MouseDrag;
 use oficina_parity::editor::{gestures::Projection, view_preset::Camera};
+// A playback view has no picking; the edit count is not checked here.
+fn update(
+    drag: &mut MouseDrag,
+    events: &[Event],
+    available: impl Fn(egui::Pos2) -> bool,
+    camera: &mut Camera,
+) -> (bool, bool) {
+    let (focus, changed, _) = drag.update(events, available, camera, false);
+    (focus, changed)
+}
 fn camera() -> Camera {
     Camera {
         angles: [-0.65, 0.8, 0.],
@@ -32,20 +42,26 @@ fn mouse_capture_respects_overlays_release_and_focus_loss() {
     let motion = Event::PointerMoved(pos2(40., 22.));
     let up = press(PointerButton::Primary, false);
     assert_eq!(
-        drag.update(&[down.clone(), motion.clone()], |_| false, &mut view),
+        update(
+            &mut drag,
+            &[down.clone(), motion.clone()],
+            |_| false,
+            &mut view
+        ),
         (false, false)
     );
     assert_eq!(
-        drag.update(&[down.clone()], |_| true, &mut view),
+        update(&mut drag, &[down.clone()], |_| true, &mut view),
         (true, false)
     );
     assert_eq!(
-        drag.update(&[motion.clone(), up], |_| false, &mut view),
+        update(&mut drag, &[motion.clone(), up], |_| false, &mut view),
         (false, true)
     );
     assert_eq!(view.angles, [-0.65 + 30. * 0.006, 0.8 + 12. * 0.006, 0.]);
     assert_eq!(
-        drag.update(
+        update(
+            &mut drag,
             &[down, Event::WindowFocused(false), motion],
             |_| true,
             &mut view
@@ -54,7 +70,8 @@ fn mouse_capture_respects_overlays_release_and_focus_loss() {
     );
     assert!(drag.cursor().is_none());
     let before = view.angles;
-    drag.update(
+    update(
+        &mut drag,
         &[
             press(PointerButton::Secondary, true),
             Event::PointerMoved(pos2(-8., 19.)),
@@ -72,7 +89,7 @@ fn mouse_capture_respects_overlays_release_and_focus_loss() {
         }
     );
     assert_eq!(drag.cursor(), Some(CursorIcon::Move));
-    drag.update(&[Event::PointerGone], |_| true, &mut view);
+    update(&mut drag, &[Event::PointerGone], |_| true, &mut view);
     assert!(drag.cursor().is_none());
 }
 
@@ -85,7 +102,10 @@ fn secondary_button_chord_cancels_instead_of_switching_to_pan() {
         press(PointerButton::Secondary, true),
         Event::PointerMoved(pos2(60., 20.)),
     ];
-    assert_eq!(drag.update(&events, |_| true, &mut view), (true, false));
+    assert_eq!(
+        update(&mut drag, &events, |_| true, &mut view),
+        (true, false)
+    );
     assert!(drag.cursor().is_none());
     assert_eq!(view.angles, camera().angles);
     assert_eq!(view.projection, camera().projection);
@@ -106,7 +126,8 @@ fn synthesized_touch_pointer_does_not_rotate_as_a_mouse() {
     let down = press(PointerButton::Primary, true);
     let moving = Event::PointerMoved(pos2(95., 35.));
     assert_eq!(
-        drag.update(
+        update(
+            &mut drag,
             &[down.clone(), touch(TouchPhase::Start)],
             |_| true,
             &mut view
@@ -114,7 +135,8 @@ fn synthesized_touch_pointer_does_not_rotate_as_a_mouse() {
         (false, false)
     );
     assert_eq!(
-        drag.update(
+        update(
+            &mut drag,
             &[moving.clone(), touch(TouchPhase::End)],
             |_| true,
             &mut view
@@ -123,7 +145,7 @@ fn synthesized_touch_pointer_does_not_rotate_as_a_mouse() {
     );
     assert_eq!(view.angles, camera().angles);
     assert_eq!(
-        drag.update(&[down, moving], |_| true, &mut view),
+        update(&mut drag, &[down, moving], |_| true, &mut view),
         (true, true)
     );
 }

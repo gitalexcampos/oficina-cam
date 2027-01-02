@@ -108,7 +108,7 @@ async function start(language){
    await shot('08-configuracoes');
    await click('operations');
   }
-  if(language!=='pt'&&!only)return;
+  if(language!=='pt'&&!only&&!touch)return;
   if(touch){
    await click('project');
    await shot('01b-arvore');

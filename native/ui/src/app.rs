@@ -56,8 +56,6 @@ enum Dialog {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Ribbon {
-    Project,
-    Operations,
     Settings,
     None,
 }
@@ -92,9 +90,9 @@ pub struct App {
     #[cfg(target_arch = "wasm32")]
     pointer: Option<web_sys::MediaQueryList>,
     tablet: bool,
-    /// Tablet wider than tall: the editor of the tablet stylesheet.
-    landscape: bool,
     touch: crate::shell::tablet::Menus,
+    /// Drawers lying over the scene on a narrow window.
+    covers: Vec<Rect>,
     chooser: bool,
     request: bool,
     session: u64,
@@ -161,8 +159,8 @@ impl App {
             language,
             coarse: touch,
             tablet: touch,
-            landscape: false,
             touch: Default::default(),
+            covers: Vec::new(),
             chooser: false,
             request: false,
             session: 1,
@@ -235,7 +233,7 @@ impl App {
         self.nav.panel(Request::ShowProject, false);
         self.restore = "model".into();
         // tablet.js folds the drawers when the panel of the operation closes.
-        if self.landscape {
+        if self.tablet {
             self.nav.panel(Request::FoldProject, false);
             self.restore.clear();
         }
@@ -432,9 +430,7 @@ impl App {
             self.coarse = pointer.matches();
         }
         self.tablet = self.nav.tablet(ui.ctx(), self.coarse);
-        let screen = ui.ctx().content_rect();
-        self.landscape = self.tablet && screen.width() > screen.height();
-        if !self.landscape {
+        if !self.tablet {
             self.leave_tablet();
         }
         let pending = self.job.is_some() || self.old.is_some();
@@ -452,8 +448,6 @@ impl App {
         ui.spacing_mut().button_padding.x = 8.;
         if self.page == Page::Start {
             self.startup(ui);
-        } else if self.archive() && self.tablet && !self.landscape {
-            self.archive_ui(ui);
         } else {
             let before = self.scene.camera;
             self.workspace(ui);

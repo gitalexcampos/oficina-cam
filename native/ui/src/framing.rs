@@ -89,12 +89,13 @@ impl Setup {
     pub fn frame(&self, diameter: f64) -> Result<Frame, &'static str> {
         let [w, d, _] = self.stock.size;
         let [mx, my] = self.stock.margin;
+        // No diameter: no face milling selected, so no cutter around the stock.
         let overrun = if diameter.is_finite() {
-            diameter / 2.
+            (diameter / 2. + self.extension + 0.01).max(0.)
         } else {
             0.
         };
-        let extent = mx.max(my) + (overrun + self.extension + 0.01).max(0.);
+        let extent = mx.max(my) + overrun;
         let mut points = Vec::new();
         for pair in [
             self.limits,

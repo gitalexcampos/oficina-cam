@@ -15,9 +15,19 @@ pub fn show(ui: &mut Ui, tablet: bool, message: &str, total: &str) {
     show_bounds(ui, tablet, message, total);
 }
 
+/// tablet.css lowers the bar of a short window.
+pub fn height(ui: &Ui, tablet: bool) -> f32 {
+    match tablet {
+        true if ui.ctx().content_rect().height() < 530. => 24.,
+        true => 30.,
+        false => 29.,
+    }
+}
+
 pub fn show_bounds(ui: &mut Ui, tablet: bool, message: &str, total: &str) -> Rect {
     let screen = ui.ctx().content_rect();
-    let (height, padding) = if tablet { (30., 10.) } else { (29., 14.) };
+    let height = height(ui, tablet);
+    let padding = if tablet { 10. } else { 14. };
     let bar = Rect::from_min_max(pos2(screen.left(), screen.bottom() - height), screen.max);
     let painter = ui.painter_at(bar);
     painter.rect_filled(bar, 0., Color32::from_rgb(48, 55, 68));

@@ -1,6 +1,6 @@
 //! Navigator of the tablet drawer. src/ui/tablet.css and tablet.js at fe9df17,
 //! measured at 1024×768 by tests/parity/tela/reference.cjs with touch.
-use super::{badge, dashed, marker, Folds, Row, Tree, LINE, LIST, PALE, SUMMARY};
+use super::{badge, dashed, marker, waves, Folds, Row, Tree, LINE, LIST, PALE, SUMMARY};
 use crate::shell::{self, bold, medium, regular, rgb, Hits, Ink, Skin, Spot, NONE, TEXT};
 use egui::{pos2, vec2, Rect, Role, ScrollArea, Stroke, Ui, UiBuilder};
 
@@ -312,7 +312,12 @@ impl Tree<'_> {
         *closed ^= r.clicked();
         marker(p, rect.left() + 8., rect.center().y, *closed);
         let ink = Ink::new(regular(12.), TEXT);
-        ink.line(p, rect.with_min_x(rect.left() + 18.), icon);
+        let place = rect.with_min_x(rect.left() + 18.);
+        if icon == "≋" {
+            waves(p, place, TEXT);
+        } else {
+            ink.line(p, place, icon);
+        }
         ink.line(p, rect.with_min_x(rect.left() + 36.), label);
     }
 
@@ -467,7 +472,7 @@ impl Tree<'_> {
         let fade = shell::fade(self.enabled);
         let mut line = Rect::from_min_size(card.min + vec2(29., 9.), vec2(200., 17.4));
         let mark = Ink::new(medium(12.), rgb(141, 209, 255)).faded(fade);
-        mark.line(&p, line, "≋");
+        waves(&p, line, mark.color);
         let title = if row.highlighted && row.state == "stale" {
             rgb(255, 224, 173)
         } else {

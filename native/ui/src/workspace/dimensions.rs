@@ -85,7 +85,12 @@ impl Readout {
             self.by_keyboard = mode;
         }
         if tablet {
-            let rect = Rect::from_min_size(view.min + vec2(9., 10.), vec2(44., 44.));
+            // `.touch-size` grows with its label, never below a finger.
+            let label = self.lang.text("Bloco").to_owned();
+            let font = FontId::proportional(12.);
+            let text = painter.layout_no_wrap(label, font, TEXT).size().x;
+            let width = (text + 14.).max(44.);
+            let rect = Rect::from_min_size(view.min + vec2(9., 10.), vec2(width, 44.));
             let id = ui.make_persistent_id("touch-size");
             let r = ui.interact(rect, id, Sense::click());
             if r.clicked() {

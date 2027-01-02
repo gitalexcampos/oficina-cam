@@ -3,7 +3,8 @@
 use super::{flat, Operation, Plan, BAR};
 use crate::localization::Language;
 use crate::shell::{
-    fade, header, medium, regular, rgb, ribbon, Hits, Ink, Select, Skin, Spot, NONE, TEXT,
+    fade, header, icons, medium, regular, rgb, ribbon, svg, Hits, Ink, Select, Skin, Spot, NONE,
+    TEXT,
 };
 use egui::{pos2, vec2, Area, Color32, Id, Key, Order, Rect, Response, Sense, Ui, UiKind};
 use oficina_parity::editor::preferences::Language as Locale;
@@ -34,11 +35,52 @@ pub struct Pin {
 pub struct Menus {
     open: Option<Panel>,
     frame: Option<Rect>,
+    /// A change made on the shortcuts of the ribbon, applied with the panel.
+    ribbon: Option<Pin>,
+}
+
+/// The pin being dragged, if any.
+pub(super) fn dragged(ui: &Ui) -> Option<&'static str> {
+    egui::DragAndDrop::payload::<Drag>(ui.ctx()).map(|d| d.0)
+}
+
+/// `.touch-drop`: outline of the area a dragged shortcut would land on.
+fn target(ui: &Ui, rect: Rect) {
+    if dragged(ui).is_some() && ui.rect_contains_pointer(rect) {
+        let stroke = egui::Stroke::new(2., rgb(140, 213, 255));
+        ui.painter()
+            .rect_stroke(rect, 6., stroke, egui::StrokeKind::Inside);
+    }
 }
 
 impl Menus {
+    /// A tap on a shortcut of the ribbon removes it, a drag moves it.
+    pub(super) fn drag(&mut self, r: Response, pin: &'static str) -> Response {
+        let r = r.interact(Sense::click_and_drag());
+        r.dnd_set_drag_payload(Drag(pin));
+        if let Some(dropped) = r.dnd_release_payload::<Drag>() {
+            self.ribbon = Some(Pin {
+                id: dropped.0,
+                pin: true,
+                before: Some(pin),
+            });
+        } else if r.clicked() {
+            self.ribbon = Some(Pin {
+                id: pin,
+                pin: false,
+                before: None,
+            });
+        }
+        r
+    }
+
     pub fn is_open(&self) -> bool {
         self.open.is_some()
+    }
+
+    /// Area of the open panel, drawn over the scene.
+    pub fn area(&self) -> Option<Rect> {
+        self.frame
     }
 
     pub fn shows(&self, panel: Panel) -> bool {
@@ -69,6 +111,11 @@ impl Menus {
     ) -> Option<Pin> {
         let panel = self.open?;
         let (bar, bench) = (plan.bar, plan.bench);
+        let dropped = self.ribbon.take();
+        let mut moved = None;
+        if panel == Panel::Shortcuts {
+            moved = self.outer(ui, plan);
+        }
         let frame = self.frame;
         let (escape, outside) = ui.input(|i| {
             let press = i.pointer.any_pressed();
@@ -100,7 +147,8 @@ impl Menus {
             }
         };
         let top = bar.top() + BAR + 3.;
-        let highest = screen.height() - if panel == Panel::Shortcuts { 120. } else { 88. };
+        // `max-height` counts the frame of the editor, unlike the inner height.
+        let highest = screen.height() - if panel == Panel::Shortcuts { 140. } else { 88. };
         let mut change = None;
         let mut picked = false;
         // One area per panel: a shared one keeps the height of the panel before.
@@ -141,6 +189,30 @@ impl Menus {
         if picked {
             self.close();
         }
+        if let Some(id) = dragged(ui) {
+            ghost(ui, lang, id);
+        }
+        change.or(dropped).or(moved)
+    }
+
+    // Drops on the shortcuts of the ribbon add; on the operations button, remove.
+    fn outer(&self, ui: &mut Ui, plan: &Plan) -> Option<Pin> {
+        let mut change = None;
+        for (name, rect, pin) in [
+            ("drop-quick", plan.quick, true),
+            ("drop-operations", plan.operations, false),
+        ] {
+            target(ui, rect);
+            let id = ui.make_persistent_id(name);
+            let zone = ui.interact(rect, id, Sense::hover());
+            if let Some(drag) = zone.dnd_release_payload::<Drag>() {
+                change = Some(Pin {
+                    id: drag.0,
+                    pin,
+                    before: None,
+                });
+            }
+        }
         change
     }
 
@@ -173,8 +245,11 @@ impl Menus {
             self.close();
         }
         ui.add_space(8.);
-        let left = (width - 10.) / 3.;
-        let right = width - 10. - left;
+        // Two even columns below 700 px, with one tile per row.
+        let small = ui.ctx().content_rect().width() <= 700.;
+        let gap = if small { 6. } else { 10. };
+        let left = (width - gap) / if small { 2. } else { 3. };
+        let right = width - gap - left;
         let pinned: Vec<Operation> = pins
             .iter()
             .filter_map(|pin| all.iter().find(|o| o.pin == *pin).copied())
@@ -184,12 +259,13 @@ impl Menus {
             .copied()
             .filter(|o| !pins.contains(&o.pin))
             .collect();
-        let rows = rest.len().div_ceil(2).max(pinned.len()).max(1);
+        let across = if small { 1 } else { 2 };
+        let rows = rest.len().div_ceil(across).max(pinned.len()).max(1);
         let tall = 42. + 54. * rows as f32;
         let (body, _) = ui.allocate_exact_size(vec2(width, tall), Sense::hover());
         let boxes = [
             Rect::from_min_size(body.min, vec2(left, tall)),
-            Rect::from_min_size(body.min + vec2(left + 10., 0.), vec2(right, tall)),
+            Rect::from_min_size(body.min + vec2(left + gap, 0.), vec2(right, tall)),
         ];
         let p = ui.painter().clone();
         Skin::flat(rgb(39, 60, 80), rgb(80, 116, 147), 7.).paint(&p, boxes[0], false, 1.);
@@ -211,7 +287,7 @@ impl Menus {
         ];
         for (side, list) in [pinned.as_slice(), rest.as_slice()].into_iter().enumerate() {
             let area = boxes[side];
-            let columns = side + 1;
+            let columns = if side == 0 { 1 } else { across };
             let w = (area.width() - 18. - 6. * (columns - 1) as f32) / columns as f32;
             for (i, item) in list.iter().enumerate() {
                 let at = area.min
@@ -232,6 +308,9 @@ impl Menus {
                 lang.text("Arraste para cá"),
             );
         }
+        for area in boxes {
+            target(ui, area);
+        }
         for (side, zone) in zones.into_iter().enumerate() {
             if let Some(drag) = zone.dnd_release_payload::<Drag>() {
                 change = change.or(Some(Pin {
@@ -243,6 +322,25 @@ impl Menus {
         }
         change
     }
+}
+
+/// `.touch-drag-ghost`: the name of the dragged command above the finger.
+fn ghost(ui: &Ui, lang: Language, pin: &str) {
+    let Some(at) = ui.input(|i| i.pointer.interact_pos()) else {
+        return;
+    };
+    let Some(item) = flat("OPERAÇÕES").into_iter().find(|o| o.pin == pin) else {
+        return;
+    };
+    let name = lang.text(item.label);
+    let layer = egui::LayerId::new(Order::Tooltip, Id::unique("drag-ghost"));
+    let p = ui.ctx().layer_painter(layer);
+    let ink = Ink::new(medium(13.), rgb(16, 39, 54));
+    let size = vec2(ink.width(&p, name) + 28., 36.);
+    let min = pos2(at.x - size.x / 2., at.y - size.y * 1.2);
+    let rect = Rect::from_min_size(min, size);
+    p.rect_filled(rect, 6., rgb(173, 224, 255));
+    ink.centred().line(&p, rect, name);
 }
 
 fn spot(ui: &mut Ui, id: &str, rect: Rect, enabled: bool, name: &str, hits: &mut Hits) -> Response {
@@ -288,16 +386,23 @@ fn tile(
     Skin::flat(fill, border, 6.)
         .hover(rgb(69, 100, 132), rgb(137, 186, 223))
         .paint(&p, rect, r.hovered(), 1.);
+    let fade = if dragged(ui) == Some(item.pin) {
+        0.45
+    } else {
+        1.
+    };
     let icon = Rect::from_min_size(
         pos2(rect.left() + 9., rect.center().y - 14.),
         vec2(25., 28.),
     );
-    ribbon::picture(&p, icon, item.icon, 1.);
+    ribbon::picture(&p, icon, item.icon, fade);
     let text = Rect::from_min_max(
         pos2(rect.left() + 44., rect.top()),
         pos2(rect.right() - 28., rect.bottom()),
     );
-    Ink::new(regular(12.), rgb(240, 246, 251)).block(&p, text, name);
+    Ink::new(regular(12.), rgb(240, 246, 251))
+        .faded(fade)
+        .block(&p, text, name);
     let mark = Rect::from_min_max(pos2(rect.right() - 26., rect.top()), rect.max);
     Ink::new(medium(18.), rgb(169, 218, 250))
         .centred()
@@ -427,15 +532,16 @@ fn more(ui: &mut Ui, lang: Language, hits: &mut Hits) -> bool {
         Skin::flat(ITEM, border, 6.)
             .hover(rgb(64, 86, 107), rgb(99, 132, 161))
             .paint(p, rect, on && r.hovered(), 1.);
-        Ink::new(regular(13.), TEXT)
-            .faded(fade(on))
-            .centred()
-            .line(p, rect, label);
+        let ink = Ink::new(regular(13.), TEXT).faded(fade(on));
+        if id == "settings" {
+            glyph(p, rect, label, ink, Glyph::Gear);
+        } else {
+            ink.centred().line(p, rect, label);
+        }
         on && r.clicked()
     };
     let name = lang.text("Configurações do aplicativo");
-    let label = format!("⚙  {name}");
-    picked |= wide(ui, 82., "settings", &label, true, NONE, hits);
+    picked |= wide(ui, 82., "settings", name, true, NONE, hits);
     let codes = Locale::ALL.map(Locale::code);
     let options: [(&str, &str); 10] = std::array::from_fn(|i| (codes[i], header::NAMES[i]));
     let rect = full(132.).shrink2(vec2(8., 0.));
@@ -478,8 +584,48 @@ fn more(ui: &mut Ui, lang: Language, hits: &mut Hits) -> bool {
         let p = ui.painter();
         Skin::flat(ITEM, NONE, 6.).paint(p, rect, r.hovered(), 1.);
         let color = if i == 0 { rgb(176, 170, 255) } else { TEXT };
-        Ink::new(regular(13.), color).centred().line(p, rect, label);
+        let ink = Ink::new(regular(13.), color);
+        let icon = if i == 0 { Glyph::Book } else { Glyph::GitHub };
+        glyph(p, rect, label, ink, icon);
         picked |= r.clicked();
     }
     picked
+}
+
+enum Glyph {
+    Gear,
+    Book,
+    GitHub,
+}
+
+/// Icon and label centred together, with the drawings of the desktop header.
+fn glyph(p: &egui::Painter, rect: Rect, label: &str, ink: Ink, icon: Glyph) {
+    const SIZE: f32 = 18.;
+    let width = ink.width(p, label);
+    let left = rect.center().x - (SIZE + 8. + width) / 2.;
+    let at = pos2(left, rect.center().y - SIZE / 2.);
+    let area = Rect::from_min_size(at, vec2(SIZE, SIZE));
+    let color = ink.color;
+    let view = vec2(24., 24.);
+    match icon {
+        Glyph::Gear => {
+            // The page writes the `⚙` character, drawn solid by the system font.
+            p.circle_filled(area.center(), 6., color);
+            for tooth in 0..8 {
+                let (sin, cos) = (tooth as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                p.circle_filled(area.center() + vec2(cos, sin) * 6.2, 2.2, color);
+            }
+        }
+        Glyph::Book => {
+            for path in icons::EBOOK {
+                svg::paint(p, area, view, path, egui::Stroke::new(1.7, color), NONE);
+            }
+        }
+        Glyph::GitHub => {
+            let stroke = egui::Stroke::new(0.5, color);
+            svg::paint(p, area, view, icons::GITHUB, stroke, color);
+        }
+    }
+    let text = Rect::from_min_max(pos2(area.right() + 8., rect.top()), rect.max);
+    ink.line(p, text, label);
 }

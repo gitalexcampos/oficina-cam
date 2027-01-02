@@ -1,6 +1,6 @@
-//! Tablet format in landscape. The state and the commands are the ones of the
-//! classic format: only the chrome and the drawers of tablet.js differ.
-//! The portrait drawing is still in `panels`.
+//! Tablet format, landscape and portrait. The state and the commands are the
+//! ones of the classic format: only the chrome and the drawers of tablet.js
+//! differ.
 use super::panels::panel;
 use super::*;
 use crate::{
@@ -17,10 +17,8 @@ use crate::{
 use egui::Popup;
 use oficina_parity::editor::preferences::Language as Locale;
 
-const STATUS: f32 = 30.;
-
 impl App {
-    pub(super) fn tablet_landscape(&mut self, ui: &mut Ui) {
+    pub(super) fn tablet_editor(&mut self, ui: &mut Ui) {
         let screen = ui.ctx().content_rect();
         let running = matches!(self.dialog, Some(Dialog::Preview | Dialog::Recalculate));
         if running && ui.input(|i| i.key_pressed(Key::Escape)) {
@@ -79,7 +77,10 @@ impl App {
         commands.show(ui, &plan, &mut self.touch, &mut hits);
         let body = Rect::from_min_max(
             pos2(screen.left(), plan.bar.bottom()),
-            pos2(screen.right(), screen.bottom() - STATUS),
+            pos2(
+                screen.right(),
+                screen.bottom() - operation_status::height(ui, true),
+            ),
         );
         self.drawers(ui, body, &ready, &mut hits);
         self.menus(ui);
@@ -105,20 +106,38 @@ impl App {
             .then(|| body.with_max_x(body.left() + columns.tree as f32));
         let side = (settings || active && self.nav.drawer == Drawer::Inspector)
             .then(|| body.with_min_x(body.right() - editor.inspector as f32));
-        let center = Rect::from_min_max(
-            pos2(tree.map_or(body.left(), |r| r.right()), body.top()),
-            pos2(side.map_or(body.right(), |r| r.left()), body.bottom()),
-        );
-        if let Some(area) = tree {
+        // Below 600 px the drawers lie over the scene, which keeps the whole width.
+        let overlay = body.width() < 600.;
+        let center = if overlay {
+            body
+        } else {
+            Rect::from_min_max(
+                pos2(tree.map_or(body.left(), |r| r.right()), body.top()),
+                pos2(side.map_or(body.right(), |r| r.left()), body.bottom()),
+            )
+        };
+        if let Some(area) = tree.filter(|_| !overlay) {
             self.tablet_tree(ui, area, ready, hits);
         }
+        self.covers = [tree, side]
+            .into_iter()
+            .flatten()
+            .filter(|_| overlay)
+            .collect();
         if archive {
             let mut page = panel(ui, "archive", center);
             self.archive_body(&mut page);
         } else {
             self.view(ui, center, hits);
         }
+        if let Some(area) = tree.filter(|_| overlay) {
+            cover(ui, area);
+            self.tablet_tree(ui, area, ready, hits);
+        }
         if let Some(area) = side {
+            if overlay {
+                cover(ui, area);
+            }
             let inner = area.with_min_x(area.left() + 1.);
             if settings {
                 self.settings(ui, inner, hits);
@@ -234,5 +253,17 @@ impl App {
     /// Menus do not survive a change of format.
     pub(super) fn leave_tablet(&mut self) {
         self.touch = Menus::default();
+        self.covers.clear();
     }
+}
+
+/// A drawer over the scene: a press on it must not reach the view.
+fn cover(ui: &mut Ui, area: Rect) {
+    ui.interact(
+        area,
+        ui.make_persistent_id(("drawer", area.left() as i32)),
+        egui::Sense::click_and_drag(),
+    );
+    let fill = egui::Color32::from_rgb(41, 51, 64);
+    ui.painter().rect_filled(area, 0., fill);
 }

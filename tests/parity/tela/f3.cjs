@@ -1,6 +1,6 @@
 // @ts-check
-// Runs the F3 web script on the landscape tablet of the new screen, which folds
-// the tree after each commit and keeps the settings inside the more panel, as the
+// Runs the F3 web script on the tablets of the new screen, which fold
+// the tree after each commit and keep the settings inside the more panel, as the
 // old page does. Only the way to reach a control is added. Every assertion is the
 // one of tests/parity/f3, which this file does not change.
 // Usage: OFICINA_REGION_FIELDS=<web build> node tests/parity/tela/f3.cjs [modes]
@@ -12,7 +12,7 @@ const path = require('node:path');
 const script = path.join(__dirname, '../f3/web.cjs');
 const area = path.join(__dirname, '../f3/area.cjs');
 const reveal = ` const reveal=async id=>{
-  if(mode!=='landscape')return;
+  if(mode==='classic')return;
   const tree=/^((select|row|more|up|down|edit|remove)\\d+|recalc|open|save)$/.test(id);
   const tap=async key=>{
    const [x,y]=await target(key);
@@ -38,7 +38,7 @@ const reveal = ` const reveal=async id=>{
 `;
 // A press on the workbench selector closes the operations panel, as in the old
 // page, so the script has to open it again to look inside.
-const reopen = `await click(id);\n  if(mode==='landscape' && id==='xyz')await click('operations');`;
+const reopen = `await click(id);\n  if(mode!=='classic' && id==='xyz')await click('operations');`;
 const changes = [
  [script, ` const click=async id=>{\n  await settle(page);\n`, reveal],
  [script, `assert.equal((await target(key))[4],0,key);`, `{await reveal(key);assert.equal((await target(key))[4],0,key);}`],

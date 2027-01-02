@@ -346,7 +346,12 @@ impl Tree<'_> {
         *closed ^= r.clicked();
         marker(p, rect.left() + 8., rect.center().y, *closed);
         let ink = Ink::new(regular(12.), TEXT);
-        ink.line(p, rect.with_min_x(rect.left() + 18.), icon);
+        let place = rect.with_min_x(rect.left() + 18.);
+        if icon == "≋" {
+            waves(p, place, TEXT);
+        } else {
+            ink.line(p, place, icon);
+        }
         ink.line(p, rect.with_min_x(rect.left() + 36.), label);
     }
 
@@ -430,6 +435,7 @@ impl Tree<'_> {
         if self.rows.is_empty() {
             return y;
         }
+        // The page hides it with everything calculated. The F3 runs need it.
         let name = l.text("Recalcular operações");
         let button = at(31., y, 221., 35.);
         let spot = Spot {
@@ -496,7 +502,7 @@ impl Tree<'_> {
         let fade = super::fade(self.enabled);
         let mut line = Rect::from_min_size(card.min + vec2(31., 9.), vec2(170., 17.4));
         let mark = Ink::new(medium(12.), rgb(141, 209, 255)).faded(fade);
-        mark.line(&p, line, "≋");
+        waves(&p, line, mark.color);
         let title = if row.highlighted && row.state == "stale" {
             rgb(255, 224, 173)
         } else {
@@ -612,5 +618,18 @@ impl Tree<'_> {
             name,
             tip: "",
         }
+    }
+}
+
+/// `≋`, which neither face of the screen has, at the left of a line.
+fn waves(p: &egui::Painter, line: Rect, color: egui::Color32) {
+    let stroke = Stroke::new(1., color);
+    for row in [-3.5, 0., 3.5] {
+        let points = (0..=8).map(|i| {
+            let x = f32::from(i as u8);
+            let y = line.center().y + row - (x * std::f32::consts::FRAC_PI_4).sin() * 1.3;
+            pos2(line.left() + 1. + x, y)
+        });
+        p.add(egui::Shape::line(points.collect(), stroke));
     }
 }
