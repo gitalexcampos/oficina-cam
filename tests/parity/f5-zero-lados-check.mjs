@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {INTERFACE_LANGUAGES} from '../../src/i18n/i18n.js'
 import {scenarios as matchingCases} from './f5/step-matching-panel.mjs'
-import {scenarios as originCases} from './f5/step-zero-panel.mjs'
+import {scenarios as originCases} from './f5/step-zero-6704cac1.mjs'
 import {scenarios as sideCases} from './f5/step-sides-panel.mjs'
 
 const local=process.argv.includes('--local')
@@ -24,7 +24,9 @@ assert.equal(rec.revision,'6704cac10de2fd4fcb802e5ea254f01ad48639ab')
 git('merge-base','--is-ancestor',rec.origin,rec.revision)
 git('merge-base','--is-ancestor',rec.revision,'HEAD')
 git('diff','--quiet',rec.base,'--','src','tests/fixtures','tests/auto/geometry/origin-holes.test.mjs')
-git('diff','--quiet',rec.revision,'--','tests/parity/f5/step-sides-panel.mjs','tests/parity/f5/step-zero-panel.mjs')
+git('diff','--quiet',rec.revision,'--','tests/parity/f5/step-sides-panel.mjs')
+assert.equal(git('hash-object','tests/parity/f5/step-zero-6704cac1.mjs'),
+  git('rev-parse',rec.revision+':tests/parity/f5/step-zero-panel.mjs'))
 const zero=JSON.parse(JSON.stringify(await originCases()))
 const sides=JSON.parse(JSON.stringify(await sideCases()))
 const all=[...zero,...sides]

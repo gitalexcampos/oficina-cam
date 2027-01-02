@@ -279,6 +279,38 @@ fn step_zero_on_reopening() {
 }
 
 #[test]
+fn mesh_origin_on_reopening() {
+    replay("step-mesh");
+}
+
+#[test]
+fn mesh_origin_rejects_replaced_wall_and_late_answer() -> Result<(), String> {
+    let rows = placement::scenarios("step-mesh");
+    let open = |id: &str| {
+        let row = rows.as_array().unwrap().iter().find(|row| row["id"] == id).unwrap();
+        Editor::open(
+            row["request"].clone(),
+            Target { project: "example".into(), setup: "1".into(), revision: 1 },
+            Some(6),
+            1,
+            Language::parse("pt").unwrap(),
+        )
+    };
+    let mut current = open("step-mesh-ok-stl-pt")?;
+    let reply = current.begin()?.run(|| false);
+    let mut missing = open("step-mesh-wall-pt")?;
+    assert!(missing.origin_issue().is_some() && missing.begin().is_err());
+    assert_eq!(missing.finish(reply).unwrap_err(), "REQUEST_EXPIRED");
+    assert!(missing.result().is_none() && missing.commit().is_err());
+    let mut current = open("step-mesh-ok-stl-pt")?;
+    let reply = current.begin()?.run(|| false);
+    current.set_number("originX", 26.)?;
+    assert!(current.origin_issue().is_some() && current.finish(reply).is_err());
+    assert!(current.result().is_none() && current.commit().is_err());
+    Ok(())
+}
+
+#[test]
 fn chamfer_edge_links_and_height_conflicts() {
     replay("step-edge-links");
 }
@@ -356,7 +388,7 @@ fn replay(group: &str) {
         let target = if matches!(
             group,
             "setup-paths" | "setup-number" | "setup-library" | "setup-centers" | "setup-post" | "setup-clearance"
-                | "step-zero"
+                | "step-zero" | "step-mesh"
         ) {
             Target {project: "example".into(), setup: "1".into(), revision: 1}
         } else {
@@ -570,10 +602,10 @@ fn replay(group: &str) {
             let panel = &h.state().panel;
             assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
             assert!(panel.editor().result().is_none() && panel.target("save").is_none(), "{id}");
-        } else if group == "step-zero" {
+        } else if matches!(group, "step-zero" | "step-mesh") {
             let panel = &h.state().panel;
             assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
-            let valid = id.starts_with("step-zero-ok-");
+            let valid = id.starts_with("step-zero-ok-") || id == "step-zero-mesh-pt" || id.starts_with("step-mesh-ok-");
             assert_eq!(panel.editor().result().is_some(), valid, "{id}");
             assert_eq!(panel.target("save").is_some(), valid, "{id}");
             assert_eq!(panel.failure().is_none(), valid, "{id}");

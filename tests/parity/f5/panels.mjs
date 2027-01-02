@@ -161,7 +161,7 @@ self.postMessage=value=>{
   }
   const editors=['pass-angle','face-limits','stock-face','setup-clearance','setup-post','setup-centers','setup-library','setup-number','setup-paths','setup-tools',
    'tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked',
-   'step-edges','step-edge-links','step-sides','step-zero','step-faces','step-holes','step-matching','step-canvas'];
+   'step-edges','step-edge-links','step-sides','step-zero','step-mesh','step-faces','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
@@ -318,7 +318,8 @@ self.postMessage=value=>{
        name==='step-faces'?'parallel-cad-unexpected-success':'parallel-adaptive-unexpected-success';
      console.log(JSON.stringify({negative,error:'INVALID_PATH',outputs:0}));
     }
-    if(name==='step-zero'&&['step-zero-ok-pt','step-zero-ok-en'].includes(id)){
+    if((name==='step-zero'&&['step-zero-ok-pt','step-zero-ok-en'].includes(id))||
+       (name==='step-mesh'&&['step-mesh-ok-stl-pt','step-mesh-ok-turn-en'].includes(id))){
      const field=locale==='pt'?'position':'parameters';
      changedOrigin=field;
      await action('calculate');
@@ -326,7 +327,7 @@ self.postMessage=value=>{
      assert.equal(changedOrigin,'');
      assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0,id);
      assert.equal(await page.evaluate(()=>globalThis.app.output().length),0,id);
-     console.log(JSON.stringify({negative:'step-zero-'+field,error:'INVALID_PATH',outputs:0}));
+     console.log(JSON.stringify({negative:name+'-'+field,error:'INVALID_PATH',outputs:0}));
     }
     if(name==='flat-cycles')assert.equal(await page.evaluate(()=>globalThis.app.polls()),0,id);
    }catch(e){

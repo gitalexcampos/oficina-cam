@@ -69,14 +69,8 @@ export async function scenarios(){
     request.editorSetup={project:'example',setup:'1',revision:1,post:'mach3',manualPause:false,rows:program}
     const steps=[{program},{disabled:'originRef'},{invalidated:true}]
     const reviewed=reviewOrigin(setup,projectSource,originalModel,model)
-    if(reason==='mesh'){
-      // JS can independently re-identify this rim in a bare mesh. Rust
-      // still lacks that evidence. Record the gap without copying the result.
-      assertOriginReady(reviewed)
-      const sample=generate(model,structuredClone(p))
-      assertOriginOutput({setup,source:projectSource,originalModel,model},[sample])
-      steps.push({click:'calculate'},{error:'UNSUPPORTED_OPERATION'},{invalidated:true},{disabled:'save'},{program})
-    }else if(reason){
+    // The same mesh request recorded in 6704cac1 now requires the full JS result.
+    if(reason&&reason!=='mesh'){
       assert.throws(()=>assertOriginReady(reviewed),{message:originReviewMessage})
       steps.push({visible:'operation-error'},{field:'operation-error',text:translateText(originReviewMessage,locale)},
         {click:'calculate'},{error:originReviewMessage},{visible:'operation-error'},

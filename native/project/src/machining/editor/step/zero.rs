@@ -1,6 +1,7 @@
-//! P17. Recheck a geometry-bound XY on the immutable STEP pair at open.
+//! P17. Recheck a geometry-bound XY on the current immutable model at open.
 //! A manual selection or a saved path cannot substitute for source evidence.
 use super::*;
+mod mesh;
 
 const REVIEW: &str = "O ponto do zero mudou ou não pôde ser confirmado. Escolha o zero novamente ou edite XY.";
 const UNSUPPORTED: &str = "UNSUPPORTED_OPERATION";
@@ -27,13 +28,20 @@ fn inspect(input: &Value, part: Option<&Source>, declared_step: bool) -> Binding
         return Err(REVIEW);
     }
     let model = &input["model"];
-    let part = part.ok_or(if declared_step { REVIEW } else { UNSUPPORTED })?;
     if model.get("assemblyParts").is_some() || model.get("assemblyIssues").is_some()
         || model.get("dxf").is_some() || model["assemblyLimited"] == true
-        || !part.original_matches(model)
     {
         return Err(REVIEW);
     }
+    // originHoles uses the mesh only for a single part without STEP evidence.
+    // A missing or unreadable declared STEP must never take this branch.
+    if !declared_step {
+        return match mesh::confirmed(model, point, radius) {
+            Some(true) => Ok(xy),
+            _ => Err(REVIEW),
+        };
+    }
+    let part = part.filter(|part| part.original_matches(model)).ok_or(REVIEW)?;
     let profiles = assembly::origin_rims(&part.project, model).map_err(|_| REVIEW)?;
     let close = |a: &Value, b: f64| a.as_f64().is_some_and(|v| (v - b).abs() <= 1e-6);
     let mut matches = profiles.iter().filter(|profile| {
