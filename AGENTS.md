@@ -39,11 +39,12 @@ Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais des
 > que estejam sendo alterados pela outra frente. Melhorias de layout ficam para uma etapa posterior.
 > A mudança para Rust não deve ser perceptível ao usuário na maneira de operar o programa.
 
+- Alcance, nas palavras dele: "Todas as telas do app, não só a inicial". Inclui o editor, o painel de cada operação,
+  janelas, menus, bibliotecas, montagem, rotativo, simulação, ajuda e as telas de tablet.
+- Medida, nas palavras dele: "não precisa ser igual pixel a pixel, mas tem que ficar bem parecido".
 - Tire ícones, cores, medidas e pontos de quebra do SVG, do CSS e do JavaScript da revisão congelada,
   nunca de aproximação nem do tema padrão do egui.
 - Registre cada divergência com a área, o que difere, a situação e a etapa que a resolve.
-- A igualdade pixel a pixel continua dispensada. A tela tem que ficar parecida com a antiga, nos mesmos lugares
-  e seguindo os mesmos fluxos.
 
 ### Escopo e aceite
 
