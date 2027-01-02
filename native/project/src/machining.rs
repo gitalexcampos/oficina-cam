@@ -2,7 +2,9 @@
 //! The coordinator owns the identity and the cancellation signal. Workers never
 //! receive a mutable document or decide whether their output is still current.
 mod assembly;
+mod cutter;
 pub mod editor;
+mod form_profile;
 pub mod holes;
 mod indexed;
 pub use indexed::hypot as indexed_hypot;

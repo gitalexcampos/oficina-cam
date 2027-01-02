@@ -39,7 +39,7 @@ fn encoded_mesh(source: &Value) -> Checked<Value> {
     }
     Ok(mesh)
 }
-use angle::atan2;
+pub(super) use angle::{atan, atan2};
 type Point = [f64; 3];
 const RAD: f64 = PI / 180.;
 fn up(x: f64) -> f64 {

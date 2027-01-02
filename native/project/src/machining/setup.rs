@@ -31,8 +31,11 @@ pub(super) fn reference(model: &Value, p: &Value) -> Result<(Origin, [f64; 3]), 
 }
 
 pub(super) fn setup(input: &Value) -> Result<(Origin, Value), String> {
-    let p = &input["p"];
-    let (origin, size) = reference(&input["model"], p)?;
+    resolve(&input["model"], &input["p"])
+}
+
+pub(super) fn resolve(model: &Value, p: &Value) -> Result<(Origin, Value), String> {
+    let (origin, size) = reference(model, p)?;
     let num = |key: &str| p[key].as_f64();
     let text = |key: &str| (!p[key].is_null()).then(|| p[key].as_str().unwrap_or(""));
     let oz = origin.position[2];

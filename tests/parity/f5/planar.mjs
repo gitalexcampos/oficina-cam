@@ -42,6 +42,23 @@ const chamfer={
  limitTopRef:'model-top',limitBottomRef:'model-bottom'
 };
 
+/**
+ * What the reply must hold. Every path field of the reference, heights and
+ * links included. One that is absent here must not exist in the Rust reply.
+ * @param {Record<string,any>} planned
+ */
+export function expectation(planned){
+ const fields=['modelSize','limits','origin','chamfer','profileLines','profile2d','vcarve','levels',
+  'dovetailTrace','formLateral','jointProgram','operations','toolChanges'];
+ /** @type {Record<string,any>} */
+ const expected={};
+ for(const [key,value] of Object.entries(planned)){
+  if(fields.includes(key)||key.startsWith('path')||key==='mesh'&&planned.profile2d)expected[key]=value;
+ }
+ if(planned.dovetailTrace||planned.formLateral||planned.jointProgram)expected.pathControl=planned.p.pathControl;
+ return expected;
+}
+
 export function cases(){
  const result=[];
  function capture(id,model,p,job={},reject=false){
@@ -55,20 +72,7 @@ export function cases(){
    return;
   }
   assert(!reject,id+' was expected to fail in the original');
-  /** @type {Record<string,any>} */
-  const expected={};
-  for(const [key,value] of Object.entries(planned)){
-   if(key==='dovetailTrace'){
-    expected.dovetailTrace=value;
-    expected.pathControl=planned.p.pathControl;
-   }
-   // Every path field of the reference, heights and links included. One that
-   // is absent here must not exist in the Rust reply.
-   if(['modelSize','limits','origin','chamfer','profileLines','profile2d','vcarve'].includes(key)||key.startsWith('path')||
-       (key==='mesh'&&planned.profile2d)){
-    expected[key]=value;
-   }
-  }
+  const expected=expectation(planned);
   assert(expected.paths?.length,id);
   result.push({id:'planar-'+id,input,expected});
  }

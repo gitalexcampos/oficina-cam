@@ -369,7 +369,7 @@ fn edges(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Vec<Value>> {
     let p = &input["p"];
     let mut items = Vec::new();
     let mut by_id = HashMap::new();
-    for edge in drawing_edges(input, cancelled)? {
+    for edge in drawing_edges(input, false, cancelled)? {
         let mut item = json!({"id":edge.id,"points":edge.points,"closed":edge.closed});
         if let Some((center, radius)) = edge.circle {
             item["circle"] = json!({"center":center,"radius":radius});
@@ -570,8 +570,8 @@ pub(super) fn generate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Valu
     let (m, p) = (&input["model"], &input["p"]);
     if m["dxf"].is_null()
         || p["areaMode"] != "dxf-profile"
-        || p["profileOffsetEnabled"] == true
-        || p["profileTabs"] == true
+        || active(&p["profileOffsetEnabled"])
+        || active(&p["profileTabs"])
         || !p["adaptive2dStrategy"].is_null()
     {
         return Err(INVALID_EDGE.into());

@@ -8,7 +8,7 @@ mod floor_scope;
 #[path = "surface/level_inputs.rs"]
 mod levels;
 pub(super) mod links;
-mod loops;
+pub(super) mod loops;
 mod photo;
 mod raster;
 mod rough;
@@ -18,6 +18,7 @@ mod scallop;
 mod slot;
 mod validate;
 
+use super::cutter;
 use oficina_parity::cam::work_origin::Origin;
 use serde_json::{json, Value};
 

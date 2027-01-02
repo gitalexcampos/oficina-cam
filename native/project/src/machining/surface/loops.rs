@@ -1,7 +1,7 @@
 //! parallel-loops.js. Rounded turn between two neighbouring parallel passes.
 //! `certify` proves the continuous sweep of the complete cutter. Any refusal
 //! here keeps the straight connection which the caller already certified.
-use super::arc::{Arc, candidate, dot, longest, round6};
+use super::arc::{candidate, dot, longest, round6, Arc};
 use super::*;
 use crate::imports::trig;
 use crate::machining::indexed::angle::acos;
@@ -34,7 +34,7 @@ fn same(a: Point, b: Point) -> bool {
 }
 
 /// JSON.stringify of a plain value, which writes integral doubles without .0.
-fn text(v: &Value) -> String {
+pub(in crate::machining) fn text(v: &Value) -> String {
     match v {
         Value::Number(n) => tooling::number(n.as_f64().unwrap_or(f64::NAN)),
         Value::Array(a) => {

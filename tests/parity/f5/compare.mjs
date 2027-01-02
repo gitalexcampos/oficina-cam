@@ -13,7 +13,7 @@ const base='fe9df17bdc9875d3366f924650b79fb10d4da0c5';
 execFileSync('git',['diff','--exit-code',base,'--','src','tests/auto','tests/browser','tests/helpers','tests/fixtures']);
 const native='native/ui/target/debug/examples/machining.exe';
 const modules=process.argv.slice(2);
-const all=['setup','selection','step','assembly','indexed','rotary','holes','planar','surface','pockets'];
+const all=['setup','selection','step','assembly','indexed','rotary','holes','planar','lines','surface','pockets'];
 const summary=[];
 const url=process.env.OFICINA_F5_WASM?pathToFileURL(resolve(process.env.OFICINA_F5_WASM)):null;
 const wasm=url?await import(url.href):null;
@@ -60,8 +60,8 @@ for(const name of modules.length?modules:all){
   const replies=out.stdout.trim().split(/\r?\n/);
   assert.equal(replies.length,batch.length);
   for(const [i,{id,input,...expected}] of batch.entries()){
-   assert(id&&!ids.has(id),id);
-   ids.add(id);
+   assert(id&&!ids.has(name+':'+id),id);
+   ids.add(name+':'+id);
    assert.deepEqual(Object.keys(expected),[Object.hasOwn(expected,'error')?'error':'expected'],id);
    if('error' in expected)errors++;
    digest.update(JSON.stringify({id,input,...expected})+'\n');

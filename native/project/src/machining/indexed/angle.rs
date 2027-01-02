@@ -8,7 +8,8 @@
 // is preserved.
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
-fn atan(v: f64) -> f64 {
+/// For non-negative arguments only.
+pub(in crate::machining) fn atan(v: f64) -> f64 {
     const HI: [f64; 4] = [
         4.63647609000806093515e-1,
         FRAC_PI_4,

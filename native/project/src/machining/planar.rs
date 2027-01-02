@@ -8,13 +8,20 @@ use std::f64::consts::PI;
 mod carve;
 mod chamfer;
 mod circle;
+mod form_lateral;
+mod joint;
 mod lateral;
+mod line_passes;
 mod lines;
 mod pocket;
 #[cfg(feature = "geometry-review")]
 pub(super) mod selection_rings;
+mod validate;
+use super::active;
+use super::cutter::{self, Cutter};
 use super::holes::slope_for_angle;
 pub(super) use pocket::pocket;
+use validate::Job;
 
 type Point = [f64; 2];
 type Pose = [f64; 3];
@@ -23,6 +30,10 @@ const INVALID: &str = "Operação inválida.";
 const NUMERIC: &str = "Parâmetros devem ser números positivos até 1000000.";
 const UNSUPPORTED: &str = "unsupported planar context";
 const DISTINCT: &str = "Selecione um ou mais traços DXF distintos.";
+const VERTICAL: &str = concat!(
+    "A descida vertical exige um perfil fechado, fresa de topo plana e uma peça XYZ, ",
+    "sem largura adicional nem entradas e saídas."
+);
 const BRANCH: &str = "Selecione traços abertos ou fechados sem ramificações.";
 
 fn check(cancelled: &dyn Fn() -> bool) -> Plan<()> {
@@ -84,40 +95,6 @@ fn margins(p: &Value) -> Plan<Point> {
     Ok([read("marginX")?, read("marginY")?])
 }
 
-fn validate_tool(p: &Value) -> Plan<()> {
-    if p["tool"] == "vbit" {
-        if ["flute", "diameter"]
-            .iter()
-            .any(|k| p[k].as_f64().is_none_or(|x| x <= 0. || x > 2000.))
-        {
-            return Err("Confira o diâmetro máximo e o corte útil da fresa em V.".into());
-        }
-        if p["vAngle"].as_f64().is_none_or(|x| x <= 0. || x >= 180.) {
-            return Err(
-                "O ângulo total do V deve estar entre 0 e 180 graus, sem incluir os extremos."
-                    .into(),
-            );
-        }
-        if p["tipDiameter"]
-            .as_f64()
-            .is_none_or(|x| x < 0. || x >= p["diameter"].as_f64().unwrap_or(0.))
-        {
-            return Err(
-                "O diâmetro da ponta deve ser zero ou positivo e menor que o diâmetro máximo."
-                    .into(),
-            );
-        }
-    }
-    if !p["reach"].is_null() && p["reach"] != "" {
-        let reach=p["reach"].as_f64().filter(|&x|x>0. && x<=2000.)
-            .ok_or("Comprimento livre: informe a distância real da ponta até a fixação, maior que zero e até 2000 mm.")?;
-        if reach + 1e-9 < num(&p["flute"])? {
-            return Err("O Comprimento livre não pode ser menor que o Corte útil da fresa.".into());
-        }
-    }
-    Ok(())
-}
-
 struct Edge {
     id: String,
     points: Vec<Point>,
@@ -125,7 +102,9 @@ struct Edge {
     circle: Option<(Point, f64)>,
 }
 
-fn drawing_edges(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Vec<Edge>> {
+/// The selected chains. A cutter that enters from the side only takes one
+/// open chain of straight segments for each choice.
+fn drawing_edges(input: &Value, sideways: bool, cancelled: &dyn Fn() -> bool) -> Plan<Vec<Edge>> {
     let (p, d) = (&input["p"], &input["model"]["dxf"]);
     let ids = p["dxfProfileIds"]
         .as_array()
@@ -157,7 +136,7 @@ fn drawing_edges(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Vec<Edge>>
             if path.kind == "branched" || (p["operation"] == "chamfer" && path.chains.len() != 1) {
                 return Err(BRANCH.into());
             }
-            if lateral::undercut(p)
+            if sideways
                 && (path.kind != "open"
                     || path.chains.len() != 1
                     || path
@@ -186,7 +165,7 @@ fn drawing_edges(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Vec<Edge>>
             {
                 return Err(BRANCH.into());
             }
-            if lateral::undercut(p) && !d["segments"][n]["c"].is_null() {
+            if sideways && !d["segments"][n]["c"].is_null() {
                 return Err(lateral::LINE.into());
             }
             let points = crate::imports::drawing_segment(d, n).map_err(|_| BRANCH)?;
@@ -196,6 +175,9 @@ fn drawing_edges(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Vec<Edge>>
                 closed: false,
                 circle: None,
             });
+        }
+        if let Some(edge) = edges.last().filter(|_| sideways) {
+            lateral::as_channel(edge)?;
         }
     }
     Ok(edges)
@@ -207,16 +189,19 @@ fn cone(p: &Value) -> Plan<(f64, f64, f64)> {
     Ok((tip, slope, (num(&p["diameter"])? / 2. - tip) / slope))
 }
 
-fn trace(
-    input: &Value,
-    origin: &Origin,
-    limits: &Value,
-    cancelled: &dyn Fn() -> bool,
-) -> Plan<Value> {
+/// A line always starts with the physical stock above it.
+fn from_stock(limits: &mut Value, p: &Value) {
+    limits["stockTop"] = p["top"].clone();
+    limits["assumesClearedAbove"] = json!(false);
+}
+
+fn trace(input: &Value, job: &Job, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
     let p = &input["p"];
+    let (limits, cutter) = (&job.limits, job.cutter.as_ref());
+    let form = cutter.and_then(Cutter::lateral);
     let top = num(&p["top"])?;
     let depth = num(&p["depth"])?;
-    let oz = origin.position[2];
+    let oz = job.origin.position[2];
     let z = ceil_z(top - depth, oz);
     if oz + fixed3(num(&p["safe"])? - oz) <= top {
         return Err("O Z seguro arredondado deve ficar acima do bloco.".into());
@@ -228,26 +213,36 @@ fn trace(
     {
         return Err("A profundidade do traço deve caber nos limites da peça e da usinagem.".into());
     }
-    if !lateral::slot(p) && depth > num(&p["flute"])? + 1e-9 {
+    if !lateral::slot(p) && form.is_none() && depth > num(&p["flute"])? + 1e-9 {
         return Err("A profundidade do traço excede o corte útil.".into());
     }
     if p["tool"] == "vbit" && depth > cone(p)?.2 + 1e-9 {
         return Err("A profundidade excede o diâmetro máximo da parte em V.".into());
     }
     if lateral::undercut(p) {
-        return lateral::generate(input, z, cancelled);
+        return lateral::generate(input, job, z, cancelled);
+    }
+    if let Some(form) = form {
+        return form_lateral::generate(input, form, cutter, z, cancelled);
     }
     let chains = if p["areaMode"] == "model-lines" {
-        lines::verified(input, cancelled)?
-            .into_iter()
+        let rows = lines::verified(input, cutter, z, cancelled)?;
+        lines::check_top(p, cutter)?;
+        rows.into_iter()
             .map(|line| line.xy.to_vec())
             .collect::<Vec<_>>()
     } else {
-        drawing_edges(input, cancelled)?
+        drawing_edges(input, false, cancelled)?
             .into_iter()
             .map(|edge| edge.points)
             .collect()
     };
+    if matches!(p["tool"].as_str(), Some("roundover" | "form")) {
+        let moves = line_passes::edge(&chains, p, &job.origin, &[z], cancelled)?;
+        let mut result = moves.into_json();
+        result["levels"] = json!([z]);
+        return Ok(result);
+    }
     let mut paths = Vec::new();
     for chain in chains {
         let mut row = Vec::new();
@@ -262,9 +257,8 @@ fn trace(
     Ok(json!({"paths":paths}))
 }
 
-// engine.js checks the actual lowest rounded point after all rows are ready.
-// The flute is a conservative fallback only when free reach was not supplied.
-pub(super) fn check_reach(p: &Value, result: &Value, cancelled: &dyn Fn() -> bool) -> Plan<()> {
+/// The lowest rounded point of all rows, and the height of the stock there.
+fn extent(p: &Value, result: &Value, cancelled: &dyn Fn() -> bool) -> Plan<(f64, f64)> {
     let oz = num(&result["origin"]["position"][2])?;
     let mut lowest = f64::INFINITY;
     for row in result["paths"].as_array().ok_or(INVALID)? {
@@ -283,6 +277,27 @@ pub(super) fn check_reach(p: &Value, result: &Value, cancelled: &dyn Fn() -> boo
     if limits["assumesClearedAbove"] == true {
         ceiling = ceiling.max(p["allowance"].as_f64().unwrap_or(0.));
     }
+    Ok((lowest, ceiling))
+}
+
+/// The cutting length of a special mill, once its real reach is enough.
+fn check_flute(p: &Value, result: &Value) -> Plan<()> {
+    let (lowest, ceiling) = extent(p, result, &|| false)?;
+    let shank = p["shankDiameter"].as_f64().unwrap_or(0.);
+    let narrow = shank > 0. && shank <= num(&p["diameter"])?;
+    let whole = matches!(p["tool"].as_str(), Some("form" | "tapered-flat"));
+    if ceiling.max(num(&p["top"])?) - lowest > num(&p["flute"])? + 0.0005 && (whole || !narrow) {
+        return Err(
+            "A profundidade exige mais comprimento de corte para este perfil de fresa.".into(),
+        );
+    }
+    Ok(())
+}
+
+// engine.js checks the actual lowest rounded point after all rows are ready.
+// The flute is a conservative fallback only when free reach was not supplied.
+pub(super) fn check_reach(p: &Value, result: &Value, cancelled: &dyn Fn() -> bool) -> Plan<()> {
+    let (lowest, ceiling) = extent(p, result, cancelled)?;
     let required = (ceiling - lowest).max(0.);
     let measured = p["reach"].as_f64();
     let reach = measured.unwrap_or(num(&p["flute"])?);
@@ -344,11 +359,7 @@ fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Va
             return Err("Para descer na vertical, escolha esse modo com a fresa plana ou reaplique a fresa da biblioteca.".into());
         }
         if m.get("assemblyParts").is_some() || m.get("assemblyIssues").is_some() {
-            return Err(concat!(
-                "A descida vertical exige um perfil fechado, fresa de topo plana e uma peça XYZ, ",
-                "sem largura adicional nem entradas e saídas."
-            )
-            .into());
+            return Err(VERTICAL.into());
         }
     }
     if !input["job"]["fixtures"].is_null()
@@ -359,162 +370,48 @@ fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Va
         || !input["job"]["machine"].is_null()
         || p.get("leads")
             .is_some_and(|v| !(authorized && v["enabled"] == false))
-        || p["smoothPath"] == true
-        || p["restMachining"] == true
-        || p["rotaryFinish"] == true
-        || !p["rotaryAngle"].is_null()
-        || !p["cylinderTrace"].is_null()
-        || !p["assemblyIds"].is_null()
-        || !m["assemblyParts"].is_null()
+        || active(&p["rotaryFinish"])
+        || active(&p["cylinderTrace"])
+        // The presence of these fields is enough to change the calculation.
+        || p.get("rotaryAngle").is_some()
+        || p.get("assemblyIds").is_some()
+        || m.get("assemblyParts").is_some()
+        || m.get("assemblyIssues").is_some()
     {
         return Err(UNSUPPORTED.into());
     }
-    if p["tool"] == "vbit" && op == "profile2d" {
-        return Err("Use a fresa em V na Gravação em Linha.".into());
-    }
-    if op == "trace" {
-        if p["areaMode"] == "model-lines" {
-            if dxf
-                || p["dxfProfileIds"].as_array().is_some_and(|a| !a.is_empty())
-                || p["profileOffsetEnabled"] == true
-                || p["profileWidth"].as_f64().is_some_and(|w| w != 0.)
-                || p["profileTabs"] == true
-                || !p["profileLineSide"].is_null() && p["profileLineSide"] != "center"
-            {
-                return Err("Área de usinagem inválida.".into());
-            }
-        } else if !dxf || p["areaMode"] != "dxf-profile" {
-            return Err("Importe um desenho DXF e selecione seus traços.".into());
-        }
-    }
-    if op == "vcarve" && (!dxf || p["areaMode"] != "dxf-profile" || p["tool"] != "vbit") {
-        return Err("Selecione uma região fechada e uma fresa em V.".into());
-    }
-    if lateral::undercut(p) && matches!(op, "trace" | "profile2d") {
-        lateral::validate(p)?;
-    }
-    validate_tool(p)?;
-    let [mx, my] = margins(p)?;
-    let top = num(&p["top"])?;
-    let bottom_margin = if p["bottomMargin"].is_null() {
-        0.
-    } else {
-        num(&p["bottomMargin"])?
-    };
-    let invalid_stock = [mx, my, top, bottom_margin]
-        .iter()
-        .any(|x| !(0.0..=10000.).contains(x));
+    let cutter = validate::family(m, p)?;
     if op == "chamfer" {
-        if invalid_stock {
-            return Err("Margens e topo do bloco inválidos.".into());
-        }
+        validate::chamfer(p)?;
         let result = chamfer::generate(input, cancelled)?;
         check_reach(p, &result, cancelled)?;
         return Ok(result);
     }
-    if p.get("flutes").is_some_and(|n| {
-        n.as_f64()
-            .is_none_or(|x| x.fract() != 0. || !(1.0..=12.).contains(&x))
-    }) {
-        return Err("Número de cortes: inteiro de 1 a 12.".into());
-    }
-    if !p["pathControl"].is_null()
-        && !matches!(p["pathControl"].as_str(), Some("continuous" | "exact"))
-    {
-        return Err("Modo de movimento Mach3 inválido.".into());
-    }
-    if op == "profile2d"
-        && p.get("silhouetteSide")
-            .is_some_and(|v| !matches!(v.as_str(), Some("inside" | "outside")))
-    {
-        return Err("Escolha o lado interno ou externo da silhueta.".into());
-    }
-    if !p["meshMode"].is_null() && !matches!(p["meshMode"].as_str(), Some("fixed" | "adaptive")) {
-        return Err("Modo de resolução geométrica inválido.".into());
-    }
-    if p["meshMode"] == "adaptive"
-        && !p["meshTolerance"].is_null()
-        && p["meshTolerance"]
-            .as_f64()
-            .is_none_or(|x| !(0.005..=5.).contains(&x))
-    {
-        return Err("Tolerância adaptativa: use um valor entre 0,005 e 5 mm.".into());
-    }
-    if p["tool"] == "drill" {
-        return Err("Brocas só podem ser usadas em operações de furação.".into());
-    }
-    if !lateral::undercut(p) && !matches!(p["tool"].as_str(), Some("vbit" | "flat" | "ball")) {
-        return Err(UNSUPPORTED.into());
-    }
-    for k in [
-        "diameter",
-        "resolution",
-        "feed",
-        "plunge",
-        "rpm",
-        "safe",
-        "depth",
-        "flute",
-    ] {
-        if k == "depth"
-            && op == "profile2d"
-            && matches!(p["profilePassMode"].as_str(), Some("single" | "continuous"))
-        {
-            continue;
-        }
-        if p[k].as_f64().is_none_or(|x| x <= 0. || x > 1_000_000.) {
-            return Err(NUMERIC.into());
-        }
-    }
-    if op == "profile2d"
-        && p["profileWidth"].as_f64().is_some_and(|w| w > 0.)
-        && p["step"].as_f64().is_none_or(|x| x <= 0. || x > 1e6)
-    {
-        return Err(NUMERIC.into());
-    }
-    let allowance = num(&p["allowance"])?;
-    if invalid_stock || !(0.0..=10000.).contains(&allowance) {
-        return Err("Margem, topo e sobremetal devem estar entre 0 e 10000 mm.".into());
-    }
-    if op == "profile2d"
-        && p["step"]
-            .as_f64()
-            .is_some_and(|x| x > num(&p["diameter"]).unwrap_or(0.) * 0.8)
-    {
-        return Err("Passo lateral máximo: 80% do diâmetro.".into());
-    }
-    if p.get("parallelMultiLayer").is_some_and(|v| !v.is_boolean()) {
-        return Err("Ativação de múltiplas camadas inválida.".into());
-    }
-    if p["parallelMultiLayer"] == true {
-        return Err("Múltiplas camadas estão disponíveis no Paralelo 3D.".into());
-    }
-    let (origin, mut limits) = super::setup(input)?;
-    if num(&p["safe"])? <= top.max(allowance + 0.002) {
-        return Err("Z seguro deve ficar acima do bloco e do sobremetal.".into());
-    }
-    if !matches!(p["direction"].as_str(), Some("x" | "y")) {
-        return Err(INVALID.into());
-    }
+    let job = validate::common(m, p, cutter)?;
+    let (origin, mut limits) = (&job.origin, job.limits.clone());
     let mut result = match op {
-        "trace" => trace(input, &origin, &limits, cancelled),
-        "vcarve" => carve::generate(input, &origin, &limits, cancelled),
-        "profile2d" if p["areaMode"] == "model-lines" => {
-            lines::generate(input, &origin, &limits, cancelled)
-        }
+        "trace" => trace(input, &job, cancelled),
+        "vcarve" => carve::generate(input, origin, &limits, cancelled),
+        "profile2d" if p["areaMode"] == "model-lines" => lines::generate(input, &job, cancelled),
         "profile2d" if dxf && p["areaMode"] == "dxf-profile" => {
-            circle::generate(input, &origin, &limits, cancelled)
+            circle::generate(input, origin, &limits, cancelled)
         }
         _ => Err(UNSUPPORTED.into()),
     }?;
     check(cancelled)?;
     if op != "profile2d" || p["areaMode"] == "model-lines" {
-        limits["stockTop"] = p["top"].clone();
-        limits["assumesClearedAbove"] = json!(false);
+        from_stock(&mut limits, p);
     }
     result["limits"] = limits;
-    result["origin"] = super::origin_json(&origin);
+    result["origin"] = super::origin_json(origin);
     result["modelSize"] = m["size"].clone();
     check_reach(p, &result, cancelled)?;
+    if let Some(cutter) = &job.cutter {
+        if let Some(form) = cutter.lateral() {
+            form_lateral::prove(p, origin, form, &result)?;
+        } else {
+            check_flute(p, &result)?;
+        }
+    }
     Ok(result)
 }

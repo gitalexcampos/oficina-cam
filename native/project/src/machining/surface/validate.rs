@@ -1,7 +1,7 @@
 //! Validation order from engine.validate, cutter.js and adaptive-geometry.js.
 use super::*;
 
-fn cutter(p: &Value) -> Checked<()> {
+fn check_tool(p: &Value) -> Checked<()> {
     let (diameter, flute) = (number(&p["diameter"]), number(&p["flute"]));
     if p["tool"] == "vbit" {
         if !(diameter > 0. && diameter <= 2000. && flute > 0. && flute <= 2000.) {
@@ -20,32 +20,9 @@ fn cutter(p: &Value) -> Checked<()> {
             );
         }
     } else if p["tool"] == "tapered-ball" {
-        let angle = number(&p["taperAngle"]);
-        if !(angle > 0. && angle <= 45.) {
-            return Err(
-                "Ângulo da fresa cônica: maior que 0 e até 45° por lado (metade do ângulo total)."
-                    .into(),
-            );
-        }
-        let [radius, _, _, tangent_z, _] = raster::profile(p);
-        if !radius.is_finite() || flute < tangent_z || radius > 1000. {
-            return Err(concat!(
-                "Confira diâmetro da ponta, ângulo e corte útil da fresa cônica. ",
-                "O corte útil deve alcançar o cone e o diâmetro máximo deve ser até 2000 mm."
-            )
-            .into());
-        }
+        cutter::validate_tapered_ball(p)?;
     }
-    if !p["reach"].is_null() && p["reach"] != "" {
-        let reach = number(&p["reach"]);
-        if !(reach > 0. && reach <= 2000.) {
-            return Err("Comprimento livre: informe a distância real da ponta até a fixação, maior que zero e até 2000 mm.".into());
-        }
-        if reach + 1e-9 < flute {
-            return Err("O Comprimento livre não pode ser menor que o Corte útil da fresa.".into());
-        }
-    }
-    Ok(())
+    cutter::validate_reach(p)
 }
 
 pub(super) fn parameters(p: &Value, model: &Value) -> Checked<()> {
@@ -148,7 +125,7 @@ pub(super) fn parameters(p: &Value, model: &Value) -> Checked<()> {
     if p["meshMode"] == "adaptive" && !(0.005..=5.).contains(&field(p, "meshTolerance", 0.1)) {
         return Err("Tolerância adaptativa: use um valor entre 0,005 e 5 mm.".into());
     }
-    cutter(p)?;
+    check_tool(p)?;
     let needs_step = matches!(op, "rough" | "parallel");
     for k in [
         "diameter",

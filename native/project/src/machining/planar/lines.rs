@@ -1,11 +1,13 @@
-//! profile-lines.js and profile-entry.js. The chosen direction sets the
-//! offset. Travel always follows the current source, even for flipped arrows.
+//! profile-lines.js: the selected straight lines and their checks. The chosen
+//! direction sets the offset. Travel always follows the current source, even
+//! for flipped arrows. The passes are in line_passes.rs.
 use super::*;
 
 const STALE: &str =
     "A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.";
 const SIDE: &str = "Lado ou deslocamento da linha inválido.";
-const HEIGHT: &str = "O limite inferior deve respeitar a altura de corte e a base do bloco.";
+pub(super) const HEIGHT: &str =
+    "O limite inferior deve respeitar a altura de corte e a base do bloco.";
 const OPTIONS: &str =
     "Use linhas retas sem guias nem largura adicional, com o limite superior no topo do bloco.";
 pub(super) const RESOLUTION: &str =
@@ -13,16 +15,23 @@ pub(super) const RESOLUTION: &str =
 
 pub(super) struct Line {
     pub xy: [Point; 2],
-    pub(super) shift: Point,
+    pub shift: Point,
 }
 
-fn displacement(a: Point, b: Point, p: &Value) -> Plan<Point> {
+/// lineDisplacement. Without a depth, a tapered mill uses its widest radius.
+pub(super) fn displacement(
+    a: Point,
+    b: Point,
+    p: &Value,
+    cutter: Option<&Cutter>,
+    bottom: Option<f64>,
+) -> Plan<Point> {
     let side = if p["profileLineSide"].is_null() {
         "center"
     } else {
         p["profileLineSide"].as_str().ok_or(SIDE)?
     };
-    let extra = if p["profileOffsetEnabled"] == true {
+    let extra = if active(&p["profileOffsetEnabled"]) {
         p["profileOffset"]
             .as_f64()
             .filter(|&x| x > 0. && x <= 2000.)
@@ -34,9 +43,9 @@ fn displacement(a: Point, b: Point, p: &Value) -> Plan<Point> {
     if length < 0.001 || !length.is_finite() {
         return Err(STALE.into());
     }
-    let allowance = num(&p["allowance"])?;
+    let allowance = p["allowance"].as_f64().unwrap_or(f64::NAN);
     if side == "center" {
-        if extra != 0. || allowance != 0. {
+        if extra != 0. || active(&p["allowance"]) {
             return Err(SIDE.into());
         }
         return Ok([0., 0.]);
@@ -46,11 +55,12 @@ fn displacement(a: Point, b: Point, p: &Value) -> Plan<Point> {
         "right" => -1.,
         _ => return Err(SIDE.into()),
     };
-    let d = sign * (num(&p["diameter"])? / 2. + allowance + extra) / length;
+    let radius = cutter::planar_radius(p, cutter, bottom);
+    let d = sign * (radius + allowance + extra) / length;
     Ok([-(b[1] - a[1]) * d, (b[0] - a[0]) * d])
 }
 
-fn touches_stock([a, b]: [Point; 2], p: &Value, size: Pose) -> Plan<bool> {
+fn touches_stock([a, b]: [Point; 2], p: &Value, size: Pose, reach: f64) -> Plan<bool> {
     let [mx, my] = margins(p)?;
     let bounds = [[-mx, size[0] + mx], [-my, size[1] + my]];
     let delta = [b[0] - a[0], b[1] - a[1]];
@@ -84,7 +94,7 @@ fn touches_stock([a, b]: [Point; 2], p: &Value, size: Pose) -> Plan<bool> {
             nearest = nearest.min(distance([a[0] + dx * t - x, a[1] + dy * t - y], [0.; 2]));
         }
     }
-    Ok(nearest <= num(&p["diameter"])? / 2. + 1e-7)
+    Ok(nearest <= reach + 1e-7)
 }
 
 fn read_line(line: &Value) -> Plan<[Pose; 2]> {
@@ -94,67 +104,210 @@ fn read_line(line: &Value) -> Plan<[Pose; 2]> {
     Ok([finite(&line["a"], STALE)?, finite(&line["b"], STALE)?])
 }
 
-pub(super) fn verified(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Vec<Line>> {
-    let (m, p) = (&input["model"], &input["p"]);
-    let size = finite(&m["size"], STALE)?;
+/// validateLineSelection. The sources are compared later, by `verified`.
+pub(super) fn validate_selection(p: &Value, cutter: Option<&Cutter>) -> Plan<()> {
     let lines = p["profileLines"]
         .as_array()
         .filter(|ls| !ls.is_empty())
         .ok_or("Selecione uma ou mais linhas retas no modelo.")?;
-    if lines.len() > 2000 {
+    let ids = lines.iter().map(|l| &l["id"]).collect::<HashSet<_>>();
+    if lines.len() > 2000 || ids.len() != lines.len() {
         return Err(STALE.into());
     }
-    let mut sources = HashMap::new();
-    if !m["dxf"].is_null() {
-        for (i, e) in m["dxf"]["segments"]
-            .as_array()
-            .ok_or(STALE)?
-            .iter()
-            .enumerate()
-        {
-            if !e["c"].is_null() {
-                continue;
-            }
-            let mut a: Point = finite(&e["a"], STALE)?;
-            let mut b: Point = finite(&e["b"], STALE)?;
-            if distance(a, b) < 0.001 {
-                continue;
-            }
-            if a > b {
-                std::mem::swap(&mut a, &mut b);
-            }
-            sources.insert(format!("dxf-{i}"), [a, b].map(|[x, y]| [x, y, 0.]));
+    for l in lines {
+        let a: Pose = finite(&l["a"], STALE)?;
+        let b: Pose = finite(&l["b"], STALE)?;
+        if !l["id"].is_string() || (a[2] - b[2]).abs() > 1e-7 {
+            return Err(STALE.into());
         }
+        displacement([a[0], a[1]], [b[0], b[1]], p, cutter, None)?;
+    }
+    Ok(())
+}
+
+/// The part of validateProfile2D for mills that shape an edge.
+pub(super) fn validate_edge(p: &Value, limits: &Value, cutter: &Cutter) -> Plan<()> {
+    let (roundover, form) = (p["tool"] == "roundover", p["tool"] == "form");
+    if !roundover && !form || cutter.lateral().is_some() {
+        return Ok(());
+    }
+    let refused = active(&p["profileTabs"])
+        || active(&p["profileWidth"])
+        || p["limitBottomRef"] == "spoilboard";
+    let top = num(&p["top"])?;
+    let depth = top - num(&limits["bottom"])?;
+    let outside = |most: f64| -> Plan<bool> {
+        let gap = (num(&limits["top"])? - top).abs();
+        Ok(gap > 0.001 || depth < 0.001 - 1e-9 || depth > most + 1e-9)
+    };
+    if form {
+        if refused || outside(num(&p["flute"])?)? {
+            return Err("O perfil personalizado exige o topo do bloco, profundidade dentro do corte útil e nenhuma guia, largura adicional ou penetração na placa de sacrifício.".into());
+        }
+        // The compensation never moves the tip deeper in silence.
+        let center = p["profileLineSide"].is_null() || p["profileLineSide"] == "center";
+        let height = cutter.form().map_or(0., |f| f.reference_height);
+        if (p["areaMode"] != "model-lines" || !center) && depth + 1e-9 < height {
+            return Err(form_lateral::REFERENCE.into());
+        }
+        return Ok(());
+    }
+    if refused {
+        return Err("O arredondamento de bordas não permite guias, largura adicional ou penetração na placa de sacrifício.".into());
+    }
+    if outside(num(&p["cornerRadius"])?)? {
+        return Err("Para arredondar a borda, use o topo do bloco como limite superior e uma profundidade maior que zero e até o raio da fresa.".into());
+    }
+    Ok(())
+}
+
+/// validateProfile2D for straight lines, with the limits already resolved.
+pub(super) fn validate(p: &Value, limits: &Value, cutter: Option<&Cutter>) -> Plan<()> {
+    if p.get("profileDirection").is_some() {
+        return Err("Confira a direção de corte do Contorno 2D.".into());
+    }
+    let mode = &p["profilePassMode"];
+    if mode == "continuous" {
+        return Err(
+            "A rampa contínua exige um contorno fechado e uma fresa compatível com descida axial."
+                .into(),
+        );
+    }
+    if let Some(cutter) = cutter {
+        validate_edge(p, limits, cutter)?;
+    }
+    validate_selection(p, cutter)?;
+    let lateral = cutter.and_then(Cutter::lateral).is_some();
+    let sideways = lateral || lateral::undercut(p);
+    let steep = matches!(p["tool"].as_str(), Some("flat" | "bull" | "tapered-flat"));
+    if !(steep || sideways || matches!(p["tool"].as_str(), Some("roundover" | "form")))
+        || active(&p["profileTabs"])
+        || active(&p["profileWidth"])
+        || !mode.is_null() && mode != "multiple" && mode != "single"
+        || sideways && mode != "single"
+    {
+        return Err(OPTIONS.into());
+    }
+    let limit = if steep && mode == "multiple" {
+        89.9
     } else {
-        for l in input["job"]["profileLineSources"].as_array().ok_or(STALE)? {
-            let id = l["id"].as_str().ok_or(STALE)?;
-            if sources.insert(id.to_owned(), read_line(l)?).is_some() {
-                return Err(STALE.into());
+        10.
+    };
+    if !sideways && !(0.1..=limit).contains(&ramp_angle(p))
+        || (num(&limits["top"])? - num(&p["top"])?).abs() > 0.001001
+        || limits.get("spoilboardTop").is_some()
+    {
+        return Err(OPTIONS.into());
+    }
+    let depth = num(&p["top"])? - num(&limits["bottom"])?;
+    let long = !lateral && !lateral::slot(p) && depth > num(&p["flute"])? + 1e-9;
+    if depth < 0.001 || long {
+        return Err(HEIGHT.into());
+    }
+    Ok(())
+}
+
+pub(super) fn ramp_angle(p: &Value) -> f64 {
+    if p["profileRampAngle"].is_null() {
+        2.
+    } else {
+        p["profileRampAngle"].as_f64().unwrap_or(f64::NAN)
+    }
+}
+
+/// Mills that shape an edge only work at the top of the block.
+pub(super) fn check_top(p: &Value, cutter: Option<&Cutter>) -> Plan<()> {
+    if cutter.is_none() || !matches!(p["tool"].as_str(), Some("roundover" | "form")) {
+        return Ok(());
+    }
+    let top = num(&p["top"])?;
+    for l in p["profileLines"].as_array().ok_or(STALE)? {
+        if (num(&l["a"][2])? - top).abs() > 0.001 {
+            return Err(if p["tool"] == "form" {
+                "Selecione arestas horizontais no topo do bloco para usar o perfil personalizado."
+            } else {
+                "Para arredondar, selecione arestas horizontais no topo do bloco."
             }
+            .into());
         }
     }
+    Ok(())
+}
+
+/// verifiedProfileLines. The current source is compared before every use.
+pub(super) fn verified(
+    input: &Value,
+    cutter: Option<&Cutter>,
+    bottom: f64,
+    cancelled: &dyn Fn() -> bool,
+) -> Plan<Vec<Line>> {
+    let (m, p) = (&input["model"], &input["p"]);
+    let size = finite(&m["size"], STALE)?;
+    let lines = p["profileLines"].as_array().ok_or(STALE)?;
+    let drawn;
+    let rows = if m["dxf"].is_null() {
+        input["job"]["profileLineSources"].as_array().ok_or(STALE)?
+    } else {
+        drawn = drawing_lines(&m["dxf"])?;
+        &drawn
+    };
+    let sources = rows
+        .iter()
+        .map(|l| (&l["id"], l))
+        .collect::<HashMap<_, _>>();
+    if sources.len() != rows.len() {
+        return Err(STALE.into());
+    }
+    // Only ordinary end mills take the arrow as a mere reference of side.
+    let reversible = p["operation"] == "profile2d"
+        && matches!(p["tool"].as_str(), Some("flat" | "bull" | "tapered-flat"));
+    let sideways = cutter.and_then(Cutter::lateral).is_some();
+    let reach = match cutter {
+        Some(cutter) if matches!(p["tool"].as_str(), Some("roundover" | "form")) => {
+            cutter.radius_at_height(num(&p["top"])? - bottom)
+        }
+        _ => cutter::planar_radius(p, cutter, Some(bottom)),
+    };
     let mut result = Vec::new();
-    let mut ids = HashSet::new();
     for l in lines {
         check(cancelled)?;
-        let id = l["id"].as_str().ok_or(STALE)?;
-        let [a, b] = read_line(l)?;
-        if !ids.insert(id) || (a[2] - b[2]).abs() > 1e-7 {
+        let chosen @ [a, b] = read_line(l)?;
+        let source = read_line(sources.get(&l["id"]).ok_or(STALE)?)?;
+        if source != chosen && (!reversible || source != [b, a]) {
             return Err(STALE.into());
         }
-        let shift = displacement([a[0], a[1]], [b[0], b[1]], p)?;
-        let source = *sources.get(id).ok_or(STALE)?;
-        let reversible = p["operation"] == "profile2d" && p["tool"] == "flat";
-        if source != [a, b] && (!reversible || source != [b, a]) {
-            return Err(STALE.into());
-        }
-        let xy = source.map(|[x, y, _]| [x, y]);
-        if !touches_stock(xy.map(|[x, y]| [x + shift[0], y + shift[1]]), p, size)? {
+        let shift = displacement([a[0], a[1]], [b[0], b[1]], p, cutter, Some(bottom))?;
+        // The arrow sets the side, in either direction of the same segment.
+        let moved = chosen.map(|[x, y, _]| [x + shift[0], y + shift[1]]);
+        if !sideways && !touches_stock(moved, p, size, reach)? {
             return Err(SIDE.into());
         }
+        let xy = source.map(|[x, y, _]| [x, y]);
         result.push(Line { xy, shift });
     }
     Ok(result)
+}
+
+/// drawingContourLines. Arcs and points are not straight lines.
+fn drawing_lines(drawing: &Value) -> Plan<Vec<Value>> {
+    let mut lines = Vec::new();
+    for (i, e) in drawing["segments"]
+        .as_array()
+        .ok_or(STALE)?
+        .iter()
+        .enumerate()
+    {
+        let mut a: Point = finite(&e["a"], STALE)?;
+        let mut b: Point = finite(&e["b"], STALE)?;
+        if !e["c"].is_null() || distance(a, b) < 0.001 {
+            continue;
+        }
+        if a > b {
+            std::mem::swap(&mut a, &mut b);
+        }
+        lines.push(json!({"id":format!("dxf-{i}"),"a":[a[0],a[1],0.],"b":[b[0],b[1],0.]}));
+    }
+    Ok(lines)
 }
 
 pub(super) fn check_ramp(origin: &Origin, angle: f64, a: Pose, b: Pose) -> Plan<()> {
@@ -176,112 +329,22 @@ pub(super) fn check_ramp(origin: &Origin, angle: f64, a: Pose, b: Pose) -> Plan<
     Ok(())
 }
 
-pub(super) fn generate(
-    input: &Value,
-    origin: &Origin,
-    limits: &Value,
-    cancelled: &dyn Fn() -> bool,
-) -> Plan<Value> {
-    let p = &input["p"];
-    if p.get("profileDirection").is_some() {
-        return Err("Confira a direção de corte do Contorno 2D.".into());
+/// generateLineContour.
+pub(super) fn generate(input: &Value, job: &Job, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
+    let (p, cutter) = (&input["p"], job.cutter.as_ref());
+    let bottom = num(&job.limits["bottom"])?;
+    if let Some(form) = cutter.and_then(Cutter::lateral) {
+        return form_lateral::generate(input, form, cutter, bottom, cancelled);
     }
-    let lines = verified(input, cancelled)?;
-    let top = num(&p["top"])?;
-    let bottom = num(&limits["bottom"])?;
-    let mode = &p["profilePassMode"];
-    let angle = if p["profileRampAngle"].is_null() {
-        2.
-    } else {
-        p["profileRampAngle"].as_f64().ok_or(OPTIONS)?
-    };
-    let limit = if mode == "multiple" { 89.9 } else { 10. };
     if lateral::undercut(p) {
-        if mode != "single"
-            || p["profileTabs"] == true
-            || p["profileWidth"].as_f64().is_some_and(|w| w != 0.)
-            || (num(&limits["top"])? - top).abs() > 0.001001
-            || limits.get("spoilboardTop").is_some()
-        {
-            return Err(OPTIONS.into());
-        }
-        if top - bottom < 0.001 || !lateral::slot(p) && top - bottom > num(&p["flute"])? + 1e-9 {
-            return Err(HEIGHT.into());
-        }
-        return lateral::generate(input, bottom, cancelled);
+        return lateral::generate(input, job, bottom, cancelled);
     }
-    if p["tool"] != "flat"
-        || p["profileTabs"] == true
-        || p["profileWidth"].as_f64().is_some_and(|w| w != 0.)
-        || !mode.is_null() && mode != "multiple" && mode != "single"
-        || !(0.1..=limit).contains(&angle)
-        || (num(&limits["top"])? - top).abs() > 0.001001
-        || limits.get("spoilboardTop").is_some()
-    {
-        return Err(OPTIONS.into());
+    let lines = verified(input, cutter, bottom, cancelled)?;
+    if input["model"]["dxf"].is_null() {
+        check_top(p, cutter)?;
     }
-    let depth = top - bottom;
-    let down = if mode == "single" {
-        depth
-    } else {
-        num(&p["depth"])?
-    };
-    let count = (depth / down - 1e-9).ceil();
-    if depth < 0.001
-        || depth > num(&p["flute"])? + 1e-9
-        || count < 1.
-        || down < 0.001
-        || count * (lines.len() as f64) > 50000.
-    {
-        return Err(HEIGHT.into());
-    }
-    let oz = origin.position[2];
-    let mut levels = Vec::new();
-    for i in 1..count as usize {
-        levels.push(ceil_z(top - down * i as f64, oz));
-    }
-    levels.push(bottom);
-    let slope = slope_for_angle(2. * angle);
-    let entry = ceil_z(top + 0.002, oz);
-    let safe = num(&p["safe"])?;
-    let rapid = safe.min(entry.max(ceil_z((top + 2.).max(entry), oz)));
-    let mut paths = Vec::new();
-    let mut heights = Vec::new();
-    let mut feeds = Vec::new();
-    let mut ramp_ends = Vec::new();
-    let mut continuations = Vec::new();
-    for line in &lines {
-        let [a, b] = line.xy.map(|[x, y]| [x + line.shift[0], y + line.shift[1]]);
-        let length = distance(a, b);
-        let mut start = entry;
-        for &z in &levels {
-            check(cancelled)?;
-            let d = (start - z) / slope;
-            if d > length + 1e-8 {
-                return Err("A rampa não cabe na linha selecionada. Aumente o ângulo ou reduza o passo vertical.".into());
-            }
-            let first = [a[0], a[1], start];
-            let end = [
-                a[0] + (b[0] - a[0]) * d / length,
-                a[1] + (b[1] - a[1]) * d / length,
-                z,
-            ];
-            check_ramp(origin, angle, first, end)?;
-            let mut cut = vec![end];
-            if length - d > 0.0001 {
-                cut.push([b[0], b[1], z]);
-            }
-            cut.push([a[0], a[1], z]);
-            paths.extend([vec![first, end], cut]);
-            heights.extend([rapid, safe]);
-            feeds.extend([num(&p["plunge"])?, num(&p["feed"])?]);
-            ramp_ends.extend([1, 0]);
-            continuations.extend([false, true]);
-            start = z;
-        }
-    }
-    Ok(
-        json!({"paths":paths,"pathFeeds":feeds,"pathRampEnds":ramp_ends,"pathContinuations":continuations,
-        "pathEntryHeights":heights,"profileLines":{"count":lines.len(),"levels":levels}}),
-    )
+    let (moves, levels) = line_passes::contour(&lines, p, job, bottom, cancelled)?;
+    let mut result = moves.into_json();
+    result["profileLines"] = json!({"count":lines.len(),"levels":levels});
+    Ok(result)
 }

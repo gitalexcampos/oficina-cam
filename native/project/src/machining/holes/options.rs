@@ -87,6 +87,11 @@ pub(super) fn reject_leads(leads: &Value) -> Result<()> {
 pub(super) fn validate(p: &Value) -> Result<()> {
     check(p["profilePassMode"]!="vertical",
         "A descida vertical exige um perfil fechado, fresa de topo plana e uma peça XYZ, sem largura adicional nem entradas e saídas.")?;
+    strategies(p)
+}
+
+/// The choices of the adaptive strategies, in any operation that has none.
+pub(in crate::machining) fn strategies(p: &Value) -> Result<()> {
     check(
         p.get("adaptiveStrategy").is_none()
             && p.get("adaptiveMotion").is_none()

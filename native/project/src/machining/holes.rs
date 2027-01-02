@@ -20,6 +20,7 @@ pub use selection::{assembly_matching_centers, assembly_step_drill_list, step_dr
 mod tap;
 mod thread;
 mod tool_math;
+pub(super) use options::strategies;
 pub(super) use tool_math::{slope as slope_for_angle, tan};
 
 type Result<T> = std::result::Result<T, String>;
