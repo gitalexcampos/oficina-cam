@@ -27,6 +27,24 @@
 
 Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplicam-se também aos testes e às bancadas do porte.
 
+### Diretriz essencial: interface fiel ao app antigo
+
+Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais desta seção.
+
+> Quero que a migração para Rust preserve fielmente a interface e a experiência de uso do OficinaCAM em JavaScript.
+> Use a versão de referência congelada como padrão visual e funcional. Preserve a organização dos menus, painéis,
+> ícones, botões, campos, atalhos, cores e fluxos de trabalho, inclusive em diferentes resoluções de tela.
+> Faça comparações com capturas reais lado a lado no editor completo, não apenas em painéis isolados.
+> Documente e corrija as divergências dentro do escopo da F9, sem redesenhar a interface. Não avance sobre arquivos
+> que estejam sendo alterados pela outra frente. Melhorias de layout ficam para uma etapa posterior.
+> A mudança para Rust não deve ser perceptível ao usuário na maneira de operar o programa.
+
+- Tire ícones, cores, medidas e pontos de quebra do SVG, do CSS e do JavaScript da revisão congelada,
+  nunca de aproximação nem do tema padrão do egui.
+- Registre cada divergência com a área, o que difere, a situação e a etapa que a resolve.
+- A igualdade pixel a pixel continua dispensada. A tela tem que ficar parecida com a antiga, nos mesmos lugares
+  e seguindo os mesmos fluxos.
+
 ### Escopo e aceite
 
 - Prioridade da #131 em 01/01/2027. Porte o JavaScript restante em blocos funcionais e reutilize o Rust existente.
@@ -58,13 +76,12 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   Reutilize os catálogos e chaves atuais, mensagens, parâmetros, unidades, formatos, seleção e persistência.
   Evite texto fixo novo. Registre explicitamente qualquer lacuna por bloco. Confira chaves, glifos e leitura nos dez idiomas
   por lote funcional, sem repetir a suíte por botão.
-- Mantenha a linguagem visual do Oficina CAM, com acabamento moderno, consistente e legível. Reutilize componentes.
-- Preserve a área e posição lógica de cada ferramenta no clássico e nos dois formatos de tablet.
-  Mantenha nomes, opções e interações familiares. Admite-se acabamento próprio, até perceptível,
-  em fontes, espaçamentos, bordas, sombras e componentes nativos. Não refaça trabalho por estética.
-  Igualdade pixel a pixel não é critério de aceite. Use as capturas para avaliar organização, leitura,
-  consistência e acesso. Bloqueie omissões, sobreposição, perda de função ou piora de usabilidade.
-  A liberdade visual não muda nenhum critério funcional, de precisão, responsividade ou segurança.
+- Mantenha a linguagem visual do Oficina CAM, consistente e legível. Reutilize componentes.
+- Preserve a área e posição de cada ferramenta no clássico e nos dois formatos de tablet, com os mesmos nomes,
+  opções e interações. Aceite só diferença pequena de renderização, como contorno de letra, sombra ou poucos pixels,
+  e não refaça trabalho por ela. Use as capturas para avaliar organização, ícones, cores, leitura e acesso.
+  Bloqueie omissões, sobreposição, perda de função ou piora de usabilidade.
+  Essa tolerância não muda nenhum critério funcional, de precisão, responsividade ou segurança.
 - Compare com o aplicativo real em execução no mesmo estado, peça, escala, resolução e idioma. Registre as fontes.
   Use capturas da revisão congelada, nunca fotos do manual. Confira o clássico e o tablet em retrato e paisagem,
   inclusive pontos de quebra, seleção, foco, teclado, toque, caneta, menus, sobreposições e áreas clicáveis.
@@ -141,6 +158,9 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   O que mudar um desses três, e também merge, publicação, release ou outro push, continua pedindo autorização específica dele.
 - A sessão de coordenação confere cada etapa, comenta na #131 e abre a seguinte. A sessão da etapa termina com os commits,
   o registro, o texto do comentário e o que a próxima precisa saber. Ela não comenta na issue nem abre outra sessão.
+- Por decisão de Alex em 02/01/2027, a tela tem frente própria em paralelo com a F5, em cópia separada e na branch
+  local `experiment/131-tela`. Cada frente altera só os seus arquivos. Uma compilação por vez na máquina.
+  Entre etapas, a coordenação confere e junta a tela na `experiment/131-rust-paridade`.
 - Alex autorizou em 02/01/2027 uma cópia de segurança no GitHub. Ao fim de cada etapa conferida, a coordenação envia
   somente esta branch ao repositório oficial, sem forçar e sem tags. Antes, procura dados privados nos commits novos.
 
