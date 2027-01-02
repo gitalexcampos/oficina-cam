@@ -367,3 +367,6 @@ fn xy_mesh_rejects_invalid_records_and_nonfinite_levels() {
     }
     assert_eq!(reader.plane(-2.).unwrap().len(), 2);
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

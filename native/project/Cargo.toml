@@ -14,7 +14,7 @@ host = []
 geometry-review = ["host"]
 
 [dependencies]
-oficina-parity = { path = "..", features = ["rust-xy", "local-links"] }
+oficina-parity = { path = "..", features = ["rust-xy", "local-links", "kernels"] }
 serde_json = { version = "1.0", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
 

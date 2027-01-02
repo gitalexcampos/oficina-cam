@@ -341,3 +341,6 @@ mod tests {
         assert_eq!(check(1., false), 0);
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

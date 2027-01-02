@@ -346,3 +346,6 @@ pub extern "C" fn assembly_hit(
         best
     })
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

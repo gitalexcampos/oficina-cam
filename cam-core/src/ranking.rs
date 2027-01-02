@@ -75,3 +75,6 @@ mod tests {
         assert_eq!(wave_rank(2., 2., 180., true, true, 0), 0);
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub(crate) mod bridge;

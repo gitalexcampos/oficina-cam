@@ -504,3 +504,6 @@ pub extern "C" fn planar_offsets(nx: usize, ny: usize, h: f64, level: f64) -> i3
         }
     })
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

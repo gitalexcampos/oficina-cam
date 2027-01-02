@@ -220,8 +220,8 @@ pub fn drawing_topology(input: &[(&[[f64; 2]], bool)], arc: f64) -> Option<Vec<u
             || points.len() - 1 > MAX_EDGES - edges.len()
             // A full DXF circle can end a few ulps from its start. Apply the
             // same closure tolerance as the importer without moving either end.
-            || (points[0][0] - points[points.len() - 1][0])
-                .hypot(points[0][1] - points[points.len() - 1][1]) > 1e-7
+            || length::hypot(points[0][0] - points[points.len() - 1][0],
+                points[0][1] - points[points.len() - 1][1]) > 1e-7
         {
             return None;
         }
@@ -229,7 +229,7 @@ pub fn drawing_topology(input: &[(&[[f64; 2]], bool)], arc: f64) -> Option<Vec<u
         let mut area = 0.;
         for pair in points.windows(2) {
             let (a, b) = (pair[0], pair[1]);
-            let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+            let length = length::hypot(b[0] - a[0], b[1] - a[1]);
             if !length.is_finite() || length == 0. {
                 return None;
             }
@@ -474,3 +474,11 @@ mod tests {
         with_carving(|c| assert_eq!(c.sample, [3., 1.2015, -1.]));
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;
+
+#[cfg(feature = "rust-xy")]
+mod length;
+#[cfg(all(feature = "rust-xy", feature = "rust-kernels"))]
+pub use length::drawing_length;

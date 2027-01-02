@@ -300,3 +300,6 @@ mod tests {
         assert_eq!(parallel_grid_heights(2, 1), 0);
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

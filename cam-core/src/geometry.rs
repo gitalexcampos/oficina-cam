@@ -415,3 +415,6 @@ mod tests {
         assert_eq!(index.search::<true>([-5., 2.], [-2., 2.], 100, 0.)[0], 2.);
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

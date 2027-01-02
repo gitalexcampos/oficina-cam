@@ -19,3 +19,13 @@ rust-timing = []
 rust-links = []
 rust-playback = []
 rust-xy = []
+rust-kernels = []
+
+[[example]]
+name = "replay"
+required-features = ["rust-kernels", "rust-xy"]
+
+[[example]]
+name = "replay_web"
+crate-type = ["cdylib"]
+required-features = ["rust-kernels", "rust-xy"]

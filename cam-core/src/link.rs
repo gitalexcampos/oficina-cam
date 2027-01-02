@@ -422,3 +422,6 @@ mod tests {
         JOB.with(|slot| assert_eq!(slot.borrow().as_ref().unwrap().output, [0.5, 0.5]));
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

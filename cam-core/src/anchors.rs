@@ -95,3 +95,6 @@ mod tests {
         assert_eq!(anchors_pop(0., 0., 1., f64::INFINITY), 0);
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub(crate) mod bridge;

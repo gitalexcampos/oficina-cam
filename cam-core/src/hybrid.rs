@@ -197,3 +197,6 @@ mod tests {
         assert!(within_load(&[], 180, &widths, 0., 0.));
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub(crate) mod bridge;

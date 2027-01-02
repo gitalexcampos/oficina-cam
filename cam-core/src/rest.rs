@@ -225,3 +225,6 @@ mod tests {
         REST.with(|slot| assert_eq!(slot.borrow().as_ref().unwrap().heights[13], -8.));
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

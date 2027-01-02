@@ -211,3 +211,6 @@ pub extern "C" fn stock_link_clear(x: f64, y: f64, bx: f64, by: f64) -> bool {
                 || (stock.axis(bx, by, bx, by) && rectangle(stock, [x, y], [bx, by], length)))
     })
 }
+
+#[cfg(feature = "rust-kernels")]
+pub(crate) mod bridge;

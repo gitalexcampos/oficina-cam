@@ -581,3 +581,6 @@ fn xy_sweep_rejects_bad_footprint_order_and_coordinates() {
     assert!(valid.violation(origin, origin).unwrap().0 > 0.);
     assert!(valid.violation([0., 0., 5.], [1., 1., 5.]).unwrap().0 <= 0.);
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

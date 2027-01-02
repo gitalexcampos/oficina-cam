@@ -183,3 +183,6 @@ mod tests {
         assert!(!covers(a, b, 0., 1., 3., 1.01));
     }
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

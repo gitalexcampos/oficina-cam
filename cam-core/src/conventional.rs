@@ -481,3 +481,6 @@ pub extern "C" fn conventional_safe(
         true
     })
 }
+
+#[cfg(feature = "rust-kernels")]
+pub mod bridge;

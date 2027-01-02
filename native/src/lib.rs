@@ -8,3 +8,6 @@ pub mod render;
 
 #[cfg(feature = "rust-xy")]
 pub use oficina_cam_core::{drawing_topology, MeshSections, SweepReader};
+
+#[cfg(feature = "kernels")]
+pub use oficina_cam_core::kernels;

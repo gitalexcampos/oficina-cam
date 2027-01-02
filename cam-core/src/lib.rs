@@ -320,3 +320,6 @@ mod tests {
 pub use parallel::SweepReader;
 #[cfg(feature = "rust-xy")]
 pub use z_contour::MeshSections;
+
+#[cfg(feature = "rust-kernels")]
+pub mod kernels;

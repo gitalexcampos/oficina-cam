@@ -173,3 +173,10 @@ pub extern "C" fn parallel_row(
         work.certificates.as_ptr()
     })
 }
+
+#[cfg(feature = "rust-kernels")]
+impl Workspace {
+    pub(super) fn result(&self) -> (&[[f64; 4]], usize) {
+        (&self.certificates, self.nearby.len())
+    }
+}
