@@ -12,6 +12,7 @@ pub(crate) use centers::center_label;
 mod labels;
 mod origin;
 mod pitch;
+mod tap_post;
 mod step;
 pub(crate) use step::{step_label, StepDialog};
 mod tools;
@@ -230,6 +231,10 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if key == "post-processor" {
+            self.editor.tapping_posts()?;
+            return self.editor.setup_post();
+        }
         if let Some(value) = self.picker.text(&self.editor, key) {
             return Some(value);
         }
@@ -391,6 +396,7 @@ impl OperationPanel {
             if self.editor.setting("operation") != Some("photo") {
                 self.tool_controls(ui, lang);
             }
+            self.tapping_post_control(ui, lang);
             if self.editor.plain_origin_available() {
                 self.origin_controls(ui, lang);
             }

@@ -5,7 +5,8 @@ use super::*;
 const INVALID: &str = "INVALID_ARGUMENT";
 
 pub(super) struct Setup {
-    mach3_automatic: bool,
+    pub(super) post: String,
+    manual_pause: bool,
     incomplete_number: bool,
 }
 
@@ -46,7 +47,8 @@ impl Setup {
         }
         Ok((
             Self {
-                mach3_automatic: post == "mach3" && !pause,
+                post: post.to_owned(),
+                manual_pause: pause,
                 incomplete_number: false,
             },
             rows,
@@ -116,7 +118,7 @@ impl Editor {
         );
         if different {
             text.push(' ');
-            text.push_str(l.text(if setup.mach3_automatic {
+            text.push_str(l.text(if setup.post == "mach3" && !setup.manual_pause {
                 concat!(
                     "Há fresas diferentes com esse número; o G-code usará Tn M6. ",
                     "As macros do Mach3 precisam executar a troca mesmo quando T se repete."

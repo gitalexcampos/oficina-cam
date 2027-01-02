@@ -251,6 +251,97 @@ fn partial_t_cannot_revive_the_previous_authorization() -> Result<(), String> {
     Ok(())
 }
 
+// Synthetic holes-tap-right from tests/parity/f5/holes.mjs.
+fn tapping() -> Value {
+    let mut input = request();
+    input["p"] = json!({
+        "top":0,"safe":6,"areaMode":"stock","originRef":"stock","limitBottomRef":"custom","limitBottomOffset":-8,
+        "resolution":0.5,"step":1,"feed":400,"rpm":400,"drillHoles":[{"kind":"manual","xy":[10,10]},{"kind":"manual","xy":[30,20]}],
+        "tool":"tap","tapKind":"cut","threadHand":"right","diameter":6,"threadPitch":1,"pilotDiameter":5,"tapLeadLength":2,
+        "flute":15,"flutes":3,"shankDiameter":6,"reach":25,"operation":"tap","blankConfirmed":true,"drillRetract":3,
+        "drillPilotDepth":10,"plunge":400,"originPoint":4,"originAxis":"x+","originZ":"model-top"
+    });
+    input["machine"] = json!({
+        "name":"CNC 3 eixos","maxFeed":3000,"acceleration":150,"rapidFeed":3000,"junctionDeviation":0.02,
+        "toolChangeSeconds":0,"id":"rigid-test","tapping":{"controller":"linuxcnc","synchronized":true,"positionFeedback":true,
+        "reversible":true,"minRPM":100,"maxRPM":800,"overrun":0.8}
+    });
+    input["editorSetup"]["post"] = json!("linuxcnc");
+    input
+}
+
+#[test]
+fn tapping_rejects_stale_posts_in_every_envelope() -> Result<(), String> {
+    for (post, other) in [("mach3", "linuxcnc"), ("linuxcnc", "mach3")] {
+        for key in ["root", "job", "jobContext"] {
+            for bad in [json!(other), json!(""), Value::Null, json!(true)] {
+                let mut input = tapping();
+                input["editorSetup"]["post"] = json!(post);
+                input["postProcessor"] = json!(post);
+                let context = if key == "root" { &mut input } else { &mut input[key] };
+                context["postProcessor"] = bad;
+                assert!(matches!(open(input, None), Err(e) if e == "INVALID_ARGUMENT"));
+            }
+        }
+    }
+    let mut isolated = tapping();
+    isolated.as_object_mut().unwrap().shift_remove("editorSetup");
+    let mut ed = open(isolated, None)?;
+    assert!(ed.tapping_posts().is_none());
+    assert!(ed.change_tapping_post("mach3").is_err());
+    let reply = ed.begin()?.run(|| false);
+    ed.finish(reply)?;
+    assert!(ed.preview().is_some());
+    for field in ["rotaryAngle", "assemblyIds", "rotaryFinish", "cylinderTrace", "workbench"] {
+        let mut mixed = tapping();
+        mixed["editorSetup"]["rows"][0]["parameters"][field] = match field {
+            "rotaryAngle" => json!(0),
+            "assemblyIds" => json!([1]),
+            "workbench" => json!("indexed"),
+            _ => json!({"enabled":true}),
+        };
+        if let Ok(mut ed) = open(mixed, None) {
+            assert!(ed.tapping_posts().is_none(), "{field}");
+            assert!(ed.change_tapping_post("mach3").is_err());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn changed_controller_expires_pending_tap_and_requires_a_new_calculation() -> Result<(), String> {
+    let mut input = tapping();
+    input["job"]["postProcessor"] = json!("linuxcnc");
+    input["jobContext"]["postProcessor"] = json!("linuxcnc");
+    let mut ed = open(input, None)?;
+    let late = ed.begin()?.run(|| false);
+    ed.change_tapping_post("mach3")?;
+    assert!(!ed.busy());
+    assert!(ed.tool_warning().unwrap().contains("Tn M6"));
+    ed.change_tapping_post("linuxcnc")?;
+    assert!(!ed.tool_warning().unwrap().contains("Tn M6"));
+    let current = ed.begin()?;
+    assert_eq!(ed.finish(late), Err("REQUEST_EXPIRED".into()));
+    assert!(ed.busy() && ed.preview().is_none());
+    ed.finish(current.run(|| false))?;
+    ed.change_tapping_post("linuxcnc")?;
+    assert!(ed.change_tapping_post("unknown").is_err());
+    assert!(ed.preview().is_some());
+    ed.commit()?;
+    ed.edit()?;
+    ed.change_tapping_post("mach3")?;
+    assert!(ed.result().is_none() && ed.commit().is_err());
+    let reply = ed.begin()?.run(|| false);
+    assert_eq!(ed.finish(reply), Err("Rosqueamento com macho exige o pós LinuxCNC com G33.1.".into()));
+    assert!(ed.commit().is_err() && ed.preview().is_none());
+    ed.change_tapping_post("linuxcnc")?;
+    let retry = ed.begin()?.run(|| false);
+    ed.finish(retry)?;
+    ed.commit()?;
+    assert!(ed.result().is_some());
+    Ok(())
+}
+
 #[test]
 fn incomplete_context_does_not_offer_automatic_tools() -> Result<(), String> {
     let lib = Library::factory().unwrap();

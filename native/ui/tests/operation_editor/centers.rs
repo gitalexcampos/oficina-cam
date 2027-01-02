@@ -85,6 +85,10 @@ fn active_library_owns_defaults_and_example_numbers() {
 fn g54_holes_change_the_whole_setup_without_moving_a_center() {
     replay("setup-centers");
 }
+#[test]
+fn tapping_controller_tracks_the_active_setup() {
+    replay("setup-post");
+}
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(
@@ -106,14 +110,14 @@ fn replay(group: &str) {
     for row in rows {
         let id = row["id"].as_str().unwrap();
         let step_review = row["stepReview"] == true;
-        let target = if matches!(group, "setup-paths" | "setup-number" | "setup-library" | "setup-centers") {
+        let target = if matches!(group, "setup-paths" | "setup-number" | "setup-library" | "setup-centers" | "setup-post") {
             Target {project: "example".into(), setup: "1".into(), revision: 1}
         } else {
             Target {project: "A".into(), setup: "1".into(), revision: 3}
         };
         let lang = Language::parse(row["locale"].as_str().unwrap()).unwrap();
         let reopen = row["reopen"].is_object();
-        let mut panel = OperationPanel::open(
+        let opened = OperationPanel::open(
             if reopen {
                 row["reopen"]["request"].clone()
             } else {
@@ -123,8 +127,12 @@ fn replay(group: &str) {
             row["saved"].as_u64(),
             row["number"].as_u64().unwrap_or(3),
             lang,
-        )
-        .unwrap();
+        );
+        if let Some(reason) = row["openError"].as_str() {
+            assert_eq!(opened.err().as_deref(), Some(reason), "{id}");
+            continue;
+        }
+        let mut panel = opened.unwrap();
         if let Some(state) = &renderer {
             panel
                 .bind_step_canvas(state, f64::sin_cos, f64::exp)
@@ -265,6 +273,8 @@ fn replay(group: &str) {
                     step["text"].as_str(),
                     "{at}.{key}"
                 );
+            } else if step["noError"] == true {
+                assert_eq!(h.state().panel.failure(), None, "{at}");
             } else if let Some(error) = step["error"].as_str() {
                 assert_eq!(h.state().panel.failure(), Some(error), "{at}");
             } else if let Some(field) = step["disabled"].as_str() {
@@ -316,7 +326,7 @@ fn replay(group: &str) {
             assert_eq!(panel.editor().setup_rows().count(), 5);
             assert!(panel.editor().preview().is_none() && panel.target("save").is_none());
         } else if row["blocked"] == true {
-            assert!(matches!(group, "floor" | "blocked" | "profile-note"));
+            assert!(matches!(group, "floor" | "blocked" | "profile-note" | "setup-post"));
             let panel = &h.state().panel;
             assert!(panel.failure().is_some() && !panel.editor().busy(), "{id}");
             assert!(

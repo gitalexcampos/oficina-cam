@@ -5,6 +5,7 @@ mod centers;
 pub use centers::{center_rows, manual_center};
 mod cycles;
 mod setup_tools;
+mod tap_post;
 mod switch;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod profile_note;
@@ -395,6 +396,9 @@ impl Editor {
         let (setup, rows) = match snapshot.as_ref() {
             Some(value) => {
                 let (setup, rows) = setup_tools::Setup::resolve(value, &target)?;
+                if input["parameters"]["operation"] == "tap" {
+                    tap_post::bind(&mut request, &setup.post)?;
+                }
                 (Some(setup), rows)
             }
             None => {
@@ -511,6 +515,11 @@ impl Editor {
         let row = job.input().map_err(|e| message(self.language, e))?;
         let mut request = self.source.clone();
         request["p"] = row["parameters"].clone();
+        if request["p"]["operation"] == "tap" {
+            if let Some(post) = self.setup_post() {
+                request["postProcessor"] = json!(post);
+            }
+        }
         let mut work = self.executor.begin(self.selection(row), request)?;
         if Intent::for_parameters(&row["parameters"]).is_some() {
             work.authority = Some(CutterChoice {

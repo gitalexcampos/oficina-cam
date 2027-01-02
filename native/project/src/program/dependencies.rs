@@ -197,6 +197,15 @@ impl<T> Program<T> {
         }
         self.invalidate_editor();
     }
+    // A preview made for G33.1 cannot be reused after a controller change.
+    pub(crate) fn tapping_post_changed(&mut self) {
+        for row in &mut self.rows {
+            if row.p()["operation"] == "tap" {
+                row.invalidate("Montagem alterada");
+            }
+        }
+        self.invalidate_editor();
+    }
     pub fn fixtures_changed(&mut self) {
         for row in &mut self.rows {
             row.invalidate("Fixadores alterados. Recalcule o percurso.");

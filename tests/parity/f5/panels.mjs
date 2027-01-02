@@ -136,15 +136,29 @@ try{
    }finally{await stop()}
    continue;
   }
-  const editors=['setup-centers','setup-library','setup-number','setup-paths','setup-tools','tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
+  const editors=['setup-post','setup-centers','setup-library','setup-number','setup-paths','setup-tools','tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
   const languages=new Set();
-  for(const {id,request,locale,steps,saved,reopen,number} of rows){
+  for(const {id,request,locale,steps,saved,reopen,number,openError} of rows){
    languages.add(locale);
+   if(openError){
+    const reason=await page.evaluate(({request,locale,saved,number})=>{
+     try{
+      const app=new globalThis.Open(new TextEncoder().encode(JSON.stringify(request)),locale,saved,number??3);
+      app.free();
+      return null;
+     }catch(error){
+      return String(error);
+     }
+    },{request,locale,saved,number});
+    assert.equal(reason,openError,id);
+    counts.refusals++;
+    continue;
+   }
    const point=async([x,y,w,d])=>{
     const corners=await page.evaluate(()=>['min','max'].map(k=>Array.from(globalThis.app.action('step-canvas-'+k))));
     const [[l,t],[r,b]]=corners;
