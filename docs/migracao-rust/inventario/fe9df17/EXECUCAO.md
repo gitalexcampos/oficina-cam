@@ -2,6 +2,16 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P30, cópias e furos na montagem · 02/01/2027
+
+Em `f38deedba00794d0125a08ae7436416808d61920`, [provas](F5-MONTAGEM-COPIAS.md)
+e [dados](F5-MONTAGEM-COPIAS-DADOS.json). Dez cenários novos e 20 de
+regressão por alvo. Os 78 estados da bateria de cópias confirmaram
+também o descarte na reutilização do identificador em posição idêntica.
+Sem habilitar cálculo de montagem. Próximo teste de P30 com P25 em
+seleções explícitas de chanfro. Permanecem as [pendências](F5-PENDENCIAS.md),
+as cinco revisões e os [22 adiados](BACKLOG.md#f5-22). F5 aberta.
+
 ## F5 · P17, referências geométricas do zero STEP · 02/01/2027
 
 Em `decdef09c44ab55ee37b2a7021cb408733cacd6b`, [cinco tipos de ponto](F5-ZERO-PONTOS.md)

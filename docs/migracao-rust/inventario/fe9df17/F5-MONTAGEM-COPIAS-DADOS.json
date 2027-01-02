@@ -1,0 +1,88 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "f38deedba00794d0125a08ae7436416808d61920",
+  "browser": "159.0.4402.78",
+  "files": {
+    "edge-25.log": "d45c5b7b42d75d2be42425e9059d9907163a6743aa41c8f4f8e0a3eee06679c4",
+    "native40.out": "8e707bda3f71e688f0c0e168eb1f4e0a61816f433d71a7fd6aa85bc74602cee4",
+    "native40.log": "998b8963e3182181ba02bc172c34270aae4a6f14fc6fedccbcc7a7235fb61fa8",
+    "native40.resources": "5f128b1e3864f47ceedfceae60a80f99206c16a0cfab494b9e02bb7f810f99c5",
+    "operation20.log": "6c6e083651111f852471a91cd4f871a355cec9f2d3893512adde922091c27e06",
+    "operation20.resources": "ec030cc5392f576462f85ce4228360ff435bdcafca001ed79e9b4f91b54c3ca0",
+    "panel20/operation_web_bg.wasm": "d9abcad0d52bb208b7a692994d4b1cd282a489ae58ff0cb181bbfd34ce0f6196",
+    "panel20/operation_web.js": "3a93b7c24c737f00ac323abcc90dac5b95ef1f902471535d1320fa54b5c2584d",
+    "panel20/machining_web_bg.wasm": "dc60674031002481494082592e8b1ea5d62a791ad484373d8861beaae4e0a67f",
+    "panel20/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1"
+  },
+  "edge": [
+    {
+      "name": "assembly-copies",
+      "cases": 10,
+      "clicks": 68,
+      "edits": 0,
+      "fields": 78,
+      "refusals": 0,
+      "outputs": 78,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "35f61d3a70424b733e2afb452b21f19361983add4ab34718c8900b077d0387a3"
+    },
+    {
+      "name": "assembly-targets",
+      "cases": 10,
+      "clicks": 77,
+      "edits": 0,
+      "fields": 166,
+      "refusals": 0,
+      "outputs": 63,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "d756a20a8301726bd885b389a5723cb36133d3674fcea6e5e49059860d75dfd7"
+    },
+    {
+      "name": "assembly-centers",
+      "cases": 10,
+      "clicks": 39,
+      "edits": 22,
+      "fields": 79,
+      "refusals": 0,
+      "outputs": 39,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "5b6b0718167d12b80553d3582978973afebed97bf99b47cce3706827b6e730be"
+    }
+  ]
+}

@@ -181,6 +181,9 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
 - [x] [Grade das duas edições de P31](F5-GRADE-HELICES.md) em `411aabcc380ff4dc36a79e0d6e09d0a48ca4f0cd`.
   Quatro camadas e oito isolinhas comparadas por alvo. A solução posterior do editor
   preserva a negativa 2 sobre a exposição de `ProjectedRegion`.
+- [x] P30. [Troca, duplicação, giro e remoção de cópias](F5-MONTAGEM-COPIAS.md)
+  no painel de montagem de cinco operações de furo. Dez cenários nos dois
+  alvos. Cálculo e persistência do cliente continuam pendentes.
 - [x] [Lista de peças e cópias em montagem fixa](F5-FUROS-STEP.md#lista-de-peças-a-usinar-na-montagem-fixa)
   em `7ecea66892ee9c2a5c5c918f2b3a68216a898025`. Sete testes nativos e 91 cenários
   em Edge, dez idiomas. Cobertura da lista das cinco operações de furo, sem cálculo
