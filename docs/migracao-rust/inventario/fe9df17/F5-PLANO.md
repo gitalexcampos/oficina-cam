@@ -34,8 +34,8 @@ Cada linha é uma etapa. A coordenação pode juntar na mesma sessão etapas de 
 | Etapa | Entrega | Depende de | Sessões |
 |---|---|---|---:|
 | A | Concluída. [Ponte para `cam-core`](F5-PONTE.md), comparada com o WASM do aplicativo antigo. Alturas do faceamento e do 2D (B38), `leads` desligado | — | 1 |
-| B | 2D curtos: ferramentas em linha, macho em dois programas, lateral de forma | A | 1 |
-| C | Regiões: área, cavidade, silhueta e faces, com o faceamento por área | A | 1 |
+| B | Concluída. [2D curtos](F5-REGIOES.md): ferramentas em linha, macho em dois programas, lateral de forma | A | 1 |
+| C | Concluída. [Regiões](F5-REGIOES.md): área, cavidade, silhueta e faces, com o faceamento por área | A | 1 |
 | D | Perfil fechado não circular, silhueta, perfil CAD e entrada do perfil | A, C | 1 |
 | E | Entradas e saídas em todas as famílias | B, D | 1 |
 | F | `contours2d` geral: polígonos, arcos, ilhas, camadas, paredes e pontas abertas | C | 2 |
@@ -62,7 +62,7 @@ Placa, castanhas, contraponto e fixadores fecham na F6, com P19. A troca de docu
 - No JavaScript, o traçado no cilindro e o rotativo só aceitam o resultado depois de montar o programa. Portar só o
   cálculo aceitaria o que o JavaScript recusa. Manter a recusa nesses pontos até a F6.
 - `contourHeight` e `contourPreviousZ` não têm efeito em desenho DXF, único caso de `contours2d` hoje no Rust. A escolha
-  de altura está portada em `pockets/height.rs`. Ligar às seleções por malha nas etapas C e F.
+  de altura está portada em `pockets/height.rs`. Ligar às seleções por malha na etapa F.
 - A crista não devolve o bloco `scallop`, e o comparador não lê `parallelOptimization`, `links` e `mesh`.
   Ampliar o comparador junto com o porte.
 - O JavaScript abandona o núcleo e usa a própria conta quando a grade passa do limite. Portar também essa decisão.

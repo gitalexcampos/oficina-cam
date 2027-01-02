@@ -121,7 +121,30 @@ Nenhum altera os 22 resultados. Avaliar depois, sem mudar a lógica neste porte.
   Traçado, perfil, chanfro, entalhe em V e desbaste 2D aceitavam `leads` nulo. Agora recusam.
 - **B45 · Lacuna do porte, antes de montagem e G-code.** O Rust não devolve `links`, `area`, `restStock` nem
   `stockEnvelope` no 2D. O JavaScript usa `links.transferProof` para bloquear percurso alterado ou Z seguro reduzido
-  (`engine.js`, `assembly-machining.js`). Portar junto com quem consome. Completa B39.
+  (`engine.js`, `assembly-machining.js`). Portar junto com quem consome. Completa B39. `area` já sai no faceamento
+  e na grade fixa. Faltam `links` e `mesh` nesses caminhos e os campos do 2D.
+
+## Achados nas etapas B e C
+
+Diferenças do porte em pedidos que a tela não monta, salvo indicação. Nenhuma libera saída.
+
+- **B46 · Baixa no porte.** `step` em texto, como `"2"`, é aceito em `planar/validate.rs`. O JavaScript responde
+  que o passo lateral máximo é 80% do diâmetro.
+- **B47 · Baixa no porte, anterior às etapas.** Com `meshTolerance` de tipo inválido, o entalhe em V dá outro
+  resultado. Em `planar-circle-count` o texto `"2"` é recusado no Rust e aceito no JavaScript.
+- **B48 · Baixa no porte.** Com dois erros no mesmo pedido, a mensagem pode ser outra: chanfro DXF com esférica
+  cônica e `areaMode` nulo, chanfro em linhas do modelo com fresa cônica ou de forma, chanfro com margem em texto e
+  entalhe em V com seleção inválida. Os dois recusam.
+- **B49 · Lacuna do porte.** Recusas a mais: contorno fechado com fresa especial, entrada ou saída ativa, silhueta
+  no perfil, `futureDrills` nulo e `previousOperations` vazio. Fecham nas etapas D, E e seguintes. O faceamento
+  também recusa campos alheios à operação, que o aplicativo retira antes de calcular.
+- **B50 · Baixa no porte.** Outras mensagens trocadas quando há dois erros. Faceamento por cavidade sem cavidade e
+  com padrão inválido responde sobre o padrão. Paralelo e desbaste com montagem nula, `leads` inválido ou fresa
+  especial recusam esse contexto mais tarde. Os dois lados recusam.
+- **B51 · Lacuna do porte, para a tela.** O faceamento não devolve `mesh`, com método, tolerância e estatísticas da
+  seleção. Já faltava no bloco inteiro e o comparador não lê esse campo.
+- **B52 · Baixa no porte, tempo não medido.** `region.rs::order` não consulta o cancelamento durante a ordenação.
+  Em malha muito grande, a interrupção só é vista no fim dela.
 
 ## Achados na sequência 3+1
 

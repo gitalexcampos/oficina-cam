@@ -2,6 +2,25 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · Etapas B e C, 2D curtos e regiões de usinagem · 02/01/2027
+
+[Arquivos, uso pelas próximas etapas e prova](F5-REGIOES.md).
+
+Em `1d462b28`, gravação e contorno por linhas com fresa toroidal, cônica, boleadora e de forma, macho do rabo de
+andorinha em dois programas e lateral de forma. Em `6bb0d04d`, área por faces, silhueta e cavidade no faceamento e na
+grade fixa do desbaste e do paralelo, com o campo `area`.
+
+Com o código final da C, `area` 1.025, `setup` 486 e `surface` 225 saem iguais no Windows e em WASM, e `planar` 215 e
+`lines` 226 no Windows. Passaram 112 testes do módulo de usinagem, 30 de cliente, editor e faceamento e 11 de
+`native/tests/face.rs`. Uma revisão independente por entrega, as duas aprovadas. A da C repetiu `holes` 370 e
+`pockets` 129 no Windows e trocou campos em 14.500 pedidos, sem aceitação a mais nem percurso diferente.
+
+Não foram repetidos `holes` e `pockets` em WASM, `planar` e `lines` em WASM depois da C, os painéis, os grupos
+`selection`, `step`, `assembly`, `indexed`, `rotary` e `leads`, nem as provas longas. Achados de B46 em diante no
+[backlog](BACKLOG.md#achados-nas-etapas-b-e-c). Sem mudança em margens, simulação de sequência, pós ou saída NC.
+
+Próxima etapa D do [plano](F5-PLANO.md). F5 aberta com as [pendências](F5-PENDENCIAS.md).
+
 ## F5 · Etapa A, ponte para `cam-core` e alturas do 2D · 02/01/2027
 
 Em `46fd29e6`, a [ponte](F5-PONTE.md) dá ao porte as funções do núcleo que o JavaScript chama por WASM. 1.404.700
