@@ -1,8 +1,8 @@
 //! Two-column tool inspector. Labels come from the host, state from the shared editor.
 use crate::spinner::{spinner, touch_hover};
 use egui::{
-    vec2, Align, Color32, FontId, Frame, Key, Label, Layout, Rect, RichText, Stroke, StrokeKind,
-    TextEdit, Ui, UiBuilder,
+    vec2, Align, Color32, FontId, Frame, Id, Key, Label, Layout, Rect, RichText, Stroke,
+    StrokeKind, TextEdit, Ui, UiBuilder,
 };
 use oficina_parity::editor::facing::{DiameterEdit, FacingEditor};
 
@@ -39,7 +39,8 @@ pub fn tool_row(
     };
     ui.painter().rect_filled(grid.expand(6.), 0., PANEL);
     for i in 0..2 {
-        let id = ui.make_persistent_id(["diameter", "flutes"][i]);
+        // The same field in both layouts. Changing the format keeps its focus.
+        let id = Id::unique(("tool-row", ["diameter", "flutes"][i]));
         let pos = grid.min + vec2((width + 10.) * i as f32, 0.);
         let label_rect = Rect::from_min_size(pos, vec2(width, line));
         let rect = Rect::from_min_size(pos + vec2(0., line + gap), vec2(width, height));

@@ -231,6 +231,7 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 | Ver linhas na vista lateral | mostra os limites e a vista, mas mantém o painel aberto, pelo mesmo motivo | pendente | T3 |
 | Resolução por tolerância | a linha do resultado falta no rodapé: o cliente não informa a tolerância usada no cálculo | pendente | T3 |
 | Atualizar operação | só habilita depois de uma alteração, como o cliente decide; na versão antiga já abre habilitado | pendente | T3 |
+| Mensagem ao abrir uma operação nova | a barra de estado fica vazia; a antiga já pede para calcular o percurso | pendente | T2 |
 | Campos durante o cálculo | diâmetro, cortes, adicionar e descartar ficam desabilitados até concluir ou cancelar | pendente | T3 |
 | Recalcular operações | fica visível também com tudo calculado, porque os testes da F3 usam o botão nesse estado | pendente | T3 |
 | Cartão recém-adicionado | a árvore rola até ele quando não cabe; na versão antiga, o operador rola | a confirmar | T1 |
@@ -243,3 +244,11 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 | Total da sequência | com duas ou mais operações calculadas, o total não aparece | pendente | T3 |
 | Faixa em 1280×800 | Desbaste 3D cabe em uma linha, sem mudar a altura da faixa | aceita | T1 |
 | Tablets | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T2 |
+
+## Conferência da etapa T1
+
+Editor inteiro, antigo e novo no mesmo estado, em 1280×800, 1366×768, 1440×900 e 1920×1080, em português.
+Estados: exemplo aberto, as quatro abas, calculada e adicionada. Calculando, editando e recusa foram vistos em 1440×900.
+Os outros nove idiomas foram vistos uma vez em 1280×800, sem corte nem sobreposição nos textos do painel.
+Amostras: [Passadas](evidencia/Oficina-CAM-131-Tela1-Passadas.png) e
+[calculada](evidencia/Oficina-CAM-131-Tela1-Calculada.png).
