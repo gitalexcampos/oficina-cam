@@ -68,16 +68,12 @@ function verify({id,input,error}){
 }
 export function scenarios(){
  const controls=blocked().filter(row=>row.id.startsWith('profile-extra-'));
- assert.equal(controls.length,19);
+ assert.equal(controls.length,9);
  const result=[];
  for(const row of controls){
   const example=rows.find(v=>v.id===row.id);
   assert.deepEqual(row.request,example.input);
-  if(!example.error){
-   assert.equal(row.steps[1].error,'unsupported planar context');
-   result.push({...row,steps:[...row.steps,...hidden]});
-   continue;
-  }
+  assert(example.error);
   const observation=observations.find(o=>o.id===row.id);
   assert(observation.first);
   if(inputs.includes(example))verify(example);
@@ -91,6 +87,6 @@ export function scenarios(){
    result.push({...row,id:example.id+'-'+locale,locale,steps});
   }
  }
- assert.equal(result.length,100);
+ assert.equal(result.length,90);
  return result;
 }

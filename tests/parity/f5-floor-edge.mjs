@@ -7,11 +7,17 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const notes=process.argv.includes('--profile-note');
-const {scenarios}=await import(notes?'./f5-profile-note-panel.mjs':'./f5-floor-panel.mjs');
+// The 22 requests of F5-LIBERADOS.md. Needs the folder of their build.
+const released=process.argv.includes('--released');
+const panel=released?'./f5/released-panel.mjs':notes?'./f5-profile-note-panel.mjs':'./f5-floor-panel.mjs';
+const {scenarios}=await import(panel);
 
 const {chromium}=createRequire(import.meta.url)('playwright-core');
-const root=notes||process.argv.includes('--profile-regression')
- ?'artifacts/131/p24-diagnostic-01':'artifacts/131/floor-editor-01';
+const build=process.argv.find(v=>v.startsWith('--build='))?.slice(8);
+const polls=notes||released?2:80;
+const root=build??(notes||process.argv.includes('--profile-regression')
+ ?'artifacts/131/p24-diagnostic-01':'artifacts/131/floor-editor-01');
+assert(build||!released,'--released needs --build=<folder>');
 const origin='http://127.0.0.1:18453';
 const html='<!doctype html><meta charset="utf-8"><style>*{margin:0}canvas{width:100vw;height:100vh}</style>';
 const assets=new Map([
@@ -31,7 +37,7 @@ const barrier=`
 const emit=postMessage.bind(self);
 self.postMessage=value=>{
  emit(value);
- if(value===${notes?2:80}){
+ if(value===${polls}){
   const flag=new Int32Array(new SharedArrayBuffer(4));
   Atomics.wait(flag,0,0,15000);
   emit('!TIMEOUT');
@@ -123,7 +129,7 @@ try{
      if(s.interrupt){
       blocks=1;
       await action('calculate');
-      await page.waitForFunction(n=>globalThis.app.polls()===n,notes?2:80,{timeout:5000});
+      await page.waitForFunction(n=>globalThis.app.polls()===n,polls,{timeout:5000});
       await action('cancel');
       await page.waitForFunction(()=>globalThis.app.cancelled()===1,null,{timeout:3000});
       assert.equal(blocks,0);
@@ -180,13 +186,19 @@ try{
  if(notes){
   assert.equal(stats.interruptions,90);
   assert.equal(stats.edits,90);
-  assert.equal(stats.refusals,280);
+  assert.equal(stats.refusals,270);
   assert.equal(labels,270);
   assert.equal(stats.results,0);
+ }else if(released){
+  assert.equal(stats.cases,22);
+  assert.equal(stats.interruptions,22);
+  assert.equal(stats.edits,44);
+  assert.equal(stats.results,88);
+  assert.equal(stats.refusals,0);
  }else{
   assert.equal(stats.interruptions,2);
   assert.equal(stats.full,42);
-  assert.equal(stats.refusals,39);
+  assert.equal(stats.refusals,17);
  }
  assert.deepEqual(pageErrors,[]);
  const sha256=createHash('sha256').update(JSON.stringify(rows)).digest('hex');

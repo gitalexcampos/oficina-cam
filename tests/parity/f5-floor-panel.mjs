@@ -36,13 +36,13 @@ export async function original(){
  });
 }
 
-// Preserve all 31 refusals and both B20 controls. Nine P24 errors now
-// describe the first failed chord. For the two helices, replay the same edits,
+// Preserve the nine P24 refusals, the limits of the released roughing and
+// both B20 controls. The P24 errors describe the first failed chord. For the two helices, replay the same edits,
 // a neighboring rejected edit, restoration, save, reopen and recalculation.
 export async function scenarios(){
  const history=blocked();
  const rows=history.filter(row=>!missing.includes(row.id));
- assert.equal(rows.length,33);
+ assert.equal(rows.length,12);
  for(const {id,input,fresh,edited,error} of await original()){
   const seed=history.find(row=>row.id===id);
   assert.deepEqual(seed.request,input.request);
@@ -63,6 +63,6 @@ export async function scenarios(){
    rows.push({id:id+'-'+locale,request:seed.request,locale,steps,blocked:false});
   }
  }
- assert.equal(rows.length,53);
+ assert.equal(rows.length,32);
  return rows;
 }

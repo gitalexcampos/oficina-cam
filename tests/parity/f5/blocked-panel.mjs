@@ -1,13 +1,16 @@
 // @ts-check
 // Inspection of blocked entries through the editor, never parity credit.
 // The Rust errors below describe unresolved differences in the stored proofs.
+// The requests released after review leave this list for released-panel.mjs.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {generate} from '../../../src/cam/engine.js';
 import {translateText} from '../../../src/i18n/i18n.js';
 import {cases as profiles} from './profile-extra.mjs';
 import {cases as surface} from './surface.mjs';
 import {cases as trace} from './trace-review.mjs';
 import {cases as limits} from './rough-limits.mjs';
+import {circles as pairs,roughs} from './released.mjs';
 
 const dir='docs/migracao-rust/inventario/fe9df17/';
 const read=file=>JSON.parse(readFileSync(dir+file,'utf8'));
@@ -17,6 +20,8 @@ const edit=(key,type)=>({key,type:String(type)});
 const refused=error=>[calculate,{error},clear,{disabled:'edit'}];
 const locales=['pt','en','es','de','it','fr','ru','tr','pl','zh-TW'];
 const projected=({paths,origin,limits})=>({result:{paths,origin,limits}});
+// The editor reopens a saved roughing with the adaptive surface.
+const adaptive=({model,p})=>generate(structuredClone(model),{...structuredClone(p),meshMode:'adaptive',pathControl:'continuous'});
 
 export function scenarios(){
  const rows=[];
@@ -36,27 +41,36 @@ export function scenarios(){
   }else{
    const source=data.find(r=>r.id===id);
    assert.equal(source.input.p.meshMode,'fixed');
-   const steps=refused(error);
+   assert(roughs.includes(id),id);
    if(id==='surface-rough-x+ball'){
-    for(const key of ['row-range','layer-budget']){
-     const sample=exceptional.find(r=>r.id==='rough-limits-'+key+'-'+id);
-     const field=key==='row-range'?'step':'depth';
-     steps.push(edit(field,sample.input.p[field]),clear,...refused(sample.error));
-     steps.push(edit(field,source.input.p[field]),clear,...refused(error));
-    }
+    // The row range and the layer budget still refuse a released request.
+    const valid=projected(adaptive(source.input));
+    const limit=(key,field)=>{
+     const {input,error}=exceptional.find(r=>r.id==='rough-limits-'+key+'-'+id);
+     const beyond=[edit(field,input.p[field]),clear,...refused(error)];
+     return [...beyond,edit(field,source.input.p[field]),clear,calculate,valid,...beyond];
+    };
+    const requests={id:id+'-limits',request:source.input,saved:6,locale:'pt',blocked:true};
+    const restored=edit('step',source.input.p.step);
+    rows.push({...requests,steps:[...limit('row-range','step'),restored,clear,...limit('layer-budget','depth')]});
    }
-   rows.push({id,request:source.input,saved:6,locale:'pt',steps,blocked:true});
   }
  }
- assert.equal(rows.length,14);
+ assert.equal(missing.length,14);
+ assert.equal(rows.length,3);
  const circles=profiles();
  for(const [i,{id,actual}] of read('F5-PREPARACAO-DADOS.json').profile.pending.entries()){
   const {input:request,error}=circles.find(r=>r.id===id);
   const locale=locales[i%10];
   assert.equal(actual,'unsupported planar context');
-  rows.push({id,request,locale,steps:refused(error?translateText(error,locale):actual),blocked:true});
+  if(pairs.includes(id)){
+   assert.equal(error,undefined,id);
+   continue;
+  }
+  assert(error,id);
+  rows.push({id,request,locale,steps:refused(translateText(error,locale)),blocked:true});
  }
- assert.equal(rows.length,33);
+ assert.equal(rows.length,12);
  const samples=trace();
  const first=samples[0];
  const valid=samples[2];

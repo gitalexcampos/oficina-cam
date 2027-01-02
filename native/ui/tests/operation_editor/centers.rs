@@ -66,6 +66,11 @@ fn profile_refusal_notes() {
     replay("profile-note");
 }
 #[test]
+fn released_pairs_and_roughings() {
+    // Interruption, result, discarded edit, recalculation, save and reopening.
+    replay("released");
+}
+#[test]
 fn compact_thread_actions() {
     replay("compact");
 }
