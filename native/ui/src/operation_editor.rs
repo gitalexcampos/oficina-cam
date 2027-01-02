@@ -13,6 +13,7 @@ mod labels;
 mod origin;
 mod pitch;
 mod tap_post;
+mod stock_face;
 mod step;
 pub(crate) use step::{step_label, StepDialog};
 mod tools;
@@ -35,6 +36,7 @@ pub struct OperationPanel {
     xy: [String; 2],
     centers: Vec<String>,
     step: step::State,
+    face: stock_face::Face,
     picker: tools::Picker,
     failure: Option<String>,
 }
@@ -86,6 +88,7 @@ impl OperationPanel {
             xy: Default::default(),
             centers: vec![],
             step: step::State::default(),
+            face: stock_face::Face::default(),
             failure: None,
         };
         panel.reload();
@@ -94,6 +97,7 @@ impl OperationPanel {
 
     fn reload(&mut self) {
         self.fields.clear();
+        let stock_face = self.editor.stock_face();
         let profile = self.editor.setting("operation") == Some("profile2d");
         let mode = self.editor.setting("profilePassMode");
         let continuous = profile && mode == Some("continuous");
@@ -108,6 +112,11 @@ impl OperationPanel {
             ("profileRampStep", "Descida máxima por volta · mm"),
             ("profileRampFeed", "Avanço da rampa · mm/min"),
             ("profileFinishTurns", "Voltas de acabamento"),
+            ("faceMarginX", "Margem externa X · mm"),
+            ("faceMarginY", "Margem externa Y · mm"),
+            ("faceExtension", "Extensão além da fresa · mm"),
+            ("faceExtraPasses", "Passagens extras abaixo do topo"),
+            ("safe", "Altura de segurança · mm"),
             ("depth", "Camada máxima · mm"),
             ("step", "Passo lateral · mm"),
             ("feed", "Avanço · mm/min"),
@@ -131,7 +140,10 @@ impl OperationPanel {
             if mounting && op != Some("face") {
                 continue;
             }
-            let mut label = label;
+            if !stock_face && matches!(key, "faceMarginX" | "faceMarginY" | "faceExtension" | "faceExtraPasses" | "safe") {
+                continue;
+            }
+            let mut label = if stock_face && key == "depth" { "Descida máxima por camada · mm" } else { label };
             if self.editor.has_centers() {
                 if matches!(op, Some("tap" | "thread" | "drill")) && matches!(key, "step" | "depth")
                     || op == Some("screwSeat")
@@ -231,6 +243,9 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if matches!(key, "face-summary" | "faceMultiPass" | "direction" | "facePattern") {
+            return self.face_text(key);
+        }
         if key == "post-processor" {
             self.editor.tapping_posts()?;
             return self.editor.setup_post();
@@ -334,6 +349,9 @@ impl OperationPanel {
         let mut result = match number {
             _ if cycle => self.editor.edit_cycle(key, number),
             None => self.editor.incomplete(key),
+            Some(n) if self.editor.stock_face()
+                && matches!(key, "faceMarginX" | "faceMarginY" | "faceExtension" | "faceExtraPasses" | "safe") =>
+                self.editor.change_face_setting(key, n.into()),
             Some(angle) if key == ANGLE => self.editor.contour_angle(angle),
             Some(n) => self.editor.set_number(key, n),
         };
@@ -403,7 +421,12 @@ impl OperationPanel {
             if self.editor.has_centers() {
                 self.variant_controls(ui, lang);
             }
-            if self.editor.setting("operation") == Some("thread") || self.editor.step_available() {
+            let stock_face = self.editor.stock_face();
+            if stock_face {
+                self.face_choices(ui, lang);
+            }
+            if self.editor.setting("operation") == Some("thread") || self.editor.step_available()
+                || (stock_face && (ui.available_height() < 510. || ui.available_width() < 980.)) {
                 // The pitch and cutter fields can put Save below a short
                 // viewport. Keep room for feedback and the existing actions.
                 let row = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
@@ -414,6 +437,9 @@ impl OperationPanel {
             } else {
                 self.parameters_ui(ui, lang);
             }
+            if stock_face {
+                self.face_summary(ui, lang);
+            }
         }
         if self.step.reviewing() {
             self.step_dialog(ui, lang);
@@ -423,12 +449,17 @@ impl OperationPanel {
     }
 
     fn parameters_ui(&mut self, ui: &mut Ui, lang: Language) {
+        let face = self.editor.stock_face();
+        let top_only = face && !self.face_multi();
+        let wide = face && ui.available_width() >= 980.;
+        let mut half = false;
         egui::Grid::new("operation-parameters")
-            .num_columns(2)
+            .num_columns(if wide { 4 } else { 2 })
             .show(ui, |ui| {
                 for i in 0..self.fields.len() {
                     let field = &mut self.fields[i];
-                    if self.editor.hidden_pilot(field.key) {
+                    if self.editor.hidden_pilot(field.key)
+                        || (top_only && matches!(field.key, "depth" | "faceExtraPasses")) {
                         continue;
                     }
                     let label = ui.label(lang.text(field.label));
@@ -458,7 +489,10 @@ impl OperationPanel {
                     if response.changed() {
                         self.update(i);
                     }
-                    ui.end_row();
+                    half = wide && !half;
+                    if !half {
+                        ui.end_row();
+                    }
                 }
             });
         if self.editor.has_centers() {

@@ -93,6 +93,10 @@ fn tapping_controller_tracks_the_active_setup() {
 fn stock_edit_revokes_finishing_clearance_in_the_other_rows() {
     replay("setup-clearance");
 }
+#[test]
+fn stock_face_passes_and_recovery() {
+    replay("stock-face");
+}
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(

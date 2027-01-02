@@ -5,6 +5,8 @@ mod centers;
 pub use centers::{center_rows, manual_center};
 mod cycles;
 mod setup_tools;
+mod stock_face;
+pub use stock_face::FaceNote;
 mod tap_post;
 mod switch;
 #[cfg(all(test, not(target_arch = "wasm32")))]
