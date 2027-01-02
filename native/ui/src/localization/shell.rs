@@ -171,6 +171,30 @@ pub(super) const ROWS: &[(&str, [&str; 10])] = &[
         "Jednostki projektu",
         "專案單位",
     ]),
+    ("T1 · Topo reto Ø4 · corte 15 mm · Ø4", [
+        "T1 · Topo reto Ø4 · corte 15 mm · Ø4",
+        "T1 · Flat end mill Ø4 · 15 mm flute · Ø4",
+        "T1 · Fresa plana Ø4 · filo de 15 mm · Ø4",
+        "T1 · Flachfräser Ø4 · Schneidenlänge 15 mm · Ø4",
+        "T1 · Fresa piana Ø4 · taglio 15 mm · Ø4",
+        "T1 · Fraise à bout plat Ø4 · coupe 15 mm · Ø4",
+        "T1 · С плоским торцом Ø4 · режущая часть 15 мм · Ø4",
+        "T1 · Düz uçlu parmak freze Ø4 · 15 mm kesici ağız · Ø4",
+        "T1 · Walcowo-czołowy Ø4 · część skrawająca 15 mm · Ø4",
+        "T1 · 平刀 Ø4 · 刃長 15 mm · Ø4",
+    ]),
+    ("Desligada", [
+        "Desligada",
+        "Off",
+        "Desactivada",
+        "Aus",
+        "Disattivata",
+        "Désactivé",
+        "Выключено",
+        "Kapalı",
+        "Wyłączone",
+        "關閉",
+    ]),
 ];
 
 /// projectTabWords.unnamed. The catalog has another Russian text for the tree.

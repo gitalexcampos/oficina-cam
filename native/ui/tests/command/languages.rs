@@ -21,6 +21,9 @@ const SOURCES: &[&str] = &[
     include_str!("../../src/app/navigation.rs"),
     include_str!("../../src/app/navigation/shortcuts.rs"),
     include_str!("../../src/shell/header.rs"),
+    include_str!("../../src/shell/inspector.rs"),
+    include_str!("../../src/shell/inspector/pages.rs"),
+    include_str!("../../src/shell/inspector/passes.rs"),
     include_str!("../../src/shell/ribbon.rs"),
     include_str!("../../src/shell/scene.rs"),
     include_str!("../../src/shell/tabs.rs"),
@@ -52,7 +55,12 @@ fn literals(source: &'static str) -> impl Iterator<Item = &'static str> {
 // warnings and data-driven button lists. Command IDs are lower case. Do not
 // use suffixes of format strings, authored names or file names as keys.
 fn labels() -> BTreeSet<&'static str> {
-    let mut keys = BTreeSet::from(["MANUFATURA", "Plugins"]);
+    let mut keys = BTreeSet::from([
+        "MANUFATURA",
+        "Plugins",
+        "Ø haste · mm",
+        "mm. Sem descida, remoção de espessura ou sobremetal.",
+    ]);
     for &source in SOURCES {
         for label in literals(source.split("mod tests {").next().unwrap()) {
             if label.contains('{')
@@ -60,7 +68,7 @@ fn labels() -> BTreeSet<&'static str> {
                 || NAMES.contains(&label)
                 || matches!(
                     label,
-                    "OFICINA CAM" | "OFICINA" | "CAM" | "G54" | "Mach3" | "XYZ" | "Microsoft JhengHei" | "Viewport bold"
+                    "OFICINA CAM" | "OFICINA" | "CAM" | "G54" | "Mach3" | "LinuxCNC · G33.1" | "XYZ" | "Microsoft JhengHei" | "Viewport bold"
                 )
             {
                 continue;

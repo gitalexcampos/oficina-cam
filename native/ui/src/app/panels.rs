@@ -162,7 +162,12 @@ impl App {
                 && self.button(ui, "restore", "Editar", idle)
             {
                 self.nav.panel(Request::RestoreInspector, true);
-                self.restore = if self.tool { "tool" } else { "geometry" }.into();
+                self.restore = if self.tab == Tab::Tool {
+                    "tool"
+                } else {
+                    "geometry"
+                }
+                .into();
             }
             if !self.tablet {
                 self.language(ui);
@@ -320,14 +325,14 @@ impl App {
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             if self.button(ui, "geometry", "Geometria", idle) {
-                self.tool = false;
+                self.tab = Tab::Area;
             }
             if self.button(ui, "tool", "Ferramenta", idle) {
-                self.tool = true;
+                self.tab = Tab::Tool;
             }
         });
         ui.add_space(14.);
-        if self.tool {
+        if self.tab == Tab::Tool {
             ui.label(format!(
                 "T1  ·  {}  ·  Ø{} mm",
                 l.text("Plana"),
@@ -349,25 +354,7 @@ impl App {
                     )
                 })
                 .inner;
-            for (i, key) in ["diameter", "flutes"].into_iter().enumerate() {
-                self.targets.insert(key.into(), (response.boxes[i], idle));
-                if response.focus == Some(i) {
-                    self.focus = key.into();
-                }
-            }
-            if response.changed.into_iter().any(|b| b) {
-                let d = if self.editor.values().flutes == "2" {
-                    self.editor.diameter().number()
-                } else {
-                    f64::NAN
-                };
-                if let Err(e) = self.client.change(d) {
-                    self.refuse(e, "diameter");
-                }
-                self.message = l
-                    .text("Parâmetros alterados. Calcule novamente o percurso.")
-                    .into();
-            }
+            self.cutter(response, ui.clip_rect());
             ui.add_space(12.);
             let f = self.editor.values();
             ui.label(format!("{} rpm  ·  {} mm/min", f.rpm, f.feed));
@@ -402,6 +389,33 @@ impl App {
         if self.button(ui, "discard", "Descartar edição", idle) {
             self.discard();
         }
+    }
+
+    /// Diameter and flutes came from the row both layouts draw.
+    pub(super) fn cutter(&mut self, row: crate::RowResponse, clip: Rect) {
+        let idle = !self.locked();
+        for (i, key) in ["diameter", "flutes"].into_iter().enumerate() {
+            let rect = row.boxes[i].intersect(clip);
+            if rect.is_positive() {
+                self.targets.insert(key.into(), (rect, idle));
+            }
+            if row.focus == Some(i) {
+                self.focus = key.into();
+            }
+        }
+        if !row.changed.into_iter().any(|b| b) {
+            return;
+        }
+        let d = if self.editor.values().flutes == "2" {
+            self.editor.diameter().number()
+        } else {
+            f64::NAN
+        };
+        if let Err(e) = self.client.change(d) {
+            self.refuse(e, "diameter");
+        }
+        let text = "Parâmetros alterados. Calcule novamente o percurso.";
+        self.message = self.language.text(text).into();
     }
 
     pub(super) fn progress(&mut self, ui: &mut Ui, view: Rect) {

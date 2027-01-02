@@ -6,6 +6,7 @@ use crate::{
     operation_status,
     shell::{
         header::{self, Header},
+        inspector::{self, Inspector, Note, Tab},
         ribbon::Ribbon as Commands,
         scene::{self, Scene as Desk},
         tabs::{self, Tabs},
@@ -13,10 +14,9 @@ use crate::{
         Hits,
     },
 };
-use egui::{OpenUrl, ScrollArea, Sense};
+use egui::{OpenUrl, Popup, ScrollArea, Sense};
 use oficina_parity::editor::{preferences::Language as Locale, view_preset::Preset};
 
-const INSPECTOR: f32 = 360.;
 const STATUS: f32 = 29.;
 
 impl App {
@@ -25,6 +25,10 @@ impl App {
         let running = matches!(self.dialog, Some(Dialog::Preview | Dialog::Recalculate));
         if running && ui.input(|i| i.key_pressed(Key::Escape)) {
             self.restore = "cancel".into();
+        }
+        let popup = self.nav.open() || self.menu.is_open() || Popup::is_any_open(ui.ctx());
+        if !self.locked() && !popup && ui.input(|i| i.key_pressed(Key::Escape)) {
+            self.close_panel();
         }
         let mut hits = Hits::default();
         let top = self.frame(ui, &mut hits);
@@ -106,23 +110,24 @@ impl App {
     fn body(&mut self, ui: &mut Ui, body: Rect, hits: &mut Hits) {
         let active = self.client.active() || self.ribbon == Ribbon::Settings;
         let left = body.left() + tree::WIDTH;
-        let right = body.right() - if active { INSPECTOR } else { 0. };
+        let right = body.right() - if active { inspector::WIDTH } else { 0. };
         self.navigator(ui, body.with_max_x(left), hits);
         let center = Rect::from_min_max(pos2(left, body.top()), pos2(right, body.bottom()));
         self.view(ui, center, hits);
         if active {
-            let mut page = panel(ui, "inspector", body.with_min_x(right));
-            ScrollArea::vertical().show(&mut page, |ui| {
-                if self.ribbon == Ribbon::Settings {
-                    self.settings(ui);
-                } else {
-                    self.inspector(ui);
-                }
-            });
+            let side = body.with_min_x(right + 1.);
+            if self.ribbon == Ribbon::Settings {
+                self.settings(ui, side, hits);
+            } else {
+                self.operation(ui, side, hits);
+            }
             Desk::edge(ui, right, body);
         }
         self.menus(ui);
-        self.progress(ui, center.with_min_y(center.top() + scene::TITLE));
+        // The preview keeps its progress and its cancel button in the panel.
+        if self.dialog != Some(Dialog::Preview) {
+            self.progress(ui, center.with_min_y(center.top() + scene::TITLE));
+        }
     }
 
     fn navigator(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
@@ -296,12 +301,70 @@ impl App {
         }
     }
 
-    fn settings(&mut self, ui: &mut Ui) {
-        ui.heading(self.language.text("Configurações do aplicativo"));
-        ui.separator();
-        self.nav.settings(ui, self.language);
-        ui.add_space(12.);
-        self.restore_button(ui);
+    fn settings(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
+        let l = self.language;
+        let title = l.text("Configurações do aplicativo");
+        let close = (l.text("Fechar painel de opções"), !self.locked());
+        let rest = inspector::heading(ui, area, title, close, hits);
+        let mut page = panel(ui, "inspector", rest.shrink2(vec2(7., 0.)));
+        ScrollArea::vertical().show(&mut page, |ui| {
+            ui.add_space(7.);
+            self.nav.settings(ui, l);
+            ui.add_space(12.);
+            self.restore_button(ui);
+        });
+    }
+
+    /// An edit holds something once it changed or has a result of its own.
+    fn touched(&self) -> bool {
+        let fresh = self.client.editing().is_none() && self.client.preview().is_some();
+        self.client.active() && (self.client.can_commit() || fresh || self.client.busy())
+    }
+
+    fn operation(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
+        let l = self.language;
+        let running = self.dialog == Some(Dialog::Preview);
+        let touched = self.touched();
+        let note = if running {
+            Note::Busy(l.text("Calculando o percurso. Aguarde; você pode cancelar."))
+        } else if !self.refusal.is_empty() && self.refusal == self.message {
+            Note::Error(&self.message)
+        } else {
+            Note::None
+        };
+        let view = Inspector {
+            lang: l,
+            tab: self.tab,
+            form: &self.form,
+            editing: self.client.editing().is_some(),
+            touched,
+            idle: !self.locked(),
+            running,
+            commit: !self.locked() && self.client.can_commit(),
+            limits: self.scene.limits(),
+            calculated: touched && !running && self.client.preview().is_some(),
+            note,
+        };
+        let (next, row) = view.show(ui, area, &mut self.editor, hits);
+        if let Some((row, clip)) = row {
+            self.cutter(row, clip);
+        }
+        if let Some(tab) = next {
+            self.tab = tab;
+            self.restore = tab.id().into();
+            self.wake();
+        }
+    }
+
+    /// Esc and the close button. An edit with changes stays open: the client
+    /// cannot keep it aside, and closing would lose it.
+    fn close_panel(&mut self) {
+        if self.ribbon == Ribbon::Settings {
+            self.ribbon = Ribbon::None;
+            self.restore = "settings".into();
+        } else if self.client.active() && !self.touched() {
+            self.discard();
+        }
     }
 
     fn model_name(&self) -> Option<String> {
@@ -371,6 +434,16 @@ impl App {
             "zlevel" => self.choose_operation("zContour"),
             "settings" if !settings => self.ribbon = Ribbon::Settings,
             "settings" | "operations" => self.ribbon = Ribbon::None,
+            "inspector-close" => self.close_panel(),
+            "calculate" => self.begin(false, None),
+            "commit" => self.commit(),
+            "discard" => self.discard(),
+            "cancel" => self.cancel(),
+            "view-limits" => {
+                self.legend.set_visible_planes(true);
+                self.scene.preset(Preset::Side);
+            }
+            _ if Tab::from_id(id).is_some() => self.tab = Tab::from_id(id).unwrap(),
             _ if id.contains("tab") => self.tab_command(id),
             _ => self.row_command(id),
         }

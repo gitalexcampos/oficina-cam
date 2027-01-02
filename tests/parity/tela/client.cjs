@@ -119,12 +119,25 @@ async function start(language){
   await page.keyboard.press('Control+a');
   await page.keyboard.type('6,5',{delay:30});
   await page.keyboard.press('Tab');
+  const hold=on=>page.evaluate(on=>/** @type {any} */(window).probe.defer_delivery(on),on);
+  await hold(true);
   await click('calculate');
+  await shot('04-calculando');
+  await hold(false);
   await until('segments=293');
   await shot('04-calculada');
   await click('commit');
   await until('ready');
   await shot('05-adicionada');
+  await click('edit1');
+  await shot('09-editando');
+  await click('tool');
+  await click('diameter');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('1/0',{delay:30});
+  await page.keyboard.press('Tab');
+  await click('calculate');
+  await shot('10-recusa');
   if(errors.length)throw Error(errors.join('\n'));
  }finally{
   await browser.close();

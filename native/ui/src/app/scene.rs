@@ -76,6 +76,11 @@ impl Scene {
         self.changes += 1;
     }
 
+    /// Lower and upper planes of the operation, in G54.
+    pub fn limits(&self) -> [f64; 2] {
+        self.setup.limits
+    }
+
     pub fn rotation(&self) -> Rotation {
         self.setup.rotation()
     }

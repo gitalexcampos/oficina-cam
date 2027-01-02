@@ -7,6 +7,7 @@
 //! fe9df17, measured by tests/parity/tela/reference.cjs.
 pub mod header;
 pub mod icons;
+pub mod inspector;
 pub mod ribbon;
 pub mod scene;
 pub mod svg;

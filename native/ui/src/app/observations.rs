@@ -33,7 +33,7 @@ impl App {
             (_, Some(Dialog::Cancelled)) => "cancelled",
             (_, Some(Dialog::Done)) => "done",
             _ if self.chooser => "chooser",
-            _ if self.client.active() && self.tool => "tool",
+            _ if self.client.active() && self.tab == Tab::Tool => "tool",
             _ if self.client.active() => "editor",
             _ => "workspace",
         };

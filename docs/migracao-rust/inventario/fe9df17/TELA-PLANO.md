@@ -35,8 +35,8 @@ bloqueados.
 | Cubo | `ui/view-cube.js` | `view_cube.rs` | feita | T1 |
 | Definir zero | `index.html`, `app/app.js` | `placement.rs` | parcial | T4 |
 | Legenda, percurso e limites | `index.html`, `app/app.js` | `legend.rs` | feita | T1 |
-| Painel da operação | `index.html`, `ui/workspace.js` | `shell/inspector.rs`, `tool_row.rs` | a fazer | T1, T3 |
-| Rodapé da operação | `ui/workspace.js`, `index.html` | `generate.rs`, `add_operation.rs` | a fazer | T1, T3 |
+| Painel da operação | `index.html`, `ui/workspace.js` | `shell/inspector.rs`, `app/form.rs`, `tool_row.rs` | parcial | T1, T3 |
+| Rodapé da operação | `ui/workspace.js`, `index.html` | `shell/inspector.rs` | parcial | T1, T3 |
 | Barra de estado | `ui/workspace.js` | `operation_status.rs` | feita | T1 |
 
 ## Tudo o que se vê no aplicativo
@@ -224,7 +224,14 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 
 | Área | O que difere | Situação | Etapa |
 | --- | --- | --- | --- |
-| Painel do clássico | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T1 |
+| Campos do Faceamento | só diâmetro e número de cortes mudam; os outros mostram o valor do projeto, desabilitados | pendente | T3 |
+| Estratégia, biblioteca, presets e áreas | no lugar, desabilitados, porque o cliente só edita Faceamento no bloco inteiro | pendente | T3, T6 |
+| Nome, número da ferramenta e refrigeração | desabilitados; com duas ou mais operações, o nome da que se edita fica vazio | pendente | T3 |
+| Fechar o painel e Esc | com alteração pendente ficam sem efeito, porque o cliente não guarda o rascunho; use Descartar edição | pendente | T3 |
+| Ver linhas na vista lateral | mostra os limites e a vista, mas mantém o painel aberto, pelo mesmo motivo | pendente | T3 |
+| Resolução por tolerância | a linha do resultado falta no rodapé: o cliente não informa a tolerância usada no cálculo | pendente | T3 |
+| Atualizar operação | só habilita depois de uma alteração, como o cliente decide; na versão antiga já abre habilitado | pendente | T3 |
+| Campos durante o cálculo | diâmetro, cortes, adicionar e descartar ficam desabilitados até concluir ou cancelar | pendente | T3 |
 | Recalcular operações | fica visível também com tudo calculado, porque os testes da F3 usam o botão nesse estado | pendente | T3 |
 | Cartão recém-adicionado | a árvore rola até ele quando não cabe; na versão antiga, o operador rola | a confirmar | T1 |
 | Cartão calculado sem destaque | sem estimativa nem número de passes próprios, que o cliente não informa por linha | pendente | T3 |

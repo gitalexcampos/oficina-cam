@@ -51,6 +51,8 @@ byPosition(literal('ui/draft-tree.js', 'titles'));
 byPosition(literal('assembly/assembly-i18n.js', 'labels').add);
 
 byPosition(literal('ui/workspace.js', 'labels'));
+// Coolant of the operation.
+byPosition(literal('postprocessors/custom-editor-i18n.js', 'labels').off.split('|'));
 
 const download = literal('app/web-version.js', 'desktopDownload');
 add(Object.fromEntries(INTERFACE_LANGUAGES.map(code => [code, download[code].label])));

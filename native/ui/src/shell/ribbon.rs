@@ -484,7 +484,7 @@ fn face(p: &egui::Painter, rect: Rect, active: bool, fade: f32) {
         .paint(p, rect, active, fade);
 }
 
-fn picture(p: &egui::Painter, rect: Rect, name: &str, fade: f32) {
+pub(super) fn picture(p: &egui::Painter, rect: Rect, name: &str, fade: f32) {
     let view = vec2(32., 34.);
     let line = rgb(164, 217, 255).gamma_multiply(fade);
     if name == "flatFinish" {

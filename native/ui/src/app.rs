@@ -2,6 +2,7 @@
 //! admitted sample is XYZ. No executable output, simulation or machine services.
 mod classic;
 mod files;
+mod form;
 mod navigation;
 mod observations;
 mod panels;
@@ -12,7 +13,11 @@ use crate::{
     framing::Setup,
     legend::Legend,
     save_flow::SaveFlow,
-    shell::{ribbon::Menu, tree::Folds},
+    shell::{
+        inspector::{Form, Tab},
+        ribbon::Menu,
+        tree::Folds,
+    },
     view_cube::Orientation,
     workspace::dimensions::Readout,
 };
@@ -71,7 +76,8 @@ pub struct App {
     legend_rect: Option<Rect>,
     readout: Readout,
     cube: Orientation,
-    tool: bool,
+    tab: Tab,
+    form: Form,
     ctx: Option<egui::Context>,
     editor: FacingEditor,
     job: Option<Work>,
@@ -90,6 +96,8 @@ pub struct App {
     session: u64,
     saving: Option<Revision>,
     pub message: String,
+    // Last refusal. The panel repeats it while it is still the message.
+    refusal: String,
     focus: String,
     restore: String,
     targets: BTreeMap<String, (Rect, bool)>,
@@ -137,7 +145,8 @@ impl App {
             legend_rect: None,
             readout: Default::default(),
             cube: Default::default(),
-            tool: false,
+            tab: Default::default(),
+            form: Default::default(),
             ctx: None,
             editor: fields(4.),
             job: None,
@@ -153,6 +162,7 @@ impl App {
             session: 1,
             saving: None,
             message: String::new(),
+            refusal: String::new(),
             focus: String::new(),
             restore: String::new(),
             targets: Default::default(),
@@ -188,6 +198,7 @@ impl App {
         } else {
             self.language.translated(why).to_string()
         };
+        self.refusal.clone_from(&self.message);
         self.restore = control.to_owned();
         self.wake();
     }
@@ -200,7 +211,8 @@ impl App {
             return self.refuse(e, "face");
         }
         self.editor = fields(self.client.diameter());
-        self.tool = false;
+        self.form = form::read(&self.client);
+        self.tab = Tab::Strategy;
         self.ribbon = Ribbon::None;
         self.nav.panel(Request::RestoreInspector, true);
         self.message.clear();
@@ -208,7 +220,7 @@ impl App {
     }
 
     fn close_editor(&mut self) {
-        self.tool = false;
+        self.tab = Tab::Strategy;
         self.nav.panel(Request::ShowProject, false);
         self.restore = "model".into();
         self.wake();
