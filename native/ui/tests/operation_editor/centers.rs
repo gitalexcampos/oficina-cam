@@ -69,6 +69,10 @@ fn profile_refusal_notes() {
 fn compact_thread_actions() {
     replay("compact");
 }
+#[test]
+fn calculate_after_automatic_changes() {
+    replay("setup-paths");
+}
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(
@@ -90,10 +94,10 @@ fn replay(group: &str) {
     for row in rows {
         let id = row["id"].as_str().unwrap();
         let step_review = row["stepReview"] == true;
-        let target = Target {
-            project: "A".into(),
-            setup: "1".into(),
-            revision: 3,
+        let target = if group == "setup-paths" {
+            Target {project: "example".into(), setup: "1".into(), revision: 1}
+        } else {
+            Target {project: "A".into(), setup: "1".into(), revision: 3}
         };
         let lang = Language::parse(row["locale"].as_str().unwrap()).unwrap();
         let reopen = row["reopen"].is_object();

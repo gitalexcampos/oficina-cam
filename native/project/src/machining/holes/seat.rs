@@ -34,6 +34,10 @@ struct Seat {
     radius: f64,
 }
 
+pub(super) fn incompatible(p: &Value) -> bool {
+    dimensions(p).is_err()
+}
+
 fn dimensions(p: &Value) -> Result<Seat> {
     let pilot = n(p, "pilotDiameter") / 2.;
     let radius = n(p, "seatDiameter") / 2.;

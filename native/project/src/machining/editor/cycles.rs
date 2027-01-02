@@ -21,7 +21,10 @@ impl Editor {
                 ) && self.parameters().and_then(|p| p.get(key)) == Some(&Value::Null)
             }
             Some("drill") => {
-                matches!(key, "feed" | "rpm")
+                (matches!(key, "feed" | "rpm")
+                    || self.setup.is_some()
+                        && matches!(self.setting("drillCycle"), Some("ream" | "countersink"))
+                        && matches!(key, "pilotDiameter" | "drillPilotDepth"))
                     && self.parameters().and_then(|p| p.get(key)) == Some(&Value::Null)
                     || self.setting("drillCycle") == Some("center")
                         && matches!(key, "drillPilotAngle" | "drillPilotLength")

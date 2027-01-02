@@ -21,7 +21,7 @@ pub(super) fn cone(p: &mut Value) {
     };
 }
 
-fn screw(p: &mut Value) -> Result<(), String> {
+pub(super) fn screw(p: &mut Value) -> Result<(), String> {
     if p.get("seatSize").is_none() || p["seatSize"] == "custom" {
         return Ok(());
     }
@@ -76,6 +76,31 @@ fn thread(p: &mut Value, reset: bool) -> Result<(), String> {
         p["pilotDiameter"] = json!(if external { size.diameter } else { size.pilot });
     }
     p["threadMinorDiameter"] = json!(0);
+    Ok(())
+}
+
+pub(super) fn drill_fields(p: &mut Value, hidden: &mut Value, value: &str) -> Result<(), String> {
+    for field in PAUSE {
+        if let Some(old) = p.as_object_mut().ok_or(INVALID)?.shift_remove(field) {
+            hidden[field] = old;
+        }
+    }
+    let recall = |field: &str, default: Value| hidden.get(field).cloned().unwrap_or(default);
+    if value == "chipBreak" {
+        p["drillChipLift"] = recall("drillChipLift", json!(0.5));
+    }
+    if value == "dwell" {
+        p["drillDwell"] = recall("drillDwell", json!(0.5));
+        p["drillDwellUnit"] = recall("drillDwellUnit", json!("seconds"));
+    }
+    if p.get("drillPeck").is_none() {
+        p["drillPeck"] = json!(4);
+    }
+    // app.js keeps an explicit axial rate on a flat cutter.
+    // Switching cycles must never supply a missing plunge.
+    if p["tool"] == "drill" {
+        p["plunge"] = p["feed"].clone();
+    }
     Ok(())
 }
 
@@ -152,28 +177,7 @@ impl Editor {
         p[key] = json!(value);
         if p["operation"] == "drill" {
             if key == "drillCycle" {
-                for field in PAUSE {
-                    if let Some(old) = p.as_object_mut().ok_or(INVALID)?.shift_remove(field) {
-                        hidden[field] = old;
-                    }
-                }
-                let recall =
-                    |field: &str, default: Value| hidden.get(field).cloned().unwrap_or(default);
-                if value == "chipBreak" {
-                    p["drillChipLift"] = recall("drillChipLift", json!(0.5));
-                }
-                if value == "dwell" {
-                    p["drillDwell"] = recall("drillDwell", json!(0.5));
-                    p["drillDwellUnit"] = recall("drillDwellUnit", json!("seconds"));
-                }
-                if p.get("drillPeck").is_none() {
-                    p["drillPeck"] = json!(4);
-                }
-                // app.js keeps an explicit axial rate on a flat cutter.
-                // Switching cycles must never supply a missing plunge.
-                if p["tool"] == "drill" {
-                    p["plunge"] = p["feed"].clone();
-                }
+                drill_fields(&mut p, &mut hidden, value)?;
             }
         } else {
             p["blankConfirmed"] = json!(false);

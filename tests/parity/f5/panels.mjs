@@ -136,7 +136,7 @@ try{
    }finally{await stop()}
    continue;
   }
-  const editors=['tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
+  const editors=['setup-paths','setup-tools','tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
@@ -233,6 +233,8 @@ try{
      }else if(s.field){
       assert.equal(await page.evaluate(k=>globalThis.app.text(k),s.field),s.text,at+'.'+s.field);
       counts.fields++;
+     }else if(s.noError){
+      assert.equal(await page.evaluate(()=>globalThis.app.error()),'',at)
      }else if('error' in s){
       assert.equal(await page.evaluate(()=>globalThis.app.error()),s.error,at);
       counts.refusals++;

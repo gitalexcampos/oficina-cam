@@ -1,9 +1,11 @@
-//! Adapter from an isolated editor operation to the F5 worker. All choices
+//! Adapter from the selected setup operation to the F5 worker. All choices
 //! belong to the live Program. No serializable operation can carry authority.
 use super::*;
 mod centers;
 pub use centers::{center_rows, manual_center};
 mod cycles;
+mod setup_tools;
+mod switch;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod profile_note;
 mod step;
@@ -25,6 +27,7 @@ pub(super) struct CutterChoice {
 
 pub struct Editor {
     program: Program<Value>,
+    setup: Option<setup_tools::Setup>,
     executor: Executor,
     session: Ticket,
     target: Target,
@@ -352,6 +355,7 @@ impl Editor {
         let fields = request.as_object_mut().ok_or("INVALID_ARGUMENT")?;
         let p = fields.shift_remove("p").ok_or("INVALID_ARGUMENT")?;
         // These immutable snapshots belong to the editor, never to Work.
+        let snapshot = fields.shift_remove("editorSetup");
         let step = step::Source::take(fields);
         let review = fields
             .shift_remove("needsAreaReview")
@@ -385,24 +389,45 @@ impl Editor {
             ..Guards::default()
         };
         let mut input = json!({"parameters":p,"toolNumber":number,"needsAreaReview":review});
-        let program = if let Some(id) = operation {
-            input["id"] = json!(id);
-            let mut live = Program::open(&[input], guards).map_err(|e| message(language, e))?;
-            live.edit(id).map_err(|e| message(language, e))?;
-            live
+        let (setup, rows) = match snapshot.as_ref() {
+            Some(value) => {
+                let (setup, rows) = setup_tools::Setup::resolve(value, &target)?;
+                (Some(setup), rows)
+            }
+            None => {
+                if let Some(id) = operation {
+                    input["id"] = json!(id);
+                    (None, std::slice::from_ref(&input))
+                } else {
+                    (None, &[][..])
+                }
+            }
+        };
+        let mut program = Program::open(rows, guards).map_err(|e| message(language, e))?;
+        let selected = if let Some(id) = operation {
+            let row = program.operation(id).ok_or("INVALID_ARGUMENT")?;
+            if row["parameters"] != input["parameters"]
+                || row["toolNumber"] != number
+                || (row["needsAreaReview"] == true) != (input["needsAreaReview"] == true)
+            {
+                return Err("INVALID_ARGUMENT".into());
+            }
+            program.edit(id).map_err(|e| message(language, e))?;
+            id
         } else {
-            let mut live = Program::open(&[], guards).map_err(|e| message(language, e))?;
-            live.start(input).map_err(|e| message(language, e))?;
-            live
+            let id = program.next_operation_id().map_err(|e| message(language, e))?;
+            program.start(input).map_err(|e| message(language, e))?;
+            id
         };
         Ok(Self {
             program,
+            setup,
             executor: Executor::default(),
             session: Ticket::issue(),
             target,
             source: request,
             step,
-            operation: operation.unwrap_or(1),
+            operation: selected,
             language,
             previous_angle: None,
             hidden_cycle: json!({}),
@@ -535,8 +560,16 @@ impl Editor {
             return Err("CALCULATION_REQUIRED".into());
         }
         let id = self.operation;
+        let mut expected: Vec<_> = self.program.ordered().map(|r| r["id"].as_u64()).collect();
+        if let Some(editing) = self.editing_id() {
+            if editing != id {
+                return Err("REQUEST_EXPIRED".into());
+            }
+        } else {
+            expected.push(Some(id));
+        }
         self.program
-            .save(|rows| rows.len() == 1 && rows[0]["id"] == id)
+            .save(|rows| rows.iter().map(|r| r["id"].as_u64()).eq(expected))
             .map_err(|e| message(self.language, e))
     }
     pub fn result(&self) -> Option<&Value> {

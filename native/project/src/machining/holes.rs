@@ -11,6 +11,9 @@ mod options;
 pub(super) use helix::circular_helix;
 mod milling;
 mod seat;
+pub(super) fn incompatible_seat(p: &Value) -> bool {
+    seat::incompatible(p)
+}
 mod selection;
 pub use super::assembly::{matched_step_centers, step_holes_for_model, StepHole};
 pub use selection::{assembly_matching_centers, assembly_step_drill_list, step_drill_list};

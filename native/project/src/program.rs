@@ -4,6 +4,7 @@ mod dependencies;
 mod edit;
 mod jobs;
 mod tools;
+pub(crate) use tools::drill_kind;
 pub use tools::{ToolNumberPreview, ToolNumberRequest};
 mod undo;
 pub use jobs::{Failure, Job, Outcome};
@@ -328,6 +329,13 @@ impl<T> Program<T> {
     pub fn operation(&self, id: u64) -> Option<&Value> {
         self.index(id).ok().map(|i| &self.rows[i].input)
     }
+    pub(crate) fn next_operation_id(&self) -> Result<u64, Refusal> {
+        if self.next_id >= (1 << 53) {
+            return Err(Refusal::Limit);
+        }
+        Ok(self.next_id)
+    }
+
     pub fn ordered(&self) -> impl Iterator<Item = &Value> {
         self.rows.iter().map(|r| &r.input)
     }

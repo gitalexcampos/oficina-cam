@@ -16,7 +16,7 @@ pub struct ToolNumberPreview {
     pub other_operations: Vec<u64>,
 }
 
-fn drill_kind(cycle: &str) -> Result<&'static str, Refusal> {
+pub(crate) fn drill_kind(cycle: &str) -> Result<&'static str, Refusal> {
     match cycle {
         "simple" | "peck" | "chipBreak" | "dwell" => Ok("twist"),
         "center" => Ok("center"),

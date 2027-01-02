@@ -4,6 +4,7 @@ use super::*;
 use crate::tooling::{Library, PresetPreview};
 use drafts::plunge::Selection;
 mod numbers;
+pub(crate) use numbers::drill_kind;
 pub use numbers::{ToolNumberPreview, ToolNumberRequest};
 
 impl<T> Program<T> {
@@ -49,6 +50,26 @@ impl<T> Program<T> {
             Selection::LibraryUse
         };
         self.choose(event)
+    }
+
+    /// One atomic draft change, without a library Apply or any selection event.
+    pub(crate) fn replace_cycle(&mut self, ticket: &Ticket, p: Value, number: u64) -> Result<(), Refusal> {
+        let mut input = self.target(ticket)?.clone();
+        if p["operation"] != input["parameters"]["operation"]
+            || !matches!(
+                (p["operation"].as_str(), p["tool"].as_str()),
+                (Some("drill"), Some("drill")) | (Some("screwSeat"), Some("vbit" | "flat"))
+            )
+        {
+            return Err(Refusal::Family);
+        }
+        input["parameters"] = p;
+        input["toolNumber"] = json!(number);
+        validate(&input)?;
+        self.check_intent(&input["parameters"])?;
+        self.editor.as_mut().ok_or(Refusal::Missing)?.input = input;
+        self.changed(true, None);
+        Ok(())
     }
 
     pub fn apply_preset(

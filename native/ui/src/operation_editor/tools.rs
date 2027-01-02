@@ -17,11 +17,12 @@ pub(super) fn factory() -> Arc<Library> {
 }
 
 pub(super) struct Picker {
-    library: Arc<Library>,
+    pub(super) library: Arc<Library>,
     options: Vec<ToolOption>,
     selected: String,
     number: String,
     error: String,
+    warning: String,
 }
 
 impl Picker {
@@ -32,6 +33,7 @@ impl Picker {
             selected: String::new(),
             number: String::new(),
             error: String::new(),
+            warning: String::new(),
         };
         picker.restore(editor);
         picker
@@ -76,6 +78,8 @@ impl Picker {
             "operation-library-message" => Some(&self.error),
             "operation-plunge-note" => Some(lang.text(self.note(editor))),
             "tool-number" => Some(&self.number),
+            "tool-number-warning" => Some(&self.warning),
+            "seat-example-note" => editor.seat_example_note().map(|s| lang.text(s)),
             "libraryToolId" | "tool" => Some(editor.setting(key).unwrap_or_default()),
             _ => {
                 let id = key.strip_prefix("operation-library-option:")?;
@@ -179,6 +183,10 @@ impl OperationPanel {
                     }
                 }
             }
+        }
+        self.picker.warning = self.editor.tool_warning().unwrap_or_default();
+        if !self.picker.warning.is_empty() {
+            ui.colored_label(ui.visuals().warn_fg_color, &self.picker.warning);
         }
         let note = self.picker.note(&self.editor);
         if !note.is_empty() {
