@@ -34,7 +34,12 @@ fn inspect(request: &Value) -> Result<Value, String> {
     effective["meshMode"] = json!("adaptive");
     assert_eq!(editor.parameters(), Some(&effective));
     let retained = editor.preview().is_some_and(|data| data["paths"] == paths);
+    let absent = editor.preview().is_none();
     let second_save = editor.commit();
+    if !retained {
+        assert!(absent);
+        assert_eq!(second_save, Err("CALCULATION_REQUIRED".into()));
+    }
     let saved_previous = second_save == Ok(6)
         && editor.saved().unwrap()["parameters"] == effective
         && editor.result().is_some_and(|data| data["paths"] == paths);
@@ -61,6 +66,15 @@ fn inspect(request: &Value) -> Result<Value, String> {
     }))
 }
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn observe(request: &str) -> Result<String, String> {
+    let request = serde_json::from_str(request).map_err(|_| "invalid fixture")?;
+    let observed = inspect(&request)?;
+    serde_json::to_string(&observed).map_err(|_| "invalid observation".into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     let inputs: Vec<Value> = serde_json::from_reader(std::io::stdin().lock()).unwrap();
     for request in inputs {

@@ -5,13 +5,20 @@ fn restore<T>(
     mut input: Value,
     id: Option<u64>,
     parked: bool,
-    preview: Option<Arc<Outcome<T>>>,
+    mut preview: Option<Arc<Outcome<T>>>,
 ) -> Editor<T> {
     for key in ["id", "selected"] {
         input.as_object_mut().unwrap().shift_remove(key);
     }
     if id.is_some() || parked {
+        // A saved roughing may have been calculated on a fixed grid. Only
+        // carry its result into the draft if restoring it preserves the input.
+        let p = &input["parameters"];
+        let prior = (preview.is_some() && p["operation"] == "rough").then(|| p.clone());
         effective(&mut input);
+        if prior.is_some_and(|p| p != input["parameters"]) {
+            preview = None;
+        }
     }
     input["editingId"] = json!(id);
     input["editingDirty"] = json!(parked && id.is_some());
