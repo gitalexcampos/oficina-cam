@@ -243,6 +243,17 @@ Passaram `node --check`, `rustfmt --check` nos arquivos novos ou alterados
 e `git diff --check` no incremento. Os comandos de reconstrução acima consolidam
 os passos, sem nova reconstrução do zero só para documentação.
 
+Também passaram os 11 testes originais de `program` junto com os quatro
+de restauração em Windows na pasta `state`. Para repetir, copiar para a
+mesma posição relativa dessa pasta as três entradas locais sob
+`artifacts/131` usadas por `native/project/tests/program.rs` (o exemplo de
+`project-oracle/sample`, `ref-classic/demo.ofcam` e `f1-selection/unchecked.ofcam`).
+Usar `cargo test @opts --test program --test rough_restore -- --test-threads=1`
+com as opções de `state`, sem variável `OFICINA_PROGRAM_CASES`. O teste
+`differential::relay` exercitou só o caso interno de leitura.
+Registro `program-regression-01.log`, SHA-256
+`5d3cc069b13795d4adbebc49de26c02472bb1bd2e669c05e6383dfd873ba60a0`.
+
 A prova nova do editor é pela API de Windows e WASM em Edge. O painel com
 cliques é o da versão anterior aprovada, em português. Não houve teste da
 janela gráfica Windows, dos dez idiomas, de produção ou de dispositivo
