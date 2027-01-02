@@ -1,5 +1,9 @@
 # Revisão 1 · Segunda solicitação para P31
 
+**Adendo em 02/01/2027.** Os doze desbastes foram integrados no editor com revisão independente favorável
+com correções, já aplicadas. [Decisões, regras, provas e limites](../F5-LIBERADOS.md). A grade fixa, `parallel.rs`
+e `parallel/grid.rs` não mudaram. Exportação bloqueada. O texto abaixo é histórico.
+
 **Adendo em 01/01/2027, evidência `b63a7934`.** A
 [conferência local](P31-CONFERENCIA-74078b33.md) reproduziu os certificados
 reextraídos para os 12 pedidos, com seis conjuntos distintos. O bruto nominal

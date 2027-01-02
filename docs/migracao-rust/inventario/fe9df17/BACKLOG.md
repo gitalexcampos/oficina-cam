@@ -19,50 +19,44 @@ Novos registros recebem ID, data, revisão, host, versão, descrição, gravidad
 
 ## F5-22
 
-**Adiados por Alex em 01/01/2027 às 23h52 BRT.** Risco alto se liberados. São lacunas do porte.
-Preservar cada teste, resultado e recusa. Rust sem percurso utilizável para esses pedidos.
-Não substituir por prévia salva, saída de outra operação ou valores do JS. Sem simulação
-da sequência afetada, pós, exportação ou comando de máquina. Retomada só por nova decisão,
-com revisão técnica, testes de segurança e prova de paridade pelos dois editores.
+**Resolvidos no editor em 02/01/2027.** [Regras, provas e limites](F5-LIBERADOS.md). Alex havia adiado os
+22 em 01/01/2027 às 23h52 BRT e os retomou em 02/01/2027 às 06h10. São lacunas do porte, e não da referência.
+O Rust calcula cada pedido no editor Windows e no Edge/WASM, só depois da prova completa dele. Continuam sem
+simulação da sequência, pós, exportação ou comando de máquina. Preservar testes, recusas, B20 e B22.
 
-- P24, revisão 5. O [oráculo](F5-PARES-DADOS.json) aceita os dez pares de círculos.
-  O Rust responde `unsupported planar context`. Em 2A a igualdade experimental de campos
-  não resolveu as 2.327 visitas acima do limite bruto de 4 µm, rampas e guias. Em 2B falta
-  garantir a margem em toda a aresta contra a geometria nominal própria e vizinha.
-  Preservar B22 e a margem adicional de 1,5 µm, inclusive em `oblique-above`.
-  A coluna de posição arredonda só para leitura. Parâmetros exatos no oráculo.
-- P31, revisão 1. As doze [edições de desbaste](F5-PAINEIS-DADOS.json) restauram resolução
-  adaptativa e movimento contínuo. Rust responde `UNSUPPORTED_OPERATION`. A altura sobre
-  linhas do JS não comprova geração, contato, cobertura da faixa e percurso arredondado.
-  A resposta do trabalhador e a restauração de prévia continuam sujeitas às guardas.
+- P24, revisão 5. O [oráculo](F5-PARES-DADOS.json) aceita os dez pares de círculos. Cinco saem iguais ao
+  JavaScript. `tabs` sobe a volta de corte sobre a guia vizinha e os quatro de 2B recortam a ponta, por decisão
+  de Alex. A coluna de posição arredonda só para leitura. Parâmetros exatos no oráculo.
+- P31, revisão 1. As doze [edições de desbaste](F5-PAINEIS-DADOS.json) restauram resolução adaptativa e
+  movimento contínuo e saem iguais ao JavaScript, campo a campo.
 - A [matriz](F5-TRANSFERENCIA.md) e os [ensaios](EXECUCAO.md) permanecem históricos.
   Na referência, 72 caminhos e 12.152 pontos em P24, 888 e 7.026 em P31.
   Os nove diagnósticos de recusa e as duas hélices no editor ficam fora desta lista.
 
 | Grupo | Caso | Condição | Estado |
 |---|---|---|---|
-| P24-2A | `profile-extra-multiple` | 17°, centros a 10,0054 mm | adiado |
-| P24-2A | `profile-extra-single` | 17°, centros a 10,0054 mm | adiado |
-| P24-2A | `profile-extra-steep` | 17°, centros a 10,0054 mm | adiado |
-| P24-2A | `profile-extra-directed` | 17°, centros a 10,0054 mm | adiado |
-| P24-2A | `profile-extra-continuous` | 17°, centros a 10,0054 mm | adiado |
-| P24-2A | `profile-extra-tabs` | 17°, centros a 10,0054 mm | adiado |
-| P24-2B | `profile-extra-boundary` | 0°, 10,0055 mm | adiado |
-| P24-2B | `profile-extra-diagonal-above` | 45°, 10,005 mm | adiado |
-| P24-2B | `profile-extra-oblique-above` | 17°, 10,0045 mm | adiado |
-| P24-2B | `profile-extra-y-axis` | 90°, 10,0045 mm | adiado |
-| P31 | `surface-rough-x+flat` | reabrir X+, flat | adiado |
-| P31 | `surface-rough-x+ball` | reabrir X+, ball | adiado |
-| P31 | `surface-rough-x+tapered-ball` | reabrir X+, tapered-ball | adiado |
-| P31 | `surface-rough-y+flat` | reabrir Y+, flat | adiado |
-| P31 | `surface-rough-y+ball` | reabrir Y+, ball | adiado |
-| P31 | `surface-rough-y+tapered-ball` | reabrir Y+, tapered-ball | adiado |
-| P31 | `surface-rough-x-flat` | reabrir X-, flat | adiado |
-| P31 | `surface-rough-x-ball` | reabrir X-, ball | adiado |
-| P31 | `surface-rough-x-tapered-ball` | reabrir X-, tapered-ball | adiado |
-| P31 | `surface-rough-y-flat` | reabrir Y-, flat | adiado |
-| P31 | `surface-rough-y-ball` | reabrir Y-, ball | adiado |
-| P31 | `surface-rough-y-tapered-ball` | reabrir Y-, tapered-ball | adiado |
+| P24-2A | `profile-extra-multiple` | 17°, centros a 10,0054 mm | resolvido |
+| P24-2A | `profile-extra-single` | 17°, centros a 10,0054 mm | resolvido |
+| P24-2A | `profile-extra-steep` | 17°, centros a 10,0054 mm | resolvido |
+| P24-2A | `profile-extra-directed` | 17°, centros a 10,0054 mm | resolvido |
+| P24-2A | `profile-extra-continuous` | 17°, centros a 10,0054 mm | resolvido |
+| P24-2A | `profile-extra-tabs` | 17°, centros a 10,0054 mm | resolvido |
+| P24-2B | `profile-extra-boundary` | 0°, 10,0055 mm | resolvido |
+| P24-2B | `profile-extra-diagonal-above` | 45°, 10,005 mm | resolvido |
+| P24-2B | `profile-extra-oblique-above` | 17°, 10,0045 mm | resolvido |
+| P24-2B | `profile-extra-y-axis` | 90°, 10,0045 mm | resolvido |
+| P31 | `surface-rough-x+flat` | reabrir X+, flat | resolvido |
+| P31 | `surface-rough-x+ball` | reabrir X+, ball | resolvido |
+| P31 | `surface-rough-x+tapered-ball` | reabrir X+, tapered-ball | resolvido |
+| P31 | `surface-rough-y+flat` | reabrir Y+, flat | resolvido |
+| P31 | `surface-rough-y+ball` | reabrir Y+, ball | resolvido |
+| P31 | `surface-rough-y+tapered-ball` | reabrir Y+, tapered-ball | resolvido |
+| P31 | `surface-rough-x-flat` | reabrir X-, flat | resolvido |
+| P31 | `surface-rough-x-ball` | reabrir X-, ball | resolvido |
+| P31 | `surface-rough-x-tapered-ball` | reabrir X-, tapered-ball | resolvido |
+| P31 | `surface-rough-y-flat` | reabrir Y-, flat | resolvido |
+| P31 | `surface-rough-y-ball` | reabrir Y-, ball | resolvido |
+| P31 | `surface-rough-y-tapered-ball` | reabrir Y-, tapered-ball | resolvido |
 
 ## F5 · P32 · Reabertura do paralelo em malha adaptativa
 
@@ -75,9 +69,35 @@ com revisão técnica, testes de segurança e prova de paridade pelos dois edito
 - **Paridade em aberto.** Dez execuções de P32 em cada alvo, quatro
   referências geométricas distintas de JS. O Rust recusa calcular ao editar
   em resolução adaptativa. [IDs, contagens e hashes](F5-PASSES-DADOS.json).
-  Não confundir as reaberturas com os 22 adiados e não somar os idiomas
+  Não confundir as reaberturas com os 22 resolvidos e não somar os idiomas
   como dez defeitos diferentes. Engenharia CAM deve comprovar o paralelo
   adaptativo após a revisão técnica aplicável. Não forçar malha fixa ao editar.
+
+## Achados ao resolver os 22
+
+Nenhum altera os 22 resultados. Avaliar depois, sem mudar a lógica neste porte.
+
+- **B24 · Baixa no porte.** Cinco cópias do arredondamento usam `mul_add(s, -inteiro) >= 0,5`, que erra um empate
+  raro. Com três casas só 0,0195 mm, com cinco só 0,000155, com seis 5e-7 e mais um valor. Ficam em
+  `indexed/batch.rs`, `editor/step/edges.rs`, `surface/floor_arcs.rs`, `surface/rows.rs` e `pockets.rs`.
+  `surface.rs` já usa o produto exato. Repetir ali `mul_add(s, -(inteiro + 0,5)) >= 0`.
+- **B25 · Média no porte, a medir.** No Windows, `tan`, `atan2`, `acos`, `hypot` e `exp` do sistema podem diferir do
+  navegador no último bit. A tangente do cone do desbaste foi trocada pela portada. Restam `indexed.rs`,
+  `indexed/session.rs`, `surface/floor_corners.rs`, `surface/floor_plan.rs`, `surface/photo.rs`, `planar/carve.rs`,
+  `planar/chamfer.rs`, `surface/contact.rs` e `surface/finish.rs`. Comparar com o JavaScript antes de trocar.
+- **B26 · Média no porte.** No desbaste de grade fixa o Rust não devolve `pathEntryHeights` e `pathRetractHeights`,
+  e o JavaScript devolve. `tests/parity/f5/surface.mjs` não compara esses campos. Fechar antes de F7.
+- **B27 · Melhoria, decisão de Alex.** O desbaste adaptativo recusa topos comuns, como 0,1, 0,2 e 0,4 mm com zero no
+  topo do modelo. A entrada do JavaScript fica a 0,5 mm menos 2,8e-17 mm do topo, e a regra exige 0,5 mm inteiros.
+  Aceitar pede uma tolerância de representação na folga, que hoje não existe.
+- **B28 · Melhoria.** Pedidos adaptativos grandes passam do limite de trabalho e são recusados. Acelerar a prova do
+  bruto antes de pensar em subir o limite, porque a web repete a conta na tela.
+- **B29 · Baixa na referência.** Na camada de 1,17 mm, a espessura local removida chega a 1,1926 mm em
+  (4,2234; 2,2855), igual no JavaScript e no Rust.
+- **B30 · Baixa na referência.** Com centros a 10,0055 mm, o JavaScript pode recusar por ruído de ponto flutuante,
+  1,0014999999999992 contra 1,0015. O Rust usa a conta exata e aceita com a folga provada.
+- **B31 · Alta na referência.** No par `tabs` o JavaScript corta a guia da peça vizinha, porque cada perfil só
+  conhece as próprias guias. O Rust sobe a volta ou recusa. Não corrigir o legado neste porte.
 
 ## Observações do controle real em fe9df17
 
@@ -151,6 +171,8 @@ com revisão técnica, testes de segurança e prova de paridade pelos dois edito
   Em 01/01/2027 Alex definiu a [geometria nominal como referência obrigatória](F5-TRANSFERENCIA.md#geometria-nominal-e-movimento-completo)
   para os 19 pares. Proteger o movimento completo, inclusive após arredondamento.
   B22 continua aberta. A decisão de produto não aprova a revisão 5.
+  Em 02/01/2027 os [dez pares do editor](F5-LIBERADOS.md) passaram a exigir 1,500 µm da
+  vizinha nominal em todo o movimento. Os pares que o porte já aceitava não mudaram.
   O [parecer de bancada](p24-258d0364/P24-CORREDOR-NOMINAL.md) relatou 189 de
   3.000 pares sintéticos com folga abaixo de 1,5 µm após arredondamento métrico
   em casos que passariam pela guarda inicial. A menor folga relatada foi 1,028 µm.

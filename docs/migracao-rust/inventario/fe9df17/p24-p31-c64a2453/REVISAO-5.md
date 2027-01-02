@@ -1,5 +1,10 @@
 # Revisão 5 · Segunda solicitação para P24
 
+**Adendo em 02/01/2027.** Alex dispensou o parecer do Codex, passou a responsabilidade ao Claude Code e
+aprovou a integração dos dez pares sem esperar a segunda rodada da revisão independente, por julgar que já
+estavam muito bem testados. [Decisões, regras, provas e o que não foi repetido](../F5-LIBERADOS.md). Alcance
+limitado aos pares externos provados pelo próprio pedido. Exportação bloqueada. O texto abaixo é histórico.
+
 **Situação em 01/01/2027**. Pedido local sobre `c64a2453`, sem parecer de
 autorização. [Arquivo, testes e limitações](README.md).
 Preservar a [direção nominal de B22](../F5-TRANSFERENCIA.md#geometria-nominal-e-movimento-completo),

@@ -2,6 +2,20 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P24 e P31, os 22 pedidos resolvidos no editor · 02/01/2027
+
+Em `72cd8ec296a1ae59a88b4b35a1927fd9abfde149`, [decisões, regras, provas e limites](F5-LIBERADOS.md)
+e [dados](F5-LIBERADOS-DADOS.json). Os [22 que Alex havia adiado](BACKLOG.md#f5-22) são calculados no
+editor Windows e no Edge, dez pares de círculos e doze desbastes. Passaram os 104 testes da biblioteca,
+os dois roteiros do editor Windows, 448 comparações com o JavaScript por alvo e os dois roteiros do Edge.
+Alex aprovou os círculos sem esperar a segunda rodada da revisão independente, por julgar que já estavam
+muito bem testados. Ela ficou parcial, sem defeito encontrado e sem parecer final. A dos desbastes foi
+favorável, com as correções aplicadas. Simulação da sequência, pós, exportação, B20 e B22 sem mudança.
+
+Oito achados novos no [backlog](BACKLOG.md#achados-ao-resolver-os-22), de B24 a B31. O Claude Code passou a
+coordenar a migração, conforme o [AGENTS.md](../../../../AGENTS.md). Próximo teste de P33 com revalidação
+das posições após edição no painel 3+1. F5 aberta com as [pendências](F5-PENDENCIAS.md).
+
 ## F5 · P25 e P30, lados explícitos na montagem · 02/01/2027
 
 Em `9d2194bb452b6600573439fe8f3d3318c583386f`, [provas](F5-MONTAGEM-LADOS.md)

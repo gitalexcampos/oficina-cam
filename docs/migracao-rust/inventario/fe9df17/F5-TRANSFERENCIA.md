@@ -42,6 +42,10 @@ contém as testemunhas completas para rodar a segunda prova dos 12 desbastes.
 Não repetir o diagnóstico. As primeiras comparações Rust continuam pendentes
 dos pareceres indicados abaixo. Nenhuma nova aprovação ou liberação.
 
+**Atualização de 02/01/2027.** Os [22 pedidos foram resolvidos no editor](F5-LIBERADOS.md), dez pares
+de círculos e doze desbastes, no Windows e no Edge. Exportação, B20 e B22 preservados. As
+atualizações abaixo são históricas.
+
 **Atualização de 19h31 em 01/01/2027.** A [segunda resposta](p24-p31-c64a2453/README.md)
 foi conferida em `bf12d818`. Permanecem os 22 bloqueios. Próximo passo de
 [P24](p24-p31-c64a2453/REVISAO-5.md) após decisão CAM em B22 e revisão 5

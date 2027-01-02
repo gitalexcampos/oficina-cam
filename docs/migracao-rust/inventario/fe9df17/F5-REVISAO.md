@@ -195,6 +195,11 @@ A revisão automática negou as cinco alterações descritas em
 pedido foi repetido. Para retomar as frentes correspondentes, ainda é preciso avaliar
 o escopo e a segurança em cada uma delas.
 
+Em 02/01/2027 os doze desbastes e os dez pares foram [resolvidos no editor](F5-LIBERADOS.md)
+sem tocar em `parallel.rs`, `parallel/grid.rs` e `vertical.rs`. Em `circle.rs` entrou a prova do par.
+Os itens 1 e 5 valem agora só para o que ficou fora deles, como
+o paralelo adaptativo de P32.
+
 1. Acesso a contatos e certificados em `cam-core/src/parallel.rs` e `parallel/grid.rs`.
    As doze reaberturas exigem confrontar a faixa inteira e a trajetória arredondada.
 2. Escopo de `ProjectedRegion` em `cam-core/src/planar.rs`, `planar/intersections.rs`,

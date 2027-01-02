@@ -4,11 +4,11 @@
 
 Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigências de produto continuam no aceite das fases e em F11. Ver [execução e revisão testada](EXECUCAO.md), [autoridades de plataforma](ALVOS.md), [engenharia](ENGENHARIA.md) e [ficha de prova](REGISTRO.md). Não há autorização para alterar a main, enviar commits, abrir PR de integração, mesclar, publicar ou retirar produtos.
 
-## Recorte de 01/01/2027 às 23h52 BRT
+## Recorte de 02/01/2027
 
-Alex adiou os [22 pedidos identificados por condição e motivo](BACKLOG.md#f5-22).
-Seguem indisponíveis no Rust. As tarefas históricas relativas a esses dez círculos e doze
-desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloqueio de saída.
+Os [22 pedidos que Alex havia adiado](BACKLOG.md#f5-22) em 01/01/2027 foram retomados e
+[resolvidos no editor](F5-LIBERADOS.md) em 02/01/2027. Preservar testes, limites, revisões, B20, B22
+e bloqueio de saída. Alex autorizou seguir as fases planejadas até o final, só com a migração.
 
 - F5 continua com o programa do setup, biblioteca e aviso de T, famílias de broca e sede,
   variantes de operação, seleção e verificação das integrações pendentes. Acompanhar as
@@ -137,13 +137,13 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
 - [x] [Lote 1 de P24](F5-DIAGNOSTICO-P24.md) em `aabb2c4316a3ebfa745b8d658ec7d0114276df65`.
   Nove diagnósticos após recusa nos dez idiomas, Windows e WASM no Edge.
   100 cenários e 53 de regressão por alvo. Nenhum novo aceite em 6.025 pares.
-- [ ] Da [pausa original de 31 casos](F5-PAUSA-31.md) restam 22 divergências.
-  Dez pares P24 dependem de B22 e revisão 5. Doze desbastes P31 continuam pausados.
+- [x] Da [pausa original de 31 casos](F5-PAUSA-31.md), os 22 que restavam foram
+  [resolvidos no editor](F5-LIBERADOS.md), dez pares P24 e doze desbastes P31.
   Preservar as duas hélices comprovadas no editor. F5 permanece aberta e a exportação bloqueada.
 
-- [ ] [Equivalência dos 19 pares P24](F5-TRANSFERENCIA.md#critério-de-produto-para-os-19-pares-p24).
+- [x] [Equivalência dos 19 pares P24](F5-TRANSFERENCIA.md#critério-de-produto-para-os-19-pares-p24).
   Alex autorizou percursos diferentes com peça e condições de usinagem equivalentes
-  e segurança comprovada. As nove recusas coincidem. Faltam os dez aceites.
+  e segurança comprovada. As nove recusas coincidem e os [dez aceites](F5-LIBERADOS.md) saíram.
 
 - [x] [Aviso adicional em três recusas P24](F5-AVISO-CIRCULOS.md) em `29cf1c8523a948de76b0908f64732e399d7caaa9`.
   Primeiro ponto dentro da vizinha em `crossing`, `tangent` e `nested`. O lote 1
@@ -223,7 +223,7 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   painel complementar `462cfafb8311160ce9ab77117167deeafa79b96e`. Passaram 349 comparações novas
   e 370 de regressão por alvo. O editor ganhou 45 cenários nos dez idiomas em Windows e Edge.
   Usar os verificadores de [cada revisão](F5-PREPARACAO.md#reprodução-e-isolamento).
-- [ ] P24 teve 19 divergências documentadas em pares de círculos. A revisão automática
+- [x] P24 teve 19 divergências documentadas em pares de círculos, [todas resolvidas](F5-LIBERADOS.md). A revisão automática
   negou a alteração de verificação de vizinhança em `vertical.rs` e `circle.rs` por escopo e
   risco de segurança. A ação posterior permitida é apenas de diagnóstico, sem alterar a guarda.
   Preservar os bloqueios, inclusive B20, e continuar em F5 após a revisão aplicável.
@@ -233,7 +233,7 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   com 854 recusas e os hashes dos lotes anteriores. Em egui, 136 cenários nos dez idiomas.
   No Edge, mais 19 cenários de montagem STEP e quatro interrupções durante o cálculo.
   Revalidar com `node tests/parity/f5-placement-check.mjs` e `node tests/parity/f5-step-controls.mjs`.
-- [ ] Das 14 diferenças de P31, 12 desbastes seguem fora do total. A resolução adaptativa depende dos contatos do
+- [x] Das 14 diferenças de P31, os 12 desbastes foram [resolvidos no editor](F5-LIBERADOS.md). A resolução adaptativa depende dos contatos do
   paralelo. As duas hélices foram comprovadas somente no editor. Revisar as negativas de escopo
   do núcleo e o transporte da autorização de mergulho antes de retomar os trabalhos bloqueados.
   Furação plana e perfil vertical continuam síncronos no painel web. Não transferir a escolha

@@ -28,7 +28,7 @@ assert.equal(rough.reduce((n, row) => n + row.paths, 0), 888)
 assert.equal(rough.reduce((n, row) => n + row.points, 0), 7026)
 const ids = [...circles, ...rough].map(row => row.id).sort()
 assert.equal(new Set(ids).size, 22)
-const recorded = [...read('BACKLOG.md').matchAll(/^\| (P24-2[AB]|P31) \| `([^`]+)` \| ([^|]+) \| adiado \|$/gm)]
+const recorded = [...read('BACKLOG.md').matchAll(/^\| (P24-2[AB]|P31) \| `([^`]+)` \| ([^|]+) \| resolvido \|$/gm)]
 assert.deepEqual(recorded.map(match => match[2]).sort(), ids)
 assert.equal(recorded.filter(match => match[1] === 'P24-2A').length, 6)
 assert.equal(recorded.filter(match => match[1] === 'P24-2B').length, 4)
@@ -37,5 +37,6 @@ for (const [, group, id] of recorded) {
 }
 for (const file of ['FASES.md', 'EXECUCAO.md']) {
   assert.ok(read(file).includes('(BACKLOG.md#f5-22)'), file)
+  assert.ok(read(file).includes('(F5-LIBERADOS.md)'), file)
 }
-console.log('F5: 33 históricos = 9 diagnósticos + 2 hélices + 10 P24 adiados + 12 P31 adiados. Sem aceite novo.')
+console.log('F5: 33 históricos = 9 diagnósticos + 2 hélices + 10 P24 + 12 P31 resolvidos no editor. Exportação bloqueada.')
