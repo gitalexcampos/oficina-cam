@@ -220,6 +220,12 @@ if ($LASTEXITCODE -ne 0) {throw 'paridade de T'}
 cargo test @project --test tool_numbers -- --test-threads=1
 ```
 
+## Programa do setup no editor em 02/01/2027
+
+O [lote seguinte](F5-PROGRAMA-T.md) comprovou o aviso e as trocas no componente
+com as linhas do programa. O limite abaixo descreve a etapa anterior à integração
+do retrato do setup. A conexão ao cliente completo continua pendente.
+
 ## Limites e continuação
 
 A bancada usa um editor de operação isolada no Windows e `operation_web` no Edge.

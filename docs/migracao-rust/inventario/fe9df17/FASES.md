@@ -79,8 +79,11 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   de pré-furo em `04dbaabd`. Conferência dirigida em Windows e Edge, dez idiomas.
 - [x] [Numeração T no programa completo](F5-FERRAMENTAS.md#numeração-t-no-programa-completo)
   em `48eb92ea`. Passaram 14 comparações por alvo e cinco testes nativos.
-- [ ] Ligar o editor ao programa completo e validar o aviso de T, as trocas de
-  família de broca e o alojamento cônico. O editor isolado ainda não possui esse contexto.
+- [x] [Programa do setup no editor](F5-PROGRAMA-T.md) em `9df313dd`. Aviso de T,
+  trocas de família de broca e alojamento cônico com cinco linhas, em Windows e Edge.
+- [ ] Ligar a origem desse retrato ao cliente completo, incluindo biblioteca ativa,
+  revisão, T manual e mudança de pós. Não há persistência ou homologação da sequência
+  na prova do componente.
 
 - [x] [Clique nas peças da montagem fixa](F5-FUROS-STEP.md#clique-nas-peças-da-montagem-fixa)
   em `c54b5448c461dba32e787168dd9a7a7fedf47eac`. Doze cenários nos dois alvos e dez idiomas.

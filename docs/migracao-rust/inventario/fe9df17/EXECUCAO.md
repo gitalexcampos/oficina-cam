@@ -2,6 +2,22 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · Programa e ferramentas · 02/01/2027
+
+Após a decisão registrada em `9e2fa0a5`, testado `9df313ddb2afce2053bdd3811755d3adc2df0c1f`.
+[Comandos, evidências e limites](F5-PROGRAMA-T.md). P27–29 e editor de programa.
+Com cinco operações prévias, 110 trocas e 35 saídas novas de ensaio por alvo, uma recusa
+de geometria da fresa e retorno a Editar em dez idiomas. Onze testes de estado, doze
+do painel Windows e trinta cenários de regressão no Edge, além das duas interrupções.
+As seis fontes locais foram comparadas com o manifesto e ficaram fora da compilação.
+No fim das provas, cerca de 7,8 GiB livres em C. Reavaliar antes de compilar de novo.
+
+Próximo passo independente em F5, conferir entrada de T manual e contexto do pós.
+A conexão ao host completo, as variantes de geometria, as revisões 2, 3 e 4
+e B20 seguem pendentes. As revisões 1 e 5 ligadas aos [22 adiados](BACKLOG.md#f5-22)
+continuam sem integração. Não reabrir os cálculos adiados. B22 e a barreira de saída
+permanecem. F6 ainda não começou.
+
 ## F5 retomada com escopo reduzido · 01/01/2027 às 23h52 BRT
 
 A partir de `e387a258`, Alex autorizou continuar o restante do porte. A pausa anterior
