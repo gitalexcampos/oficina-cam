@@ -12,6 +12,8 @@ mod closed;
 mod form_lateral;
 mod joint;
 mod lateral;
+mod lateral_leads;
+mod lead_chains;
 mod line_passes;
 mod lines;
 mod pocket;
@@ -21,6 +23,7 @@ mod validate;
 use super::active;
 use super::cutter::{self, Cutter};
 use super::holes::slope_for_angle;
+use super::leads::{self, options::Leads};
 pub(super) use pocket::pocket;
 use validate::Job;
 
@@ -238,7 +241,22 @@ fn trace(input: &Value, job: &Job, cancelled: &dyn Fn() -> bool) -> Plan<Value> 
             .map(|edge| edge.points)
             .collect()
     };
-    if matches!(p["tool"].as_str(), Some("roundover" | "form")) {
+    let shaped = matches!(p["tool"].as_str(), Some("roundover" | "form"));
+    if let Some(leads) = Leads::of(p)? {
+        let chains: Vec<_> = chains.iter().map(Vec::as_slice).collect();
+        let planner = |rows: &[Vec<Point>]| {
+            let moves = line_passes::edge(rows, p, &job.origin, &[z], cancelled)?;
+            Ok((moves, vec![z]))
+        };
+        let planner: Option<&dyn Fn(&[Vec<Point>]) -> Plan<lead_chains::Planned>> =
+            if shaped { Some(&planner) } else { None };
+        let (mut result, levels) = lead_chains::plan(&chains, p, &leads, z, planner, cancelled)?;
+        if shaped {
+            result["levels"] = json!(levels);
+        }
+        return Ok(result);
+    }
+    if shaped {
         let moves = line_passes::edge(&chains, p, &job.origin, &[z], cancelled)?;
         let mut result = moves.into_json();
         result["levels"] = json!([z]);
@@ -340,10 +358,17 @@ pub(super) fn calculate_with_choice(
     use crate::drafts::plunge::Intent;
     use oficina_parity::editor::preferences::Language;
     check(cancelled)?;
+    // `input` keeps the option as it was sent. The choice is bound to it.
     let intent = choices
         .authorize(&input["p"], number, operation)
         .map_err(|denied| denied.message(Language::Pt))?;
-    run(input, cancelled, intent == Some(Intent::VerticalProfile))
+    let vertical = intent == Some(Intent::VerticalProfile);
+    if vertical || input["p"].get("leads").is_none() {
+        return run(input, cancelled, vertical);
+    }
+    let mut input = input.clone();
+    leads::prepare(&mut input)?;
+    run(&input, cancelled, false)
 }
 
 fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Value> {
@@ -362,6 +387,9 @@ fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Va
         if m.get("assemblyParts").is_some() || m.get("assemblyIssues").is_some() {
             return Err(VERTICAL.into());
         }
+        if p.get("leads").is_some_and(|v| v["enabled"] != false) {
+            return Err(VERTICAL.into());
+        }
     }
     if !input["job"]["fixtures"].is_null()
         && !input["job"]["fixtures"]
@@ -369,8 +397,6 @@ fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Va
             .is_some_and(Vec::is_empty)
         || input["job"]["assemblyProfile"] == true
         || !input["job"]["machine"].is_null()
-        || p.get("leads")
-            .is_some_and(|v| !(authorized && v["enabled"] == false))
         || active(&p["rotaryFinish"])
         || active(&p["cylinderTrace"])
         // The presence of these fields is enough to change the calculation.
@@ -411,6 +437,9 @@ fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Va
         } else {
             check_flute(p, &result)?;
         }
+    }
+    if !authorized {
+        leads::certify(p, &mut result)?;
     }
     Ok(result)
 }

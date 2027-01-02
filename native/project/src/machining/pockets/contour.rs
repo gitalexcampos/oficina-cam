@@ -1,6 +1,9 @@
-//! Fixed mesh, convex rectangular DXF pocket. No fixture, lead, projected arc
+//! Fixed mesh, convex rectangular DXF pocket. No fixture, projected arc
 //! or non-flat profile is accepted by this branch. All lattice checks precede delivery.
 use super::*;
+use crate::machining::cavity;
+use crate::machining::leads::options::Leads;
+use crate::machining::leads::pocket::{Layer, PocketLeads, Window};
 use std::f64::consts::SQRT_2;
 
 fn depth(scope: &Pocket) -> Plan<Vec<f64>> {
@@ -400,6 +403,26 @@ pub(super) fn plan(scope: &Pocket) -> Plan<Value> {
     let mut cells = 0;
     let mut checked = 0;
     let mut last = json!({});
+    let round = |q: Pose| snapped(&scope.origin, q);
+    let leads = Leads::of(p)?;
+    // The full clearance of the selection decides every move of a lead.
+    let mut opening = match leads {
+        Some(_) => cavity::geometry(scope.model, &[scope.cavity], true, scope.cancelled)?.regions,
+        None => Vec::new(),
+    };
+    let mut ends = leads
+        .map(|leads| PocketLeads::new(p, leads, None))
+        .transpose()?;
+    let window = Window {
+        h,
+        nx: grid.nx,
+        ny: grid.ny,
+        ..Window::default()
+    };
+    let mut padded = vec![false; grid.field.len()];
+    for (cell, &distance) in padded.iter_mut().zip(&grid.field) {
+        *cell = distance > 0.;
+    }
     for &z in &levels {
         let mut rows = vec![];
         let position = paths.last().and_then(|row| row.last()).copied();
@@ -430,8 +453,24 @@ pub(super) fn plan(scope: &Pocket) -> Plan<Value> {
             if let Some(v) = prev {
                 seam(row, v);
             }
-            verify_linear(row, &scope.origin)?;
+            if ends.as_ref().is_some_and(|ends| ends.leads.reverse) {
+                row.reverse();
+            }
             prev = row.last().copied();
+        }
+        let layer = Layer {
+            window,
+            mask: &padded,
+            z,
+            pocket: 0,
+            cut_radius: diameter / 2.,
+            round: &round,
+        };
+        if let Some(ends) = &ends {
+            ends.prepare(&mut rows, &layer, &mut opening)?;
+        }
+        for row in &rows {
+            verify_linear(row, &scope.origin)?;
         }
         let offsets = rows.len();
         let (mut strokes, q, total) = residual(scope, &grid, &rows, z, guard)?;
@@ -463,21 +502,27 @@ pub(super) fn plan(scope: &Pocket) -> Plan<Value> {
         if rows.is_empty() {
             return Err("A fresa não cabe na área nessa altura. Confira o diâmetro, a face e a altura do acabamento.".into());
         }
+        if let Some(ends) = &mut ends {
+            ends.layer(&mut rows, paths.len(), &layer, &mut opening)?;
+        }
         direct.push(Value::Null);
-        let mut distance = 0.;
+        let (mut distance, mut joined) = (0., 0);
         for pair in rows.windows(2) {
             let a = snapped(&scope.origin, *pair[0].last().unwrap());
             let b = snapped(&scope.origin, pair[1][0]);
-            if scope.room([a[0], a[1]]).min(scope.room([b[0], b[1]])) < guard - 0.001 {
-                return Err(OUTSIDE.into());
+            let room = scope.room([a[0], a[1]]).min(scope.room([b[0], b[1]]));
+            if (a[2] - b[2]).abs() > 1e-9 || room < guard - 0.001 {
+                direct.push(Value::Null);
+                continue;
             }
+            joined += 1;
             distance += length(b[0] - a[0], b[1] - a[1]);
             direct.push(json!({"kind":"planar-contour","from":a,"to":b,"diameter":diameter,"allowance":allowance}));
         }
         let after = (travel(&rows, position) - distance).max(0.);
         last = json!({"z":z,"passes":offsets+usize::from(remaining>0),"offsetPasses":offsets,
             "optimization":{"orderedContours":rows.len(),"arcs":0,"rapidXYBefore":before,"rapidXYAfter":after,
-            "directLinks":rows.len()-1,"directDistance":distance}});
+            "directLinks":joined,"directDistance":distance}});
         layers.push(json!({"z":z,"paths":rows.len()}));
         paths.extend(rows);
     }
@@ -493,9 +538,11 @@ pub(super) fn plan(scope: &Pocket) -> Plan<Value> {
     last["automaticPasses"] = json!(true);
     last["resolution"] = json!(h);
     last["approximationMargin"] = json!(extra);
-    Ok(
-        json!({"paths":paths,"pathArcs":vec![json!([]);paths.len()],"pathDirectLinks":direct,"contours":last,
+    let mut result = json!({"paths":paths,"pathArcs":vec![json!([]);paths.len()],"pathDirectLinks":direct,"contours":last,
         "p":p,"origin":super::super::origin_json(&scope.origin),"limits":scope.limits,"modelSize":scope.size,
-        "orientation":scope.model["orientation"]}),
-    )
+        "orientation":scope.model["orientation"]});
+    if let Some(mut ends) = ends {
+        ends.finish(&mut result, paths.len())?;
+    }
+    Ok(result)
 }

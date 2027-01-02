@@ -49,7 +49,8 @@ const chamfer={
  */
 export function expectation(planned){
  const fields=['modelSize','limits','origin','chamfer','profileLines','profile2d','vcarve','levels',
-  'dovetailTrace','formLateral','jointProgram','operations','toolChanges'];
+  'dovetailTrace','formLateral','jointProgram','operations','toolChanges',
+  'leadMarkers','leadSignature','lateralLeadProof'];
  /** @type {Record<string,any>} */
  const expected={};
  for(const [key,value] of Object.entries(planned)){

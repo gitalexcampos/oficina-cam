@@ -8,6 +8,7 @@ use crate::machining::area::Area;
 use crate::machining::indexed::angle::acos;
 use crate::tooling;
 use std::f64::consts::PI;
+use std::fmt::{self, Write};
 
 const SAGITTA: f64 = 0.00101;
 
@@ -82,20 +83,38 @@ fn same(a: Point, b: Point) -> bool {
 
 /// JSON.stringify of a plain value, which writes integral doubles without .0.
 pub(in crate::machining) fn text(v: &Value) -> String {
+    let mut out = String::new();
+    // Writing into a string never fails.
+    let _ = write(v, &mut out);
+    out
+}
+
+/// The same text, for a value too large to copy.
+pub(in crate::machining) fn write(v: &Value, out: &mut impl Write) -> fmt::Result {
     match v {
-        Value::Number(n) => tooling::number(n.as_f64().unwrap_or(f64::NAN)),
+        Value::Number(n) => out.write_str(&tooling::number(n.as_f64().unwrap_or(f64::NAN))),
         Value::Array(a) => {
-            let items: Vec<_> = a.iter().map(text).collect();
-            format!("[{}]", items.join(","))
+            out.write_str("[")?;
+            for (i, v) in a.iter().enumerate() {
+                if i > 0 {
+                    out.write_str(",")?;
+                }
+                write(v, out)?;
+            }
+            out.write_str("]")
         }
         Value::Object(o) => {
-            let items: Vec<_> = o
-                .iter()
-                .map(|(k, v)| format!("{}:{}", json!(k), text(v)))
-                .collect();
-            format!("{{{}}}", items.join(","))
+            out.write_str("{")?;
+            for (i, (k, v)) in o.iter().enumerate() {
+                if i > 0 {
+                    out.write_str(",")?;
+                }
+                write!(out, "{}:", json!(k))?;
+                write(v, out)?;
+            }
+            out.write_str("}")
         }
-        _ => v.to_string(),
+        _ => write!(out, "{v}"),
     }
 }
 

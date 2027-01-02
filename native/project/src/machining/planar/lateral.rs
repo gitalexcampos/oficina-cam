@@ -366,5 +366,9 @@ pub(super) fn generate(
             lateral(pair, bounds, radius, z, shifts[i], radius)?
         });
     }
-    Ok(json!({"paths":paths,"dovetailTrace":{"channels":channels},"pathControl":"exact"}))
+    let (paths, found) = lateral_leads::apply(p, &channels, paths)?;
+    let mut result =
+        json!({"paths":paths,"dovetailTrace":{"channels":channels},"pathControl":"exact"});
+    lateral_leads::record(&mut result, found);
+    Ok(result)
 }

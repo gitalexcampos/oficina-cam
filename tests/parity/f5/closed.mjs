@@ -224,7 +224,8 @@ export function authorized(){
   ['island-near',pocket,{...wide,diameter:8.1,step:3},true],['neighbor',plate,{...both,diameter:14.5},true],
   ['clipped',pocket,{...wide,areaCavity:{...wide.areaCavity,clippedToModelBounds:true}},true],
   ['loose-tab',plate,{...count,...at(outline),marginX:0,marginY:0},true],['bull',ell,{tool:'bull',cornerRadius:.2},true],
-  ['fine',ell,{depth:.001,limitBottomOffset:-7.9},true]
+  ['fine',ell,{depth:.001,limitBottomOffset:-7.9},true],
+  ['leads-off',ell,{leads:{enabled:false,in:{length:-3}}}],['leads',ell,{leads:{enabled:true,in:{length:1}}},true]
  ];
  return list.map(([name,model,patch,reject=false])=>{
   const id='closed-vertical-'+name;

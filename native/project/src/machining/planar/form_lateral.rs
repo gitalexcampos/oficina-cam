@@ -319,9 +319,12 @@ pub(super) fn generate(
         shifts.push(shift);
         paths.push(row);
     }
-    Ok(json!({"paths":paths,"pathControl":"exact","formLateral":{
+    let (paths, found) = lateral_leads::apply(p, &channels, paths)?;
+    let mut result = json!({"paths":paths,"pathControl":"exact","formLateral":{
         "channels":channels,"shifts":shifts,
-        "proof":fingerprint(p, &input["model"]["size"])?,"minSafe":p["safe"]}}))
+        "proof":fingerprint(p, &input["model"]["size"])?,"minSafe":p["safe"]}});
+    lateral_leads::record(&mut result, found);
+    Ok(result)
 }
 
 /// assertFormLateral on the motion just planned, in the coordinates that the

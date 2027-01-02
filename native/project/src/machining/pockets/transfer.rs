@@ -1,7 +1,9 @@
 //! Heights between the rows of a 2D contour: local-links.js, and then
 //! contour-transfer-proof.js, which also shortens the change of layer. Without
-//! fixtures, leads, arcs or a second pocket, all refused before this point.
+//! fixtures, arcs or a second pocket, all refused before this point. A lead
+//! that moves an end keeps the plain heights.
 use super::*;
+use crate::machining::leads::options::Leads;
 use crate::machining::surface::links;
 
 /// Radial uncertainty of the certificates, as in local-links.js.
@@ -398,6 +400,9 @@ pub(super) fn finish(scope: &Pocket, mut plan: Value) -> Plan<Value> {
         scope.cancelled,
     )?;
     links::record(&mut plan, &local);
+    if Leads::of(p)?.is_some_and(|leads| !leads.automatic()) {
+        return Ok(plan);
+    }
     let points: usize = paths.iter().map(Vec::len).sum();
     if scope.limits["assumesClearedAbove"] == true || paths.len() > 10_000 || points > 100_000 {
         return Ok(plan);

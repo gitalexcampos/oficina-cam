@@ -76,8 +76,10 @@ impl OrdinaryJob {
     pub fn complete(self, answer: Result<String, String>) -> Reply {
         let Pending { mut work, job } = self.0;
         // The worker dropped it from its own copy of the request.
-        drop_disabled_leads(&mut work.input);
-        let result = if work.signal.load(Ordering::Acquire) {
+        let ready = leads::prepare(&mut work.input);
+        let result = if let Err(refused) = ready {
+            Err(refused)
+        } else if work.signal.load(Ordering::Acquire) {
             Err("cancelled".into())
         } else {
             answer.and_then(|v| {

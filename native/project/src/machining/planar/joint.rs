@@ -265,7 +265,10 @@ pub(super) fn generate(
     layer(z);
     let trace = json!({"channels":channels,"section":section});
     if p["jointRoughing"] == "none" {
-        return Ok(json!({"paths":rows,"dovetailTrace":trace,"pathControl":"exact"}));
+        let (rows, found) = lateral_leads::apply(p, channels, rows)?;
+        let mut result = json!({"paths":rows,"dovetailTrace":trace,"pathControl":"exact"});
+        lateral_leads::record(&mut result, found);
+        return Ok(result);
     }
     let measures = Section {
         height,
@@ -273,7 +276,8 @@ pub(super) fn generate(
         offset,
     };
     let rough = rough_passes(&frame, &measures, p, z, r, cancelled)?;
-    program(input, job, [rough, rows], trace)
+    let (rows, found) = lateral_leads::apply(p, channels, rows)?;
+    program(input, job, [rough, rows], trace, found)
 }
 
 /// jointRoughParameters. Only the fields of the tool come from the library.
@@ -326,7 +330,13 @@ fn rough_parameters(p: &Value) -> Plan<Value> {
 }
 
 /// generateJoint and createProgram. Two cutters, never the finish alone.
-fn program(input: &Value, job: &Job, rows: [Vec<Vec<Pose>>; 2], trace: Value) -> Plan<Value> {
+fn program(
+    input: &Value,
+    job: &Job,
+    rows: [Vec<Vec<Pose>>; 2],
+    trace: Value,
+    found: Option<[Value; 2]>,
+) -> Plan<Value> {
     let (model, p) = (&input["model"], &input["p"]);
     let rough = rough_parameters(p)?;
     let cutter = validate::family(model, &rough)?;
@@ -366,8 +376,12 @@ fn program(input: &Value, job: &Job, rows: [Vec<Vec<Pose>>; 2], trace: Value) ->
         stage(1, number, finish, &rows[1]),
     ];
     operations[1]["result"]["dovetailTrace"] = trace;
-    Ok(
-        json!({"paths":rows.concat(),"operations":operations,"toolChanges":1,
-        "jointProgram":true,"pathControl":"exact"}),
-    )
+    let marks = found.as_ref().map(|[marks, _]| marks.clone());
+    lateral_leads::record(&mut operations[1]["result"], found);
+    let mut result = json!({"paths":rows.concat(),"operations":operations,"toolChanges":1,
+        "jointProgram":true,"pathControl":"exact"});
+    if let Some(marks) = marks {
+        result["leadMarkers"] = marks;
+    }
+    Ok(result)
 }

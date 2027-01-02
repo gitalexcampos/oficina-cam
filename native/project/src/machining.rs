@@ -11,6 +11,7 @@ mod form_profile;
 pub mod holes;
 mod indexed;
 mod js_sort;
+mod leads;
 pub use indexed::hypot as indexed_hypot;
 pub use indexed::{indexed_access, indexed_stock, machine_differs, Position, Progress, Sequence};
 mod planar;
@@ -144,10 +145,12 @@ impl Work {
             Err("cancelled".into())
         } else {
             // The choice to plunge is bound to the parameters as they were sent.
-            if self.authority.is_none() {
-                drop_disabled_leads(&mut self.input);
-            }
-            calculate(&self.input, &cancelled, self.authority.as_mut())
+            let ready = if self.authority.is_none() {
+                leads::prepare(&mut self.input)
+            } else {
+                Ok(())
+            };
+            ready.and_then(|()| calculate(&self.input, &cancelled, self.authority.as_mut()))
         };
         let result = if cancelled() {
             Err("cancelled".into())
@@ -242,16 +245,6 @@ fn calculate(
     }
 }
 
-/// lead-motion.js::checkedLeadParameters removes the disabled option before
-/// any planner reads the parameters. Anything else stays, to be refused there.
-fn drop_disabled_leads(input: &mut Value) {
-    if input["p"]["leads"]["enabled"] == false {
-        if let Some(p) = input["p"].as_object_mut() {
-            p.shift_remove("leads");
-        }
-    }
-}
-
 /// Differential probe for directed geometry queries and resolved worker requests.
 /// No proof data is accepted as a calculation input.
 pub fn compare(mut input: Value, interrupted: impl Fn() -> bool) -> Result<Value, String> {
@@ -261,6 +254,7 @@ pub fn compare(mut input: Value, interrupted: impl Fn() -> bool) -> Result<Value
         Some("area") => return area::probe(&input, &interrupted),
         Some("pocket") => return planar::pocket(&input),
         Some("height") => return pockets::height(&input),
+        Some("pocket-leads") => return leads::probe(&input, &interrupted),
         Some("trim") => return rotary::trim(&input, &interrupted),
         Some("link") => return rotary::air_link(&input, &interrupted),
         Some("assembly") => return assembly::place(&input),

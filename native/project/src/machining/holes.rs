@@ -226,7 +226,7 @@ fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Result<
         },
     )?;
     if let Some(leads) = p.get("leads") {
-        options::reject_leads(leads)?;
+        options::reject_leads(p, leads)?;
         // Disabled leads are removed by checkedLeadParameters.
         params
             .as_object_mut()

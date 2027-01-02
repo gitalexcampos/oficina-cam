@@ -46,13 +46,15 @@ fn to_fixed(x: f64, scale: f64) -> f64 {
     let delta = x.abs().mul_add(scale, -(lo + 0.5));
     ((lo + if delta >= 0. { 1. } else { 0. }) / scale).copysign(x)
 }
-fn snapped(origin: &Origin, v: Pose) -> Pose {
+pub(super) fn snapped(origin: &Origin, v: Pose) -> Pose {
     origin.from_work(origin.to_work(v).map(rounded))
 }
 
 struct Pocket<'a> {
     model: &'a Value,
     p: &'a Value,
+    /// The selected opening, as the planner of the original receives it.
+    cavity: &'a Value,
     origin: Origin,
     limits: Value,
     size: Pose,
@@ -178,13 +180,12 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
         || !input["previousOperations"].is_null()
         || !input["machine"].is_null()
         || p["profilePassMode"] == "vertical"
-        || !p["assemblyIds"].is_null()
+        || p.get("assemblyIds").is_some()
         || !p["rotaryAngle"].is_null()
         || !p["rotaryFinish"].is_null()
         || !p["cylinderTrace"].is_null()
         || p["restMachining"] == true
         || p["smoothPath"] == true
-        || p.get("leads").is_some()
         || !input["job"].is_null()
         || !p["holderDiameter"].is_null()
         || !p["holderLength"].is_null()
@@ -327,6 +328,7 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
     let scope = Pocket {
         model,
         p,
+        cavity: c,
         origin,
         limits,
         size,
@@ -338,12 +340,13 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
         cancelled,
     };
     check(cancelled)?;
-    let result = if p["operation"] == "adaptive2d" {
+    let mut result = if p["operation"] == "adaptive2d" {
         helix::plan(&scope)
     } else {
         contour::plan(&scope).and_then(|plan| transfer::finish(&scope, plan))
     }?;
     super::planar::check_reach(p, &result, cancelled)?;
+    super::leads::certify(p, &mut result)?;
     Ok(result)
 }
 

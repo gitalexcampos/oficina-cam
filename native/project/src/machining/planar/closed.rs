@@ -4,14 +4,19 @@
 //! Drawings of circles alone with a flat end mill stay in `circle`, which also
 //! proves close neighbors. This module never admits two close circles.
 use super::*;
+use crate::machining::leads::options::{Leads, Side};
+use crate::machining::leads::selection::{bind, Binding};
+use crate::machining::leads::UNSAFE;
 use crate::machining::region::Stop;
 use crate::machining::surface::arc;
 use crate::machining::{cavity, refine::Level, refine::Stats};
+use leads::Around;
 use offset::{Field, Offset};
 use outline::{Circle, Profile};
 use row::{Layer, Metric, Sample};
 use tabs::Tabs;
 
+mod leads;
 mod offset;
 mod options;
 mod outline;
@@ -27,8 +32,6 @@ const CLEARANCE: &str =
     "Não há espaço livre para a descida vertical. Confira as guias e a folga da fresa.";
 const NEIGHBOR: &str =
     "Há outra borda selecionada dentro do alcance da fresa. Confira a distância entre os perfis.";
-const UNSAFE: &str =
-    "Sem folga comprovada para a entrada ou saída. Revise o lado, as medidas e os obstáculos.";
 const BUDGET: f64 = 1_500_000.;
 /// The JavaScript planner has no limit of its own for a stepped ramp. Past
 /// these the request is refused here as not covered: points of one ramp or of
@@ -72,11 +75,12 @@ fn circles_only(input: &Value) -> bool {
 }
 
 pub(super) fn generate(input: &Value, job: &Job, cancelled: Stop) -> Plan<Value> {
-    if circles_only(input) {
+    let leads = Leads::of(&input["p"])?;
+    if leads.is_none() && circles_only(input) {
         return circle::generate(input, &job.origin, &job.limits, cancelled);
     }
     options::validate(&input["p"], job)?;
-    let mut planner = Planner::new(input, job, cancelled)?;
+    let mut planner = Planner::new(input, job, leads.as_ref(), cancelled)?;
     planner.run()?;
     planner.finish()
 }
@@ -120,6 +124,10 @@ struct Planner<'a> {
     p: &'a Value,
     job: &'a Job,
     o: Options<'a>,
+    leads: Option<&'a Leads>,
+    /// The picked positions of each contour.
+    bindings: Vec<Binding>,
+    markers: Vec<Value>,
     cancelled: Stop<'a>,
     /// The mesh of a plain silhouette. Every other selection has sources.
     legacy: Option<Field<'a>>,
@@ -136,7 +144,12 @@ struct Planner<'a> {
 }
 
 impl<'a> Planner<'a> {
-    fn new(input: &'a Value, job: &'a Job, cancelled: Stop<'a>) -> Plan<Self> {
+    fn new(
+        input: &'a Value,
+        job: &'a Job,
+        leads: Option<&'a Leads>,
+        cancelled: Stop<'a>,
+    ) -> Plan<Self> {
         let (model, p) = (&input["model"], &input["p"]);
         let clipped = |data: &&Value| active(&data["clippedToModelBounds"]);
         let vertical = p["profilePassMode"] == "vertical";
@@ -145,6 +158,11 @@ impl<'a> Planner<'a> {
         }
         let profiles = outline::resolve(input, cancelled)?;
         let mut o = Options::new(input, job)?;
+        let mut bindings = Vec::new();
+        if let Some(leads) = leads {
+            let chains: Vec<_> = profiles.iter().map(|row| row.original.as_slice()).collect();
+            bindings = bind(leads, &chains)?;
+        }
         o.check_edges(p, &profiles)?;
         let count = profiles.len();
         let mut sources = Vec::with_capacity(count);
@@ -183,6 +201,9 @@ impl<'a> Planner<'a> {
             p,
             job,
             o,
+            leads,
+            bindings,
+            markers: Vec::new(),
             cancelled,
             legacy,
             sources,
@@ -210,8 +231,14 @@ impl<'a> Planner<'a> {
             if self.o.vertical && tracks.len() != self.sources.len() {
                 return Err(CLEARANCE.into());
             }
+            let (count, mut used) = (tracks.len(), Vec::new());
             for (index, track) in tracks.into_iter().enumerate() {
-                self.cut(index, track, compensation)?;
+                let source = if self.leads.is_some() {
+                    self.source_of(index, &track.xy, count, &mut used)?
+                } else {
+                    index
+                };
+                self.cut(source, track, compensation)?;
             }
         }
         if self.moves.rows.is_empty() {
@@ -422,9 +449,13 @@ impl<'a> Planner<'a> {
         let mut xy = track.xy;
         let reverse = match self.o.clockwise {
             Some(clockwise) => (outline::area(&xy) < 0.) != clockwise,
-            None => false,
+            None => self.leads.is_some_and(|leads| leads.reverse),
         };
-        if reverse {
+        let binding = self.bindings.get(index).cloned();
+        if let Some(binding) = &binding {
+            let circle = track.exact.or(track.helix);
+            xy = leads::start(&xy, binding, reverse, circle)?;
+        } else if reverse {
             xy.reverse();
         }
         let metric = Metric::new(&xy);
@@ -464,7 +495,20 @@ impl<'a> Planner<'a> {
             d: metric.length,
             ..row[0]
         });
-        self.bridges(index, &xy)?;
+        let cavity = self.bridges(index, &xy)?;
+        let mut around = binding.map(|binding| Around {
+            binding,
+            source: index,
+            owner: track.owner,
+            side: if self.o.inside != reverse {
+                Side::Left
+            } else {
+                Side::Right
+            },
+            kept: seam == 0,
+            compensation,
+            cavity,
+        });
         let lap = Lap {
             clockwise: outline::area(&xy) < 0.,
             xy: &xy,
@@ -474,20 +518,21 @@ impl<'a> Planner<'a> {
             helix: track.helix,
             mixed: track.mixed.then_some((index, compensation)),
         };
-        self.layers(&lap)
+        self.layers(&lap, around.as_mut())
     }
 
     /// The islands of a saved cavity, which an inside profile does not follow.
-    fn bridges(&mut self, index: usize, xy: &[Point]) -> Plan<()> {
-        if !self.o.vertical || !self.o.inside || self.p["areaMode"] != "cavity" {
-            return Ok(());
+    fn bridges(&self, index: usize, xy: &[Point]) -> Plan<Option<Field<'a>>> {
+        let asked = self.o.vertical || self.leads.is_some();
+        if !asked || !self.o.inside || self.p["areaMode"] != "cavity" {
+            return Ok(None);
         }
         let selected = cavity::selected(self.p)?;
         let Some(data) = selected.get(index) else {
-            return Ok(());
+            return Ok(None);
         };
         if data["loops"].as_array().is_none_or(|loops| loops.len() < 2) {
-            return Ok(());
+            return Ok(None);
         }
         let mut field = Field::cavities(&self.input["model"], &[data], self.cancelled)?;
         for ab in xy.windows(2) {
@@ -495,10 +540,10 @@ impl<'a> Planner<'a> {
                 return Err(UNSAFE.into());
             }
         }
-        Ok(())
+        Ok(Some(field))
     }
 
-    fn layers(&mut self, lap: &Lap) -> Plan<()> {
+    fn layers(&mut self, lap: &Lap, mut around: Option<&mut Around>) -> Plan<()> {
         let oz = self.job.origin.position[2];
         let stock = num(&self.job.limits["stockTop"])?;
         let mut previous = if self.o.continuous {
@@ -506,12 +551,21 @@ impl<'a> Planner<'a> {
         } else {
             self.o.entry_top
         };
+        let mut entry = self.moves.rows.len();
+        let mut joined = false;
+        if let Some(around) = around.as_deref_mut() {
+            if let Some(end) = self.approach(around, lap, previous)? {
+                previous = end;
+                joined = true;
+                entry += 1;
+            }
+        }
         let mut begin = 0.;
         for layer in 0..self.o.levels.len() {
             check(self.cancelled)?;
             let depth = ceil_z(self.o.levels[layer], oz);
             let start = previous.max(lap.row[0].floor);
-            let on = layer > 0;
+            let on = layer > 0 || joined;
             let mut partial = None;
             if self.o.partial {
                 let step = Layer {
@@ -544,6 +598,9 @@ impl<'a> Planner<'a> {
             }
             self.finish_laps(lap, partial, depth)?;
             previous = depth;
+        }
+        if let Some(around) = around {
+            self.leave(around, entry)?;
         }
         Ok(())
     }
@@ -741,11 +798,13 @@ impl<'a> Planner<'a> {
             Some(field) => field.report(),
             None => json!({"kind":"closed-profiles","profiles":self.sources.len()}),
         };
-        Ok(
-            json!({"paths":moves.rows,"pathFeeds":moves.feeds,"pathRampEnds":moves.ramp_ends,
+        let mut result = json!({"paths":moves.rows,"pathFeeds":moves.feeds,"pathRampEnds":moves.ramp_ends,
             "pathContinuations":moves.continuations,"pathEntryHeights":moves.entries,
-            "pathRetractHeights":moves.retracts,"pathArcs":moves.arcs,"profile2d":report,"mesh":mesh}),
-        )
+            "pathRetractHeights":moves.retracts,"pathArcs":moves.arcs,"profile2d":report,"mesh":mesh});
+        if self.leads.is_some() {
+            result["leadMarkers"] = Value::Array(self.markers);
+        }
+        Ok(result)
     }
 }
 

@@ -2,6 +2,7 @@
 //! direction sets the offset. Travel always follows the current source, even
 //! for flipped arrows. The passes are in line_passes.rs.
 use super::*;
+use crate::machining::leads::options::Leads;
 
 const STALE: &str =
     "A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.";
@@ -343,8 +344,20 @@ pub(super) fn generate(input: &Value, job: &Job, cancelled: &dyn Fn() -> bool) -
     if input["model"]["dxf"].is_null() {
         check_top(p, cutter)?;
     }
-    let (moves, levels) = line_passes::contour(&lines, p, job, bottom, cancelled)?;
-    let mut result = moves.into_json();
+    let (mut result, levels) = if let Some(leads) = Leads::of(p)? {
+        let chains: Vec<_> = lines.iter().map(|line| line.xy.as_slice()).collect();
+        let planner = |rows: &[Vec<Point>]| {
+            let turned = lines.iter().zip(rows).map(|(line, row)| Line {
+                xy: [row[0], row[1]],
+                shift: line.shift,
+            });
+            line_passes::contour(&turned.collect::<Vec<_>>(), p, job, bottom, cancelled)
+        };
+        lead_chains::plan(&chains, p, &leads, bottom, Some(&planner), cancelled)?
+    } else {
+        let (moves, levels) = line_passes::contour(&lines, p, job, bottom, cancelled)?;
+        (moves.into_json(), levels)
+    };
     result["profileLines"] = json!({"count":lines.len(),"levels":levels});
     Ok(result)
 }

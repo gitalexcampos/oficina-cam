@@ -80,7 +80,7 @@ pub(super) struct Tabs {
     base: f64,
 }
 
-fn nearest(metric: &Metric, point: Point) -> (Spot, f64) {
+pub(super) fn nearest(metric: &Metric, point: Point) -> (Spot, f64) {
     let mut best = (metric.at(0.), f64::INFINITY);
     for (i, ab) in metric.ring.windows(2).enumerate() {
         let (a, b) = (ab[0], ab[1]);
@@ -198,6 +198,11 @@ impl Tabs {
             return Err(UNSUPPORTED.into());
         }
         Ok(())
+    }
+
+    pub(super) fn any(&self, owner: Option<usize>) -> bool {
+        let held = |tab: &Tab| owner.is_none_or(|owner| owner == tab.owner);
+        self.rows.iter().any(held)
     }
 
     /// profileTabFloor. The tabs of one contour, or all of them.

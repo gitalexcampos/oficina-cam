@@ -64,7 +64,7 @@ fn check(editor: &Editor, row: &Value) {
 }
 #[test]
 fn authorized_worker_matches_js() {
-    assert_eq!(reference().len(), 77);
+    assert_eq!(reference().len(), 79);
     let mut errors = Vec::new();
     for row in reference() {
         let outcome = open(&row["input"]).and_then(|mut editor| {

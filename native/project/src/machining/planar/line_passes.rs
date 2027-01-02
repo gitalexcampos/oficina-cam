@@ -9,11 +9,11 @@ const SHORT: &str = "O traço é curto demais para uma entrada em rampa segura."
 /// Rows of feed moves, each with the metadata that the writer needs.
 #[derive(Default)]
 pub(super) struct Moves {
-    rows: Vec<Vec<Pose>>,
-    ramp_ends: Vec<usize>,
-    heights: Vec<f64>,
-    feeds: Vec<f64>,
-    continuations: Vec<bool>,
+    pub rows: Vec<Vec<Pose>>,
+    pub ramp_ends: Vec<usize>,
+    pub heights: Vec<f64>,
+    pub feeds: Vec<f64>,
+    pub continuations: Vec<bool>,
 }
 
 impl Moves {

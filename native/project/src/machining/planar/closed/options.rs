@@ -55,6 +55,7 @@ pub(super) fn validate(p: &Value, job: &Job) -> Plan<()> {
     let known = |v: &Value| v.as_str().is_some_and(|v| listed.contains(&v));
     if p.get("profileDirection").is_some_and(|v| !known(v))
         || p.get("profileDirection").is_some() && !steep(p)
+        || directed(p) && p["leads"]["reverse"] == true
     {
         return Err(DIRECTION.into());
     }
