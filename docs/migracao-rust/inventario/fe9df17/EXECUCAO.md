@@ -2,6 +2,19 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## Tela · Etapa T2, tablet · 02/01/2027
+
+`8f9f6cee` e `8a3caa33`, trazidos da frente da tela sem mudança. [Divergências](TELA-PLANO.md). Uma só montagem para os
+dois sentidos, com o estado e os comandos do clássico: abas, faixa, menus, atalhos com arrasto, gaveta do projeto, cena,
+painel e barra de estado. Nenhuma lógica de cálculo mudou. Feita em Sonnet 5.6, esforço médio.
+
+Na cópia da frente passaram a F3 na web nos três formatos, os testes do cliente e dos idiomas, um por vez, e a
+comparação do editor inteiro em paisagem. Em paralelo, os testes do cliente caíram duas vezes com `0xC0000005`. Na
+junção, o cliente compila com a F1 da etapa F no Windows. Nada mais foi repetido.
+
+O retrato tem prioridade baixa, a pedido do mantenedor. "Recalcular operações" continua visível com tudo calculado,
+porque a F3 usa o botão nesse estado. Fica para a T3. Não houve teste em aparelho físico nem da F3 no Windows.
+
 ## Tela · Etapa T1, formato clássico · 02/01/2027
 
 De `5099ec81` a `6d45a21a`, trazidos da frente da tela sem mudança. [Plano, áreas e divergências](TELA-PLANO.md).
@@ -23,8 +36,8 @@ Cada frente tem a sua cópia do repositório e arquivos exclusivos. Compila uma 
 | Frente | Branch | Execução | Situação |
 |---|---|---|---|
 | F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A a E e F1 concluídas |
-| Tela igual à antiga | `experiment/131-tela`, só local | Claude Code, Sonnet 5.6, esforço médio | Clássico junto, tablet em andamento |
-| Começo da F6 | `experiment/131-f6`, só local | Codex, `gpt-6.3-astra`, esforço alto | Primeiro pacote em revisão, movimentos em andamento |
+| Tela igual à antiga | `experiment/131-tela`, só local | Claude Code, Sonnet 5.6, esforço médio | Clássico e tablet juntos |
+| Começo da F6 | `experiment/131-f6`, só local | Codex, `gpt-6.3-astra`, esforço alto | Etapas 1 e 3 a 9 em bancada, as três últimas à espera de revisão |
 
 Alex autorizou as duas frentes novas no mesmo dia. A coordenação confere cada entrega, pede a revisão independente,
 faz os commits da F6 e junta tudo nesta branch.
