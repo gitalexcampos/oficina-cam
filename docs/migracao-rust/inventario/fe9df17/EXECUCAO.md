@@ -2,6 +2,17 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · T manual e biblioteca ativa do painel · 02/01/2027
+
+Testados `58b110c3` e `5e4c23cf`. [Provas, comandos e limites](F5-PROGRAMA-T.md).
+Em dez idiomas no Windows e Edge, 110 edições de T por alvo e dez cenários de
+biblioteca por alvo. Passaram as regressões afetadas. Recusas e anulação da
+autorização anterior verificadas. Sem troca de pós ao vivo no Rust ou gravação
+de dados pessoais. Resta levar o programa ativo do host ao painel com a revisão
+correta. Ainda faltam P16–17, variantes de P21–34, V-IMP e FRT-16 no conjunto.
+A validação de F5 continua aberta. F6, saída de máquina e publicação seguem fechadas.
+Os [22 casos adiados](BACKLOG.md#f5-22), B20, B22 e as cinco revisões permanecem.
+
 ## F5 · Programa e ferramentas · 02/01/2027
 
 Após a decisão registrada em `9e2fa0a5`, testado `9df313ddb2afce2053bdd3811755d3adc2df0c1f`.

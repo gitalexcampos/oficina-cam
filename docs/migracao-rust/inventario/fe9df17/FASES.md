@@ -81,9 +81,11 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   em `48eb92ea`. Passaram 14 comparações por alvo e cinco testes nativos.
 - [x] [Programa do setup no editor](F5-PROGRAMA-T.md) em `9df313dd`. Aviso de T,
   trocas de família de broca e alojamento cônico com cinco linhas, em Windows e Edge.
-- [ ] Ligar a origem desse retrato ao cliente completo, incluindo biblioteca ativa,
-  revisão, T manual e mudança de pós. Não há persistência ou homologação da sequência
-  na prova do componente.
+- [x] [T manual e catálogo do painel](F5-PROGRAMA-T.md#edição-manual-e-catálogo-do-painel--02012027).
+  Em `58b110c3` e `5e4c23cf`, dez idiomas no Windows e no Edge, com aviso conforme o pós.
+- [ ] Ligar o retrato do setup ativo ao cliente completo, com revisão, armazenamento da
+  biblioteca e mudança de pós durante a edição. A prova do componente não habilita
+  persistência ou homologação da sequência.
 
 - [x] [Clique nas peças da montagem fixa](F5-FUROS-STEP.md#clique-nas-peças-da-montagem-fixa)
   em `c54b5448c461dba32e787168dd9a7a7fedf47eac`. Doze cenários nos dois alvos e dez idiomas.

@@ -74,6 +74,70 @@ com máquina, estoque em sequência ou saída NC. A biblioteca de fábrica foi u
 nas duas provas visuais. Os demais cadastros e a biblioteca vinculada ao host
 exigem prova própria.
 
+## Edição manual e catálogo do painel · 02/01/2027
+
+**T manual em `58b110c3dc088681df4c0cae30d8cea0d689c315`.** Com programa do setup,
+o campo Ferramenta nº passa a atualizar os metadados e o aviso. O nome da operação
+e a refrigeração são preservados. No portátil foram exercitados três cenários de pós
+pela faixa Pós-processar, sem saída de máquina. São Mach3 automático, Mach3 com
+pausa manual e Mach4. A [captura sintética](../../../../native/project/tests/editor/setup_numbers.json)
+inclui 60 entradas válidas, com a linha T31 desmarcada, uma geometria idêntica
+e ferramentas distintas. Os pós foram lidos na abertura da operação no Rust.
+
+Em dez idiomas, cada painel recebeu 110 edições. Às 60 da referência somam-se
+quarenta controles negativos do editor e dez retornos a T31. Vazio, zero,
+fracionário e acima de 999 não deixam salvar ou calcular com o número anterior.
+Ao invalidar o campo o Rust descarta a prévia e a escolha de mergulho, mesmo
+se for redigitado o T anterior. Esta última é prova de segurança do editor.
+O número incompleto não entra no programa. Sete testes do estado, cinco da
+numeração, três de painel Windows e 40 sessões no Edge, incluindo nova execução
+dos percursos afetados. Evidências em `project-6.log`, `windows-6.log`,
+`edge-6.log`, `panel6` e `numbers.json`.
+
+**Biblioteca em `5e4c23cf2bb89d32810182485a6501e73989c7eb`.** O ponto de entrada
+compartilhado `OperationPanel::open` separa o catálogo `editorLibrary` da requisição.
+Se fornecido, o retrato precisa das três partes de `Library::backup` e do contexto
+do programa. A validação é a mesma de `Library::open`. A ausência de catálogo
+na bancada usa o perfil de fábrica anterior. Uma biblioteca vazia válida permanece
+vazia. O catálogo não segue para o trabalhador e não substitui a escolha explícita.
+Dez testes Windows, incluindo danos nas três partes e tentativa de fornecer
+autorização. Dez casos de seleção no painel por alvo cobrem a ordem de cadastro,
+os T dos exemplos, o maior corte útil e o desempate de V. A referência desses dez
+casos foi `defaultToolForOperation` no Node, com dados sintéticos. Quando T32 está
+na biblioteca e T33 na lista, a broca temporária recebe T34. Os três grupos do
+Edge somaram 30 cenários, com 35 saídas e uma recusa já contadas nos percursos
+do primeiro lote. Nenhum total foi somado outra vez à paridade.
+
+| Prova | SHA-256 |
+|---|---|
+| numbers.json | `cce602a18533146b74c4a9eb1b98e88a1279e0b94f3ffd3d6dcde5aee6600c9b` |
+| panel6/operation_web_bg.wasm | `9e8f77adfdb91efcd0c8013b2f864e196046fdd27b5bfbe615596b84f473e3e9` |
+| panel6/machining_web_bg.wasm | `e1d12102b0801bc85434f762299ba2e2457530feb91387c565cb51780705aade` |
+| panel7/operation_web_bg.wasm | `ac6d674457846207944d1d3980bd138f16fe6ad699861647697ab2e45850c63e` |
+| panel7/machining_web_bg.wasm | `1848060aa76f6bb718fecc82c3f0f01c721474d3521330c751e2829418771389` |
+
+Para repetir a partir do último código, usar a mesma preparação abaixo.
+Gerar os dois módulos na pasta nova antes de executar os painéis. Reaproveitar
+a captura `setup.json` ou gerar outra pelo portátil. Comparar a captura adicional
+de números sem substituir o arquivo do repositório.
+
+```powershell
+$env:OFICINA_SETUP_NUMBERS=Join-Path $dir 'numbers.json'
+node tests/parity/f5/setup-number-panel.mjs
+if($LASTEXITCODE){throw 'Captura'}
+node --input-type=module -e "import fs from 'node:fs';import assert from 'node:assert/strict'; `
+ const read=f=>JSON.parse(fs.readFileSync(f));assert.deepEqual(read(process.env.OFICINA_SETUP_NUMBERS), `
+ read('native/project/tests/editor/setup_numbers.json'))"
+if($LASTEXITCODE){throw 'Conferir a captura'}
+cargo test @ui --test operation_editor -- active_library_owns_defaults_and_example_numbers `
+    damaged_catalog_cannot_silently_change_the_default manual_number_and_post_warning calculate_after_automatic_changes tools:: --test-threads=1
+node tests/parity/f5/panels.mjs setup-library setup-number setup-paths
+```
+
+Persistência real, troca de pós com editor aberto, entrada pelo cliente completo e
+biblioteca pessoal seguem fora das provas acima. A validação não abre caminhos
+de usinagem para pedidos pendentes.
+
 ## Reprodução
 
 Usar uma árvore extraída do commit indicado em [EXECUCAO](EXECUCAO.md) para
