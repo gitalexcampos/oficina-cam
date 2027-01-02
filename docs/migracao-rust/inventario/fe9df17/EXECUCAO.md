@@ -22,7 +22,7 @@ Cada frente tem a sua cópia do repositório e arquivos exclusivos. Compila uma 
 
 | Frente | Branch | Execução | Situação |
 |---|---|---|---|
-| F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A, B, C e D concluídas |
+| F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A a E concluídas |
 | Tela igual à antiga | `experiment/131-tela`, só local | Claude Code, Sonnet 5.6, esforço médio | Clássico junto, tablet em andamento |
 | Começo da F6 | `experiment/131-f6`, só local | Codex, `gpt-6.3-astra`, esforço alto | Primeiro pacote em revisão, movimentos em andamento |
 
@@ -46,6 +46,20 @@ Levantamentos só de leitura sobre `19ac43ac`, sem código e sem testes. Uma ses
   hoje. A escolha dele fica na etapa 20 da F6, com a licença conferida.
 - **Falha gráfica.** Não foi encontrado no porte tratamento de perda do dispositivo ou da superfície. O aplicativo
   antigo restaura a cena ou desenha em 2D. Fica na F7.
+
+## F5 · Etapa E, entradas e saídas · 02/01/2027
+
+[Arquivos, limites, uso pela etapa F e prova](F5-ENTRADAS-SAIDAS.md).
+
+Em `30d1f9e9`, entradas e saídas ativas na gravação, nas linhas, nos encaixes, no perfil fechado, nos círculos e no
+bolsão retangular. O grupo novo `leads` tem 2.295 casos iguais no Windows e em WASM. Uma revisão independente aprovou,
+inclusive os dois ajustes que a etapa D deixou sem revisão, e conferiu as correções desta etapa antes do commit.
+
+Superfícies, Adaptativo 3D e Adaptativo 2D com estratégia têm módulos próprios no JavaScript e seguem recusados com
+entrada ativa, até as suas etapas. Sem mudança em margens, `PlungeChoices`, simulação de sequência, pós ou saída NC.
+Achado B56 no [backlog](BACKLOG.md#achado-na-etapa-e).
+
+Próxima etapa F do [plano](F5-PLANO.md), em contexto novo. F5 aberta com as [pendências](F5-PENDENCIAS.md).
 
 ## F5 · Etapa D, perfil fechado do Contorno 2D · 02/01/2027
 

@@ -157,6 +157,11 @@ Diferenças do porte em pedidos que a tela não monta, salvo indicação. Nenhum
 - **B55 · Baixa, no JavaScript e no porte.** Na descida vertical, a falta de folga para uma ilha da cavidade responde
   com a mensagem de entrada ou saída, que essa operação não aceita.
 
+## Achado na etapa E
+
+- **B56 · Baixa no porte.** Na descida vertical autorizada, `leads` malformado recebe a recusa da descida. O JavaScript
+  responde antes que as posições e medidas precisam ser conferidas. Os dois recusam. Falta igualar só a mensagem.
+
 ## Achados na sequência 3+1
 
 Encontrados no app antigo ao conferir [P33](F5-POSICOES.md). O Rust repete B32 e B33. Avaliar depois.

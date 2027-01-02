@@ -37,7 +37,7 @@ Cada linha é uma etapa. A coordenação pode juntar na mesma sessão etapas de 
 | B | Concluída. [2D curtos](F5-REGIOES.md): ferramentas em linha, macho em dois programas, lateral de forma | A | 1 |
 | C | Concluída. [Regiões](F5-REGIOES.md): área, cavidade, silhueta e faces, com o faceamento por área | A | 1 |
 | D | Concluída. [Perfil fechado](F5-PERFIL-FECHADO.md) não circular, silhueta, perfil CAD e rampas | A, C | 1 |
-| E | Entradas e saídas em todas as famílias | B, D | 1 |
+| E | Concluída. [Entradas e saídas](F5-ENTRADAS-SAIDAS.md) nas famílias que o porte já calcula. Superfícies, Adaptativo 3D e 2D com estratégia seguem com G, H, I e L | B, D | 1 |
 | F | `contours2d` geral: polígonos, arcos, ilhas, camadas, paredes e pontas abertas | C | 2 |
 | G | Paralelo adaptativo, arcos, multicamada e suavização | A | 2 |
 | H | Curvas de nível e crista em malha geral, com reforço | C | 2 |
