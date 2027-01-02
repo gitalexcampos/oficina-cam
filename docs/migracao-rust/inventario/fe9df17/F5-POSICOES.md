@@ -31,13 +31,14 @@ entregue à linha errada. Apontou quatro defeitos do porte, corrigidos antes da 
 
 * Em dez estados com giro fora de 90°, aceitamos até 10⁻¹² mm. Versões diferentes do V8 já divergem entre si no último bit
   do seno. Nos demais a igualdade é exata.
-* Um botão que no app antigo fica aceso e ignora o clique aparece desabilitado.
+* Duas diferenças pequenas ficam para o encaixe no cliente. Um botão que no app antigo fica aceso e ignora o clique
+  aparece desabilitado (B36). O motivo de uma linha acompanha a troca de idioma (B34).
 * No Windows a prova calcula dentro do clique e não tem o que cancelar. Os dois roteiros de cancelamento
   terminam ali antes dessa etapa. O Edge e um teste da biblioteca cobrem o descarte.
 * A janela de prova usa a fonte e o tema padrão. Lugares, nomes, campos e fluxo seguem o app antigo.
 * Cálculo com placa, castanhas ou contraponto continua recusado até F6 e P19. Ordem e edição das linhas, tempo
   estimado, formulário da máquina e encaixe no cliente completo não fazem parte deste bloco.
-* Só furação manual foi calculada nas posições. Achados B32 a B35 no [backlog](BACKLOG.md#achados-na-sequência-31).
+* Só furação manual foi calculada nas posições. Achados B32 a B36 no [backlog](BACKLOG.md#achados-na-sequência-31).
 
 Sem mudança em margens, simulação, pós ou saída NC.
 

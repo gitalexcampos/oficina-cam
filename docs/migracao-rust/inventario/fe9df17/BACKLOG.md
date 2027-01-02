@@ -102,15 +102,19 @@ Nenhum altera os 22 resultados. Avaliar depois, sem mudar a lógica neste porte.
 ## Achados na sequência 3+1
 
 Encontrados no app antigo ao conferir [P33](F5-POSICOES.md). O Rust repete B32 e B33. Avaliar depois.
+B34 e B36 são diferenças pequenas do porte, a igualar no encaixe com o cliente completo.
 
 - **B32 · Média na referência.** Com várias posições marcadas, girar a peça pelo navegador não compara de novo os
   ângulos extras. A 90°, com 90° já marcado, o cálculo devolve duas operações iguais no mesmo ângulo.
 - **B33 · Média na referência.** Calcular com ângulos de orientação digitados e não aplicados é recusado, mas abre o
   rascunho. Com isso, Aplicar e Restaurar orientação ficam desabilitados.
-- **B34 · Baixa na referência.** O motivo da linha desatualizada é gravado no idioma da hora. Depois de trocar o
-  idioma ele aparece meio traduzido. No Rust o texto acompanha o idioma.
+- **B34 · Baixa, pendência do porte.** No app antigo o motivo da linha desatualizada é gravado no idioma da hora e
+  aparece meio traduzido depois da troca. O Rust ainda não tem o tradutor por trechos de `i18n.js` e mostra o texto
+  inteiro no idioma atual.
 - **B35 · Lacuna do porte, para F6.** Ao mostrar um lote ou salvar com todas as linhas calculadas, o JavaScript monta o
   programa 3+1 inteiro e pode recusar. O Rust ainda não tem esse programa. A exportação segue bloqueada.
+- **B36 · Baixa, pendência do porte.** Com o bloco digitado e não aplicado, o app antigo deixa os botões de orientação
+  acesos até a próxima atualização da tela e ignora o clique. O Rust os desabilita na hora.
 
 ## Observações do controle real em fe9df17
 

@@ -8,8 +8,8 @@ Em `26de22059521ca833fd3b85ae91eac786920b57c`, [provas e limites](F5-POSICOES.md
 Mudança de máquina, fixação, bloco e orientação trata as posições A e B como no app antigo. Por alvo, 28 roteiros
 novos com 148 estados e os 80 anteriores do painel. Quatro cancelamentos reais no Edge. A revisão independente
 apontou quatro defeitos do porte, já corrigidos. Não foram repetidos os 80 anteriores após o último ajuste de
-posição de um botão, a comparação do cálculo em WASM nem as demais baterias. Quatro achados no
-[backlog](BACKLOG.md#achados-na-sequência-31), de B32 a B35. Sem mudança em margens, simulação ou saída NC.
+posição de um botão, a comparação do cálculo em WASM nem as demais baterias. Cinco achados no
+[backlog](BACKLOG.md#achados-na-sequência-31), de B32 a B36. Sem mudança em margens, simulação ou saída NC.
 
 Próximo teste de P31 com as alturas de entrada e retração da grade fixa (B26) e, depois, B25. F5 aberta com as
 [pendências](F5-PENDENCIAS.md).

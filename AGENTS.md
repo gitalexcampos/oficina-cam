@@ -138,9 +138,11 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
 - Alex autorizou em 02/01/2027 seguir todas as fases planejadas até o final, com autonomia e documentação contínua.
   O trabalho é somente a migração de JavaScript para Rust. Não altere lógica. Registre no backlog o que puder melhorar.
   No mesmo dia delegou ao coordenador as decisões do projeto que não mudem a lógica, o visual nem a segurança.
-  O que mudar um desses três, e também push, merge, publicação ou release, continua pedindo autorização específica dele.
+  O que mudar um desses três, e também merge, publicação, release ou outro push, continua pedindo autorização específica dele.
 - A sessão de coordenação confere cada etapa, comenta na #131 e abre a seguinte. A sessão da etapa termina com os commits,
   o registro, o texto do comentário e o que a próxima precisa saber. Ela não comenta na issue nem abre outra sessão.
+- Alex autorizou em 02/01/2027 uma cópia de segurança no GitHub. Ao fim de cada etapa conferida, a coordenação envia
+  somente esta branch ao repositório oficial, sem forçar e sem tags. Antes, procura dados privados nos commits novos.
 
 ### Delegação por complexidade
 
