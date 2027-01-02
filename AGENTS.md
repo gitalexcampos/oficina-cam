@@ -137,6 +137,10 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
   02/01/2027. Sem `gh` neste computador, use o navegador do aplicativo, onde a conta do mantenedor já entrou.
 - Alex autorizou em 02/01/2027 seguir todas as fases planejadas até o final, com autonomia e documentação contínua.
   O trabalho é somente a migração de JavaScript para Rust. Não altere lógica. Registre no backlog o que puder melhorar.
+  No mesmo dia delegou ao coordenador as decisões do projeto que não mudem a lógica, o visual nem a segurança.
+  O que mudar um desses três, e também push, merge, publicação ou release, continua pedindo autorização específica dele.
+- A sessão de coordenação confere cada etapa, comenta na #131 e abre a seguinte. A sessão da etapa termina com os commits,
+  o registro, o texto do comentário e o que a próxima precisa saber. Ela não comenta na issue nem abre outra sessão.
 
 ### Delegação por complexidade
 
