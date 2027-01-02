@@ -41,6 +41,10 @@ Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigência
 
 ## F5 · Operações em andamento
 
+- [x] [Resposta do desbaste e ensaio de arestas P24](F5-RESPOSTA-1be555f5.md).
+  Em `86cfa820`, 24 verificações pelo botão Calcular no Edge. Abertas as
+  22 diferenças e as decisões sobre os cálculos das revisões 1 e 5.
+
 - [x] [Restauração de prévia e ensaios de limite](F5-CONTROLES-74df0df9.md).
   Em `0500d8a7`, 12/12 prévias antigas descartadas na API do editor por alvo.
   Continuam abertas as revisões 1 e 5 e as 22 diferenças de percurso.

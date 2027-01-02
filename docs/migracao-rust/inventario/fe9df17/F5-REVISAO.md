@@ -1,5 +1,10 @@
 # F5 · Revisão local de origem, rampas e recusas
 
+**Revisão técnica especializada em `5f9f2562`.** [Decisões e escopo](F5-RESPOSTA-1be555f5.md).
+Pareceres favoráveis apenas à proteção da prévia web e ao diagnóstico
+de arestas em 2B. A revisão de geometria mostrou a necessidade de avaliar
+o interior dos segmentos. Nenhuma reclassificação dos 22 casos.
+
 **Pareceres e verificação em `8e72c9b2`.** [Prévia, folga, limites e evidências](F5-CONTROLES-74df0df9.md).
 Veto nas duas propostas. O reforço de estado em `0500d8a7` impede conservar
 a prévia de grade fixa com parâmetros adaptativos. A integridade da resposta

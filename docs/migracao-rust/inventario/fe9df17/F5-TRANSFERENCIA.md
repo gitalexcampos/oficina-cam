@@ -1,5 +1,12 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Checkpoint em `5f9f2562`.** [Revisão especializada e provas](F5-RESPOSTA-1be555f5.md).
+A barreira de recepção de `86cfa820` impede que um sucesso incompatível
+seja salvo pela via web. Antes de qualquer suporte adaptativo é preciso
+vincular a resposta completa ao pedido e às provas. Em P24 conferir as
+arestas inteiras nas duas etapas. Dez pares e doze desbastes pendentes.
+Não recompilar os seis arquivos vetados. Manter revisões 1 e 5 e bloqueios.
+
 **Checkpoint em `8e72c9b2`.** [Novas provas e correção de estado](F5-CONTROLES-74df0df9.md).
 Os seis arquivos locais de P24 correspondem à versão com veto. Não compilar
 o checkout como se fosse a base aprovada. Houve também veto da proposta P31.

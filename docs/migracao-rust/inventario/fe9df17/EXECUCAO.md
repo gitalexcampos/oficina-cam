@@ -2,6 +2,21 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 em andamento · 01/01/2027 · resposta de desbaste e folga entre pontos
+
+Base `1be555f5`. [Pareceres especializados, reprodução e limites](F5-RESPOSTA-1be555f5.md).
+
+- [x] `86cfa820` impede salvar como desbaste adaptativo uma resposta de
+  sucesso incompatível com o pedido. Na API do Edge, 12 → 0 gravações
+  indevidas com resposta fixa e 12 → 0 sem a última faixa. No painel,
+  12 recusas normais e 12 respostas trocadas sem prévia ou Salvar.
+  Os 12 controles fixos coincidiram com o JS em Windows e Edge.
+- [x] `5f9f2562` conferiu 5.056 arestas por representação no JS de 2B.
+  Oito ocorrências finais ficariam ocultas se fossem testadas só as pontas.
+- [ ] Revisões 1 e 5 em aberto. A proteção de estado não habilita percursos.
+  Faltam 12 desbastes e dez pares. Permanecem 11/33 casos comprovados.
+  Preservar os seis arquivos pendentes e o bloqueio de exportação.
+
 ## F5 em andamento · 01/01/2027 · prévia restaurada e limites P24/P31
 
 Entrada em `74df0df9b6fc292e679026d62be67bc29d5a4947` com seis arquivos de P24
