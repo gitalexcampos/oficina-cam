@@ -135,8 +135,8 @@ Diferenças do porte em pedidos que a tela não monta, salvo indicação. Nenhum
 - **B48 · Baixa no porte.** Com dois erros no mesmo pedido, a mensagem pode ser outra: chanfro DXF com esférica
   cônica e `areaMode` nulo, chanfro em linhas do modelo com fresa cônica ou de forma, chanfro com margem em texto e
   entalhe em V com seleção inválida. Os dois recusam.
-- **B49 · Lacuna do porte.** Recusas a mais: contorno fechado com fresa especial, entrada ou saída ativa, silhueta
-  no perfil, `futureDrills` nulo e `previousOperations` vazio. Fecham nas etapas D, E e seguintes. O faceamento
+- **B49 · Lacuna do porte.** Recusas a mais: entrada ou saída ativa, `futureDrills` nulo e `previousOperations`
+  vazio. Fecham na etapa E e nas seguintes. Contorno fechado com fresa especial e silhueta fecharam na D. O faceamento
   também recusa campos alheios à operação, que o aplicativo retira antes de calcular.
 - **B50 · Baixa no porte.** Outras mensagens trocadas quando há dois erros. Faceamento por cavidade sem cavidade e
   com padrão inválido responde sobre o padrão. Paralelo e desbaste com montagem nula, `leads` inválido ou fresa
@@ -145,6 +145,17 @@ Diferenças do porte em pedidos que a tela não monta, salvo indicação. Nenhum
   seleção. Já faltava no bloco inteiro e o comparador não lê esse campo.
 - **B52 · Baixa no porte, tempo não medido.** `region.rs::order` não consulta o cancelamento durante a ordenação.
   Em malha muito grande, a interrupção só é vista no fim dela.
+
+## Achados na etapa D
+
+- **B53 · Alta potencial, no JavaScript e no porte.** A margem da B22 também vale entre perfil não circular e círculo.
+  O vizinho é medido pelas cordas, com até 1 µm de flecha. Fresa de 2 mm, quadrado de (6, 10) a (20, 30) e círculo de
+  raio 6 em (28,0539; 20): folga nominal de 0,602 µm além do raio, abaixo de 1,5 µm. A fresa não invade o círculo.
+  Portado igual. Rever junto com a B22. No caminho geral, círculo com círculo continua recusado.
+- **B54 · Baixa no porte.** Limites próprios de 3 milhões de pontos e 60 milhões de amostras no perfil fechado. O
+  JavaScript não tem limite nas rampas por camadas.
+- **B55 · Baixa, no JavaScript e no porte.** Na descida vertical, a falta de folga para uma ilha da cavidade responde
+  com a mensagem de entrada ou saída, que essa operação não aceita.
 
 ## Achados na sequência 3+1
 

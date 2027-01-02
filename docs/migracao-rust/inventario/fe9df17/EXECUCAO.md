@@ -8,7 +8,7 @@ Cada frente tem a sua cópia do repositório e arquivos exclusivos. Compila uma 
 
 | Frente | Branch | Execução | Situação |
 |---|---|---|---|
-| F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A, B e C concluídas |
+| F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A, B, C e D concluídas |
 | Tela igual à antiga | `experiment/131-tela`, só local | Claude Code, Opus 5.6, esforço alto | Clássico em andamento |
 | Começo da F6 | `experiment/131-f6`, só local | Codex, `gpt-6.3-astra`, esforço alto | Primeiro pacote em andamento |
 
@@ -33,6 +33,21 @@ Levantamentos só de leitura sobre `19ac43ac`, sem código e sem testes. Uma ses
 - **Falha gráfica.** Não foi encontrado no porte tratamento de perda do dispositivo ou da superfície. O aplicativo
   antigo restaura a cena ou desenha em 2D. Fica na F7.
 
+## F5 · Etapa D, perfil fechado do Contorno 2D · 02/01/2027
+
+[Arquivos, limites, uso pela etapa E e prova](F5-PERFIL-FECHADO.md).
+
+Em `8bcc2fca`, silhueta, faces, cavidade, perfil CAD e desenho não circular, com compensação, guias, passes, rampa
+contínua e as fresas especiais. Iguais no Windows e em WASM: `closed` 141, `planar` 215, `lines` 226, `holes` 370 e
+`surface` 225. Passaram 13 testes do editor e 3.200 pedidos aleatórios no Windows. Uma revisão independente aprovou.
+Os dois ajustes pequenos que ela sugeriu entraram depois e foram provados sem nova revisão.
+
+Não foram repetidos os painéis, `native/ui`, os demais grupos nem as provas dos 22 pedidos. Achados B53 a B55 no
+[backlog](BACKLOG.md#achados-na-etapa-d). Sem mudança em margens, simulação de sequência, pós ou saída NC.
+
+Próxima etapa E do [plano](F5-PLANO.md), em contexto novo por decisão de Alex. F5 aberta com as
+[pendências](F5-PENDENCIAS.md).
+
 ## F5 · Etapas B e C, 2D curtos e regiões de usinagem · 02/01/2027
 
 [Arquivos, uso pelas próximas etapas e prova](F5-REGIOES.md).
@@ -50,8 +65,6 @@ pedidos, sem aceitação a mais nem percurso diferente.
 Não foram repetidos os painéis, os grupos `selection`, `step`, `assembly`, `indexed`, `rotary` e `leads`, nem as
 provas longas. Achados de B46 em diante no
 [backlog](BACKLOG.md#achados-nas-etapas-b-e-c). Sem mudança em margens, simulação de sequência, pós ou saída NC.
-
-Próxima etapa D do [plano](F5-PLANO.md). F5 aberta com as [pendências](F5-PENDENCIAS.md).
 
 ## F5 · Etapa A, ponte para `cam-core` e alturas do 2D · 02/01/2027
 

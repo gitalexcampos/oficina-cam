@@ -189,6 +189,8 @@ e bloqueio de saída. Alex autorizou seguir as fases planejadas até o final, s�
   e do 2D em `ff764cc1`. Revisões 1, 2 e 3 encerradas quanto ao acesso. Os cálculos gerais seguem nas demais etapas.
 - [x] Etapas B e C do [plano](F5-PLANO.md). [2D curtos e regiões de usinagem](F5-REGIOES.md) em `1d462b28` e
   `6bb0d04d`. Faceamento, desbaste e paralelo de grade fixa por faces, silhueta e cavidade.
+- [x] Etapa D do [plano](F5-PLANO.md). [Perfil fechado do Contorno 2D](F5-PERFIL-FECHADO.md) em `8bcc2fca`, com
+  silhueta, faces, cavidade, perfil CAD e fresas especiais. Entradas e saídas ficam na etapa E.
 - [x] P33. [Posições salvas no painel 3+1](F5-POSICOES.md) após mudança de máquina, fixação,
   bloco e orientação. 28 cenários por alvo, com furação manual. Demais operações e cliente pendentes.
 - [x] P25 e P30. [Reposicionar linhas e perfis de chanfro](F5-MONTAGEM-LADOS.md)

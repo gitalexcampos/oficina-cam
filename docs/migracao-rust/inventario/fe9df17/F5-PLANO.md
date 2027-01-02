@@ -36,7 +36,7 @@ Cada linha é uma etapa. A coordenação pode juntar na mesma sessão etapas de 
 | A | Concluída. [Ponte para `cam-core`](F5-PONTE.md), comparada com o WASM do aplicativo antigo. Alturas do faceamento e do 2D (B38), `leads` desligado | — | 1 |
 | B | Concluída. [2D curtos](F5-REGIOES.md): ferramentas em linha, macho em dois programas, lateral de forma | A | 1 |
 | C | Concluída. [Regiões](F5-REGIOES.md): área, cavidade, silhueta e faces, com o faceamento por área | A | 1 |
-| D | Perfil fechado não circular, silhueta, perfil CAD e entrada do perfil | A, C | 1 |
+| D | Concluída. [Perfil fechado](F5-PERFIL-FECHADO.md) não circular, silhueta, perfil CAD e rampas | A, C | 1 |
 | E | Entradas e saídas em todas as famílias | B, D | 1 |
 | F | `contours2d` geral: polígonos, arcos, ilhas, camadas, paredes e pontas abertas | C | 2 |
 | G | Paralelo adaptativo, arcos, multicamada e suavização | A | 2 |
