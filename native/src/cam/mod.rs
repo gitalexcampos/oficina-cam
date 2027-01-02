@@ -8,6 +8,8 @@ pub mod face;
 pub mod face_validation;
 #[cfg(feature = "facing-time")]
 pub mod facing_time;
+#[cfg(feature = "local-links")]
+pub mod local_links;
 pub mod region_grid;
 #[cfg(feature = "region-playback")]
 pub mod region_playback;

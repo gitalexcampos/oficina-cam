@@ -80,10 +80,10 @@ impl OrdinaryJob {
         } else {
             answer.and_then(|v| {
                 let p = &work.input["p"];
-                // surface/raster.rs can only refuse adaptive roughing. A worker
-                // success cannot substitute for a verified adaptive result.
+                // A worker success cannot substitute for the proof of an
+                // adaptive roughing. This request is calculated here again.
                 if p["operation"] == "rough" && p["meshMode"] == "adaptive" {
-                    return Err("INVALID_PATH".into());
+                    return surface::confirm(&work.input, &v).map_err(|_| "INVALID_PATH".into());
                 }
                 // Only the vector branch is implemented in planar/chamfer.rs.
                 if p["operation"] == "chamfer" && p["areaMode"] == "model-lines" {

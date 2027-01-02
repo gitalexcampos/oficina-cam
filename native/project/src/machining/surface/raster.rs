@@ -2,6 +2,7 @@
 //! path for stock surfaces. Preserve scan order, clipping and point limits.
 use super::*;
 use crate::imports::trig;
+use crate::machining::holes::slope_for_angle;
 
 #[path = "order.rs"]
 mod order;
@@ -11,11 +12,12 @@ pub(super) fn profile(p: &Value) -> [f64; 5] {
     if p["tool"] != "tapered-ball" {
         return [r, r, 0., 0., 0.];
     }
-    let a = number(&p["taperAngle"]) * std::f64::consts::PI / 180.;
-    let (sin, cos) = trig(a);
+    let angle = number(&p["taperAngle"]);
+    let (sin, cos) = trig(angle * std::f64::consts::PI / 180.);
     let tangent = r * cos;
     let join = r * (1. - sin);
-    let slope = a.tan();
+    // The tangent of the system differs from the one of V8 in the last bit.
+    let slope = slope_for_angle(2. * angle);
     [
         tangent + (number(&p["flute"]) - join) * slope,
         r,
@@ -267,9 +269,9 @@ impl Frame {
 }
 
 // surface-resolution.js checks the row budget before requesting the first
-// contact. This identifies two refusals only. An in-budget request still
-// needs the unavailable adaptive certificates and must never use Grid.
-fn rough_refusal(
+// contact. This identifies two refusals only. An in-budget request needs the
+// whole certificate of rough.rs and must never use Grid.
+pub(super) fn rough_refusal(
     model: &Value,
     p: &Value,
     origin: &Origin,

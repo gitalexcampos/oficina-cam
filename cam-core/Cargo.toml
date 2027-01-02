@@ -16,5 +16,6 @@ strip = true
 
 [features]
 rust-timing = []
+rust-links = []
 rust-playback = []
 rust-xy = []

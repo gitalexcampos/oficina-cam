@@ -8,6 +8,7 @@ mod floor_scope;
 mod levels;
 mod photo;
 mod raster;
+mod rough;
 #[cfg(feature = "geometry-review")]
 pub(super) mod rough_queries;
 mod scallop;
@@ -48,10 +49,11 @@ fn margins(p: &Value) -> [f64; 2] {
     ["marginX", "marginY"].map(|key| field(p, key, field(p, "margin", 0.)))
 }
 
-// Number(v.toFixed(3)), with the original unrounded double at the tie.
+// Number(v.toFixed(3)). A single rounding keeps the sign of the distance from
+// the original double to the tie, which goes away from zero.
 fn round3(v: f64) -> f64 {
     let lower = (v.abs() * 1000.).floor();
-    let up = v.abs().mul_add(1000., -lower) >= 0.5;
+    let up = v.abs().mul_add(1000., -(lower + 0.5)) >= 0.;
     ((lower + f64::from(u8::from(up))) / 1000.).copysign(v)
 }
 
@@ -124,6 +126,9 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Value> 
     }
     let mut data = json!({});
     let paths = match p["operation"].as_str() {
+        Some("rough") if p["meshMode"] == "adaptive" => {
+            rough::calculate(input, &origin, &limits, &mut data, cancelled)?
+        }
         Some("parallel" | "rough") => {
             raster::calculate(model, p, &origin, &limits, &mut data, cancelled)?
         }
@@ -172,4 +177,14 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Checked<Value> 
     data["origin"] = super::origin_json(&origin);
     check(cancelled)?;
     Ok(data)
+}
+
+/// The answer of a worker to a reopened roughing. The request which the editor
+/// kept is calculated again here, with its whole proof, and only the same text
+/// is accepted. No point, height, count or sign of a zero may differ.
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(super) fn confirm(input: &Value, answer: &str) -> Checked<Value> {
+    let data = calculate(input, &|| false)?;
+    let same = serde_json::to_string(&data).is_ok_and(|text| text == answer);
+    same.then_some(data).ok_or_else(|| OUTSIDE.into())
 }

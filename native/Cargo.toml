@@ -16,6 +16,7 @@ crate-type = ["cdylib"]
 rust-xy = ["dep:oficina-cam-core", "oficina-cam-core/rust-xy"]
 region-playback = ["dep:oficina-cam-core", "oficina-cam-core/rust-playback"]
 facing-time = ["dep:oficina-cam-core"]
+local-links = ["dep:oficina-cam-core", "oficina-cam-core/rust-links"]
 
 [dependencies]
 oficina-cam-core = { path = "../cam-core", optional = true, features = ["rust-timing"] }

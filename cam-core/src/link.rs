@@ -302,6 +302,12 @@ pub extern "C" fn link_plan(
     });
     possible
 }
+/// The heights that link_plan left for the caller, without a pointer.
+#[cfg(feature = "rust-links")]
+pub fn link_heights() -> Option<[f64; 2]> {
+    JOB.with(|slot| slot.borrow().as_ref().map(|job| job.output))
+}
+
 #[no_mangle]
 pub extern "C" fn link_stats() -> u32 {
     JOB.with(|slot| slot.borrow().as_ref().unwrap().tested)
