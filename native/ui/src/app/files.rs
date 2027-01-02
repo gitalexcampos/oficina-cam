@@ -1,12 +1,14 @@
 //! File and recovery events shared by both eframe hosts. The original
 //! Faceamento gate alone can create a calculable workspace.
 use super::*;
+use crate::shell::tabs::Tab as Label;
 use oficina_project_probe::{
     configurations::Command,
     document::{
         open::{Intake, Intent},
         Document,
     },
+    machining::Value,
     recovery::{Autosave, Ticket},
 };
 use std::mem::{replace, swap};
@@ -74,6 +76,10 @@ impl App {
     }
     pub(super) fn archive(&self) -> bool {
         self.files.tab.archive.is_some()
+    }
+    /// Active setup of a project that opened without the calculable sample.
+    pub(super) fn archived(&self) -> Option<&Value> {
+        self.files.tab.archive.as_ref().map(Document::active)
     }
     pub(super) fn dirty(&self) -> bool {
         self.files.tab.dirty || self.client.dirty()
@@ -270,28 +276,61 @@ impl App {
             _ => {}
         }
     }
+    /// Open projects in the order they were opened.
+    pub(super) fn tabs(&self) -> Vec<Label> {
+        let current = Label {
+            number: self.number(),
+            title: self.document_name().to_string(),
+            dirty: self.dirty(),
+        };
+        let others = self.files.inactive.iter().map(|p| Label {
+            number: p.tab.number,
+            title: p.tab.title.clone(),
+            dirty: p.client.dirty() || p.tab.dirty,
+        });
+        let mut tabs: Vec<_> = others.chain([current]).collect();
+        tabs.sort_by_key(|t| t.number);
+        tabs
+    }
+    fn close_tab(&mut self) {
+        if self.dirty() {
+            self.files.closing = true;
+            self.restore = "keep".into();
+        } else {
+            self.discard_tab();
+        }
+    }
+    pub(super) fn focus_tab(&mut self, number: u64) {
+        self.switch(number);
+        self.restore = format!("tab-{number}");
+    }
+    /// Click on `tab-N`, `close-tab`, `close-tab-N` or `new-tab`.
+    pub(super) fn tab_command(&mut self, id: &str) {
+        if self.locked() || self.client.active() {
+            return;
+        }
+        if id == "new-tab" {
+            self.add_tab(self.client.sibling(), String::new(), None);
+        } else if let Some(number) = id.strip_prefix("close-tab") {
+            if let Some(number) = number.strip_prefix('-').and_then(|n| n.parse().ok()) {
+                self.switch(number);
+            }
+            self.close_tab();
+        } else if let Some(number) = id.strip_prefix("tab-").and_then(|n| n.parse().ok()) {
+            self.focus_tab(number);
+        }
+    }
     pub(super) fn strip(&mut self, ui: &mut Ui) {
         let enabled = !self.locked() && !self.client.active();
         let l = self.language;
-        let mut tabs = vec![(
-            self.number(),
-            self.document_name().to_string(),
-            self.dirty(),
-        )];
-        tabs.extend(self.files.inactive.iter().map(|p| {
-            (
-                p.tab.number,
-                p.tab.title.clone(),
-                p.client.dirty() || p.tab.dirty,
-            )
-        }));
-        tabs.sort_by_key(|t| t.0);
+        let tabs = self.tabs();
         let mut select = None;
         egui::ScrollArea::horizontal()
             .id_salt("project-list")
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    for (i, (num, title, dirty)) in tabs.iter().enumerate() {
+                    for (i, tab) in tabs.iter().enumerate() {
+                        let (num, title, dirty) = (&tab.number, &tab.title, &tab.dirty);
                         let label = if title.is_empty() {
                             l.text("Projeto CAM")
                         } else {
@@ -325,7 +364,7 @@ impl App {
                                 }
                             });
                             if let Some(j) = idx {
-                                select = Some(tabs[j].0);
+                                select = Some(tabs[j].number);
                             }
                         }
                         if *num == self.number() {
@@ -334,12 +373,7 @@ impl App {
                                 .on_hover_text(l.text("Fechar projeto"));
                             self.track("close-tab", &close);
                             if close.clicked() {
-                                if *dirty {
-                                    self.files.closing = true;
-                                    self.restore = "keep".into();
-                                } else {
-                                    self.discard_tab();
-                                }
+                                self.close_tab();
                             }
                         }
                     }
@@ -353,17 +387,14 @@ impl App {
                 });
             });
         if let Some(num) = select {
-            self.switch(num);
-            self.restore = format!("tab-{num}");
+            self.focus_tab(num);
         }
     }
     pub(super) fn archive_ui(&mut self, ui: &mut Ui) {
-        let enabled = !self.locked();
         let mut body = ui.new_child(UiBuilder::new().max_rect(ui.ctx().content_rect().shrink(12.)));
-        let ui = &mut body;
-        self.strip(ui);
-        let l = self.language;
-        ui.horizontal_wrapped(|ui| {
+        self.strip(&mut body);
+        let enabled = !self.locked();
+        body.horizontal_wrapped(|ui| {
             if self.button(ui, "open", "Abrir projeto", enabled) {
                 self.choose();
             }
@@ -373,6 +404,12 @@ impl App {
             self.restore_button(ui);
             self.language(ui);
         });
+        self.archive_body(&mut body);
+    }
+    /// Setups, operations and drafts of a project that cannot be calculated yet.
+    pub(super) fn archive_body(&mut self, ui: &mut Ui) {
+        let enabled = !self.locked();
+        let l = self.language;
         let Some(doc) = self.files.tab.archive.as_ref() else {
             return;
         };

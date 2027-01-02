@@ -50,6 +50,8 @@ byLanguage(literal('ui/configuration-tree.js', 'words'));
 byPosition(literal('ui/draft-tree.js', 'titles'));
 byPosition(literal('assembly/assembly-i18n.js', 'labels').add);
 
+byPosition(literal('ui/workspace.js', 'labels'));
+
 const download = literal('app/web-version.js', 'desktopDownload');
 add(Object.fromEntries(INTERFACE_LANGUAGES.map(code => [code, download[code].label])));
 byLanguage(literal('ui/unit-controls.js', 'strings'));
@@ -62,3 +64,6 @@ export function reference(key) {
   const own = key in I18N_CATALOG && !tabs.has(key) ? undefined : rows.get(key);
   return INTERFACE_LANGUAGES.map(code => own?.[code] ?? translateText(key, code));
 }
+
+const words = literal('projects/project-tabs.js', 'projectTabWords');
+export const unnamed = INTERFACE_LANGUAGES.map(code => words[code].unnamed);

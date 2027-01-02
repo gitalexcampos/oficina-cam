@@ -25,7 +25,8 @@ pub fn fonts_with_symbols(
         .insert("Segoe UI".into(), FontData::from_owned(normal).into());
     f.font_data
         .insert(BUTTON_FACE.into(), FontData::from_owned(bold).into());
-    for family in [FontFamily::Proportional, FontFamily::Monospace] {
+    let named = FontFamily::Name("Segoe UI".into());
+    for family in [FontFamily::Proportional, FontFamily::Monospace, named] {
         f.families.insert(family, vec!["Segoe UI".into()]);
     }
     f.families.insert(
@@ -64,15 +65,20 @@ pub fn fonts_with_symbols(
 pub fn fallback(ctx: &egui::Context, cjk: Vec<u8>) {
     use egui::{FontInsert, FontPriority, InsertFontFamily};
     // The browser picks this face for any weight without a CJK glyph.
-    let families = ["Viewport bold", BUTTON_FACE, "Segoe UI Semibold"]
-        .map(|name| FontFamily::Name(name.into()))
-        .into_iter()
-        .chain([FontFamily::Proportional])
-        .map(|family| InsertFontFamily {
-            family,
-            priority: FontPriority::Lowest,
-        })
-        .collect();
+    let families = [
+        "Viewport bold",
+        BUTTON_FACE,
+        "Segoe UI Semibold",
+        "Segoe UI",
+    ]
+    .map(|name| FontFamily::Name(name.into()))
+    .into_iter()
+    .chain([FontFamily::Proportional])
+    .map(|family| InsertFontFamily {
+        family,
+        priority: FontPriority::Lowest,
+    })
+    .collect();
     ctx.add_font(FontInsert::new(
         "Microsoft JhengHei",
         FontData::from_owned(cjk),

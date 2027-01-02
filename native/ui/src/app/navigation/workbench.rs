@@ -1,8 +1,13 @@
 //! P02 · workspace.js switcher. This is a choice of command group only.
 //! A mode never transforms the loaded model, reinterprets stored paths,
 //! registers an extension, or grants access to an unqualified operation.
-use crate::localization::Language;
-use egui::{vec2, Area, Button, FocusDirection, Frame, Key, Modifiers, Order, Rect, Ui, UiKind};
+use crate::{
+    localization::Language,
+    shell::{self, icons, ribbon, svg, Ink, Skin, Spot},
+};
+use egui::{
+    vec2, Area, Button, FocusDirection, Frame, Key, Modifiers, Order, Rect, Response, Ui, UiKind,
+};
 
 // workbenchText in src/app/app.js, in the same language order as Language.
 // These strings are outside I18N_CATALOG. The native test checks the snapshot.
@@ -116,6 +121,59 @@ impl Mode {
             Self::Rotary => CONTINUOUS_HINT[index],
         }
     }
+
+    /// .workbench-option of workspace.css.
+    fn option(self, ui: &mut Ui, index: usize, active: bool, enabled: bool) -> Response {
+        let p = ui.painter().clone();
+        let title = Ink::new(shell::bold(13.), shell::rgb(231, 243, 255)).lines(15.6);
+        let hint = Ink::new(shell::regular(11.5), shell::rgb(202, 215, 228)).lines(15.64);
+        const TEXT: f32 = 242.;
+        let high = hint.height(&p, self.hint(index), TEXT);
+        let (_, rect) = ui.allocate_space(vec2(331., (high + 18.6).max(38.) + 22.));
+        let spot = Spot {
+            id: ["mode-xyz", "mode-indexed", "mode-continuous"][self as usize],
+            rect,
+            enabled,
+            name: self.title(index),
+            tip: if enabled { "" } else { UNAVAILABLE[index] },
+        };
+        let r = spot.sense(ui, egui::Role::Button, Some(active));
+        let fade = if enabled { 1. } else { 0.48 };
+        let skin = if active {
+            Skin::flat(shell::rgb(52, 78, 105), shell::rgb(137, 188, 226), 6.)
+        } else {
+            Skin::flat(shell::NONE, shell::NONE, 6.)
+        };
+        skin.hover(shell::rgb(53, 73, 95), skin.border).paint(
+            &p,
+            rect,
+            enabled && r.hovered(),
+            fade,
+        );
+        let icon = Rect::from_center_size(
+            egui::pos2(rect.left() + 28.5, rect.center().y),
+            vec2(35., 31.7),
+        );
+        let path = [icons::MODE_XYZ, icons::MODE_INDEXED, icons::MODE_CONTINUOUS][self as usize];
+        let ink = if active {
+            shell::rgb(224, 242, 255)
+        } else {
+            shell::rgb(161, 207, 244)
+        };
+        let stroke = egui::Stroke::new(1.7, ink.gamma_multiply(fade));
+        svg::paint(&p, icon, vec2(42., 38.), path, stroke, shell::NONE);
+        let left = rect.left() + 56.;
+        let top = rect.center().y - (high + 18.6) / 2.;
+        let at = |y, h| Rect::from_min_size(egui::pos2(left, y), vec2(TEXT, h));
+        title.faded(fade).line(&p, at(top, 15.6), self.title(index));
+        hint.faded(fade)
+            .block(&p, at(top + 18.6, high), self.hint(index));
+        if active {
+            let mark = Rect::from_min_max(egui::pos2(rect.right() - 25., rect.top()), rect.max);
+            Ink::new(shell::regular(15.), ink).line(&p, mark, "✓");
+        }
+        r
+    }
 }
 
 #[derive(Default)]
@@ -139,7 +197,13 @@ impl Switcher {
         self.frame = None;
     }
 
-    pub(super) fn show(&mut self, ui: &mut Ui, lang: Language, locked: bool) -> bool {
+    pub(super) fn show(
+        &mut self,
+        ui: &mut Ui,
+        lang: Language,
+        locked: bool,
+        classic: Option<Rect>,
+    ) -> bool {
         self.controls.clear();
         let i = lang as usize;
         let title = self.current.title(i);
@@ -148,9 +212,13 @@ impl Switcher {
         } else {
             format!("{title} · {}", UNAVAILABLE[i])
         };
-        let trigger = ui
-            .add(Button::new(caption).min_size(vec2(44., 44.)))
-            .on_hover_text(self.current.hint(i));
+        let hint = self.current.hint(i);
+        let trigger = match classic {
+            Some(rect) => ribbon::bench(ui, rect, lang, &caption, hint, self.open()),
+            None => ui
+                .add(Button::new(caption).min_size(vec2(44., 44.)))
+                .on_hover_text(hint),
+        };
         self.controls.push(("bench", trigger.interact_rect));
         let ctx = ui.ctx();
         let open = self.frame.is_some();
@@ -208,23 +276,37 @@ impl Switcher {
             .kind(UiKind::Menu)
             .order(Order::Foreground)
             .accessible_name(lang.text("MANUFATURA"))
-            .fixed_pos(trigger.rect.left_bottom())
+            .fixed_pos(
+                trigger.rect.left_bottom() + vec2(0., if classic.is_some() { 6. } else { 0. }),
+            )
             .default_width(280.)
             .constrain_to(ctx.content_rect().shrink(4.))
             .fade_in(false)
             .show(ctx, |ui| {
-                Frame::menu(ui.style())
+                let frame = if classic.is_some() {
+                    ribbon::popup(shell::rgb(34, 44, 56), shell::rgb(98, 115, 135), 9., 6)
+                } else {
+                    Frame::menu(ui.style())
+                };
+                frame
                     .show(ui, |ui| {
+                        if classic.is_some() {
+                            ui.spacing_mut().item_spacing.y = 4.;
+                        }
                         let mut selected = None;
                         for mode in ORDER {
                             let enabled = !locked || mode == Mode::Xyz;
-                            let button = Button::selectable(mode == self.current, mode.title(i))
-                                .min_size(vec2(224., 44.))
-                                .wrap();
-                            let choice = ui
-                                .add_enabled(enabled, button)
-                                .on_hover_text(mode.hint(i))
-                                .on_disabled_hover_text(UNAVAILABLE[i]);
+                            let choice = if classic.is_some() {
+                                mode.option(ui, i, mode == self.current, enabled)
+                            } else {
+                                let active = mode == self.current;
+                                let button = Button::selectable(active, mode.title(i))
+                                    .min_size(vec2(224., 44.))
+                                    .wrap();
+                                ui.add_enabled(enabled, button)
+                                    .on_hover_text(mode.hint(i))
+                                    .on_disabled_hover_text(UNAVAILABLE[i])
+                            };
                             let id = ["xyz", "indexed", "continuous"][mode as usize];
                             self.controls.push((id, choice.interact_rect));
                             if mode == self.cursor
@@ -238,7 +320,9 @@ impl Switcher {
                         }
                         // Plugins append their own workbenches only after registration.
                         // The isolated client has none and must not expose fake commands.
-                        ui.weak(format!("{} · {}", lang.text("Plugins"), UNAVAILABLE[i]));
+                        if classic.is_none() {
+                            ui.weak(format!("{} · {}", lang.text("Plugins"), UNAVAILABLE[i]));
+                        }
                         selected
                     })
                     .inner

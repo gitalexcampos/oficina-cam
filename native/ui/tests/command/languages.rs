@@ -12,6 +12,7 @@ use std::{
 
 const SOURCES: &[&str] = &[
     include_str!("../../src/app.rs"),
+    include_str!("../../src/app/classic.rs"),
     include_str!("../../src/app/files.rs"),
     include_str!("../../src/app/panels.rs"),
     include_str!("../../src/app/scene.rs"),
@@ -19,6 +20,9 @@ const SOURCES: &[&str] = &[
     include_str!("../../src/app/xy/plan.rs"),
     include_str!("../../src/app/navigation.rs"),
     include_str!("../../src/app/navigation/shortcuts.rs"),
+    include_str!("../../src/shell/header.rs"),
+    include_str!("../../src/shell/ribbon.rs"),
+    include_str!("../../src/shell/tabs.rs"),
     include_str!("../../../src/cam/face_validation.rs"),
 ];
 
@@ -54,7 +58,7 @@ fn labels() -> BTreeSet<&'static str> {
                 || NAMES.contains(&label)
                 || matches!(
                     label,
-                    "OFICINA CAM" | "G54" | "Microsoft JhengHei" | "Viewport bold"
+                    "OFICINA CAM" | "OFICINA" | "CAM" | "G54" | "Microsoft JhengHei" | "Viewport bold"
                 )
             {
                 continue;

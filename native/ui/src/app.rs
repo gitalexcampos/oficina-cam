@@ -1,5 +1,6 @@
 //! F3. One editor, tree and scene in both eframe applications. The only
 //! admitted sample is XYZ. No executable output, simulation or machine services.
+mod classic;
 mod files;
 mod navigation;
 mod observations;
@@ -7,7 +8,7 @@ mod panels;
 mod scene;
 mod xy;
 pub use crate::host_fonts::fallback;
-use crate::{framing::Setup, save_flow::SaveFlow};
+use crate::{framing::Setup, save_flow::SaveFlow, shell::ribbon::Menu};
 use crate::{localization::Language, FacingEditor};
 use egui::{pos2, vec2, Key, Rect, Ui, UiBuilder};
 use navigation::Navigation;
@@ -57,6 +58,7 @@ pub struct App {
     area: Xy,
     page: Page,
     ribbon: Ribbon,
+    menu: Menu,
     tool: bool,
     ctx: Option<egui::Context>,
     editor: FacingEditor,
@@ -117,6 +119,7 @@ impl App {
                 .and_then(|w| w.match_media("(pointer: coarse)").ok().flatten()),
             page: Page::Start,
             ribbon: Ribbon::None,
+            menu: Default::default(),
             tool: false,
             ctx: None,
             editor: fields(4.),
@@ -385,7 +388,7 @@ impl App {
         ui.spacing_mut().button_padding.x = 8.;
         if self.page == Page::Start {
             self.startup(ui);
-        } else if self.archive() {
+        } else if self.archive() && self.tablet {
             self.archive_ui(ui);
         } else {
             let before = self.scene.camera;

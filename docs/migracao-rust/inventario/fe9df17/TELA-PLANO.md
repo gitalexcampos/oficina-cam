@@ -25,10 +25,10 @@ bloqueados.
 
 | Área | Origem no JavaScript | Peça em Rust | Situação | Conclui em |
 | --- | --- | --- | --- | --- |
-| Cabeçalho | `index.html`, `app/web-version.js`, `ui/help-menu.js` | `shell/header.rs` | a fazer | T1, T6 |
-| Abas de projeto | `projects/project-tabs.js` | `shell/header.rs`, `app/files.rs` | a fazer | T1 |
-| Faixa de comandos | `ui/workspace.js` | `shell/ribbon.rs`, `shell/icons.rs` | a fazer | T1, T3, T6 |
-| Seletor Manufatura | `ui/workspace.js` | `app/navigation/workbench.rs` | a fazer | T1 |
+| Cabeçalho | `index.html`, `app/web-version.js`, `ui/help-menu.js` | `shell/header.rs` | parcial | T1, T6 |
+| Abas de projeto | `projects/project-tabs.js` | `shell/tabs.rs`, `app/files.rs` | feita | T1 |
+| Faixa de comandos | `ui/workspace.js` | `shell/ribbon.rs`, `shell/icons.rs` | parcial | T1, T3, T6 |
+| Seletor Manufatura | `ui/workspace.js` | `app/navigation/workbench.rs` | feita | T1 |
 | Navegador | `ui/workspace.js`, `ui/configuration-tree.js` | `shell/tree.rs` | a fazer | T1, T4 |
 | Cartões de operação | `app/app.js`, `renderProgram` | `shell/tree.rs`, `app/navigation.rs` | a fazer | T1 |
 | Título, dimensões e vistas | `index.html`, `ui/workspace.css` | `shell/scene.rs`, `view_buttons.rs` | a fazer | T1 |
@@ -37,7 +37,7 @@ bloqueados.
 | Legenda, percurso e limites | `index.html`, `app/app.js` | `legend.rs` | a fazer | T1 |
 | Painel da operação | `index.html`, `ui/workspace.js` | `shell/inspector.rs`, `tool_row.rs` | a fazer | T1, T3 |
 | Rodapé da operação | `ui/workspace.js`, `index.html` | `generate.rs`, `add_operation.rs` | a fazer | T1, T3 |
-| Barra de estado | `ui/workspace.js` | `operation_status.rs` | a fazer | T1 |
+| Barra de estado | `ui/workspace.js` | `operation_status.rs` | feita | T1 |
 
 ## Tudo o que se vê no aplicativo
 
@@ -206,7 +206,7 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 
 | Controle | Motivo | Fase que liga |
 | --- | --- | --- |
-| Versão, E-book, baixar versão desktop, Ajuda e GitHub | falta a ponte para janela ou página externa | F8 |
+| Versão e Ajuda | as janelas ainda não existem em Rust | F8 e F9 |
 | Importar modelo | importação ainda não chega ao cliente | F8 |
 | Configuração, bloco e orientação, origem, fixadores e definir zero | painéis de preparação fora do cliente | F5 e F9 |
 | Ferramentas, presets e gerenciar biblioteca | biblioteca fora do cliente | F5 e F9 |
@@ -224,5 +224,9 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 
 | Área | O que difere | Situação | Etapa |
 | --- | --- | --- | --- |
-| Clássico inteiro | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T1 |
+| Navegador, cena e painel do clássico | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T1 |
+| Salvar | desabilitado enquanto o projeto não tem uma operação calculada | pendente | T5 |
+| Configurações | só o formato do editor e a recuperação, no lugar do painel | pendente | T6 |
+| Total da sequência | com duas ou mais operações calculadas, o total não aparece | pendente | T3 |
+| Faixa em 1280×800 | Desbaste 3D cabe em uma linha, sem mudar a altura da faixa | aceita | T1 |
 | Tablets | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T2 |

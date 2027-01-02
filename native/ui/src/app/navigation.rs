@@ -61,7 +61,11 @@ impl Navigation {
     }
 
     pub fn modes(&mut self, ui: &mut Ui, lang: Language, locked: bool) -> bool {
-        self.workbench.show(ui, lang, locked)
+        self.workbench.show(ui, lang, locked, None)
+    }
+
+    pub fn classic_modes(&mut self, ui: &mut Ui, lang: Language, locked: bool, rect: Rect) -> bool {
+        self.workbench.show(ui, lang, locked, Some(rect))
     }
 
     pub fn xyz(&self) -> bool {

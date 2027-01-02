@@ -58,7 +58,7 @@ fn medium(size: f32) -> FontId {
 
 // src/app/brand.js, BRAND_ICON_SVG. Coordinates and stroke widths are in
 // the original 64 x 64 viewBox. In the portable, the brand is not a link.
-fn mark(ui: &Ui) {
+pub(crate) fn mark(ui: &Ui) {
     let scale = 24. / 64.;
     let point = |(x, y): (f32, f32)| pos2(10. + x * scale, 7. + y * scale);
     let ink = RGB(20, 38, 56);

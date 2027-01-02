@@ -14,6 +14,8 @@ pub mod navigation;
 pub mod operation_editor;
 #[cfg(feature = "client")]
 pub mod placement;
+#[cfg(feature = "client")]
+pub mod shell;
 pub mod space_mouse;
 mod spinner;
 mod tool_row;

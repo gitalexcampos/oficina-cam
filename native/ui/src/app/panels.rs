@@ -3,7 +3,7 @@ use super::*;
 use egui::{Button, Color32, Response, ScrollArea};
 use oficina_parity::editor::{preferences::Language as Locale, view_preset::Preset};
 
-fn panel(ui: &mut Ui, id: &str, rect: Rect) -> Ui {
+pub(super) fn panel(ui: &mut Ui, id: &str, rect: Rect) -> Ui {
     let mut child = ui.new_child(UiBuilder::new().id_salt(id).max_rect(rect.shrink(8.)));
     child.set_clip_rect(rect);
     child.painter().rect_filled(
@@ -112,7 +112,7 @@ impl App {
         });
     }
 
-    fn choose_operation(&mut self, id: &str) {
+    pub(super) fn choose_operation(&mut self, id: &str) {
         if self.locked() || self.client.active() || !self.nav.xyz() {
             return;
         }
@@ -200,20 +200,23 @@ impl App {
         });
     }
 
-    fn tree(&mut self, ui: &mut Ui) {
+    pub(super) fn tree(&mut self, ui: &mut Ui) {
         let rows = self.client.rows();
         let count = rows.len();
         let enabled = !self.locked() && !self.client.active();
         let l = self.language;
-        if self.button(ui, "open", "Abrir projeto", enabled) {
-            self.choose();
+        // The classic ribbon and settings already hold these three.
+        if self.tablet {
+            if self.button(ui, "open", "Abrir projeto", enabled) {
+                self.choose();
+            }
+            let savable = enabled && count == 1 && self.client.confirmed().is_ok();
+            if self.button(ui, "save", "Salvar projeto", savable) {
+                self.prompt();
+            }
+            self.restore_button(ui);
+            ui.separator();
         }
-        let savable = enabled && count == 1 && self.client.confirmed().is_ok();
-        if self.button(ui, "save", "Salvar projeto", savable) {
-            self.prompt();
-        }
-        self.restore_button(ui);
-        ui.separator();
         if self.button(ui, "model", "Modelo", enabled) {
             self.scene.preset(Preset::Fit);
         }
@@ -307,7 +310,7 @@ impl App {
         }
     }
 
-    fn inspector(&mut self, ui: &mut Ui) {
+    pub(super) fn inspector(&mut self, ui: &mut Ui) {
         let l = self.language;
         let idle = !self.locked();
         ui.heading(l.text("Faceamento"));
@@ -408,7 +411,7 @@ impl App {
         }
     }
 
-    fn progress(&mut self, ui: &mut Ui, view: Rect) {
+    pub(super) fn progress(&mut self, ui: &mut Ui, view: Rect) {
         let Some(state) = self.dialog else { return };
         let running = matches!(state, Dialog::Preview | Dialog::Recalculate);
         let rect = Rect::from_min_size(
@@ -435,7 +438,43 @@ impl App {
         }
     }
 
+    /// Menus over the tree and the ribbon, after both are drawn.
+    pub(super) fn menus(&mut self, ui: &mut Ui) {
+        let active = self.client.active();
+        if let Some(id) = self.nav.show(ui.ctx(), self.language) {
+            self.begin(true, Some(id));
+        }
+        for (key, rect) in self.nav.command_rects() {
+            let enabled = !matches!(key, "indexed" | "continuous")
+                || (!active && self.client.rows().is_empty() && !self.locked());
+            self.targets.insert(key.into(), (rect, enabled));
+        }
+        if let Some(rect) = self.nav.menu_rect() {
+            self.targets.insert("update".into(), (rect, !self.locked()));
+        }
+    }
+
+    pub(super) fn viewport(&mut self, ui: &mut Ui, view: Rect) {
+        self.targets.insert("scene".into(), (view, true));
+        let allow_view = !self.chooser && self.saving.is_none();
+        let interactive = allow_view && !self.nav.open() && !self.menu.is_open();
+        let result = self.scene.paint(
+            ui,
+            view,
+            self.client.diameter(),
+            self.client.preview(),
+            self.language,
+            interactive,
+        );
+        if let Err(error) = result {
+            self.failure = Some(error);
+        }
+    }
+
     pub(super) fn workspace(&mut self, ui: &mut Ui) {
+        if !self.tablet {
+            return self.classic(ui);
+        }
         let screen = ui.ctx().content_rect();
         let top = screen.top() + if self.tablet { 174. } else { 140. };
         // Keep the validation or progress message below the camera controls.
@@ -478,31 +517,8 @@ impl App {
             let mut inspector = panel(ui, "inspector", rect);
             ScrollArea::vertical().show(&mut inspector, |ui| self.inspector(ui));
         }
-        if let Some(id) = self.nav.show(ui.ctx(), self.language) {
-            self.begin(true, Some(id));
-        }
-        for (key, rect) in self.nav.command_rects() {
-            let enabled = !matches!(key, "indexed" | "continuous")
-                || (!active && self.client.rows().is_empty() && !self.locked());
-            self.targets.insert(key.into(), (rect, enabled));
-        }
-        if let Some(rect) = self.nav.menu_rect() {
-            self.targets.insert("update".into(), (rect, !self.locked()));
-        }
-        self.targets.insert("scene".into(), (view, true));
-        let allow_view = !self.chooser && self.saving.is_none();
-        let interactive = allow_view && !self.nav.open();
-        let result = self.scene.paint(
-            ui,
-            view,
-            self.client.diameter(),
-            self.client.preview(),
-            self.language,
-            interactive,
-        );
-        if let Err(error) = result {
-            self.failure = Some(error);
-        }
+        self.menus(ui);
+        self.viewport(ui, view);
         self.progress(ui, view);
         let footer = Rect::from_min_max(pos2(screen.left(), bottom), screen.max);
         let mut status = panel(ui, "status", footer);
@@ -513,6 +529,7 @@ impl App {
                 ("side", "Lateral", Preset::Side),
                 ("fit", "Ajustar", Preset::Fit),
             ] {
+                let allow_view = !self.chooser && self.saving.is_none();
                 if self.button(ui, id, label, allow_view) {
                     self.scene.preset(preset);
                 }

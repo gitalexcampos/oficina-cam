@@ -11,6 +11,7 @@ mod machine;
 mod material;
 mod project_reopen;
 mod projects;
+mod shell;
 mod simulation_command;
 mod view;
 mod workspace;
@@ -92,6 +93,11 @@ impl Language {
             .unwrap_or_else(|| rows.last().unwrap())
             .1[self as usize]
     }
+    /// Name of a tab whose project was never saved.
+    pub fn unnamed_project(self) -> &'static str {
+        shell::UNNAMED[self as usize]
+    }
+
     pub fn text(self, source: &'static str) -> &'static str {
         self.translated(source)
     }
@@ -112,6 +118,7 @@ impl Language {
             .chain(project_reopen::ROWS)
             .chain(client::ROWS)
             .chain(projects::ROWS)
+            .chain(shell::ROWS)
             .find(|(key, _)| *key == source)
             .map_or_else(
                 || PreferenceLanguage::from(self).text(source),
