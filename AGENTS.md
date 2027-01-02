@@ -100,10 +100,13 @@ Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais des
   Reutilize a referência congelada e compile e compare o conjunto uma vez por alvo pertinente.
   Confira a interface quando afetada e nas integrações, sem exigir todas as variantes de tela a cada bloco.
   Reteste apenas o bloco afetado pela correção e reduza o lote se a falha for estrutural.
-- Teste imediatamente riscos de geometria, percursos, colisões, estoque, simulação numérica, persistência, G-code ou segurança.
+- Teste no próprio bloco, antes do commit, riscos de geometria, percursos, colisões, estoque, simulação numérica,
+  persistência, G-code ou segurança.
   Preserve a cobertura e os critérios funcionais e numéricos do escopo de cada lote e fase.
 - Por decisão de Alex em 02/01/2027, cada etapa testa apenas o que alterou, com uma conferência única na integração.
   Sem bateria geral a cada alteração nem rodadas extras depois de um resultado bom. Registre o que não foi repetido.
+  No mesmo dia ele pediu testes por bloco de alterações, e não a cada alteração, "pois é apenas uma troca de javascript
+  para rust". Porte o bloco inteiro, compare uma vez por alvo e repita só os grupos que uma correção afetar.
   A regra trata da quantidade de testes. Não reduz margens, recusas nem o bloqueio de saída.
 - Para cada incremento do porte, execute testes dirigidos à funcionalidade implementada ou alterada,
   às dependências e aos riscos diretamente afetados. Inclua a entrada real do fluxo e os testes de segurança pertinentes.
@@ -150,7 +153,8 @@ Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais des
   revisão e registro. O parecer do Codex deixou de ser obrigatório. Antes de integrar geometria, percursos, colisões,
   simulação ou G-code, obtenha a revisão independente de outro agente, com os mesmos critérios de paridade e segurança.
 - Ao concluir uma etapa, registre-a em EXECUCAO.md, faça o checkpoint local e abra a próxima em uma sessão nova
-  do Claude Code, com contexto limpo, na mesma pasta e branch, usando Opus 5.6 com esforço alto. Etapa é uma fase
+  do Claude Code, com contexto limpo, na mesma pasta e branch, usando Opus 5.6 com esforço alto, ou um nível menor
+  quando a dificuldade permitir, conforme a delegação por complexidade. Etapa é uma fase
   ou um bloco com entrega e checkpoint próprios. No pedido, informe HEAD, objetivo, critérios de aceite, pendências,
   comandos e restrições em vigor. Encerre as escritas da sessão anterior antes de abrir a nova.
 - Comente na #131 a cada etapa concluída e verificada, sem caminhos locais nem dados pessoais. Alex autorizou em
@@ -182,6 +186,13 @@ Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais des
   como porte mecânico de controles, telas especificadas, documentação e testes rotineiros.
   Reserve modelos de maior capacidade com raciocínio alto ou Ultra para geometria, trajetórias, colisões, simulação,
   G-code, decisões arquiteturais complexas e situações com falha ou ambiguidade relevante.
+- Por decisão de Alex em 02/01/2027, controle o nível de cada agente para diminuir o consumo:
+  - Geometria, percursos, colisões, simulação, G-code e a revisão deles: Opus 5.6, esforço alto.
+  - Telas já especificadas, casos de teste, ligação de controles e registros: Sonnet 5.6, esforço médio.
+  - Capturas, buscas e textos curtos: Haiku 5.5 ou Sonnet 5.6, esforço baixo.
+  - Uma revisão independente por bloco, lendo as alterações e só o contexto necessário.
+  - Leia trechos, agrupe comandos e encerre a etapa antes que o contexto fique grande. Se o nível menor falhar duas
+    vezes na mesma tarefa, suba um degrau.
 - Defina escopo e arquivos exclusivos por responsável. Evite escritas concorrentes e execute diretamente uma tarefa pequena
   quando o custo de delegar for maior. Se não houver a combinação solicitada de modelo e esforço, use os recursos disponíveis
   e informe apenas a configuração efetiva. Esta regra não autoriza ampliar o escopo.
