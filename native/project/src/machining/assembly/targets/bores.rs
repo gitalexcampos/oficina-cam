@@ -266,6 +266,19 @@ fn read_part<T>(
     step::read_source(&source["step"], original, &item, rows, size, collect)
 }
 
+/// P17. Same body and model checks for analytic references as for a hole.
+pub(in crate::machining) fn origin_mark(
+    source: &Value,
+    original: &Value,
+    model: &Value,
+    saved: &Value,
+) -> Check<()> {
+    read_part(source, original, model, |reader| {
+        reader.origin_body(original)?;
+        reader.origin_mark(saved)
+    })?.ok_or_else(|| UNSUPPORTED.into())
+}
+
 /// P17. Retain only current-source top openings after the identity checks.
 pub(in crate::machining) fn origin_rims(
     source: &Value,

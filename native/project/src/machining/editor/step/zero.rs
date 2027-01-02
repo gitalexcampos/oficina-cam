@@ -60,13 +60,9 @@ fn inspect(input: &Value, part: Option<&Source>, declared_step: bool) -> Binding
         return Err(REVIEW);
     }
     crate::document::origin(setup, r).map_err(|_| REVIEW)?;
-    if r["kind"] != "hole" {
-        return Err(UNSUPPORTED);
-    }
     let point: [f64; 3] = serde_json::from_value(r["point"].clone()).map_err(|_| REVIEW)?;
-    let [radius] = serde_json::from_value::<[f64; 1]>(r["support"].clone()).map_err(|_| REVIEW)?;
     let xy = [point[0], point[1]];
-    if r["key"] != "rim" || !on_axis(setup, xy) {
+    if !on_axis(setup, xy) {
         return Err(REVIEW);
     }
     let model = &input["model"];
@@ -75,6 +71,18 @@ fn inspect(input: &Value, part: Option<&Source>, declared_step: bool) -> Binding
     {
         return Err(REVIEW);
     }
+    if r["kind"] != "hole" {
+        if !declared_step || !matches!(r["kind"].as_str(), Some("vertex" | "midpoint" | "circle" | "arc")) {
+            return Err(UNSUPPORTED);
+        }
+        let part = part.filter(|part| matches_part(part, model)).ok_or(REVIEW)?;
+        assembly::origin_mark(&part.project, &part.original, model, r).map_err(|_| REVIEW)?;
+        return Ok(xy);
+    }
+    if r["key"] != "rim" {
+        return Err(REVIEW);
+    }
+    let [radius] = serde_json::from_value::<[f64; 1]>(r["support"].clone()).map_err(|_| REVIEW)?;
     // originHoles uses the mesh only for a single part without STEP evidence.
     // A missing or unreadable declared STEP must never take this branch.
     if !declared_step {

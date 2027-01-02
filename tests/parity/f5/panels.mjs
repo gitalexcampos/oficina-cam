@@ -161,7 +161,7 @@ self.postMessage=value=>{
   }
   const editors=['pass-angle','face-limits','stock-face','setup-clearance','setup-post','setup-centers','setup-library','setup-number','setup-paths','setup-tools',
    'tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked',
-   'step-edges','step-edge-links','step-sides','step-zero','step-mesh','step-turn','step-faces','step-holes','step-matching','step-canvas'];
+   'step-edges','step-edge-links','step-sides','step-zero','step-mesh','step-turn','step-mark','step-faces','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
@@ -320,7 +320,8 @@ self.postMessage=value=>{
     }
     if((name==='step-zero'&&['step-zero-ok-pt','step-zero-ok-en'].includes(id))||
        (name==='step-mesh'&&['step-mesh-ok-stl-pt','step-mesh-ok-turn-en'].includes(id))||
-       (name==='step-turn'&&['step-turn-ok-pt','step-turn-ok-en'].includes(id))){
+       (name==='step-turn'&&['step-turn-ok-pt','step-turn-ok-en'].includes(id))||
+       (name==='step-mark'&&['step-mark-ok-pt','step-mark-ok-en'].includes(id))){
      const field=locale==='pt'?'position':'parameters';
      changedOrigin=field;
      await action('calculate');

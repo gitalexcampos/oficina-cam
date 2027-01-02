@@ -7,7 +7,7 @@ use std::f64::consts::PI;
 mod instances;
 mod targets;
 pub use instances::edit;
-pub(super) use targets::{assembly_step_profiles, chamfer_targets, origin_rims, step_profiles_for_model};
+pub(super) use targets::{assembly_step_profiles, chamfer_targets, origin_mark, origin_rims, step_profiles_for_model};
 pub use targets::{matched_step_centers, step_holes_for_model, StepHole};
 
 type Point = [f64; 3];

@@ -5,6 +5,7 @@ use crate::imports::{decode_base64, identity::stripped};
 use crate::machining::indexed::{angle::atan2, hypot};
 use crate::machining::rotary::norm;
 use std::f64::consts::TAU;
+mod origin;
 
 fn dot(a: Point, b: Point) -> f64 {
     (0..3).fold(0., |v, i| v + a[i] * b[i])
