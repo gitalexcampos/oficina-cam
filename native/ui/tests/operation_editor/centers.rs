@@ -284,6 +284,52 @@ fn mesh_origin_on_reopening() {
 }
 
 #[test]
+fn turned_step_origin_on_reopening() {
+    replay("step-turn");
+}
+
+#[test]
+fn turned_step_origin_rejects_another_frame_and_changed_model() -> Result<(), String> {
+    let rows = placement::scenarios("step-turn");
+    let request = |id: &str| {
+        rows.as_array().unwrap().iter().find(|r| r["id"] == id).unwrap()["request"].clone()
+    };
+    let open = |input| {
+        Editor::open(
+            input,
+            Target { project: "example".into(), setup: "1".into(), revision: 1 },
+            Some(6),
+            1,
+            Language::parse("pt").unwrap(),
+        )
+    };
+    let original = request("step-turn-ok-pt");
+    let mut editor = open(original.clone())?;
+    let reply = editor.begin()?.run(|| false);
+    let mut other = open(request("step-turn-ok-en"))?;
+    assert!(other.origin_issue().is_none());
+    assert_eq!(other.finish(reply).unwrap_err(), "REQUEST_EXPIRED");
+    assert!(other.result().is_none() && other.commit().is_err());
+
+    // Host invariants, independent of JS eligibility of a valid rotateModel output.
+    let mut size = original.clone();
+    size["model"]["size"][0] = 42.into();
+    let mut faces = original.clone();
+    faces["model"]["cadFaceRanges"] = oficina_project_probe::machining::json!([]);
+    let mut tolerance = original.clone();
+    tolerance["model"]["cadTessellationToleranceMM"] = 1.into();
+    let mut vertex = original.clone();
+    let x = vertex["model"]["triangles"][0][0].as_f64().unwrap();
+    vertex["model"]["triangles"][0][0] = (x + 0.0000001).into();
+    for input in [size, faces, tolerance, vertex] {
+        let mut stale = open(input)?;
+        assert!(stale.origin_issue().is_some());
+        assert!(stale.begin().is_err() && stale.result().is_none() && stale.commit().is_err());
+    }
+    Ok(())
+}
+
+#[test]
 fn mesh_origin_rejects_replaced_wall_and_late_answer() -> Result<(), String> {
     let rows = placement::scenarios("step-mesh");
     let open = |id: &str| {
@@ -388,7 +434,7 @@ fn replay(group: &str) {
         let target = if matches!(
             group,
             "setup-paths" | "setup-number" | "setup-library" | "setup-centers" | "setup-post" | "setup-clearance"
-                | "step-zero" | "step-mesh"
+                | "step-zero" | "step-mesh" | "step-turn"
         ) {
             Target {project: "example".into(), setup: "1".into(), revision: 1}
         } else {
@@ -602,10 +648,11 @@ fn replay(group: &str) {
             let panel = &h.state().panel;
             assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
             assert!(panel.editor().result().is_none() && panel.target("save").is_none(), "{id}");
-        } else if matches!(group, "step-zero" | "step-mesh") {
+        } else if matches!(group, "step-zero" | "step-mesh" | "step-turn") {
             let panel = &h.state().panel;
             assert!(!panel.editor().busy() && h.state().work.is_none(), "{id}");
-            let valid = id.starts_with("step-zero-ok-") || id == "step-zero-mesh-pt" || id.starts_with("step-mesh-ok-");
+            let valid = id.starts_with("step-zero-ok-") || id == "step-zero-mesh-pt"
+                || id.starts_with("step-mesh-ok-") || id.starts_with("step-turn-ok-");
             assert_eq!(panel.editor().result().is_some(), valid, "{id}");
             assert_eq!(panel.target("save").is_some(), valid, "{id}");
             assert_eq!(panel.failure().is_none(), valid, "{id}");

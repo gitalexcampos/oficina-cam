@@ -91,6 +91,11 @@ fn rotate(mesh: &Value, rotation: Point) -> Result<Value, String> {
     model["orientation"] = json!(rotation.map(|a| ((a % 360.) + 540.) % 360. - 180.));
     Ok(model)
 }
+/// Reuse the exact rotateModel conversion for a validated part outside indexed CAM.
+pub(super) fn oriented_part(source: &Value, angles: Point) -> Checked<Value> {
+    rotate(&encoded_mesh(source)?, angles)
+}
+
 fn size(model: &Value) -> Result<Point, String> {
     serde_json::from_value(model["size"].clone()).map_err(|_| "invalid".into())
 }

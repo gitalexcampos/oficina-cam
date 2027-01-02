@@ -11,6 +11,48 @@ fn on_axis(p: &Value, [x, y]: [f64; 2]) -> bool {
     p["originRef"] == "custom" && p["originX"].as_f64() == Some(x) && p["originY"].as_f64() == Some(y)
 }
 
+// rotateModel re-creates an orientation from the unmodified import.
+// Require the complete rotated snapshot, even if the stored XY looks valid.
+fn matches_part(part: &Source, model: &Value) -> bool {
+    if part.original_matches(model) {
+        return true;
+    }
+    let original = &part.original;
+    if !part.original_matches(original)
+        || original.get("orientation").is_some_and(|a| a.as_array().is_none_or(|v| {
+            v.len() != 3 || v.iter().any(|n| n.as_f64() != Some(0.))
+        }))
+        || ["dxf", "assemblyParts", "assemblyIssues", "assemblyLimited"].iter().any(|k| original.get(k).is_some())
+        || original["cadFaceRanges"].as_array().is_none_or(Vec::is_empty)
+        || model["cadFaceRanges"] != original["cadFaceRanges"]
+        || model["cadTessellationToleranceMM"] != original["cadTessellationToleranceMM"]
+    {
+        return false;
+    }
+    let Ok(angles) = serde_json::from_value::<[f64; 3]>(model["orientation"].clone()) else {
+        return false;
+    };
+    // Only absolute Z rotation of a single, upright part in this increment.
+    if angles[0] != 0. || angles[1] != 0. || !(-180.0..180.0).contains(&angles[2]) {
+        return false;
+    }
+    let Ok(expected) = crate::machining::indexed::oriented_part(original, angles) else {
+        return false;
+    };
+    let equal = |a: &Value, b: &Value, n: usize| {
+        a.as_array().zip(b.as_array()).is_some_and(|(u, v)| {
+            u.len() == n && v.len() == n && u.iter().zip(v).all(|(x, y)| {
+                x.as_f64().zip(y.as_f64()).is_some_and(|(x, y)| x == y)
+            })
+        })
+    };
+    equal(&expected["size"], &model["size"], 3)
+        && equal(&expected["orientation"], &model["orientation"], 3)
+        && expected["triangles"].as_array().zip(model["triangles"].as_array()).is_some_and(|(a, b)| {
+            !a.is_empty() && a.len() == b.len() && a.iter().zip(b).all(|(x, y)| equal(x, y, 9))
+        })
+}
+
 fn inspect(input: &Value, part: Option<&Source>, declared_step: bool) -> Binding {
     let setup = &input["setup"];
     let r = &setup["originGeometry"];
@@ -41,8 +83,8 @@ fn inspect(input: &Value, part: Option<&Source>, declared_step: bool) -> Binding
             _ => Err(REVIEW),
         };
     }
-    let part = part.filter(|part| part.original_matches(model)).ok_or(REVIEW)?;
-    let profiles = assembly::origin_rims(&part.project, model).map_err(|_| REVIEW)?;
+    let part = part.filter(|part| matches_part(part, model)).ok_or(REVIEW)?;
+    let profiles = assembly::origin_rims(&part.project, &part.original, model).map_err(|_| REVIEW)?;
     let close = |a: &Value, b: f64| a.as_f64().is_some_and(|v| (v - b).abs() <= 1e-6);
     let mut matches = profiles.iter().filter(|profile| {
         let c = &profile["circle"];

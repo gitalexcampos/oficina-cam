@@ -269,10 +269,11 @@ fn read_part<T>(
 /// P17. Retain only current-source top openings after the identity checks.
 pub(in crate::machining) fn origin_rims(
     source: &Value,
+    original: &Value,
     model: &Value,
 ) -> Check<Vec<Value>> {
-    read_part(source, model, model, |reader| {
-        reader.origin_body(model).ok_or(UNSUPPORTED)?;
+    read_part(source, original, model, |reader| {
+        reader.origin_body(original).ok_or(UNSUPPORTED)?;
         let holes = detect(reader, &|| false)?;
         Ok(holes.into_iter()
             .map(|h| h.profile)
