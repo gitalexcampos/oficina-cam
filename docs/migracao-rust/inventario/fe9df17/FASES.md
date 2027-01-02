@@ -87,6 +87,10 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   em `0cc245b2` e `d4ae90a0`. [Revogação por margem](F5-PROGRAMA-T.md#autorizações-de-acabamento-e-margem)
   em `c4392152`, incluindo a linha desmarcada. Prova nos dois alvos com dez idiomas.
 
+- [ ] [Reabertura com zero geométrico em um furo STEP](F5-ZERO-STEP.md),
+  `7b98a195`. Passaram os testes nativos. Conferir no Edge, resolver a
+  identidade do furo de malha e validar o fluxo no cliente.
+
 - [x] [Faceamento de bloco XYZ](F5-XYZ.md) com direção, padrão, extensão, passagens,
   margens e referências de altura em `448d9ecd` e `18da7532`. Em cada alvo,
   102 respostas completas e 40 recusas em dois grupos de dez cenários.

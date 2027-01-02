@@ -2,6 +2,20 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P17, conferência nativa do zero STEP · 02/01/2027
+
+[Prova parcial e comandos](F5-ZERO-STEP.md) em `7b98a195a76c64c0da16b689029f9b714cf0c608`.
+Passaram os três testes nativos em `windows-32.log`. Em 24 roteiros de
+reabertura, 20 respostas em dez roteiros, 13 recusas de referência inválida e
+uma diferença aberta de P17 na identificação de furos da malha sem fonte STEP.
+O código impede aceitar o zero antigo após troca de raio sem mudar o centro.
+
+O disco compartilhado esgotou durante a primeira tentativa WASM.
+Interrompida apenas a compilação isolada de P17. Sem limpeza.
+O próximo teste é o painel no Edge com os dois controles negativos de
+resposta. Falta a prova web até haver registro específico. F5 permanece
+aberta com os [22 adiados](BACKLOG.md#f5-22) e as outras pendências.
+
 ## F5 · V-IMP, vínculo manual e alturas · 02/01/2027
 
 Código `d7bb182ef0316aff16506d11d1128470c88cfcf1`. [Registro e comandos](F5-ARESTAS.md#vínculo-do-lado-e-conflito-de-altura),
