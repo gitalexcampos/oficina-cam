@@ -2,6 +2,17 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P17, reabertura com zero em malha · 02/01/2027
+
+Em `ca8cc0f8286fa13c3689ffeb0c798c35e7305bce`, [provas](F5-ZERO-MALHA.md)
+e [dados](F5-ZERO-MALHA-DADOS.json). Windows e Edge confirmaram a
+reabertura em 59 cenários por alvo, 50 respostas, 100 pontos e 34 recusas.
+A divergência de malha de `6704cac1` foi resolvida no painel de furação.
+Quatro respostas alteradas no Edge não geraram prévia. Mantidos os seis
+arquivos locais e as [pendências da F5](F5-PENDENCIAS.md), inclusive os
+22 adiados e as cinco revisões. Próximo teste de P17 em STEP transformado
+com origem revista na peça atual. Sem passagem a F6.
+
 ## F5 · Regressão do painel final · 02/01/2027
 
 Com o código de `6704cac1`, após as provas de `e0705090`, o executável de

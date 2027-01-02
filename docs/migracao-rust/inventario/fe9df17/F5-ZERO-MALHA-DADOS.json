@@ -1,0 +1,87 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "ca8cc0f8286fa13c3689ffeb0c798c35e7305bce",
+  "browser": "159.0.4402.78",
+  "files": {
+    "edge-22.log": "246f43bf9715265b975b8c6e841a80d2b6d8d4531a84dff8408fb5de87d5e967",
+    "native36.out": "0164c378a8a821e334fab74f66136fd5781c0699fc2caed88d3c37f8fefdf14d",
+    "native36.log": "c90728591e613cbae4b0ced619dc0fb44627ec7831a38b1533bb91ae0ca61c6e",
+    "native36.resources": "0c49a03935da788dc1747fad71cf140c719b93cca69589b58f240cf6fca7f749",
+    "native36-step-mesh.mjs": "7ca3e11aa03b2382d8b975b9ffdf392f8785c4f491ad00adcd5659b197a7b404",
+    "native37.out": "ad52a1eb0c6ccc7703bdcb4ef844f4c3987fa196964c96348efadcda29725feb",
+    "operation18.log": "d243df42d9a57346842bcdc10ef4fdbe3464ce25554a9ddcf805385b5ee1c64f",
+    "operation18.resources": "bf2cca76eba9819aece77756b412c0743515384eb84b6b83a3572f5c319c7ea6",
+    "panel18/operation_web_bg.wasm": "365ffa482569d9b7db7f5138b9c119e85bc972af463c018128b8cfc87255ae31",
+    "panel18/operation_web.js": "3a93b7c24c737f00ac323abcc90dac5b95ef1f902471535d1320fa54b5c2584d",
+    "panel18/machining_web_bg.wasm": "dc60674031002481494082592e8b1ea5d62a791ad484373d8861beaae4e0a67f",
+    "panel18/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1"
+  },
+  "edge": [
+    {
+      "negative": "step-zero-position",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "negative": "step-zero-parameters",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "name": "step-zero",
+      "cases": 24,
+      "clicks": 57,
+      "edits": 0,
+      "fields": 96,
+      "refusals": 13,
+      "outputs": 22,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "dcc0a5f46e5166039c0b541a72e64e7179d9cad1529cdd1efad67519e805b725"
+    },
+    {
+      "negative": "step-mesh-position",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "negative": "step-mesh-parameters",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "name": "step-mesh",
+      "cases": 35,
+      "clicks": 77,
+      "edits": 0,
+      "fields": 140,
+      "refusals": 21,
+      "outputs": 28,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "b80229bf8e815eeb04909ee0117aca010e8ec4361af6dc9f889889f95d4cdcd1"
+    }
+  ]
+}

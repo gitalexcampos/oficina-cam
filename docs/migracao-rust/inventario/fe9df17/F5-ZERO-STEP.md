@@ -1,6 +1,9 @@
 # F5 · Zero geométrico na reabertura de furação XYZ
 
 Código `7b98a195a76c64c0da16b689029f9b714cf0c608` em Windows. Referência `fe9df17`.
+O caso da malha sem fonte STEP descrito a seguir foi resolvido no
+[painel de furação em peça única](F5-ZERO-MALHA.md) em `ca8cc0f8`.
+A prova histórica de `6704cac1` permanece disponível.
 Comparação em `tests/parity/f5/step-zero-panel.mjs` a partir das
 peças `through` e `edited` de [furos STEP](F5-FUROS-STEP.md).
 
