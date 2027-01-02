@@ -2,6 +2,71 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 pausada por solicitação de Alex · 01/01/2027 · duas comparações experimentais
+
+Alex, responsável pelo projeto, autorizou as duas comparações experimentais
+mantendo as proteções. Seguimos a sequência condicional dos pedidos
+[P31](p24-p31-c64a2453/recebido/P31.md) e [P24 2A](p24-p31-c64a2453/recebido/P24-2A.md)
+depois da igualdade inicial. Três especialistas revisaram os métodos e os
+limites. Sem autorização de integração. **Pausa para preservar a cota.**
+Não retomar sem nova orientação. F5 aberta, 11/33 comprovados, 0/22 novos
+aceites no editor. Restam 12 desbastes, seis pares 2A e quatro pares 2B.
+B20, B22 e a barreira de exportação continuam em vigor.
+
+- Base arquivada `49c98a0d`, JS `fe9df17`. Os seis arquivos de P24 do
+  checkout foram preservados por hash e ficaram fora das compilações.
+  Usar somente a base arquivada para reprodução.
+- `6089ac29` confirmou em bancada os 176 componentes de altura de `x+flat`
+  e os 5.596 números nos 12 campos de `multiple`. Em `63f74938`, ambas
+  as sequências condicionais terminaram sem divergência na comparação.
+- [P31](../../../../tests/parity/f5-link-first.mjs) usou o núcleo original
+  `link.rs` em WASM no Node, com grade nova por pedido e faixas da referência.
+  JS escalar com `OFICINA_LINK_JS=1`, sem reutilizar alturas no cálculo.
+  As 888 duplas coincidiram por bits, com 12 inicializações e 876 ligações.
+  Houve 2.985.184 consultas de grade. Falta provar geração das linhas,
+  contatos, cobertura, movimentos e integridade de uma resposta adaptativa.
+- [P24](../../../../tests/parity/f5-pair-first.rs) reconstruiu em teste
+  privado no Windows as seis variantes com as primitivas Rust, mantendo a
+  recusa pública antes e depois. As 7.064 visitas e os 31.891 números da
+  [projeção](../../../../tests/parity/f5-pair-first.mjs) coincidiram,
+  inclusive dois zeros negativos de `tabs`. Campos de geometria, níveis e
+  guias foram reconstruídos. Tamanho e lado vieram do pedido. Metadados de
+  malha usam o esquema do ramo de perfis externos. Sem aceitação do planejador.
+- `a742eeab` preserva o [verificador de grade](../../../../tests/parity/f5-band-grid.rs)
+  independente e os [controles JS](../../../../tests/parity/f5-band-grid.mjs).
+  Passaram no Windows 888 faixas, 7.026 pontos, seis limiares de nível com
+  vizinhos e 12 controles de rotação. Recusadas omissões, repetição, posição
+  fora da grade, G54 divergente, nível inferior e colapso de faixas.
+  É um teste de posição e nível, sem poder de aprovar percurso.
+- A [medição dos seis pares](../../../../tests/parity/f5-pair-room.mjs)
+  executada em memória com o import relativo à raiz conferiu 7.024 arestas
+  internas às 40 linhas. **2.327 visitas excedem o teto bruto de 4 µm**.
+  Maior excesso aproximado de 3,366 × 10⁻¹² µm. Distância mínima desses
+  pontos à fronteira da célula decimal de 0,0056458 µm. Não foi adotada
+  tolerância, movido um ponto ou testada a mudança de representação.
+  Permanecem as questões de rampas, guias, transições e os quatro 2B.
+
+Evidências locais em `artifacts/131/first-49c98a0d`. Usados Cargo offline
+com destino `target` nessa pasta e ambiente de [F5](F5-HELICES-EDITOR.md#reprodução).
+WASM `oficina_cam_core.wasm` SHA-256
+`97f455ca8f87e6b518345fd557bf2d7de3b72c642966351af8b584d0499af9e1`.
+Executado `node tests/parity/f5-link-first.mjs sequence`.
+Na cópia extraída, o módulo `f5_pair_first` foi incluído apenas em
+`cfg(all(test, not(target_arch = "wasm32")))` no fim de `circle.rs`,
+com `#[path = "f5_pair_first.rs"]` e a sonda JS no mesmo caminho relativo
+da árvore. Teste de biblioteca `conditional_pair_sequence`.
+O teste separado `f5_band_grid.rs` foi copiado para `native/project/tests`,
+com `F5_GRID_ROOT` apontando à raiz e `F5_GRID_REFERENCE` ao controle JS.
+Sem nova validação no editor Windows ou no Edge, máquina física ou publicação.
+
+| Registro | SHA-256 |
+|---|---|
+| `link-first.jsonl` | `12c1b6f54e2a1a22bc57950f0d0260aea845c9575c2524ac3e4f95924280894f` |
+| `pair-01.log` | `bdd8b1b4cdb26b4e047723ae9be44d9c740757d7ef5ee4c2fe570d022cf50131` |
+| `link-seq-01.jsonl` | `92abbc65630c73e1a06179ea7db1a8ce11f862435dc07d4b90910dca0586ec86` |
+| `pair-seq-01.log` | `bfce51412935ca20d66231c37723b2b1772047eb68f07ee59bff0fafaa286122` |
+| `grid-01.log` | `709e437daafd52c577139b80c1869e85e1ce325afc810aed270bd4ec2398da42` |
+
 ## F5 em andamento · 01/01/2027 · resposta de desbaste e folga entre pontos
 
 Base `1be555f5`. [Pareceres especializados, reprodução e limites](F5-RESPOSTA-1be555f5.md).

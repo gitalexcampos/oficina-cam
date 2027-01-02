@@ -1,5 +1,11 @@
 # F5 aberta · transferência dos 33 casos · 01/01/2027
 
+**Pausa a pedido de Alex para preservar a cota.** [Resultados das duas comparações](EXECUCAO.md)
+em `6089ac29`, `63f74938` e `a742eeab`. Igualdade em bancada nas alturas
+de 12 desbastes e nos campos de seis pares 2A. O teto bruto literal segue
+excedido. Sem integração ou aceite no editor. Manter os 22 pendentes,
+todos os bloqueios e os seis arquivos locais. Aguardar nova orientação.
+
 **Checkpoint em `5f9f2562`.** [Revisão especializada e provas](F5-RESPOSTA-1be555f5.md).
 A barreira de recepção de `86cfa820` impede que um sucesso incompatível
 seja salvo pela via web. Antes de qualquer suporte adaptativo é preciso
