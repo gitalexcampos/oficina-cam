@@ -228,15 +228,15 @@ impl<'a> PocketLeads<'a> {
     }
 
     /// Adds the ends of every opening of a layer. `first` is the place of its
-    /// first row in the operation. A caller with fitted arcs has to shift the
-    /// arcs of a row by the points that it gained in front.
+    /// first row in the operation. The pairs are a row and the points that it
+    /// gained in front, by which a caller has to shift its arcs.
     pub fn layer(
         &mut self,
         paths: &mut [Vec<Pose>],
         first: usize,
         data: &Layer,
         boundary: &mut dyn Boundary,
-    ) -> Plan<()> {
+    ) -> Plan<Vec<(usize, usize)>> {
         let Groups {
             rows: mut list,
             labels,
@@ -303,6 +303,7 @@ impl<'a> PocketLeads<'a> {
                 reference.owners.insert(owner);
             }
         }
+        let mut gained = Vec::new();
         for group in &mut list {
             let mut clear = Clear {
                 boundary: &mut *boundary,
@@ -315,6 +316,7 @@ impl<'a> PocketLeads<'a> {
                 self.ramps.insert(first + start.index, start.ramp);
             }
             self.added += start.count + end.count;
+            gained.push((start.index, start.count));
             if self.added > 1_500_000 {
                 return Err(INVALID.into());
             }
@@ -338,7 +340,7 @@ impl<'a> PocketLeads<'a> {
             }
             self.marks.extend(pair);
         }
-        Ok(())
+        Ok(gained)
     }
 
     /// A preference that does not fit never hides a later one that does. A

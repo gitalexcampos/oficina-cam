@@ -12,6 +12,7 @@ import {leadGeometryKey} from '../../../src/cam/leads/options.js';
 import {createPocketLeadPlan} from '../../../src/cam/leads/pocket-leads.js';
 import {dxfTracePaths} from '../../../src/importers/dxf.js';
 import {drawing} from './lines.mjs';
+import {report} from './contours.mjs';
 import {expectation} from './planar.mjs';
 
 /** @typedef {Record<string,any>} Fields */
@@ -28,12 +29,8 @@ function request(id,input){
   if(!(e instanceof Error)||e instanceof TypeError||e instanceof ReferenceError)throw e;
   return {id,input,error:e.message};
  }
- const expected=expectation(planned);
+ const expected=planned.contours?report(planned):expectation(planned);
  assert(expected.paths.length,id);
- if(planned.contours){
-  const {wallClearance,...contours}=planned.contours;
-  Object.assign(expected,{p:planned.p,contours,orientation:planned.orientation});
- }
  return {id,input,expected};
 }
 

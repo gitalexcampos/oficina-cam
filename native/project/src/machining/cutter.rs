@@ -203,8 +203,11 @@ pub(super) fn planar_radius(p: &Value, cutter: Option<&Cutter>, z: Option<f64>) 
 pub(super) fn cuts_plan(p: &Value) -> bool {
     let operation = p["operation"].as_str();
     match p["tool"].as_str() {
-        Some("bull") => matches!(operation, Some("trace" | "profile2d")),
-        Some("tapered-flat") => matches!(operation, Some("trace" | "profile2d" | "chamfer")),
+        Some("bull") => matches!(operation, Some("trace" | "profile2d" | "contours2d")),
+        Some("tapered-flat") => matches!(
+            operation,
+            Some("trace" | "profile2d" | "contours2d" | "chamfer")
+        ),
         Some("roundover") => matches!(operation, Some("trace" | "profile2d")),
         Some("form") => matches!(operation, Some("trace" | "profile2d" | "chamfer")),
         _ => false,

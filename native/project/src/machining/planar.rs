@@ -24,6 +24,7 @@ use super::active;
 use super::cutter::{self, Cutter};
 use super::holes::slope_for_angle;
 use super::leads::{self, options::Leads};
+pub(super) use closed::rings;
 pub(super) use pocket::pocket;
 use validate::Job;
 
@@ -300,7 +301,7 @@ fn extent(p: &Value, result: &Value, cancelled: &dyn Fn() -> bool) -> Plan<(f64,
 }
 
 /// The cutting length of a special mill, once its real reach is enough.
-fn check_flute(p: &Value, result: &Value) -> Plan<()> {
+pub(super) fn check_flute(p: &Value, result: &Value) -> Plan<()> {
     let (lowest, ceiling) = extent(p, result, &|| false)?;
     let shank = p["shankDiameter"].as_f64().unwrap_or(0.);
     let narrow = shank > 0. && shank <= num(&p["diameter"])?;

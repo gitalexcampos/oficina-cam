@@ -20,6 +20,7 @@ mod leads;
 mod offset;
 mod options;
 mod outline;
+pub(in crate::machining) use outline::silhouettes as rings;
 mod row;
 mod tabs;
 use options::Options;

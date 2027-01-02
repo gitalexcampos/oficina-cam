@@ -77,6 +77,10 @@ impl Boundary {
         self.regions.iter().flat_map(|r| &r.edges)
     }
 
+    pub(super) fn into_regions(self) -> Vec<Region> {
+        self.regions
+    }
+
     /// Triangles given to the union. Only the report of an area shows it.
     fn source(&self) -> usize {
         self.regions.iter().map(|r| r.source).sum()

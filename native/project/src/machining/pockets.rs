@@ -1,12 +1,22 @@
-//! Isolated DXF pockets, before the stock replay responsible for local retracts.
-//! The region is rebuilt from the DXF selection at each calculation.
+//! Pockets of a drawing, of a mesh and of CAD floors. The region is rebuilt
+//! from the selection at each calculation. `Pocket` is the single opening of
+//! the adaptive entry, `Job` the general planner of the 2D contours.
 use oficina_parity::cam::work_origin::Origin;
 use serde_json::{json, Value};
-mod contour;
+mod boundary;
+mod cover;
 mod height;
 mod helix;
+mod job;
+mod layers;
+mod order;
+mod pass;
+mod regions;
 mod transfer;
+mod walls;
+use super::cutter::{self, Cutter};
 pub(super) use height::probe as height;
+use job::Job;
 
 type Plan<T> = Result<T, String>;
 type Point = [f64; 2];
@@ -53,8 +63,6 @@ pub(super) fn snapped(origin: &Origin, v: Pose) -> Pose {
 struct Pocket<'a> {
     model: &'a Value,
     p: &'a Value,
-    /// The selected opening, as the planner of the original receives it.
-    cavity: &'a Value,
     origin: Origin,
     limits: Value,
     size: Pose,
@@ -161,6 +169,9 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
             }
         }
     }
+    if !adaptive {
+        validate_mill(p)?;
+    }
     if p.get("cadFaces").is_some() {
         return Err("Seleção de faces CAD inválida.".into());
     }
@@ -172,7 +183,20 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
     {
         return Err("Adaptativo 2D experimental exige fresa reta sem haste maior e camada dentro do corte útil.".into());
     }
-    if model["dxf"].is_null()
+    if !adaptive {
+        let refused = match p["tool"].as_str() {
+            Some("drill") => "Brocas só podem ser usadas em operações de furação.",
+            Some("vbit") => "Use a fresa em V na Gravação em Linha.",
+            Some("threadMill") => "Use uma fresa de rosca apenas no rosqueamento.",
+            Some("tap" | "dovetail" | "t-slot" | "keyhole") => OUTSIDE,
+            _ => "",
+        };
+        if !refused.is_empty() {
+            return Err(refused.into());
+        }
+    }
+    let drawing = !model["dxf"].is_null();
+    if adaptive && !drawing
         || !model["assemblyParts"].is_null()
         || !model["assemblyIssues"].is_null()
         || !model["photo"].is_null()
@@ -187,13 +211,12 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
         || p["restMachining"] == true
         || p["smoothPath"] == true
         || !input["job"].is_null()
-        || !p["holderDiameter"].is_null()
-        || !p["holderLength"].is_null()
+        || adaptive && !(p["holderDiameter"].is_null() && p["holderLength"].is_null())
         || p["adaptive2dFinish"] == true
     {
         return Err(OUTSIDE.into());
     }
-    if p["areaMode"] != "dxf-profile" {
+    if drawing && p["areaMode"] != "dxf-profile" {
         return Err(
             "Use Contorno 2D, Desbaste 2D ou Adaptativo 2D com um perfil fechado do DXF.".into(),
         );
@@ -208,6 +231,13 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
     {
         return Err("Modo de movimento Mach3 inválido.".into());
     }
+    // The mode of a drawing without one has no boundary to read.
+    if !drawing && p["areaMode"] == "dxf-profile" {
+        return Err(OUTSIDE.into());
+    }
+    if !drawing && p["areaMode"] != "cad-pocket" {
+        super::area::validate(p)?;
+    }
     if p.get("silhouetteSide")
         .is_some_and(|v| !matches!(v.as_str(), Some("inside" | "outside")))
     {
@@ -219,15 +249,11 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
     if p["meshMode"] == "adaptive" && !(0.005..=5.).contains(&field(p, "meshTolerance", 0.1)) {
         return Err("Tolerância adaptativa: use um valor entre 0,005 e 5 mm.".into());
     }
-    if !p["reach"].is_null() && p["reach"] != "" {
-        let reach = n(p, "reach");
-        if !(reach > 0. && reach <= 2000.) {
-            return Err("Comprimento livre: informe a distância real da ponta até a fixação, maior que zero e até 2000 mm.".into());
-        }
-        if reach + 1e-9 < n(p, "flute") {
-            return Err("O Comprimento livre não pode ser menor que o Corte útil da fresa.".into());
-        }
+    Cutter::new(p)?;
+    if p["tool"] == "tapered-ball" {
+        cutter::validate_tapered_ball(p)?;
     }
+    cutter::validate_reach(p)?;
     for k in [
         "diameter",
         "step",
@@ -271,6 +297,9 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
     {
         return Err("Ordem de usinagem inválida.".into());
     }
+    if p["areaMode"] == "cad-pocket" {
+        job::cad_floors(model, p)?;
+    }
     if p.get("contourMultiLayer").is_some_and(|v| !v.is_boolean()) {
         return Err("Ativação de múltiplas passadas inválida.".into());
     }
@@ -281,7 +310,7 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
             "O passo vertical deve ter pelo menos 0,001 mm e respeitar o Corte útil.".into(),
         );
     }
-    if p["contourDepthMode"] == "fixed" && !(n(p, "contourDepth") >= 0.001) {
+    if drawing && p["contourDepthMode"] == "fixed" && !(n(p, "contourDepth") >= 0.001) {
         return Err("Informe uma profundidade fixa de pelo menos 0,001 mm.".into());
     }
     if n(p, "safe") <= n(p, "top").max(n(p, "allowance") + 0.002) {
@@ -293,10 +322,27 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
     Ok(setup)
 }
 
+/// The checks of isSpecialMill for the 2D contours.
+fn validate_mill(p: &Value) -> Plan<()> {
+    let Some(mill) = Cutter::new(p)? else {
+        return Ok(());
+    };
+    if !cutter::cuts_plan(p) || p.get("rotaryAngle").is_some() {
+        return Err("Ferramenta incompatível com esta operação ou montagem.".into());
+    }
+    if n(p, "step") > 2. * mill.flat + 1e-9 {
+        return Err("O passo lateral ou a hélice excede o diâmetro plano da base da fresa.".into());
+    }
+    Ok(())
+}
+
 pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
     check(cancelled)?;
     let (origin, limits) = validate(input)?;
     let p = &input["p"];
+    if p["operation"] == "contours2d" {
+        return job::calculate(input, origin, limits, cancelled);
+    }
     let model = &input["model"];
     let size: Pose = serde_json::from_value(model["size"].clone()).map_err(|_| OUTSIDE)?;
     let planning = super::planar::pocket(input)?;
@@ -328,7 +374,6 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
     let scope = Pocket {
         model,
         p,
-        cavity: c,
         origin,
         limits,
         size,
@@ -340,11 +385,7 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
         cancelled,
     };
     check(cancelled)?;
-    let mut result = if p["operation"] == "adaptive2d" {
-        helix::plan(&scope)
-    } else {
-        contour::plan(&scope).and_then(|plan| transfer::finish(&scope, plan))
-    }?;
+    let mut result = helix::plan(&scope)?;
     super::planar::check_reach(p, &result, cancelled)?;
     super::leads::certify(p, &mut result)?;
     Ok(result)

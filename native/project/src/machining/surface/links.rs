@@ -3,10 +3,10 @@
 //! direct link or a turn is a cut, and the next rows count on it. Nothing
 //! here releases simulation of a sequence or program output.
 use super::arc::Arc;
-use super::loops::{Loop, Scene};
+use super::loops::Scene;
 use super::*;
 use crate::machining::{area, region};
-use oficina_parity::cam::local_links::{self, Blank, Cutter, Move, Replay};
+use oficina_parity::cam::local_links::{self, Blank, Cutter, Move, Replay, Turn};
 use oficina_parity::SweepReader;
 
 /// Optional facet checks of the direct links and turns of one operation.
@@ -130,25 +130,23 @@ fn replay(model: &Value, p: &Value, origin: &Origin, limits: &Value) -> Checked<
     Replay::new(&cutter, &blank, mounted).ok_or_else(|| OUTSIDE.into())
 }
 
-fn cut_row(grid: &mut Replay, row: &[Point]) {
+fn cut_row(grid: &mut Replay, row: &[Point], arcs: &[Arc], origin: &Origin) {
     grid.cut(row[0], row[0]);
-    for w in row.windows(2) {
-        grid.cut(w[0], w[1]);
-    }
+    cut_moves(grid, row, arcs, origin);
 }
 
 // Disks on the arc itself. The interior of a chord is never counted as cut.
-fn cut_turn(grid: &mut Replay, turn: &Loop, origin: &Origin) {
-    let at = |k: usize| turn.arcs.iter().find(|arc: &&Arc| arc.start == k);
+fn cut_moves(grid: &mut Replay, points: &[Point], arcs: &[Arc], origin: &Origin) {
+    let at = |k: usize| arcs.iter().find(|arc| arc.start == k);
     let mut k = 1;
-    while k < turn.points.len() {
+    while k < points.len() {
         if let Some(arc) = at(k - 1) {
             for q in arc.samples(origin, CUT_SAGITTA) {
                 grid.cut(q, q);
             }
             k = arc.end;
         } else {
-            grid.cut(turn.points[k - 1], turn.points[k]);
+            grid.cut(points[k - 1], points[k]);
         }
         k += 1;
     }
@@ -213,14 +211,14 @@ pub(super) fn apply(
                     surface.clear(a, b, sagitta)
                 })?;
                 if let Some(turn) = turn {
-                    cut_turn(&mut grid, &turn, origin);
+                    cut_moves(&mut grid, &turn.points, &turn.arcs, origin);
                     smooth[i] = scene.json(&turn, [from, to]);
                 } else {
                     grid.cut(from, to);
                 }
             }
         }
-        cut_row(&mut grid, &row);
+        cut_row(&mut grid, &row, &[], origin);
         last = row.last().copied();
     }
     record(data, &heights);
@@ -231,6 +229,11 @@ pub(super) fn apply(
     Ok(())
 }
 
+/// The arcs of a row. A planner without arcs gives an empty list.
+fn turns(arcs: &[Vec<Arc>], row: usize) -> &[Arc] {
+    arcs.get(row).map_or(&[], Vec::as_slice)
+}
+
 /// Facing and 2D contours. `direct` marks the links already certified on the
 /// boundary: each is a cut, and its own heights are still the ones returned.
 pub(in crate::machining) fn planar(
@@ -238,7 +241,7 @@ pub(in crate::machining) fn planar(
     p: &Value,
     origin: &Origin,
     limits: &Value,
-    paths: &Paths,
+    (paths, arcs): (&Paths, &[Vec<Arc>]),
     direct: &[bool],
     cancelled: &dyn Fn() -> bool,
 ) -> Checked<Vec<[f64; 2]>> {
@@ -256,21 +259,21 @@ pub(in crate::machining) fn planar(
                 grid.cut(from, row[0]);
             }
         }
-        cut_row(&mut grid, &row);
+        cut_row(&mut grid, &row, turns(arcs, i), origin);
         last = row.last().copied();
     }
     Ok(heights)
 }
 
-/// Estimated time of rows without arcs on the machine of a new project.
+/// Estimated time of an operation on the machine of a new project.
 pub(in crate::machining) fn duration(
     p: &Value,
     origin: &Origin,
-    paths: &Paths,
+    rows: (&Paths, &[Vec<Arc>]),
     heights: &[[f64; 2]],
     direct: &[bool],
 ) -> Checked<f64> {
-    local_links::seconds(&moves(p, origin, paths, heights, direct)).ok_or_else(|| OUTSIDE.into())
+    local_links::seconds(&moves(p, origin, rows, heights, direct)).ok_or_else(|| OUTSIDE.into())
 }
 
 pub(in crate::machining) fn record(data: &mut Value, heights: &[[f64; 2]]) {
@@ -304,7 +307,7 @@ pub(super) fn scallop(
             let before = &paths[i - 1];
             heights[i] = grid.plan(from, row[0], [before[before.len() - 1][2], source[0][2]]);
         }
-        cut_row(&mut grid, &row);
+        cut_row(&mut grid, &row, &[], origin);
         last = row.last().copied();
     }
     if !heights.iter().flatten().any(|&z| z < safe - 0.0005) {
@@ -312,55 +315,103 @@ pub(super) fn scallop(
     }
     check(cancelled)?;
     let level = vec![[safe; 2]; paths.len()];
-    let time = |heights| duration(p, origin, paths, heights, &[]);
+    let time = |heights| duration(p, origin, (paths, &[]), heights, &[]);
     if time(&heights)? < time(&level)? {
         record(data, &heights);
     }
     Ok(())
 }
 
-// simulation.js::simulationOperationSegments for rows without arcs or feeds of
-// their own.
+/// The tool on its way through the program, at the rounded points.
+struct Track<'a> {
+    origin: &'a Origin,
+    exact: bool,
+    at: Point,
+    moves: Vec<Move>,
+}
+
+impl Track<'_> {
+    fn go(&mut self, to: Point, rate: Option<f64>) {
+        let to = self.origin.from_work(self.origin.to_work(to).map(round3));
+        let delta: Point = std::array::from_fn(|i| to[i] - self.at[i]);
+        let norm = length(delta);
+        if norm > 1e-9 {
+            let along = |axis: Point| (0..3).fold(0., |s, i| s + axis[i] * delta[i]) / norm;
+            let tangent = self.origin.axes.map(along);
+            self.moves.push(Move {
+                rapid: rate.is_none(),
+                exact: self.exact,
+                feed: rate.unwrap_or(3000.),
+                length: norm,
+                tangent,
+                turn: None,
+            });
+        }
+        self.at = to;
+    }
+
+    /// One command, made of the chords of its samples.
+    fn turn(&mut self, arc: &Arc, feed: f64) {
+        let count = arc.count(0.001);
+        let size = arc.radius * arc.sweep / count as f64;
+        for i in 1..=count {
+            if size > 1e-9 {
+                self.moves.push(Move {
+                    rapid: false,
+                    exact: self.exact,
+                    feed,
+                    length: size,
+                    tangent: arc.tangent(i - 1, count),
+                    turn: Some(Turn {
+                        radius: arc.radius,
+                        end: arc.tangent(i, count),
+                        first: i == 1,
+                    }),
+                });
+            }
+        }
+        self.at = self.origin.from_work(arc.last);
+    }
+
+    /// The cut after the first point of a row.
+    fn cut(&mut self, row: &[Point], arcs: &[Arc], feed: f64) {
+        let mut k = 1;
+        while k < row.len() {
+            if let Some(arc) = arcs.iter().find(|arc| arc.start == k - 1) {
+                self.turn(arc, feed);
+                k = arc.end;
+            } else {
+                self.go(row[k], Some(feed));
+            }
+            k += 1;
+        }
+    }
+}
+
+// simulation.js::simulationOperationSegments for rows without feeds of their
+// own.
 fn moves(
     p: &Value,
     origin: &Origin,
-    paths: &Paths,
+    (paths, arcs): (&Paths, &[Vec<Arc>]),
     heights: &[[f64; 2]],
     direct: &[bool],
 ) -> Vec<Move> {
     let safe = number(&p["safe"]);
     let feed = |key: &str| round3(number(&p[key])).max(0.001);
     let (cut, plunge) = (feed("feed"), feed("plunge"));
-    let exact = p["pathControl"] == "exact";
-    let rounded = |q: Point| origin.from_work(origin.to_work(q).map(round3));
     let [x, y, _] = paths[0][0];
-    let mut at = rounded([x, y, safe]);
-    let mut out = Vec::new();
-    let mut go = |to: Point, rate: Option<f64>| {
-        let to = rounded(to);
-        let delta: Point = std::array::from_fn(|i| to[i] - at[i]);
-        let norm = length(delta);
-        if norm > 1e-9 {
-            out.push(Move {
-                rapid: rate.is_none(),
-                exact,
-                feed: rate.unwrap_or(3000.),
-                length: norm,
-                tangent: origin
-                    .axes
-                    .map(|axis| (0..3).fold(0., |s, i| s + axis[i] * delta[i]) / norm),
-            });
-        }
-        at = to;
-        to
+    let mut track = Track {
+        origin,
+        exact: p["pathControl"] == "exact",
+        at: origin.from_work(origin.to_work([x, y, safe]).map(round3)),
+        moves: Vec::new(),
     };
-    let mut end = None;
     for (i, row) in paths.iter().enumerate() {
         let first = row[0];
         if direct.get(i) == Some(&true) {
-            for &q in row {
-                end = Some(go(q, Some(cut)));
-            }
+            track.go(first, Some(cut));
+            track.cut(row, turns(arcs, i), cut);
             continue;
         }
         let mut entry = heights[i][0];
@@ -375,17 +426,14 @@ fn moves(
                 retract = value;
             }
         }
-        let from = end.unwrap_or(rounded([x, y, safe]));
-        go([from[0], from[1], retract], None);
-        go([first[0], first[1], retract], None);
-        go([first[0], first[1], entry], None);
-        end = Some(go(first, Some(plunge)));
-        for &q in &row[1..] {
-            end = Some(go(q, Some(cut)));
-        }
+        let [x, y, _] = track.at;
+        track.go([x, y, retract], None);
+        track.go([first[0], first[1], retract], None);
+        track.go([first[0], first[1], entry], None);
+        track.go(first, Some(plunge));
+        track.cut(row, turns(arcs, i), cut);
     }
-    if let Some(from) = end {
-        go([from[0], from[1], safe], None);
-    }
-    out
+    let [x, y, _] = track.at;
+    track.go([x, y, safe], None);
+    track.moves
 }

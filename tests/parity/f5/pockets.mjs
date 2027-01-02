@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {generate} from '../../../src/cam/engine.js';
 import {detectCavity} from '../../../src/cam/3d/cavity.js';
+import {report} from './contours.mjs';
 import {readDXF,prepareDXFDrawing,dxfStockModel} from '../../../src/importers/dxf.js';
 
 function stock(entity){
@@ -85,12 +86,9 @@ export function cases(){
   }else{
    // Compare all generated cuts, direct links, local heights, arc flags,
    // layers and coverage. An undefined field must not exist in the Rust reply.
-   const {paths,pathArcs,modelSize,orientation,origin,limits,contours:{wallClearance,...contours}}=result;
-   const {pathEntryHeights,pathRetractHeights,pathDirectLinks,pathSmoothLinks}=result;
-   const links={pathEntryHeights,pathRetractHeights,pathDirectLinks,pathSmoothLinks};
-   assert.equal(wallClearance.active,false,id);
-   assert.equal(contours.coverage.remainingCells,0,id);
-   rows.push({id,input,expected:{...links,paths,pathArcs,modelSize,orientation,origin,limits,p:result.p,contours}});
+   assert.equal(result.contours.wallClearance.active,false,id);
+   assert.equal(result.contours.coverage.remainingCells,0,id);
+   rows.push({id,input,expected:report(result)});
   }
  }
  for(const w of [5,6,7,8,9,10,11,12,20])run('rectangle-'+w,rectangle(w,10),contour);

@@ -1,8 +1,9 @@
 //! contours-2d.js: height of one pass of the 2D contours and where it came
 //! from. A drawing or a CAD pocket brings its own levels and never reads
-//! `contourHeight`, so the planner of this module does not call this yet.
+//! `contourHeight`.
 use super::*;
 use crate::machining::setup::{origin_json, setup};
+use crate::machining::{area, cavity};
 
 const MODE: &str = "Escolha a referência de altura dos contornos.";
 const LEVEL: &str = concat!(
@@ -15,15 +16,16 @@ const RANGE: &str = concat!(
     "Ajuste as alturas."
 );
 
-/// `cavity` is the opening of the only selected cavity. With several of them
-/// and an automatic height, the caller must ask for one at a time.
-fn resolve(
-    input: &Value,
-    origin: &Origin,
-    limits: &Value,
-    cavity: Option<f64>,
-) -> Plan<(f64, Value)> {
-    let p = &input["p"];
+/// Where the height of an operation without layers comes from.
+pub(super) struct Reference {
+    lower: bool,
+    previous: Option<f64>,
+    /// The selection itself gives the height.
+    pub automatic: bool,
+    pub source: Value,
+}
+
+pub(super) fn reference(p: &Value) -> Plan<Reference> {
     let mode = if p["contourHeight"].is_null() {
         "previous"
     } else {
@@ -49,6 +51,48 @@ fn resolve(
         None if automatic && mode == "previous" => json!({"mode":"surface-fallback"}),
         None => json!({"mode":mode}),
     };
+    Ok(Reference {
+        lower: mode == "lower",
+        previous,
+        automatic,
+        source,
+    })
+}
+
+/// The height of one pass: the one of its layer, or the one of the operation.
+pub(super) fn pass(job: &Job, planning: &Value, cut: Option<f64>) -> Plan<(f64, Value)> {
+    let Some(target) = cut else {
+        let cavity = if area::mode(planning) == "cavity" {
+            let list = cavity::selected(planning)?;
+            list.first().and_then(|c| c["planeZ"].as_f64())
+        } else {
+            None
+        };
+        return resolve(job.input, &job.origin, &job.limits, cavity);
+    };
+    let oz = job.origin.position[2];
+    let z = oz + ((target - oz) * 1000. - 1e-8).ceil() / 1000.;
+    if z < n(&job.limits, "bottom") - 1e-8 || z > n(&job.limits, "top") + 1e-8 {
+        return Err(RANGE.into());
+    }
+    Ok((z, json!({"mode":"lower"})))
+}
+
+/// `cavity` is the opening of the only selected cavity. With several of them
+/// and an automatic height, the caller must ask for one at a time.
+fn resolve(
+    input: &Value,
+    origin: &Origin,
+    limits: &Value,
+    cavity: Option<f64>,
+) -> Plan<(f64, Value)> {
+    let p = &input["p"];
+    let Reference {
+        lower,
+        previous,
+        automatic,
+        source,
+    } = reference(p)?;
     let (top, bottom) = (n(limits, "top"), n(limits, "bottom"));
     let allowance = n(p, "allowance");
     let in_cavity = automatic && p["areaMode"] == "cavity";
@@ -71,7 +115,7 @@ fn resolve(
     let oz = origin.position[2];
     let target = match previous {
         Some(z) => bottom.max(top.min(z + allowance)),
-        None if mode == "lower" => bottom + allowance,
+        None if lower => bottom + allowance,
         None => surface + allowance,
     };
     let inside = oz + ((top - oz) * 1000. + 1e-8).floor() / 1000.;

@@ -193,14 +193,25 @@ fn rounded(row: &[Point], origin: &Origin) -> Vec<Point> {
     row.iter().map(|&p| origin.to_work(p).map(round3)).collect()
 }
 
-/// fitMach3Arcs for one row at a single feed. `accept` receives the samples of
-/// each candidate in model coordinates.
+/// The arcs of `fitted` as the program reports them.
 pub(in crate::machining) fn fit(
     row: &[Point],
     origin: &Origin,
     tolerance: f64,
     accept: &mut dyn FnMut(&[Point]) -> Checked<bool>,
 ) -> Checked<Vec<Value>> {
+    let arcs = fitted(row, origin, tolerance, accept)?;
+    Ok(arcs.iter().map(|arc| arc.json(0)).collect())
+}
+
+/// fitMach3Arcs for one row at a single feed. `accept` receives the samples of
+/// each candidate in model coordinates.
+pub(in crate::machining) fn fitted(
+    row: &[Point],
+    origin: &Origin,
+    tolerance: f64,
+    accept: &mut dyn FnMut(&[Point]) -> Checked<bool>,
+) -> Checked<Vec<Arc>> {
     let limit = 0.02_f64.min(tolerance / 4.);
     let mut arcs = Vec::new();
     if row.len() < 5 || limit < 0.00001 {
@@ -213,7 +224,7 @@ pub(in crate::machining) fn fit(
         if let Some(arc) = longest(&points, start, last, limit) {
             if accept(&arc.samples(origin, 0.001))? {
                 start = arc.end;
-                arcs.push(arc.json(0));
+                arcs.push(arc);
                 continue;
             }
         }
@@ -246,6 +257,16 @@ pub(in crate::machining) fn step_circle(row: &[Point], origin: &Origin, center: 
 }
 
 impl Arc {
+    /// simulationArcGeometry: the direction of travel after `at` of the
+    /// `count` chords of its samples, in the frame of the program.
+    pub(in crate::machining) fn tangent(&self, at: usize, count: usize) -> Point {
+        let [x, y, _] = self.first;
+        let angle = atan2(y - self.center[1], x - self.center[0]);
+        let sign = if self.clockwise { -1. } else { 1. };
+        let (s, c) = trig(angle + sign * self.sweep * at as f64 / count as f64);
+        [-sign * s, sign * c, 0.]
+    }
+
     pub(in crate::machining) fn count(&self, sagitta: f64) -> usize {
         let step = 2. * acos((1. - sagitta / self.radius).clamp(-1., 1.));
         (self.sweep / step.max(1e-6)).ceil().max(2.) as usize

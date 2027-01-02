@@ -112,7 +112,7 @@ pub(super) fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Result<V
     // engine.js keeps the safe height for the mills of isSpecialMill.
     if mill.is_none() {
         let limits = &output["limits"];
-        let heights = links::planar(model, p, &origin, limits, &paths, &[], cancelled)?;
+        let heights = links::planar(model, p, &origin, limits, (&paths, &[]), &[], cancelled)?;
         links::record(&mut output, &heights);
     }
     Ok(output)

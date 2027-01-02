@@ -1,13 +1,16 @@
 //! Heights between the rows of a 2D contour: local-links.js, and then
 //! contour-transfer-proof.js, which also shortens the change of layer. Without
-//! fixtures, arcs or a second pocket, all refused before this point. A lead
-//! that moves an end keeps the plain heights.
+//! fixtures, refused before this point. A lead that moves an end keeps the
+//! plain heights.
 use super::*;
 use crate::machining::leads::options::Leads;
+use crate::machining::surface::arc::Arc;
 use crate::machining::surface::links;
 
 /// Radial uncertainty of the certificates, as in local-links.js.
 const GUARD: f64 = 0.004;
+/// Radial reserve for the centre and the ends of a written arc.
+const ARC_GUARD: f64 = 0.006;
 
 /// Horizontal cut, with its radius already reduced by the guard.
 #[derive(Clone, Copy)]
@@ -44,8 +47,9 @@ struct Query {
 }
 
 impl Removal {
-    fn cut(&mut self, a: Pose, b: Pose) {
-        let r = self.radius - GUARD;
+    /// `error` is the distance between the cut and its chord.
+    fn cut(&mut self, a: Pose, b: Pose, error: f64) {
+        let r = self.radius - GUARD - error;
         if r <= 0. || a[2] != b[2] || a[2] + self.flute < self.top || a[2] >= self.top {
             return;
         }
@@ -164,9 +168,12 @@ struct Return {
 }
 
 struct Proof<'a> {
-    scope: &'a Pocket<'a>,
+    scope: &'a Job<'a>,
     paths: &'a [Vec<Pose>],
+    /// Changes of layer inside one pocket. `None`: a single sequence.
+    starts: Option<Vec<usize>>,
     stock: Removal,
+    layered: bool,
     heights: Vec<[f64; 2]>,
     returns: Vec<Return>,
     clearance: f64,
@@ -218,9 +225,11 @@ impl Proof<'_> {
         let top = self.stock.top;
         let depth = n(p, "depth");
         if p["contourMultiLayer"] != true
+            || !self.layered
             || !depth.is_finite()
             || !(a[2] > b[2] && a[2] < top && a[2] - b[2] <= depth + 1e-8)
             || n(p, "flute") + b[2] < top + self.clearance
+            || self.starts.as_ref().is_some_and(|list| !list.contains(&i))
         {
             return;
         }
@@ -288,10 +297,18 @@ impl Proof<'_> {
     }
 }
 
+fn starts(contours: &Value) -> Option<Vec<usize>> {
+    let list = contours["sequence"].as_array()?;
+    let same = |pair: &&[Value]| pair[0]["index"] == pair[1]["index"];
+    let first = |pair: &[Value]| pair[1]["firstPath"].as_u64().map(|i| i as usize);
+    Some(list.windows(2).filter(same).filter_map(first).collect())
+}
+
 /// `None`: nothing to change, or a proof past its budget.
 fn prove<'a>(
-    scope: &'a Pocket<'a>,
-    paths: &'a [Vec<Pose>],
+    scope: &'a Job<'a>,
+    contours: &Value,
+    (paths, arcs): (&'a [Vec<Pose>], &[Vec<Arc>]),
     heights: &[[f64; 2]],
     direct: &[bool],
 ) -> Plan<Option<Proof<'a>>> {
@@ -300,8 +317,7 @@ fn prove<'a>(
         return Ok(None);
     }
     let end = (0..paths.len()).rev().find(|&i| !direct[i]).unwrap_or(0);
-    let margin = field(p, "margin", 0.);
-    let [mx, my] = ["marginX", "marginY"].map(|key| field(p, key, margin));
+    let [mx, my] = scope.margins();
     let top = n(p, "top").max(n(&scope.limits, "stockTop"));
     let radius = n(p, "diameter") / 2.;
     let flute = n(p, "flute");
@@ -321,6 +337,7 @@ fn prove<'a>(
     let mut proof = Proof {
         scope,
         paths,
+        starts: starts(contours),
         stock: Removal {
             cuts: vec![],
             budget: 12_000_000,
@@ -330,6 +347,7 @@ fn prove<'a>(
             low: [-mx, -my],
             high: [w + mx, d + my],
         },
+        layered: !contours["layers"].is_null(),
         heights: heights.to_vec(),
         returns: vec![],
         clearance: tolerance + GUARD,
@@ -343,7 +361,7 @@ fn prove<'a>(
         let first = snapped(&scope.origin, row[0]);
         if let Some(from) = last {
             if direct[i] {
-                proof.stock.cut(from, first);
+                proof.stock.cut(from, first, 0.);
             } else {
                 changed |= proof.transfer(i, from, first);
                 if proof.stock.budget < 0 {
@@ -354,11 +372,16 @@ fn prove<'a>(
         if i == end {
             break;
         }
-        proof.stock.cut(first, first);
+        proof.stock.cut(first, first, 0.);
         let mut from = first;
-        for &q in &row[1..] {
+        let mut turns = arcs.get(i).into_iter().flatten().peekable();
+        for (j, &q) in row.iter().enumerate().skip(1) {
             let to = snapped(&scope.origin, q);
-            proof.stock.cut(from, to);
+            // Nothing between an arc and its chords counts as cleared.
+            let turn = turns.peek().filter(|arc| j > arc.start);
+            let error = turn.map_or(0., |arc| arc.deviation + ARC_GUARD);
+            proof.stock.cut(from, to, error);
+            turns.next_if(|arc| arc.end == j);
             if proof.stock.budget < 0 {
                 return Ok(None);
             }
@@ -370,7 +393,7 @@ fn prove<'a>(
 }
 
 // engine.js::pathDirectLink. The plan already built both ends from the rows.
-fn links_of(scope: &Pocket, paths: &[Vec<Pose>], plan: &Value) -> Vec<bool> {
+fn links_of(scope: &Job, paths: &[Vec<Pose>], plan: &Value) -> Vec<bool> {
     let limits = &scope.limits;
     let inside = |z: f64| {
         limits["enabled"] != true || z >= n(limits, "bottom") - 1e-9 && z <= n(limits, "top") + 1e-9
@@ -384,7 +407,7 @@ fn links_of(scope: &Pocket, paths: &[Vec<Pose>], plan: &Value) -> Vec<bool> {
     (0..paths.len()).map(|i| i > 0 && valid(i)).collect()
 }
 
-pub(super) fn finish(scope: &Pocket, mut plan: Value) -> Plan<Value> {
+pub(super) fn finish(scope: &Job, mut plan: Value, arcs: &[Vec<Arc>]) -> Plan<Value> {
     let p = scope.p;
     let origin = &scope.origin;
     let paths: Vec<Vec<Pose>> =
@@ -395,7 +418,7 @@ pub(super) fn finish(scope: &Pocket, mut plan: Value) -> Plan<Value> {
         p,
         origin,
         &scope.limits,
-        &paths,
+        (&paths, arcs),
         &direct,
         scope.cancelled,
     )?;
@@ -407,16 +430,16 @@ pub(super) fn finish(scope: &Pocket, mut plan: Value) -> Plan<Value> {
     if scope.limits["assumesClearedAbove"] == true || paths.len() > 10_000 || points > 100_000 {
         return Ok(plan);
     }
-    let Some(proof) = prove(scope, &paths, &local, &direct)? else {
+    let Some(proof) = prove(scope, &plan["contours"], (&paths, arcs), &local, &direct)? else {
         return Ok(plan);
     };
     check(scope.cancelled)?;
-    let original = links::duration(p, origin, &paths, &local, &direct)?;
+    let original = links::duration(p, origin, (&paths, arcs), &local, &direct)?;
     let mut seconds = original;
     let mut best = None;
     let mut heights = local.clone();
     if proof.heights != local {
-        let trial = links::duration(p, origin, &paths, &proof.heights, &direct)?;
+        let trial = links::duration(p, origin, (&paths, arcs), &proof.heights, &direct)?;
         if trial < seconds - 1e-6 {
             seconds = trial;
             heights = proof.heights;
@@ -434,7 +457,7 @@ pub(super) fn finish(scope: &Pocket, mut plan: Value) -> Plan<Value> {
             }
             heights[back.i] = [z; 2];
         }
-        let trial = links::duration(p, origin, &rows, &heights, &direct)?;
+        let trial = links::duration(p, origin, (&rows, arcs), &heights, &direct)?;
         if trial < seconds - 1e-6 {
             seconds = trial;
             let list = proof.returns.iter();

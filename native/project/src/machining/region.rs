@@ -107,9 +107,16 @@ pub(super) struct Region {
     /// The origin of the frame of a closed contour, and its opposite corner.
     frame: Option<[Point; 2]>,
     checks: u64,
+    /// Triangles and sides of the union, its candidate sides, and the work.
+    pub counts: [usize; 4],
 }
 
 impl Region {
+    /// The same boundary, as if nothing had been asked yet.
+    pub(super) fn restart(&mut self) {
+        self.checks = 0;
+    }
+
     /// A validated chain. `frame` moves the questions, never the edges.
     pub(super) fn chain(
         index: PlanarIndex,
@@ -126,6 +133,7 @@ impl Region {
             outside,
             frame,
             checks: 0,
+            counts: [0; 4],
         }
     }
 
@@ -266,6 +274,7 @@ pub(super) fn union(mesh: &Mesh, indices: &[usize], cancelled: Stop) -> Plan<Reg
     let mut work = 0;
     let mut edges: Vec<Edge> = Vec::new();
     let mut known = HashSet::new();
+    let candidates = sides.iter().filter(|s| s.directions != 3).count();
     // Two triangles on opposite sides of the same exact edge cover it.
     for (n, side) in sides.iter().filter(|s| s.directions != 3).enumerate() {
         if n % 256 == 0 {
@@ -307,5 +316,6 @@ pub(super) fn union(mesh: &Mesh, indices: &[usize], cancelled: Stop) -> Plan<Reg
         outside: false,
         frame: None,
         checks: 0,
+        counts: [records.len(), sides.len(), candidates, work as usize],
     })
 }

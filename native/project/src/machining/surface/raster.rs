@@ -480,7 +480,7 @@ pub(super) fn calculate(
 }
 
 // Only the unmodified heightGrid cells, without a cutter or motion query.
-pub(super) fn model_cells(
+pub(in crate::machining) fn model_cells(
     model: &Value,
     h: f64,
     cancelled: &dyn Fn() -> bool,

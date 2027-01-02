@@ -138,7 +138,7 @@ fn prune(sides: &[Side], joints: &mut HashMap<Key, Joint>) -> Vec<bool> {
 
 /// profileSilhouetteLoops. Edges have the material on their left. At a shared
 /// point the sharpest left turn keeps each outline apart.
-pub(super) fn silhouettes(
+pub(in crate::machining) fn silhouettes(
     model: &Value,
     p: &Value,
     mode: &str,

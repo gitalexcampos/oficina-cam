@@ -153,12 +153,27 @@ pub struct Move {
     pub exact: bool,
     pub feed: f64,
     pub length: f64,
+    /// Direction at the start and, without a turn, all along it.
     pub tangent: Point,
+    pub turn: Option<Turn>,
+}
+
+/// One chord of an arc in the XY plane of the program.
+#[derive(Clone, Copy, Debug)]
+pub struct Turn {
+    pub radius: f64,
+    /// Direction at the end.
+    pub end: Point,
+    /// The next chords belong to the same command.
+    pub first: bool,
 }
 
 const RAPID: u32 = 1;
 const DWELL: u32 = 2;
+const SAME: u32 = 8;
 const EXACT: u32 = 16;
+/// The axes X and Y of an arc.
+const PLANE: u32 = 64 | 128;
 
 /// Seconds of one operation on the machine of defaultMachineProfile, with the
 /// spindle pause of simulation.js. It only compares two sets of heights.
@@ -181,8 +196,13 @@ pub fn seconds(moves: &[Move]) -> Option<f64> {
     }
     for m in moves {
         let flags = if m.rapid { RAPID } else { 0 } | if m.exact { EXACT } else { 0 };
-        let [x, y, z] = m.tangent;
-        if timing_push(flags, m.length, m.feed, 0., x, y, z, x, y, z) != 0 {
+        let (radius, end, arc) = match &m.turn {
+            Some(turn) if turn.first => (turn.radius, turn.end, PLANE),
+            Some(turn) => (turn.radius, turn.end, PLANE | SAME),
+            None => (0., m.tangent, 0),
+        };
+        let ([x, y, z], [u, v, w], flags) = (m.tangent, end, flags | arc);
+        if timing_push(flags, m.length, m.feed, radius, x, y, z, u, v, w) != 0 {
             return None;
         }
     }
