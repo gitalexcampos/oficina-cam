@@ -64,6 +64,21 @@ com revisão técnica, testes de segurança e prova de paridade pelos dois edito
 | P31 | `surface-rough-y-ball` | reabrir Y-, ball | adiado |
 | P31 | `surface-rough-y-tapered-ball` | reabrir Y-, tapered-ball | adiado |
 
+## F5 · P32 · Reabertura do paralelo em malha adaptativa
+
+- **B23 · Alta no porte.** Em 02/01/2027, Windows egui, a base
+  `3a1826a8` com a prova local de P32 mostrava na edição adaptativa uma
+  prévia calculada sobre malha fixa. Roteiro em [F5-PASSES](F5-PASSES.md).
+  Em `de788893`, a reabertura invalida a prévia quando os parâmetros
+  efetivos mudam. Exigir que o botão de salvar continue indisponível e
+  que uma resposta sem cálculo suportado seja descartada.
+- **Paridade em aberto.** Dez execuções de P32 em cada alvo, quatro
+  referências geométricas distintas de JS. O Rust recusa calcular ao editar
+  em resolução adaptativa. [IDs, contagens e hashes](F5-PASSES-DADOS.json).
+  Não confundir as reaberturas com os 22 adiados e não somar os idiomas
+  como dez defeitos diferentes. Engenharia CAM deve comprovar o paralelo
+  adaptativo após a revisão técnica aplicável. Não forçar malha fixa ao editar.
+
 ## Observações do controle real em fe9df17
 
 - B06 · Média, a investigar. Nas três execuções de referência, 1/4 in vira 6,35 mm e, após Tab, o campo numérico no Edge informa que os valores válidos mais próximos são 6,3 e 6,4. Ver ref-classic/05-tab-1.json, UI-609C20AA0ED1. Ensaio complementar medido nos três tamanhos confirma que o CAM aceita 6,35 apesar de stepMismatch e recusa o vazio, que o HTML considera válido. Conservar os dois resultados. Decisão de produto em separado.

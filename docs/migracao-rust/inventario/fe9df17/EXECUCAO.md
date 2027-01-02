@@ -2,6 +2,40 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · Ângulos de passe e prévia na reabertura · 02/01/2027
+
+Código `de788893ea7f80cd6833031e7787db607a1c343f`. [Prova de P32](F5-PASSES.md)
+e [dados de reabertura](F5-PASSES-DADOS.json). Passaram os 30 cálculos
+em malha fixa com 6.075 pontos e dez recusas de ângulo em cada alvo.
+Corrigido o reaproveitamento da prévia antiga na edição de paralelo.
+No Windows, mais 12 testes do controlador de programa. O lançador da prova
+conjunta no Edge ficou retido após gerar os registros. Usar as quatro
+repetições independentes que terminaram com código zero em
+`artifacts/131/setup-9e2fa0a5/edge-15-*.log`, com `panel13`.
+
+[Pendências por rota e fase](F5-PENDENCIAS.md). Manter os 22 adiados e,
+separadamente, dez reaberturas em adaptativo referentes a quatro resultados
+distintos do paralelo. A guarda da prévia foi comprovada e o cálculo
+adaptativo segue indisponível. F5 continua aberta. Não prosseguir a F6.
+Preservar B20, B22, as cinco revisões e o bloqueio de saída.
+
+```powershell
+node tests/parity/f5-passes-check.mjs --local
+node tests/parity/f5-faces-check.mjs --local
+node tests/parity/f5-xyz-check.mjs --local
+node tests/parity/f5-scope.mjs
+```
+
+A conferência estática dos 22 não dispara cálculos. As provas usam uma
+extração do código aprovado, sem os seis arquivos locais de P24.
+Manifesto em `artifacts/131/f5-recheck-74df0df9/evidence/p24-v4.sha256.txt`.
+Restavam cerca de 5,8 GiB em C. Antes de nova compilação, verificar
+destinos, cota compartilhada e espaço, sem limpeza automática.
+Próxima frente independente em V-IMP e P25, seleção de cadeias e arestas
+de chanfro STEP a partir da origem identificada. Verificar a extração da peça
+única na comparação com `chamferPickTargets` antes de ligar o painel.
+Não aceitar uma linha salva como fonte de uma curva.
+
 ## F5 · Seleção de faces em peça STEP · 02/01/2027
 
 Em `28529be424d21cbb24fa6c17e413cdc342a9c4af`, [P16 parcial](F5-FACES.md).

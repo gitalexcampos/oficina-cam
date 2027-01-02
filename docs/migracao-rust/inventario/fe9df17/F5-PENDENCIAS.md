@@ -1,0 +1,43 @@
+# #131 · Pendências de F5 após o adiamento dos 22
+
+Posição de 02/01/2027. Esta tabela complementa [Fases](FASES.md) e
+[Rotas](ROTAS.md). Cada linha tem um teste de continuidade e um limite.
+Um resultado de painel, isoladamente, não certifica uma família. Os
+[22 casos](BACKLOG.md#f5-22) permanecem no inventário original, com todos
+os testes, e não são exercitados nesta bateria. As
+[cinco decisões técnicas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
+continuam registradas. Não estender a decisão sobre os 22 a outras divergências.
+
+| Rotas | Prova utilizável | Próxima comparação e restrição |
+| --- | --- | --- |
+| P16, V-IMP | [Seleção de face STEP](F5-FACES.md) e [seleções na montagem](F5-PAINEIS.md). | Em chanfro STEP, comparar cadeia e aresta avulsa pelo ponteiro, alternar o lado, reabrir, conferir IDs e recusar associação ambígua. Extrair as arestas da fonte identificada. A seleção de uma face inteira não fornece o contorno XY. A projeção geral ainda depende da revisão 2. |
+| P17 | [Origem XYZ](F5-REVISAO.md), [mudança do bruto com outras operações](F5-PROGRAMA-T.md). | Reabrir operações após trocar bruto, margens e origem por geometria. Verificar os resultados dependentes, as linhas desmarcadas e as confirmações de acabamento. |
+| P21, FRT-16 | [Controle de entregas](F5-OPERACOES.md), [painéis](F5-PAINEIS.md), [reabertura](F5-PASSES.md). | Intercalar os dois controles de cancelamento de editor e projeto, navegação e troca de documento no cliente completo. Não transferir escolhas de mergulho ao worker. A revisão 4 é indispensável nos dois modos protegidos. |
+| P22 | [Faceamento de bloco](F5-XYZ.md). | Provar material remanescente e regiões adicionais. Não assumir a cobertura da projeção de faces ou do estoque de sequência. |
+| P23 | [Cavidades isoladas](F5-OPERACOES.md). | Conferir entrada e ligações de cada estratégia em limites abertos, fechados e compostos. Registrar ilhas e invasão da região. Projeção geral sujeita à revisão 2. |
+| P24 | [Rampa e perfil](F5-REVISAO.md) e [programa](F5-PROGRAMA-T.md). | Manter os dez círculos suspensos, os nove diagnósticos já documentados e a revisão 5. Fora desse conjunto ainda faltam perfis fechados não circulares, entradas e saídas. Preservar a guarda vertical e B22. |
+| P25 | [Entalhe e chanfro](F5-OPERACOES.md). | Conferir o chanfro STEP com a origem geométrica completa e o lado de corte. A revisão 3 continua exigida para compartilhar o núcleo de entalhe em V. |
+| P26 | [Rasgos, gravação e perfis laterais](F5-OPERACOES.md). | Exercitar preparação por segunda ferramenta, folga na entrada e incompatibilidades. Conferir separadamente a geometria do encaixe. |
+| P27–29 | [Centros STEP](F5-FUROS-STEP.md), [ciclos](F5-PAINEIS.md), [programa, ferramentas e pós](F5-PROGRAMA-T.md). | Ligar as escolhas ao programa e à biblioteca do cliente, comparar cada controlador e provar limites de diâmetro, aproximação e retirada. Manter a autorização individual e a revisão 4. |
+| P30 | [Peças, furos e linhas na montagem](F5-PAINEIS.md). | Exercitar operações após trocar, duplicar ou remover a instância. Comparar origem, transformações e ordem. Não atribuir a uma peça o resultado de outra cópia. |
+| P31 | [Desbaste](F5-OPERACOES.md) e [hélices](F5-HELICES-EDITOR.md). | Manter os doze desbastes suspensos e a revisão 1. Os dois casos de hélice conferidos não liberam resíduos, obstáculos, múltiplas regiões ou cálculo geral. |
+| P32 | [Ângulos de passe e reabertura](F5-PASSES.md). | Dez reaberturas do paralelo têm quatro referências distintas e dependem do cálculo adaptativo. Registrar B23 e preservar revisão 1 sobre contatos. Faltam também complementos, ilhas, acabamento multicamada e curvatura geral. |
+| P33 | [Poses A/B](F5-EDITOR.md) e [3+1](F5-PAINEIS.md). | Revalidar a sequência de posições após mudança de máquina, fixação e planos. Conferir reorientação e descarte de resultados tardios. |
+| P34 | [Rotativo contínuo](F5-OPERACOES.md), [B20](BACKLOG.md). | Conferir costura, sincronismo, limites e avanço inverso nas variantes suportadas. O exemplo isolado com coordenadas não finitas do JS continua bloqueado. |
+
+Antes de qualquer passagem, confrontar as 18 operações e suas variantes com os
+critérios de F5, incluindo parâmetros, identidade, seleção, cálculo e descarte de
+respostas. Contar exemplos repetidos em idiomas separadamente de diferenças
+geométricas. Não remover da matriz um cenário indisponível.
+
+## Consequências nas fases seguintes
+
+| Fase | Dependência que permanece |
+| --- | --- |
+| F6 | Cada sequência precisa estar íntegra e recalculada. Um pedido bloqueado impede conferir as etapas que consomem sua trajetória ou estoque. Não pular a operação nem aproveitar a última prévia. |
+| F7 | Usar somente resultados conferidos. Verificar cena, detalhe e perda de superfície por alvo sem desenhar uma trajetória inexistente. |
+| F8 | Em domínio incompleto, manter leitura. Abertura e restauração de sessão preservam pedidos indisponíveis e exigem novo cálculo. |
+| F9 | Conferir controles, estados, acessibilidade e traduções nas interfaces com os bloqueios ativos. |
+| F10 | SDK, plugins WASM, assistência e integrações preservam os mesmos limites. Dados externos não autorizam usinagem. |
+| F11 | A paridade e homologação integrais continuam abertas enquanto houver diferenças, inclusive os casos adiados. |
+| F12 | F11 e decisão expressa continuam obrigatórias. Nenhuma mudança de distribuição, produto estável ou canal de atualização. |

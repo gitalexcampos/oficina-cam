@@ -1,0 +1,105 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "de788893ea7f80cd6833031e7787db607a1c343f",
+  "files": {
+    "windows-20.log": "ae1ff10b3ff4d92e008cc29aa1fb47109ba8c3a2831c4091a36abff924c7dce5",
+    "windows-21.log": "8a6cb3398fbf9440227dd73344171e3d354840b26ab062a2f5b1219e97885695",
+    "windows-22.log": "38e530489dad8463761a401115bae2e8abb410af058ed461ab7009380066db98",
+    "windows-23.log": "cbca99c4c2ad363db7a58503a13205cf6e2f37881e861ffaba9ab58827677c36",
+    "windows-24.log": "81de1d8b232f2b0a5623c3432a73d3ee1f77aad7febc55b4652e64a5c0256c0f",
+    "program-1.log": "a5b30d5bdd53396b0c472f749d968f746be77505bc4f12a3312e5131723481a8",
+    "program-2.log": "f4aa60461c9da8f2c0d9d015676931e7c3e3b7ff6188c30a36fa18bfbd115311",
+    "worker13.log": "1ce41725503a49fbd2348ae4fc6876d2844ad51e4ef0e5572ab85ca999a0df20",
+    "operation13.log": "36693d02f048765194cb2475416263578f5370546ffb7d371141f14a12904db0",
+    "edge-14.log": "c75f3e7be8b867e8a282ce546ed73e4a5144fbf4e7091bac3f59dd2f242a017f",
+    "edge-15-pass-angle.log": "f864bdbe6b41ee33ff52a6bdbc9859b6f2f5d057dd106fee92ad619496d8a843",
+    "edge-15-step-faces.log": "e258ce22c2ce702006e8d3f413e3b7d55d37c449698f3ada6eb527af8b95331f",
+    "edge-15-stock-face.log": "4e4891d654b0ba1902fc935b5e6c7d42a735b8a6282ccccf3c625275c72a3282",
+    "edge-15-interrupt.log": "889c8136d80fa71f69476c816f19bf72e2acde578b9dc353269407c454a4793d",
+    "panel13/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "panel13/machining_web_bg.wasm": "dc9f780d3ebcfc1cd9783dbebfc2076aa1b92c24abc80bd5e7a5330083a3f162",
+    "panel13/operation_web.js": "a0b542e483bf70855643d35f9f950ecf30c9e136b56f6240d4540993b6e6705a",
+    "panel13/operation_web_bg.wasm": "e353c262ee46d7e39aa5103ffa62551b0017d27882f55e3ef8ee9fa21bcac60f"
+  },
+  "negative": {
+    "negative": "parallel-adaptive-unexpected-success",
+    "error": "INVALID_PATH",
+    "outputs": 0
+  },
+  "edge": {
+    "name": "pass-angle",
+    "cases": 10,
+    "clicks": 70,
+    "edits": 40,
+    "fields": 50,
+    "refusals": 20,
+    "outputs": 30,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "07800b3b98b8254441e2f05fb7530ea155880b441dae63a556ab8391706dd953"
+  },
+  "edgeVersion": "159.0.4402.78",
+  "open": [
+    {
+      "id": "passes-pt",
+      "points": 44,
+      "sha256": "7386b511e4188c7b4014746c65a80e30d5e77b2505f62f5731773a8df11c0013"
+    },
+    {
+      "id": "passes-en",
+      "points": 34,
+      "sha256": "d36d1c008b32306cf03468dab8b3058337fd80e9b3f3b1827018a97eb997b656"
+    },
+    {
+      "id": "passes-es",
+      "points": 44,
+      "sha256": "5c17ac4d95f5e57eb2c0105aded452bd2be4dfd16a01143e54a45cd257697a42"
+    },
+    {
+      "id": "passes-de",
+      "points": 34,
+      "sha256": "07abfd9a2b03e5b1209a8cae065e62effc02b3eac7621660cc0a875c76c0505d"
+    },
+    {
+      "id": "passes-it",
+      "points": 44,
+      "sha256": "7386b511e4188c7b4014746c65a80e30d5e77b2505f62f5731773a8df11c0013"
+    },
+    {
+      "id": "passes-fr",
+      "points": 34,
+      "sha256": "d36d1c008b32306cf03468dab8b3058337fd80e9b3f3b1827018a97eb997b656"
+    },
+    {
+      "id": "passes-ru",
+      "points": 44,
+      "sha256": "5c17ac4d95f5e57eb2c0105aded452bd2be4dfd16a01143e54a45cd257697a42"
+    },
+    {
+      "id": "passes-tr",
+      "points": 34,
+      "sha256": "07abfd9a2b03e5b1209a8cae065e62effc02b3eac7621660cc0a875c76c0505d"
+    },
+    {
+      "id": "passes-pl",
+      "points": 44,
+      "sha256": "7386b511e4188c7b4014746c65a80e30d5e77b2505f62f5731773a8df11c0013"
+    },
+    {
+      "id": "passes-zh-TW",
+      "points": 34,
+      "sha256": "d36d1c008b32306cf03468dab8b3058337fd80e9b3f3b1827018a97eb997b656"
+    }
+  ]
+}

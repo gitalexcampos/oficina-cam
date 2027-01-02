@@ -97,6 +97,11 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   por alvo para seleção de faces inteiras. Sem prévia ou gravação por esse caminho.
 - [ ] Faltam projeção XY geral, demais tipos de seleção, revisão, clientes e cálculo.
 
+- [x] [Ângulo do paralelo e descarte da prévia antiga](F5-PASSES.md), `de788893`.
+  Por alvo, 30 resultados em malha fixa e dez recusas de limite de entrada.
+- [ ] B23 e P32. Dez reaberturas com quatro referências distintas ainda exigem
+  cálculo adaptativo. Conferir as demais [pendências por rota e dependência](F5-PENDENCIAS.md).
+
 - [ ] Ligar o retrato do setup ativo ao cliente completo, com revisão, armazenamento da
   biblioteca e mudança de pós durante a edição. A prova do componente não habilita
   persistência ou homologação da sequência.
