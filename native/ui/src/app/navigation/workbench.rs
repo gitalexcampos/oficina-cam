@@ -1,8 +1,8 @@
 //! P02 · workspace.js switcher. This is a choice of command group only.
 //! A mode never transforms the loaded model, reinterprets stored paths,
 //! registers an extension, or grants access to an unqualified operation.
+use crate::localization::Language;
 use egui::{vec2, Area, Button, FocusDirection, Frame, Key, Modifiers, Order, Rect, Ui, UiKind};
-use oficina_ui::localization::Language;
 
 // workbenchText in src/app/app.js, in the same language order as Language.
 // These strings are outside I18N_CATALOG. The native test checks the snapshot.

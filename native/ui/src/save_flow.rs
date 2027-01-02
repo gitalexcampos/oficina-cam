@@ -1,11 +1,11 @@
 //! Inspector of one frozen fileless session. No mutable editor exists after
 //! addition here. The real port must use the revision and session of the tab.
+use crate::project_save;
 use egui::{Context, Ui};
 use oficina_project_probe::{
     portable::{Recovered, Requested, Revision},
     Confirmed,
 };
-use oficina_ui::project_save;
 
 #[derive(Default)]
 enum Step {

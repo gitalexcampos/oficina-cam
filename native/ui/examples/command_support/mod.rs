@@ -4,87 +4,23 @@
 #[cfg(feature = "inspector-scene")]
 mod canvas;
 #[cfg(feature = "client")]
-pub mod client;
+pub use oficina_ui::app as client;
 #[path = "../scene_support/face.rs"]
 #[allow(dead_code)]
 pub(crate) mod face;
 #[cfg(feature = "inspector-scene")]
-mod framing;
-#[cfg(feature = "client")]
-mod navigation;
+use oficina_ui::framing;
 #[cfg(feature = "inspector-project")]
 mod operation;
 #[cfg(feature = "inspector-reopen")]
 pub mod reopen;
-#[cfg(feature = "inspector-save")]
-pub mod save;
-#[cfg(feature = "client")]
-mod xy;
-use egui::{pos2, vec2, FontData, FontDefinitions, FontFamily, Rect};
+use egui::{pos2, vec2, Rect};
 use oficina_parity::cam::cutting::CuttingFields;
-use oficina_ui::{
-    generate::{generate_button, BUTTON_FACE},
-    tablet_layout, FacingEditor, Preference,
-};
-
-pub fn fonts(
-    ctx: &egui::Context,
-    normal: Vec<u8>,
-    bold: Vec<u8>,
-    labels: Option<Vec<u8>>,
-    semibold: Option<Vec<u8>>,
-) {
-    fonts_with_symbols(ctx, normal, bold, labels, semibold, None)
-}
-
-pub fn fonts_with_symbols(
-    ctx: &egui::Context,
-    normal: Vec<u8>,
-    bold: Vec<u8>,
-    labels: Option<Vec<u8>>,
-    semibold: Option<Vec<u8>>,
-    symbols: Option<Vec<u8>>,
-) {
-    let mut f = FontDefinitions::empty();
-    f.font_data
-        .insert("Segoe UI".into(), FontData::from_owned(normal).into());
-    f.font_data
-        .insert(BUTTON_FACE.into(), FontData::from_owned(bold).into());
-    for family in [FontFamily::Proportional, FontFamily::Monospace] {
-        f.families.insert(family, vec!["Segoe UI".into()]);
-    }
-    f.families.insert(
-        FontFamily::Name(BUTTON_FACE.into()),
-        vec![BUTTON_FACE.into(), "Segoe UI".into()],
-    );
-    if let Some(bytes) = labels {
-        let name = "Viewport bold";
-        f.font_data
-            .insert(name.into(), FontData::from_owned(bytes).into());
-        f.families
-            .insert(FontFamily::Name(name.into()), vec![name.into()]);
-    }
-    if let Some(bytes) = semibold {
-        let name = "Segoe UI Semibold";
-        f.font_data
-            .insert(name.into(), FontData::from_owned(bytes).into());
-        f.families
-            .insert(FontFamily::Name(name.into()), vec![name.into()]);
-    }
-    // Hosts without the optional font still use the regular platform face.
-    f.families
-        .entry(FontFamily::Name("Segoe UI Semibold".into()))
-        .or_insert_with(|| vec!["Segoe UI".into()]);
-    if let Some(symbols) = symbols {
-        let name = "Segoe UI Symbol";
-        f.font_data
-            .insert(name.into(), FontData::from_owned(symbols).into());
-        for family in f.families.values_mut() {
-            family.push(name.into());
-        }
-    }
-    ctx.set_fonts(f);
-}
+#[allow(unused_imports)]
+pub use oficina_ui::host_fonts::{fonts, fonts_with_symbols};
+#[cfg(feature = "inspector-save")]
+pub use oficina_ui::save_flow as save;
+use oficina_ui::{generate::generate_button, tablet_layout, FacingEditor, Preference};
 
 pub struct CommandProbe {
     #[cfg(feature = "client")]
@@ -199,7 +135,13 @@ impl CommandProbe {
     ) -> Result<client::Shared, String> {
         let source = self.operation.take().ok_or("missing example")?.source;
         let canvas = self.canvas.take().ok_or("missing viewport")?;
-        let app = client::App::new(source, canvas, self.save.clone(), self.touch, language)?;
+        let app = client::App::new(
+            source,
+            canvas.into_scene()?,
+            self.save.clone(),
+            self.touch,
+            language,
+        )?;
         let shared = std::rc::Rc::new(std::cell::RefCell::new(app));
         self.client = Some(shared.clone());
         Ok(shared)

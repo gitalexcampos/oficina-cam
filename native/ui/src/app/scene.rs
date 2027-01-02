@@ -1,5 +1,15 @@
 //! Shared live scene. Model, grids and current path use one camera.
-use super::super::{canvas::Canvas, framing::Setup};
+use crate::framing::Setup;
+use crate::{
+    localization::Language,
+    render::{
+        annotations::{Annotations, Labels},
+        background::gradient,
+        guides::Guides,
+        simulation_model::SimulationModel,
+        simulation_paths::SimulationPaths,
+    },
+};
 use egui::{pos2, Color32, Event, Rect, Sense, TextureHandle, TouchPhase, Ui};
 use egui_wgpu::RenderState;
 use oficina_parity::{
@@ -9,16 +19,6 @@ use oficina_parity::{
         view_preset::{Camera, Preset},
     },
     render::path_preview::Preview,
-};
-use oficina_ui::{
-    localization::Language,
-    render::{
-        annotations::{Annotations, Labels},
-        background::gradient,
-        guides::Guides,
-        simulation_model::SimulationModel,
-        simulation_paths::SimulationPaths,
-    },
 };
 
 pub struct Scene {
@@ -34,8 +34,7 @@ pub struct Scene {
 }
 
 impl Scene {
-    pub fn new(canvas: Canvas) -> Result<Self, String> {
-        let (state, setup, positions) = canvas.into_scene()?;
+    pub fn new((state, setup, positions): (RenderState, Setup, Vec<f64>)) -> Result<Self, String> {
         let model = SimulationModel::new(&state, &positions)?;
         let camera = setup.camera();
         Ok(Self {

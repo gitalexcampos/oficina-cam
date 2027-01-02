@@ -1,14 +1,12 @@
 //! F3 · src/ui/workspace.js:240–263, tablet.js and tablet-shortcuts.js.
 //! Row edits stay on the row. Its context menu sends only the existing
 //! recalculate command and must recheck its availability on every frame.
-#[path = "navigation/shortcuts.rs"]
 mod shortcuts;
 #[cfg(all(test, not(target_arch = "wasm32")))]
-#[path = "navigation/tests.rs"]
 mod tests;
-#[path = "navigation/workbench.rs"]
 mod workbench;
 
+use crate::localization::Language;
 use egui::{
     vec2, Area, Button, Context, EventFilter, FocusDirection, Frame, Id, Key, Modifiers, Order,
     PointerButton, Pos2, Rect, Response, Ui, UiKind,
@@ -17,7 +15,6 @@ use oficina_parity::editor::{
     layout::{tablet_layout, Preference},
     tablet_dock::{Drawer, Request},
 };
-use oficina_ui::localization::Language;
 
 struct ContextMenu {
     id: u64,

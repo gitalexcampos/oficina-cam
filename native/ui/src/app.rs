@@ -1,13 +1,16 @@
 //! F3. One editor, tree and scene in both eframe applications. The only
 //! admitted sample is XYZ. No executable output, simulation or machine services.
 mod files;
+mod navigation;
 mod observations;
 mod panels;
 mod scene;
-#[cfg(target_arch = "wasm32")]
-pub(crate) use super::xy::pointer::Capture as XyCapture;
-use super::{canvas::Canvas, navigation::Navigation, save::SaveFlow, xy::Xy};
+mod xy;
+pub use crate::host_fonts::fallback;
+use crate::{framing::Setup, save_flow::SaveFlow};
+use crate::{localization::Language, FacingEditor};
 use egui::{pos2, vec2, Key, Rect, Ui, UiBuilder};
+use navigation::Navigation;
 use oficina_parity::{
     cam::cutting::CuttingFields,
     editor::tablet_dock::{Drawer, Request},
@@ -17,27 +20,11 @@ use oficina_project_probe::{
     portable::Revision,
     Example,
 };
-use oficina_ui::{localization::Language, FacingEditor};
 use scene::Scene;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
-
-pub fn fallback(ctx: &egui::Context, cjk: Vec<u8>) {
-    use egui::{FontData, FontFamily, FontInsert, FontPriority, InsertFontFamily};
-    ctx.add_font(FontInsert::new(
-        "Microsoft JhengHei",
-        FontData::from_owned(cjk),
-        vec![
-            InsertFontFamily {
-                family: FontFamily::Proportional,
-                priority: FontPriority::Lowest,
-            },
-            InsertFontFamily {
-                family: FontFamily::Name("Viewport bold".into()),
-                priority: FontPriority::Lowest,
-            },
-        ],
-    ));
-}
+#[cfg(target_arch = "wasm32")]
+pub use xy::pointer::Capture as XyCapture;
+use xy::Xy;
 
 pub type Shared = Rc<RefCell<App>>;
 #[derive(Clone, Copy, PartialEq)]
@@ -106,9 +93,9 @@ fn fields(d: f64) -> FacingEditor {
 }
 
 impl App {
-    pub(super) fn new(
+    pub fn new(
         source: Example,
-        canvas: Canvas,
+        canvas: (egui_wgpu::RenderState, Setup, Vec<f64>),
         save: Rc<RefCell<SaveFlow>>,
         touch: bool,
         language: Language,

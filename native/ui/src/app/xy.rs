@@ -6,11 +6,11 @@ mod plan;
 pub(crate) mod pointer;
 mod view;
 
+use crate::{localization::Language, operation_status};
 use egui::{pos2, vec2, Key, Modifiers, Pos2, Rect, Sense, Ui};
 use geometry::{contains, Corner, Facet, Region, Surface};
 use oficina_parity::editor::tablet_dock::{Drawer, Request};
 use oficina_project_probe::Example;
-use oficina_ui::{localization::Language, operation_status};
 use view::{button, text};
 
 pub struct Xy {

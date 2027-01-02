@@ -1,6 +1,25 @@
 //! Host observations for the two input drivers. No setter for commands or project state.
 use super::*;
 use oficina_parity::editor::preferences::Language as Locale;
+use oficina_parity::render::path_preview::{pack, Preview};
+
+/// Same byte layout read by the evidence of both hosts.
+fn transfer(preview: &Preview) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    for v in [preview.count, preview.motion_count, preview.segments.len()] {
+        out.extend((v as u32).to_le_bytes());
+    }
+    for (i, part) in &preview.segments {
+        out.extend((*i as u32).to_le_bytes());
+        out.push(part.category as u8);
+        for v in part.start.into_iter().chain(part.end) {
+            out.extend(v.to_le_bytes());
+        }
+    }
+    out.extend(pack(preview)?);
+    Ok(out)
+}
+
 impl App {
     pub fn gpu_details(&self) -> String {
         self.scene.gpu_details()
@@ -62,9 +81,9 @@ impl App {
         })
     }
     pub fn preview(&self) -> Vec<u8> {
-        self.client.preview().map_or_else(Vec::new, |p| {
-            super::super::face::transfer(p).expect("checked preview")
-        })
+        self.client
+            .preview()
+            .map_or_else(Vec::new, |p| transfer(p).expect("checked preview"))
     }
     pub fn bytes(&self) -> Vec<u8> {
         self.document_bytes()

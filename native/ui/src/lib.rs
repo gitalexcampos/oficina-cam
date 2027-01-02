@@ -1,7 +1,12 @@
 //! Shared egui components for desktop and Wasm. No file or machine access.
 #![forbid(unsafe_code)]
 pub mod add_operation;
+#[cfg(feature = "client")]
+pub mod app;
+#[cfg(feature = "inspector-scene")]
+pub mod framing;
 pub mod generate;
+pub mod host_fonts;
 pub mod localization;
 #[cfg(feature = "detail-scene")]
 pub mod navigation;
@@ -34,6 +39,8 @@ pub mod project_save;
 pub mod region_fields;
 #[cfg(feature = "scene")]
 pub mod render;
+#[cfg(feature = "inspector-save")]
+pub mod save_flow;
 #[cfg(feature = "detail-scene")]
 pub mod safety_message;
 #[cfg(feature = "detail-scene")]

@@ -11,17 +11,18 @@ use std::{
 };
 
 const SOURCES: &[&str] = &[
-    include_str!("../../examples/command_support/client.rs"),
-    include_str!("../../examples/command_support/client/panels.rs"),
-    include_str!("../../examples/command_support/client/scene.rs"),
-    include_str!("../../examples/command_support/xy.rs"),
-    include_str!("../../examples/command_support/xy/plan.rs"),
-    include_str!("../../examples/command_support/navigation.rs"),
-    include_str!("../../examples/command_support/navigation/shortcuts.rs"),
+    include_str!("../../src/app.rs"),
+    include_str!("../../src/app/files.rs"),
+    include_str!("../../src/app/panels.rs"),
+    include_str!("../../src/app/scene.rs"),
+    include_str!("../../src/app/xy.rs"),
+    include_str!("../../src/app/xy/plan.rs"),
+    include_str!("../../src/app/navigation.rs"),
+    include_str!("../../src/app/navigation/shortcuts.rs"),
     include_str!("../../../src/cam/face_validation.rs"),
 ];
 
-const MODES: &str = include_str!("../../examples/command_support/navigation/workbench.rs");
+const MODES: &str = include_str!("../../src/app/navigation/workbench.rs");
 const NAMES: &[&str] = &[
     "Português",
     "English",
@@ -53,7 +54,7 @@ fn labels() -> BTreeSet<&'static str> {
                 || NAMES.contains(&label)
                 || matches!(
                     label,
-                    "OFICINA CAM" | "Microsoft JhengHei" | "Viewport bold"
+                    "OFICINA CAM" | "G54" | "Microsoft JhengHei" | "Viewport bold"
                 )
             {
                 continue;
@@ -90,10 +91,9 @@ fn reference(keys: &BTreeSet<&str>) -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let js = r#"
         import { readFileSync } from 'node:fs';
-        import { INTERFACE_LANGUAGES, translateText } from './src/i18n/i18n.js';
+        import { reference } from './tests/parity/tela/tables.mjs';
         const keys = readFileSync(0, 'utf8').trimEnd().split('\n');
-        const values = keys.flatMap(key => INTERFACE_LANGUAGES.map(code => translateText(key, code)));
-        process.stdout.write(values.join('\0'));
+        process.stdout.write(keys.flatMap(reference).join('\0'));
     "#;
     let mut child = Command::new("node")
         .current_dir(root)

@@ -1,11 +1,18 @@
 //! Probe inputs are the measured CSS size, orientation and non-editable
 //! setup. No pre-projected coordinate or expected output is read here.
+use crate::render::guides::Guides;
 use oficina_parity::render::guides::{Frame, Rotation, Stock};
-use oficina_ui::render::guides::Guides;
 
-#[path = "../shared/rotation.rs"]
-mod rotation;
-use rotation::host_trig;
+// Keep the trigonometric host of the portable projection on each target.
+#[cfg(target_arch = "wasm32")]
+fn host_trig(angle: f64) -> (f64, f64) {
+    use web_sys::js_sys::Math;
+    (Math::sin(angle), Math::cos(angle))
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn host_trig(angle: f64) -> (f64, f64) {
+    angle.sin_cos()
+}
 
 pub struct Setup {
     pub stock: Stock,
@@ -114,7 +121,7 @@ pub struct Projected {
     pub lines: Guides,
     pub frame: Frame,
     pub annotate: bool,
-    pub annotations: Option<oficina_ui::render::annotations::Annotations>,
+    pub annotations: Option<crate::render::annotations::Annotations>,
     pub model: Vec<u8>,
 }
 
@@ -170,7 +177,7 @@ impl Projected {
     pub fn update(
         &mut self,
         diameter: f64,
-        draws: &mut [oficina_ui::render::paths::PathDraw],
+        draws: &mut [crate::render::paths::PathDraw],
     ) -> Result<(), String> {
         let frame = self.setup.frame(diameter)?;
         self.frame = frame;

@@ -28,7 +28,7 @@ fn keyboard_and_pointer_at_screen_edge_restore_the_operation_anchor() {
             .with_context_setup(|ctx| {
                 let dir =
                     std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap()).join("Fonts");
-                super::super::fonts_with_symbols(
+                crate::host_fonts::fonts_with_symbols(
                     ctx,
                     std::fs::read(dir.join("segoeui.ttf")).unwrap(),
                     std::fs::read(dir.join("segoeuib.ttf")).unwrap(),
@@ -82,7 +82,7 @@ fn workbench_navigation_cannot_reinterpret_stored_operations() {
     let mut h = Harness::builder()
         .with_context_setup(|ctx| {
             let dir = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap()).join("Fonts");
-            super::super::fonts_with_symbols(
+            crate::host_fonts::fonts_with_symbols(
                 ctx,
                 std::fs::read(dir.join("segoeui.ttf")).unwrap(),
                 std::fs::read(dir.join("segoeuib.ttf")).unwrap(),
@@ -140,7 +140,7 @@ fn tablet_shortcuts_dispatch_only_the_live_source_and_follow_layout_changes() {
     let mut h = Harness::builder()
         .with_context_setup(|ctx| {
             let dir = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap()).join("Fonts");
-            super::super::fonts_with_symbols(
+            crate::host_fonts::fonts_with_symbols(
                 ctx,
                 std::fs::read(dir.join("segoeui.ttf")).unwrap(),
                 std::fs::read(dir.join("segoeuib.ttf")).unwrap(),

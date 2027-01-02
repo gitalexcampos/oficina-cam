@@ -1,8 +1,8 @@
 //! Tablet operation shortcuts reference visible source commands; hidden pins
 //! retain their position when the workbench changes.
+use crate::localization::Language;
 use egui::{vec2, Area, Button, Frame, Key, Modifiers, Order, Rect, Response, Sense, Ui, UiKind};
 use oficina_parity::editor::layout::{move_tablet_shortcut, tablet_shortcut_ids};
-use oficina_ui::localization::Language;
 
 type Command = (&'static str, &'static str, bool);
 

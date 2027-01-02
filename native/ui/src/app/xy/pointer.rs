@@ -1,10 +1,10 @@
 //! Browser pointerup has subpixel client coordinates, while web-sys MouseEvent
 //! exposes i32 coordinates. Preserve position only, never fabricate an egui click.
 use egui::{pos2, Context, Id, Pos2};
-use wasm_bindgen::{closure::Closure, JsCast};
+use web_sys::wasm_bindgen::{closure::Closure, JsCast};
 use web_sys::{HtmlCanvasElement, PointerEvent};
 
-pub(crate) struct Capture {
+pub struct Capture {
     canvas: HtmlCanvasElement,
     listener: Closure<dyn FnMut(PointerEvent)>,
 }
@@ -14,7 +14,7 @@ fn slot() -> Id {
 }
 
 impl Capture {
-    pub(crate) fn bind(canvas: HtmlCanvasElement, ctx: Context) -> Result<Self, &'static str> {
+    pub fn bind(canvas: HtmlCanvasElement, ctx: Context) -> Result<Self, &'static str> {
         let element = canvas.clone();
         let listener = Closure::new(move |event: PointerEvent| {
             ctx.data_mut(|d| d.remove::<Pos2>(slot()));

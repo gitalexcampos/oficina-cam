@@ -338,7 +338,7 @@ impl App {
             ));
             let response = ui
                 .add_enabled_ui(idle, |ui| {
-                    oficina_ui::tool_row(
+                    crate::tool_row(
                         &mut self.editor,
                         ui,
                         grid,
