@@ -19,6 +19,7 @@ mod surface;
 #[cfg(feature = "geometry-review")]
 pub use surface::rough_queries::review_surface;
 use self::setup::{origin_json, setup};
+use self::surface::links;
 use crate::face_host::{with_fields, Failure};
 use oficina_parity::{
     cam::{face::generate_face_until, face_validation::validate_stock_mill},
@@ -139,6 +140,10 @@ impl Work {
         let result = if cancelled() {
             Err("cancelled".into())
         } else {
+            // The choice to plunge is bound to the parameters as they were sent.
+            if self.authority.is_none() {
+                drop_disabled_leads(&mut self.input);
+            }
             calculate(&self.input, &cancelled, self.authority.as_mut())
         };
         let result = if cancelled() {
@@ -248,7 +253,7 @@ fn calculate(
             let (origin, limits) = setup(input)?;
             let result = generate_face_until(&face, cancelled)?;
             let f = result.passes;
-            let output = json!({"origin":origin_json(&origin),"limits":limits,"paths":result.paths,
+            let mut output = json!({"origin":origin_json(&origin),"limits":limits,"paths":result.paths,
             "modelSize":input["model"]["size"],"face":{
                 "top":f.top,"target":f.target,"levels":f.levels,"layers":f.levels.len(),
                 "extraPasses":f.extra_passes,"stepdown":f.stepdown,"removed":f.removed,
@@ -257,9 +262,32 @@ fn calculate(
                 "cutPasses":result.cut_passes,"extension":result.extension
             }});
             planar::check_reach(p, &output, cancelled)?;
+            // engine.js keeps the safe height for the mills of isSpecialMill.
+            if p["tool"] == "flat" {
+                let heights = links::planar(
+                    &input["model"],
+                    p,
+                    &origin,
+                    &output["limits"],
+                    &result.paths,
+                    &[],
+                    cancelled,
+                )?;
+                links::record(&mut output, &heights);
+            }
             Ok(output)
         }
         _ => Err("UNSUPPORTED_OPERATION".into()),
+    }
+}
+
+/// lead-motion.js::checkedLeadParameters removes the disabled option before
+/// any planner reads the parameters. Anything else stays, to be refused there.
+fn drop_disabled_leads(input: &mut Value) {
+    if input["p"]["leads"]["enabled"] == false {
+        if let Some(p) = input["p"].as_object_mut() {
+            p.shift_remove("leads");
+        }
     }
 }
 
@@ -270,6 +298,7 @@ pub fn compare(mut input: Value, interrupted: impl Fn() -> bool) -> Result<Value
     match input["probe"].as_str() {
         Some("delivery") => input = input["request"].take(),
         Some("pocket") => return planar::pocket(&input),
+        Some("height") => return pockets::height(&input),
         Some("trim") => return rotary::trim(&input, &interrupted),
         Some("link") => return rotary::air_link(&input, &interrupted),
         Some("assembly") => return assembly::place(&input),

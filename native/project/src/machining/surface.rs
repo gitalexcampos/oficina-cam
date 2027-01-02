@@ -7,7 +7,7 @@ mod finish;
 mod floor_scope;
 #[path = "surface/level_inputs.rs"]
 mod levels;
-mod links;
+pub(super) mod links;
 mod loops;
 mod photo;
 mod raster;

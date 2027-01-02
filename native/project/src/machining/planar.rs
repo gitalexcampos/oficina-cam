@@ -357,7 +357,8 @@ fn run(input: &Value, cancelled: &dyn Fn() -> bool, authorized: bool) -> Plan<Va
             .is_some_and(Vec::is_empty)
         || input["job"]["assemblyProfile"] == true
         || !input["job"]["machine"].is_null()
-        || !p["leads"].is_null() && !(authorized && p["leads"]["enabled"] == false)
+        || p.get("leads")
+            .is_some_and(|v| !(authorized && v["enabled"] == false))
         || p["smoothPath"] == true
         || p["restMachining"] == true
         || p["rotaryFinish"] == true

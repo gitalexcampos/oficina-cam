@@ -2,6 +2,7 @@
 // receives the same imported drawing and parameters as the Rust worker.
 import assert from 'node:assert/strict';
 import {generate} from '../../../src/cam/engine.js';
+import {detectCavity} from '../../../src/cam/3d/cavity.js';
 import {readDXF,prepareDXFDrawing,dxfStockModel} from '../../../src/importers/dxf.js';
 
 function stock(entity){
@@ -16,6 +17,53 @@ const contour={operation:'contours2d',tool:'flat',diameter:4,step:1,resolution:.
  areaMode:'dxf-profile',dxfProfileIds:[0],contourDepthMode:'fixed',contourDepth:.5,
  limitBottomRef:'stock-bottom',meshMode:'fixed'};
 const adaptive={...contour,operation:'adaptive2d',meshTolerance:.24,contourDepth:.05,adaptive2dRampAngle:8};
+
+/** contours-2d.js: height of one pass on a mesh, against the probe of the port. */
+function heights(rows){
+ const flat=(x,y,w,h,z)=>[[x,y,z,x+w,y,z,x+w,y+h,z],[x,y,z,x+w,y+h,z,x,y+h,z]];
+ const plate={size:[40,30,10],triangles:[...flat(0,0,40,30,-10),...flat(10,8,20,14,-4)]};
+ const wall=(a,b,z,Z)=>[[...a,z,...b,z,...b,Z],[...a,z,...b,Z,...a,Z]];
+ const ring=(x,y,X,Y)=>[[x,y],[X,y],[X,Y],[x,Y]];
+ const sides=(points,z,Z)=>points.flatMap((a,i)=>wall(a,points[(i+1)%4],z,Z));
+ const top=[...flat(0,0,40,8,0),...flat(0,22,40,8,0),...flat(0,8,10,14,0),...flat(30,8,10,14,0)];
+ const box={size:[40,30,10],triangles:[...flat(0,0,40,30,-10),...top,...flat(10,8,20,14,-6),
+  ...sides(ring(0,0,40,30),-10,0),...sides(ring(10,8,30,22),-6,0)]};
+ const opening=detectCavity(box,{x:20,y:15});
+ const common={...contour,diameter:4,step:3,flute:20,reach:30,top:1,safe:10,margin:8,meshMode:'adaptive',meshTolerance:.05,
+  areaMode:'silhouette',dxfProfileIds:undefined,contourDepthMode:undefined,contourDepth:undefined,limitBottomRef:'model-bottom',
+  originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567};
+ const cavity={areaMode:'cavity',areaCavities:[opening]};
+ const faces={areaMode:'faces',areaFaces:[2,3]};
+ const fine={originZValue:.45673};
+ const list={
+  default:[plate,{}],lower:[plate,{contourHeight:'lower'}],allowance:[plate,{contourHeight:'lower',allowance:.1234}],
+  surface:[plate,{contourHeight:'surface'}],
+  previous:[plate,{contourPreviousZ:-4,contourPreviousName:'Desbaste anterior'}],
+  named:[plate,{contourHeight:'previous',contourPreviousZ:-4.00049,allowance:.25}],
+  below:[plate,{contourPreviousZ:-100}],above:[plate,{contourPreviousZ:100}],
+  ignored:[plate,{contourHeight:'lower',contourPreviousZ:-4}],text:[plate,{contourPreviousZ:'-4'}],
+  faces:[plate,{...faces,contourHeight:'surface'}],fallback:[plate,faces],'faces-previous':[plate,{...faces,contourPreviousZ:-4}],
+  cavity:[box,{...cavity,contourHeight:'surface'}],tie:[box,{...cavity,...fine,limitTopRef:'model-top',contourHeight:'surface'}],
+  'cavity-previous':[box,{...cavity,contourPreviousZ:-5.5}],
+  unknown:[plate,{contourHeight:'middle'}],uneven:[plate,{...faces,areaFaces:[0,2]}],
+  high:[plate,{limitTopRef:'model-top',limitTopOffset:-2,contourHeight:'surface'}],
+  over:[box,{...cavity,limitTopRef:'model-top',contourHeight:'surface',allowance:.1}],
+ };
+ const messages=/^(Escolha a referência de altura|Altura automática exige|A altura do acabamento)/;
+ for(const [name,[model,patch]] of Object.entries(list)){
+  const p=JSON.parse(JSON.stringify({...common,...patch}));
+  const id='pockets-level-'+name;
+  const input={model,p,probe:'height',cavityZ:p.areaCavities?.[0].planeZ};
+  try{
+   const {origin,limits,contours:{z,heightSource}}=generate(model,{...p});
+   rows.push({id,input,expected:{z,heightSource,origin,limits}});
+  }catch(error){
+   assert(error instanceof Error&&messages.test(error.message),id+': '+error);
+   rows.push({id,input,error:error.message});
+  }
+ }
+ assert.equal(rows.filter(r=>r.id.startsWith('pockets-level-')&&'error' in r).length,4);
+}
 
 export function cases(){
  const rows=[];
@@ -35,12 +83,14 @@ export function cases(){
    assert(result.pathRampEnds.every(n=>n>=128),id);
    rows.push({id,input,expected:result});
   }else{
-   // Replay of remaining stock and local retracts belongs to F6. Compare
-   // all generated cuts, direct links, arc flags, layers and coverage now.
-   const {paths,pathArcs,pathDirectLinks,modelSize,orientation,origin,limits,contours:{wallClearance,...contours}}=result;
+   // Compare all generated cuts, direct links, local heights, arc flags,
+   // layers and coverage. An undefined field must not exist in the Rust reply.
+   const {paths,pathArcs,modelSize,orientation,origin,limits,contours:{wallClearance,...contours}}=result;
+   const {pathEntryHeights,pathRetractHeights,pathDirectLinks,pathSmoothLinks}=result;
+   const links={pathEntryHeights,pathRetractHeights,pathDirectLinks,pathSmoothLinks};
    assert.equal(wallClearance.active,false,id);
    assert.equal(contours.coverage.remainingCells,0,id);
-   rows.push({id,input,expected:{paths,pathArcs,pathDirectLinks,modelSize,orientation,origin,limits,p:result.p,contours}});
+   rows.push({id,input,expected:{...links,paths,pathArcs,modelSize,orientation,origin,limits,p:result.p,contours}});
   }
  }
  for(const w of [5,6,7,8,9,10,11,12,20])run('rectangle-'+w,rectangle(w,10),contour);
@@ -48,6 +98,35 @@ export function cases(){
   layers:{contourDepth:1.8,contourMultiLayer:true},radial:{allowance:.1},axis:{originAxis:'y+'},
   spacing:{step:.7},stock:{top:.2},mesh:{resolution:.25},
  }))run('rectangle-'+key,rectangle(10,10),{...contour,...patch});
+ // contour-transfer-proof.js: with and without allowance, tolerance, shank
+ // and margin, so that a return at the cutting feed, a lower height and the
+ // plain local replay all appear.
+ const passes={contourMultiLayer:true,contourDepth:1.8};
+ const kinds=new Set();
+ const narrow={diameter:2,step:.88,resolution:.46,margin:2,safe:3.63,depth:.53,contourDepth:.73,meshTolerance:.05};
+ for(const [w,h,list] of [[9,9],[14,8],[22,12],[20,5,{air:narrow,shallow:{...narrow,allowance:.05}}]])for(const [key,patch] of Object.entries(list??{
+  size:{},skim:{allowance:.2},coarse:{allowance:.2,meshTolerance:.2},shank:{allowance:.2,shankDiameter:3,flute:3,reach:12},
+  blank:{allowance:.2,top:.4,margin:2},turned:{allowance:.2,originAxis:'y-',originPoint:5},wide:{allowance:.3,step:2.4,depth:.6},
+ })){
+  run(['transfer',w,h,key].join('-'),rectangle(w,h),{...contour,...passes,...patch});
+  const {contours:{optimization},pathEntryHeights}=rows.at(-1).expected;
+  kinds.add(optimization.levelReturns?.length?'return':optimization.levelReturns?'height':'plain');
+  assert(pathEntryHeights.length>0,w+key);
+ }
+ assert.equal(kinds.size,3,[...kinds].join());
+ for(const shankDiameter of ['',null,2000])run('shank-'+shankDiameter,rectangle(10,10),{...contour,shankDiameter});
+ for(const shankDiameter of [0,-3,'3',true,2001])run('shank-reject-'+shankDiameter,rectangle(10,10),{...contour,shankDiameter},true);
+ // A drawing sets its own levels: these two options have no effect on it.
+ for(const [key,patch] of Object.entries({
+  surface:{contourHeight:'surface'},lower:{contourHeight:'lower'},previous:{contourHeight:'previous',contourPreviousZ:-.7},
+  'previous-z':{contourPreviousZ:5},unknown:{contourHeight:'middle'},
+ })){
+  run('height-'+key,rectangle(10,10),{...contour,...patch});
+  const {p:echoed,...row}=rows.at(-1).expected;
+  const {p:plain,...same}=rows.find(r=>r.id==='pockets-rectangle-10').expected;
+  assert.deepEqual(row,same,key);
+ }
+ heights(rows);
  for(const [key,patch] of Object.entries({
   diameter:{diameter:0},step:{step:4},rpm:{rpm:0},direction:{direction:'z'},flutes:{flutes:0},
   order:{contourOrder:'x'},fixed:{contourDepth:0},limit:{contourDepth:3},flute:{flute:.3},

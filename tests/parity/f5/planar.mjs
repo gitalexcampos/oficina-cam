@@ -62,6 +62,8 @@ export function cases(){
     expected.dovetailTrace=value;
     expected.pathControl=planned.p.pathControl;
    }
+   // Every path field of the reference, heights and links included. One that
+   // is absent here must not exist in the Rust reply.
    if(['modelSize','limits','origin','chamfer','profileLines','profile2d','vcarve'].includes(key)||key.startsWith('path')||
        (key==='mesh'&&planned.profile2d)){
     expected[key]=value;

@@ -3,7 +3,10 @@
 use oficina_parity::cam::work_origin::Origin;
 use serde_json::{json, Value};
 mod contour;
+mod height;
 mod helix;
+mod transfer;
+pub(super) use height::probe as height;
 
 type Plan<T> = Result<T, String>;
 type Point = [f64; 2];
@@ -181,7 +184,7 @@ fn validate(input: &Value) -> Plan<(Origin, Value)> {
         || !p["cylinderTrace"].is_null()
         || p["restMachining"] == true
         || p["smoothPath"] == true
-        || !p["leads"].is_null()
+        || p.get("leads").is_some()
         || !input["job"].is_null()
         || !p["holderDiameter"].is_null()
         || !p["holderLength"].is_null()
@@ -338,7 +341,7 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
     let result = if p["operation"] == "adaptive2d" {
         helix::plan(&scope)
     } else {
-        contour::plan(&scope)
+        contour::plan(&scope).and_then(|plan| transfer::finish(&scope, plan))
     }?;
     super::planar::check_reach(p, &result, cancelled)?;
     Ok(result)

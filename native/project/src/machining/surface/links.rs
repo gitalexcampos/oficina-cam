@@ -103,10 +103,15 @@ fn replay(model: &Value, p: &Value, origin: &Origin, limits: &Value) -> Checked<
         flute,
         reach: p["reach"].as_f64().unwrap_or(flute),
     };
-    let margin = margins(p);
+    let mut margin = margins(p);
+    if p["operation"] == "face" {
+        // Facing may cover stock wider than the setup. The strip is uncut.
+        margin[0] += field(p, "faceMarginX", 0.);
+        margin[1] += field(p, "faceMarginY", 0.);
+    }
     let dims = size(model)?;
     let mut top = number(&p["top"]).max(number(&limits["stockTop"]));
-    if limits["assumesClearedAbove"] == true {
+    if limits["assumesClearedAbove"] == true && model["dxf"].is_null() {
         for item in triangles(model)? {
             for q in triangle(item)? {
                 top = top.max(q[2] + number(&p["allowance"]));
@@ -228,7 +233,49 @@ pub(super) fn apply(
     Ok(())
 }
 
-fn record(data: &mut Value, heights: &[[f64; 2]]) {
+/// Facing and 2D contours. `direct` marks the links already certified on the
+/// boundary: each is a cut, and its own heights are still the ones returned.
+pub(in crate::machining) fn planar(
+    model: &Value,
+    p: &Value,
+    origin: &Origin,
+    limits: &Value,
+    paths: &Paths,
+    direct: &[bool],
+    cancelled: &dyn Fn() -> bool,
+) -> Checked<Vec<[f64; 2]>> {
+    let rounded = |q: Point| origin.from_work(origin.to_work(q).map(round3));
+    let mut grid = replay(model, p, origin, limits)?;
+    let mut heights = vec![[number(&p["safe"]); 2]; paths.len()];
+    let mut last = None;
+    for (i, source) in paths.iter().enumerate() {
+        check(cancelled)?;
+        let row: Vec<_> = source.iter().map(|&q| rounded(q)).collect();
+        if let Some(from) = last {
+            let before = &paths[i - 1];
+            heights[i] = grid.plan(from, row[0], [before[before.len() - 1][2], source[0][2]]);
+            if direct.get(i) == Some(&true) {
+                grid.cut(from, row[0]);
+            }
+        }
+        cut_row(&mut grid, &row);
+        last = row.last().copied();
+    }
+    Ok(heights)
+}
+
+/// Estimated time of rows without arcs on the machine of a new project.
+pub(in crate::machining) fn duration(
+    p: &Value,
+    origin: &Origin,
+    paths: &Paths,
+    heights: &[[f64; 2]],
+    direct: &[bool],
+) -> Checked<f64> {
+    local_links::seconds(&moves(p, origin, paths, heights, direct)).ok_or_else(|| OUTSIDE.into())
+}
+
+pub(in crate::machining) fn record(data: &mut Value, heights: &[[f64; 2]]) {
     data["pathEntryHeights"] = heights.iter().map(|v| v[0]).collect();
     data["pathRetractHeights"] = heights.iter().map(|v| v[1]).collect();
 }
@@ -267,16 +314,22 @@ pub(super) fn scallop(
     }
     check(cancelled)?;
     let level = vec![[safe; 2]; paths.len()];
-    let time = |heights| local_links::seconds(&moves(p, origin, paths, heights)).ok_or(OUTSIDE);
+    let time = |heights| duration(p, origin, paths, heights, &[]);
     if time(&heights)? < time(&level)? {
         record(data, &heights);
     }
     Ok(())
 }
 
-// simulation.js::simulationOperationSegments for rows without arcs, direct
-// links or feeds of their own.
-fn moves(p: &Value, origin: &Origin, paths: &Paths, heights: &[[f64; 2]]) -> Vec<Move> {
+// simulation.js::simulationOperationSegments for rows without arcs or feeds of
+// their own.
+fn moves(
+    p: &Value,
+    origin: &Origin,
+    paths: &Paths,
+    heights: &[[f64; 2]],
+    direct: &[bool],
+) -> Vec<Move> {
     let safe = number(&p["safe"]);
     let feed = |key: &str| round3(number(&p[key])).max(0.001);
     let (cut, plunge) = (feed("feed"), feed("plunge"));
@@ -306,6 +359,12 @@ fn moves(p: &Value, origin: &Origin, paths: &Paths, heights: &[[f64; 2]]) -> Vec
     let mut end = None;
     for (i, row) in paths.iter().enumerate() {
         let first = row[0];
+        if direct.get(i) == Some(&true) {
+            for &q in row {
+                end = Some(go(q, Some(cut)));
+            }
+            continue;
+        }
         let mut entry = heights[i][0];
         if !(entry >= first[2] && entry <= safe) {
             entry = safe;

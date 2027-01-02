@@ -351,6 +351,16 @@ fn residual(
 pub(super) fn plan(scope: &Pocket) -> Plan<Value> {
     let p = scope.p;
     let levels = depth(scope)?;
+    // planar-wall-clearance.js. The holder is refused before this point.
+    let shank = &p["shankDiameter"];
+    let valid = shank.as_f64().is_some_and(|v| v > 0. && v <= 2000.);
+    if !shank.is_null() && shank != "" && !valid {
+        return Err(concat!(
+            "Diâmetro da haste: informe um número maior que zero e até 2000 mm, ",
+            "ou deixe em branco."
+        )
+        .into());
+    }
     let diameter = n(p, "diameter");
     let flute = n(p, "flute");
     let allowance = n(p, "allowance");

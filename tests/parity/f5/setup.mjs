@@ -16,8 +16,10 @@ export function cases() {
     const limits=resolveMachiningLimits(piece.size,p);
     result.push({id,input,expected:{origin,limits}});
    }else{
-    const {paths,limits,face,origin,modelSize}=generate(piece,{...p});
-    result.push({id,input,expected:{paths,limits,face,origin,modelSize}});
+    const {paths,limits,face,origin,modelSize,pathEntryHeights,pathRetractHeights,pathDirectLinks,pathSmoothLinks}=generate(piece,{...p});
+    // An undefined height or link must not exist in the Rust reply.
+    const links={pathEntryHeights,pathRetractHeights,pathDirectLinks,pathSmoothLinks};
+    result.push({id,input,expected:{paths,limits,face,origin,modelSize,...links}});
    }
   }catch(e){
    if(!(e instanceof Error))throw e;
