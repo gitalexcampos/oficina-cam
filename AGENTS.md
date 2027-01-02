@@ -39,8 +39,10 @@ Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais des
 > que estejam sendo alterados pela outra frente. Melhorias de layout ficam para uma etapa posterior.
 > A mudança para Rust não deve ser perceptível ao usuário na maneira de operar o programa.
 
-- Alcance, nas palavras dele: "Todas as telas do app, não só a inicial". Inclui o editor, o painel de cada operação,
-  janelas, menus, bibliotecas, montagem, rotativo, simulação, ajuda e as telas de tablet.
+- Alcance, nas palavras dele: "Todas as telas do app, não só a inicial". "E configurações também. Absolutamente tudo
+  que der para ser visto no app deve ser migrado para ficar igual ou muito parecido com a versão em js".
+  Inclui o editor, o painel de cada operação, janelas, menus, bibliotecas, configurações, montagem, rotativo,
+  simulação, ajuda, avisos, dicas, estados vazios e de espera, impressão e as telas de tablet.
 - Medida, nas palavras dele: "não precisa ser igual pixel a pixel, mas tem que ficar bem parecido".
 - Tire ícones, cores, medidas e pontos de quebra do SVG, do CSS e do JavaScript da revisão congelada,
   nunca de aproximação nem do tema padrão do egui.
