@@ -5,8 +5,8 @@ use oficina_parity::SweepReader;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 
-const GRID_ERROR:&str="A região excede a malha de amostragem da Crista Constante. Divida a seleção ou aumente a crista-alvo.";
-const NO_CUT:&str="Nenhuma passada da Crista Constante pôde ser validada. Confira a região, as alturas e a fresa.";
+const GRID_ERROR: &str = "A região excede a malha de amostragem da Crista Constante. Divida a seleção ou aumente a crista-alvo.";
+const NO_CUT: &str = "Nenhuma passada da Crista Constante pôde ser validada. Confira a região, as alturas e a fresa.";
 type XY = [f64; 2];
 
 struct Grid {
@@ -57,12 +57,16 @@ pub(super) fn rectangle(source: &[[Point; 3]]) -> Checked<([XY; 2], f64)> {
 }
 
 impl Grid {
+    /// projectedGrid. `bounds` are those of the clipped facets, whose last
+    /// bit can differ from the limits of the area.
     fn new(
-        [lo, hi]: [XY; 2],
+        bounds: [XY; 2],
+        limit: XY,
         h: f64,
         spacing: f64,
         cancelled: &dyn Fn() -> bool,
     ) -> Checked<(Self, f64)> {
+        let [lo, hi] = bounds;
         let x0 = lo[0] - h;
         let y0 = lo[1] - h;
         let [nx, ny] = [0, 1].map(|i| (((hi[i] - lo[i]) / h).ceil() + 3.) as usize);
@@ -73,7 +77,7 @@ impl Grid {
         let mut heap = BinaryHeap::new();
         for y in 1..ny - 1 {
             for x in 1..nx - 1 {
-                if x0 + x as f64 * h <= hi[0] + 1e-8 && y0 + y as f64 * h <= hi[1] + 1e-8 {
+                if x0 + x as f64 * h <= limit[0] + 1e-8 && y0 + y as f64 * h <= limit[1] + 1e-8 {
                     field[y * nx + x] = f64::INFINITY;
                 }
             }
@@ -238,6 +242,7 @@ pub(super) fn calculate(
     origin: &Origin,
     limits: &Value,
     rect: [XY; 2],
+    bounds: [XY; 2],
     readers: &mut [(SweepReader, f64, u64)],
     cancelled: &dyn Fn() -> bool,
 ) -> Checked<Paths> {
@@ -255,7 +260,7 @@ pub(super) fn calculate(
         .min(spacing / 4.)
         .min((radius * number(&p["meshTolerance"])).sqrt())
         .max(0.023);
-    let (grid, max) = Grid::new(rect, h, spacing, cancelled)?;
+    let (grid, max) = Grid::new(bounds, rect[1], h, spacing, cancelled)?;
     let [ox, oy, oz] = origin.position;
     let height = z + 0.004 - readers[0].1;
     let center = oz + ((number(&limits["bottom"]).max(height + 0.001) - oz) * 1000.).ceil() / 1000.;

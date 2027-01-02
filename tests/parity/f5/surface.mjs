@@ -93,9 +93,14 @@ export function cases(){
   originRef:'model',originZ:'model-top'};
  sample('scallop-flat',floor,scallop);
  sample('scallop-height',floor,{...scallop,scallopHeight:.04,allowance:.12,holderDiameter:10,zRegion:[[11,7],[1,1]]});
- // One row keeps the safe plane and returns no heights.
+ // One row keeps the safe plane. The second region has clipped vertices one
+ // bit away from its limits, which moved a rounded point by 0.001 mm.
  sample('scallop-single',{size:floor.size,triangles:rectangle(0,0,12,8,-2)},
   {...scallop,diameter:4,scallopHeight:.1,zRegion:[[2,2],[4,3]]});
+ sample('scallop-clipped',{size:[8.91,5.16,4.3],triangles:rectangle(0,0,8.91,5.16,-3.771)},
+  {...scallop,diameter:3.48,flute:30,reach:40,scallopHeight:.08,allowance:.123,shankDiameter:1.145,meshTolerance:.1,
+   originRef:'custom',originX:1.0626,originY:-2.0425,originZ:'custom',originZValue:.4811,originAxis:'x-',
+   zRegion:[[.082,.675],[6.177,3.109]]});
  const scallopInvalid=[{tool:'flat'},{zPrecleared:false},{scallopHeight:.002},{scallopHeight:.501},
   {scallopRefine:'yes'},{meshTolerance:.004},{zSlopeMax:86},{zSlopeMin:25,zSlopeMax:15},
   {zRegion:undefined},{zSlopeMin:10}];

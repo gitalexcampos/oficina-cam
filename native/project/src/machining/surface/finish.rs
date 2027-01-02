@@ -392,12 +392,20 @@ pub(super) fn calculate(
         examined: 0,
     };
     if scallop {
+        let mut bounds = [[f64::INFINITY; 2], [f64::NEG_INFINITY; 2]];
+        for v in facets.iter().flat_map(|f| &f.vertices) {
+            for i in 0..2 {
+                bounds[0][i] = bounds[0][i].min(v[i]);
+                bounds[1][i] = bounds[1][i].max(v[i]);
+            }
+        }
         return super::scallop::calculate(
             &source,
             p,
             origin,
             limits,
             rect,
+            bounds,
             &mut proof.readers,
             cancelled,
         );
