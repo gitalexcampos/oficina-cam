@@ -2,6 +2,21 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · Seleção de faces em peça STEP · 02/01/2027
+
+Em `28529be424d21cbb24fa6c17e413cdc342a9c4af`, [P16 parcial](F5-FACES.md).
+Por alvo, 83 conferências de seleção e 83 de texto em 14 cenários. As nove
+recusas de cálculo por faces continuam como limitação do Rust. No Edge,
+a resposta positiva indevida também ficou sem prévia ou gravação.
+Conferir `node tests/parity/f5-faces-check.mjs --local`, a prova XYZ anterior
+e o registro estático `node tests/parity/f5-scope.mjs`. Evidências na
+pasta `artifacts/131/setup-9e2fa0a5`, incluindo `panel12`. Restavam cerca de
+6,7 GiB livres. Reavaliar espaço, destino e cota antes de recompilar.
+
+Continuar em F5. Próximo lote independente em ângulos de passes sobre o
+bloco inteiro, P32 com malha fixa. Preservar os 22 adiados, revisões e
+limites documentados. Sem integração do cliente completo, F6 ou liberação.
+
 ## F5 · Painel XYZ de faceamento · 02/01/2027
 
 Em `448d9ecd` e `18da7532`, [faceamento de bloco XYZ](F5-XYZ.md)

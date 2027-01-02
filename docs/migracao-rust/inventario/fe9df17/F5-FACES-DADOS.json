@@ -1,0 +1,44 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "28529be424d21cbb24fa6c17e413cdc342a9c4af",
+  "files": {
+    "windows-19.log": "46d547db71f409eae6269a63c1d8d9f4c80ff67049e8e9d29cfd1a1d5acd373c",
+    "parts-1.log": "d1bdccc040419721061da3fb92273d267e330df669e259cd6c3bdd85c46935bf",
+    "worker12.log": "7eb3ffb2e82b6fbe50a4552911530d6c380354dea0c420a8582512d04ebe6edd",
+    "operation12.log": "226d0a239836dc737b4313345c7466459fb8f617765bd946a84c05bb138fc69d",
+    "edge-13.log": "0303a1c2157e0515593aa36d11cdb18b92da56ecc0b2aa501f8ea4c5814abc38",
+    "panel12/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1",
+    "panel12/machining_web_bg.wasm": "9e7e83077d3d2e75cfd7ce727a494453281a4618bb3215ffcc5e2f252a3d03f4",
+    "panel12/operation_web.js": "a0b542e483bf70855643d35f9f950ecf30c9e136b56f6240d4540993b6e6705a",
+    "panel12/operation_web_bg.wasm": "612a77b490a29ab8bcc7daf5e417e712b4f48c0da35435607c8f2337a777fc20"
+  },
+  "edge": {
+    "name": "step-faces",
+    "cases": 14,
+    "clicks": 111,
+    "edits": 0,
+    "fields": 166,
+    "refusals": 16,
+    "outputs": 0,
+    "interruptions": 0,
+    "languages": [
+      "pt",
+      "en",
+      "es",
+      "de",
+      "it",
+      "fr",
+      "ru",
+      "tr",
+      "pl",
+      "zh-TW"
+    ],
+    "sha256": "b85ddde02dc8b2393066fde270365cbe944e7c0dbe6d3a5b2e471522884a58e6"
+  },
+  "negative": {
+    "negative": "parallel-cad-unexpected-success",
+    "error": "INVALID_PATH",
+    "outputs": 0
+  },
+  "edgeVersion": "159.0.4402.78"
+}
