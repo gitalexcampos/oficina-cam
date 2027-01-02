@@ -169,6 +169,11 @@ impl Set {
     }
 }
 
+pub(super) fn pieces(sets: [&Set; 2]) -> usize {
+    let tabs = sets.iter().flat_map(|set| &set.tabs);
+    tabs.map(|tab| tab.pieces.len()).sum()
+}
+
 pub(super) fn prepare(
     p: &Value,
     o: &Options,

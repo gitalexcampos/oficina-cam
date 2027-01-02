@@ -5,6 +5,8 @@ use super::pocket::circle;
 use super::*;
 #[path = "neighbor_diagnosis.rs"]
 mod neighbor_diagnosis;
+#[path = "neighbor_proof.rs"]
+mod neighbor_proof;
 #[path = "tabs.rs"]
 mod tabs;
 #[path = "vertical.rs"]
@@ -13,6 +15,8 @@ const SIZE:&str="A combinação de passagens laterais e alturas é muito grande.
 const PITCH:&str="A rampa contínua excede o limite de cálculo. Aumente a descida por volta ou o ângulo da rampa.";
 const DIRECTION: &str = "Confira a direção de corte do Contorno 2D.";
 const BUDGET: usize = 1_500_000;
+/// Samples times tab pieces of both profiles of a close pair.
+const TAB_WORK: f64 = 5e7;
 
 fn value(p: &Value, key: &str, default: f64) -> f64 {
     if p[key].is_null() {
@@ -258,6 +262,9 @@ struct Sample {
     point: Point,
     d: f64,
     floor: f64,
+    /// Floor of the cut, also over the tabs of a close neighbor. The seam and
+    /// the ramp always keep the floor of profile-2d.js.
+    rise: f64,
 }
 impl Sample {
     fn pose(&self, z: f64) -> Pose {
@@ -265,10 +272,19 @@ impl Sample {
     }
 }
 
+/// Positions that `samples` takes, rounded up in each chord, times the tab
+/// pieces which each one visits.
+fn visits(metric: &Metric, step: f64, tabs: [&tabs::Set; 2]) -> f64 {
+    let sides = metric.xy.windows(2).map(|ab| distance(ab[0], ab[1]));
+    let count: f64 = sides.map(|length| (length / step).ceil().max(1.)).sum();
+    count * tabs::pieces(tabs) as f64
+}
+
 fn samples(
     metric: &Metric,
     step: f64,
     tabs: &tabs::Set,
+    near: Option<&tabs::Set>,
     oz: f64,
     cancelled: &dyn Fn() -> bool,
 ) -> Plan<Vec<Sample>> {
@@ -286,11 +302,18 @@ fn samples(
             }
             let d = metric.d[i] + length * j as f64 / n as f64;
             let point = metric.at(d).point;
-            let floor = ceil_z(tabs.floor(point, step + 0.004), oz);
+            let over = |tabs: &tabs::Set| ceil_z(tabs.floor(point, step + 0.004), oz);
+            let floor = over(tabs);
+            let rise = near.map_or(floor, |other| floor.max(over(other)));
             if !row.is_empty() && floor < row[seam].floor {
                 seam = row.len();
             }
-            row.push(Sample { point, d, floor });
+            row.push(Sample {
+                point,
+                d,
+                floor,
+                rise,
+            });
         }
     }
     row.rotate_left(seam);
@@ -399,7 +422,7 @@ fn partial(
                     for s in &samples[..size] {
                         let d = turn as f64 * perimeter + s.d - end;
                         if d > 1e-10 && d < perimeter - 1e-10 {
-                            cut.push(s.pose(to.max(s.floor)));
+                            cut.push(s.pose(to.max(s.rise)));
                         }
                     }
                 }
@@ -419,7 +442,7 @@ fn partial(
     Err(RESOLUTION.into())
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Paths {
     rows: Vec<Vec<Pose>>,
     feeds: Vec<f64>,
@@ -530,6 +553,30 @@ pub(super) fn generate(
     limits: &Value,
     cancelled: &dyn Fn() -> bool,
 ) -> Plan<Value> {
+    let mut pending = false;
+    let result = plan(input, origin, limits, &mut pending, cancelled);
+    match result {
+        // A close pair that does not reach its proof keeps the same refusal.
+        Err(why) if pending && why != "cancelled" => Err(UNSUPPORTED.into()),
+        result => result,
+    }
+}
+
+/// Planned motion with what it was planned from.
+struct Draft<'a> {
+    o: Options<'a>,
+    sources: Vec<Source>,
+    tabs: Vec<tabs::Set>,
+    paths: Paths,
+}
+
+fn draft<'a>(
+    input: &'a Value,
+    origin: &Origin,
+    limits: &Value,
+    pending: &mut bool,
+    cancelled: &dyn Fn() -> bool,
+) -> Plan<Draft<'a>> {
     let p = &input["p"];
     let oz = origin.position[2];
     let o = Options::new(input, limits, oz)?;
@@ -549,6 +596,7 @@ pub(super) fn generate(
         return Err(vertical::DEPTH.into());
     }
     let mut vertical_samples = 0.;
+    let mut work = 0.;
     let mut paths = Paths::default();
     let mut remaining = BUDGET;
     for &offset in &o.offsets {
@@ -567,8 +615,17 @@ pub(super) fn generate(
                     j != index && distance(center, b.center) <= r + b.radius + o.radius + 0.0015
                 })
             {
-                // P24: unconditional refusal. Only refine the error message.
-                return Err(neighbor_diagnosis::refusal(&sources, compensation, o.radius, cancelled));
+                // P24: the diagnosis only names a refusal. Past it, the whole
+                // motion must be proven below before anything is returned.
+                // A diagnosis without a conclusion never gets that far.
+                match neighbor_diagnosis::refusal(&sources, compensation, o.radius, cancelled) {
+                    neighbor_diagnosis::Verdict::Refused(why) => return Err(why),
+                    neighbor_diagnosis::Verdict::Clear => {}
+                }
+                if !neighbor_proof::admissible(input, origin, limits, &sources) {
+                    return Err(UNSUPPORTED.into());
+                }
+                *pending = true;
             }
             if o.reverse {
                 xy.reverse();
@@ -584,7 +641,16 @@ pub(super) fn generate(
                     return Err(SIZE.into());
                 }
             }
-            let row = samples(&metric, step, &tabs[index], oz, cancelled)?;
+            // A close pair has two profiles and shares one channel. The cut
+            // of each one also rises over the tabs of the other.
+            let near = pending.then(|| &tabs[1 - index]);
+            if let Some(other) = near {
+                work += visits(&metric, step, [&tabs[index], other]);
+                if work > TAB_WORK {
+                    return Err(UNSUPPORTED.into());
+                }
+            }
+            let row = samples(&metric, step, &tabs[index], near, oz, cancelled)?;
             if o.vertical
                 && (row[0].floor > num(&limits["bottom"])? + 1e-9
                     || row.iter().any(|s| s.floor > entry_top))
@@ -672,7 +738,7 @@ pub(super) fn generate(
                     }
                     (
                         ramp,
-                        row.iter().map(|s| s.pose(depth.max(s.floor))).collect(),
+                        row.iter().map(|s| s.pose(depth.max(s.rise))).collect(),
                     )
                 };
                 paths.append(p, origin, &o, ramp, arcs, true, layer > 0)?;
@@ -685,6 +751,33 @@ pub(super) fn generate(
     }
     if paths.rows.is_empty() {
         return Err("O Contorno 2D não gerou passagens.".into());
+    }
+    Ok(Draft {
+        o,
+        sources,
+        tabs,
+        paths,
+    })
+}
+
+fn plan(
+    input: &Value,
+    origin: &Origin,
+    limits: &Value,
+    pending: &mut bool,
+    cancelled: &dyn Fn() -> bool,
+) -> Plan<Value> {
+    let p = &input["p"];
+    let Draft {
+        o,
+        sources,
+        tabs,
+        mut paths,
+    } = draft(input, origin, limits, pending, cancelled)?;
+    if *pending {
+        let proven = neighbor_proof::settle(input, origin, limits, &sources, paths, cancelled);
+        check(cancelled)?;
+        paths = proven.map_err(|doubt| doubt.message())?;
     }
     let (positions, unsupported) = tabs::report(&tabs, input, &o, &sources)?;
     if o.vertical && unsupported > 0 {

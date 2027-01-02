@@ -10,16 +10,16 @@ const INVASION: &str =
 // P24 prototype (p24-258d0364/ORIGEM.sha256). Seven limbs cover the square of
 // a 203-bit determinant. A carry beyond them discards the entire explanation.
 const N: usize = 7;
-type Vertex = [i128; 2];
+pub(super) type Vertex = [i128; 2];
 
 #[derive(Clone, Copy)]
-struct Integer {
+pub(super) struct Integer {
     negative: bool,
     limbs: [u64; N],
 }
 
 impl Integer {
-    fn from(v: i128) -> Self {
+    pub(super) fn from(v: i128) -> Self {
         let mag = v.unsigned_abs();
         let mut limbs = [0; N];
         limbs[0] = mag as u64;
@@ -30,7 +30,7 @@ impl Integer {
         }
     }
 
-    fn sign(self) -> i8 {
+    pub(super) fn sign(self) -> i8 {
         if self.limbs == [0; N] {
             0
         } else if self.negative {
@@ -40,7 +40,7 @@ impl Integer {
         }
     }
 
-    fn magnitude_lt(self, other: Self) -> bool {
+    pub(super) fn magnitude_lt(self, other: Self) -> bool {
         self.limbs.iter().rev().lt(other.limbs.iter().rev())
     }
 
@@ -76,7 +76,7 @@ impl Integer {
         })
     }
 
-    fn mul(self, other: Self) -> Option<Self> {
+    pub(super) fn mul(self, other: Self) -> Option<Self> {
         let mut limbs = [0u64; N];
         for (i, &a) in self.limbs.iter().enumerate() {
             if a == 0 {
@@ -113,17 +113,17 @@ fn scaled(x: f64) -> Option<i128> {
 
 // Each input coordinate is below 2^100 in magnitude. Differences and their
 // negations fit in i128. All products use the checked, wider representation.
-fn delta(a: Vertex, b: Vertex) -> Vertex {
+pub(super) fn delta(a: Vertex, b: Vertex) -> Vertex {
     [a[0] - b[0], a[1] - b[1]]
 }
 
-fn dot(a: Vertex, b: Vertex) -> Option<Integer> {
+pub(super) fn dot(a: Vertex, b: Vertex) -> Option<Integer> {
     Integer::from(a[0])
         .mul(Integer::from(b[0]))?
         .add(Integer::from(a[1]).mul(Integer::from(b[1]))?)
 }
 
-fn cross(a: Vertex, b: Vertex) -> Option<Integer> {
+pub(super) fn cross(a: Vertex, b: Vertex) -> Option<Integer> {
     dot(a, [b[1], -b[0]])
 }
 
@@ -269,26 +269,35 @@ fn first(
     Ok(None)
 }
 
+#[derive(Debug, PartialEq)]
+/// A diagnosis that did not finish is not the absence of an invasion.
+pub(super) enum Verdict {
+    Clear,
+    Refused(String),
+}
+
 pub(super) fn refusal(
     sources: &[Source],
     compensation: f64,
     cutter: f64,
     cancelled: &dyn Fn() -> bool,
-) -> String {
+) -> Verdict {
     let stopped = std::cell::Cell::new(false);
     let stop = || {
         stopped.set(stopped.get() || cancelled());
         stopped.get()
     };
     let witness = first(sources, compensation, cutter + 0.0015, BUDGET, &stop);
-    if stop() {
+    let why = if stop() {
         "cancelled"
-    } else if matches!(witness, Ok(Some(_))) {
-        INVASION
     } else {
-        UNSUPPORTED
-    }
-    .into()
+        match witness {
+            Ok(None) => return Verdict::Clear,
+            Ok(Some(_)) => INVASION,
+            Err(()) => UNSUPPORTED,
+        }
+    };
+    Verdict::Refused(why.into())
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -357,17 +366,30 @@ mod tests {
 
     #[test]
     fn fallbacks_and_cancellation_never_create_a_success() {
-        let generic = |p: &[Source]| assert_eq!(refusal(p, 1., 1., &|| false), UNSUPPORTED);
+        let refused = |why: &str| Verdict::Refused(why.into());
+        let generic = |p: &[Source]| {
+            assert_eq!(refusal(p, 1., 1., &|| false), refused(UNSUPPORTED));
+        };
         generic(&[profile(20., 4.), profile(27., 4.), profile(34., 4.)]);
         let mut pair = [profile(20., 4.), profile(27., 4.)];
         assert!(first(&pair, 1., 1.0015, 4, &|| false).is_err());
-        assert_eq!(refusal(&pair, 1., 1., &|| true), "cancelled");
-        assert_eq!(refusal(&pair, 1., 1., &|| false), INVASION);
+        assert_eq!(refusal(&pair, 1., 1., &|| true), refused("cancelled"));
+        assert_eq!(refusal(&pair, 1., 1., &|| false), refused(INVASION));
         pair[1].target[1][0] = f64::MIN_POSITIVE;
         generic(&pair);
         pair[1].target[1][0] = f64::MAX;
         generic(&pair);
         generic(&[profile(20., 2000.), profile(27., 2000.)]);
+        // The budget ends at the second direction of a pair without invasion.
+        let far = |y: f64| {
+            let mut wide = profile(70., 61.);
+            wide.center[1] = y;
+            wide.target = circle(wide.center, 61.).unwrap();
+            wide
+        };
+        generic(&[far(70.), far(194.0054)]);
+        let clear = [profile(20., 4.), profile(40., 4.)];
+        assert_eq!(refusal(&clear, 1., 1., &|| false), Verdict::Clear);
         let huge = Integer {
             negative: false,
             limbs: [u64::MAX; N],
