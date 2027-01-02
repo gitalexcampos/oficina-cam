@@ -7,6 +7,7 @@ mod navigation;
 mod observations;
 mod panels;
 mod scene;
+mod tablet;
 mod xy;
 pub use crate::host_fonts::fallback;
 use crate::{
@@ -91,6 +92,9 @@ pub struct App {
     #[cfg(target_arch = "wasm32")]
     pointer: Option<web_sys::MediaQueryList>,
     tablet: bool,
+    /// Tablet wider than tall: the editor of the tablet stylesheet.
+    landscape: bool,
+    touch: crate::shell::tablet::Menus,
     chooser: bool,
     request: bool,
     session: u64,
@@ -157,6 +161,8 @@ impl App {
             language,
             coarse: touch,
             tablet: touch,
+            landscape: false,
+            touch: Default::default(),
             chooser: false,
             request: false,
             session: 1,
@@ -216,6 +222,11 @@ impl App {
         self.ribbon = Ribbon::None;
         self.nav.panel(Request::RestoreInspector, true);
         self.message.clear();
+        // The page asks for the calculation as soon as a new operation opens.
+        if id.is_none() {
+            let text = "Parâmetros alterados. Calcule novamente o percurso.";
+            self.message = self.language.text(text).into();
+        }
         self.wake();
     }
 
@@ -223,6 +234,11 @@ impl App {
         self.tab = Tab::Strategy;
         self.nav.panel(Request::ShowProject, false);
         self.restore = "model".into();
+        // tablet.js folds the drawers when the panel of the operation closes.
+        if self.landscape {
+            self.nav.panel(Request::FoldProject, false);
+            self.restore.clear();
+        }
         self.wake();
     }
 
@@ -416,6 +432,11 @@ impl App {
             self.coarse = pointer.matches();
         }
         self.tablet = self.nav.tablet(ui.ctx(), self.coarse);
+        let screen = ui.ctx().content_rect();
+        self.landscape = self.tablet && screen.width() > screen.height();
+        if !self.landscape {
+            self.leave_tablet();
+        }
         let pending = self.job.is_some() || self.old.is_some();
         if self.page == Page::Area {
             if self
@@ -431,7 +452,7 @@ impl App {
         ui.spacing_mut().button_padding.x = 8.;
         if self.page == Page::Start {
             self.startup(ui);
-        } else if self.archive() && self.tablet {
+        } else if self.archive() && self.tablet && !self.landscape {
             self.archive_ui(ui);
         } else {
             let before = self.scene.camera;

@@ -11,6 +11,7 @@ pub mod inspector;
 pub mod ribbon;
 pub mod scene;
 pub mod svg;
+pub mod tablet;
 pub mod tabs;
 pub mod tree;
 

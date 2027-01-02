@@ -19,6 +19,8 @@ pub struct Tabs<'a> {
     pub tabs: &'a [Tab],
     pub current: u64,
     pub enabled: bool,
+    /// 44 px bar of tablet.css, with the version before the projects.
+    pub touch: bool,
 }
 
 impl Tabs<'_> {
@@ -41,26 +43,37 @@ impl Tabs<'_> {
                 (name.width(p, self.title(tab)) + dot + 52.64).clamp(112., 240.)
             })
             .collect();
+        let widths: Vec<f32> = if self.touch {
+            widths.iter().map(|w| w + 18.4).collect()
+        } else {
+            widths
+        };
+        let tall = if self.touch { 43. } else { 31. };
+        let mut left = 8.;
+        if self.touch {
+            left += self.version(ui, bar, hits) + 10.;
+        }
         let total: f32 = widths.iter().sum::<f32>() + 3. * (widths.len() - 1) as f32;
         // The + button stays visible. Only the list scrolls.
-        let room = (bar.width() - 16. - 34.).min(total);
-        let list = Rect::from_min_size(bar.min + vec2(8., 0.), vec2(room, 31.));
+        let plus_width = if self.touch { 44. } else { 30. };
+        let room = (bar.width() - left - 8. - plus_width - 4.).min(total);
+        let list = Rect::from_min_size(bar.min + vec2(left, 0.), vec2(room, tall));
         let mut child = ui.new_child(UiBuilder::new().id_salt("project-tabs").max_rect(list));
         let choice = ScrollArea::horizontal()
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .show(&mut child, |ui| {
-                let (area, _) = ui.allocate_exact_size(vec2(total, 31.), egui::Sense::hover());
+                let (area, _) = ui.allocate_exact_size(vec2(total, tall), egui::Sense::hover());
                 let mut x = area.left();
                 let mut choice = None;
                 for (i, (tab, width)) in self.tabs.iter().zip(widths).enumerate() {
-                    let rect = Rect::from_min_size(pos2(x, area.top()), vec2(width, 31.));
+                    let rect = Rect::from_min_size(pos2(x, area.top()), vec2(width, tall));
                     x += width + 3.;
                     choice = self.tab(ui, rect, i, tab, hits).or(choice);
                 }
                 choice
             })
             .inner;
-        let rect = Rect::from_min_size(pos2(list.right() + 4., bar.top()), vec2(30., 31.));
+        let rect = Rect::from_min_size(pos2(list.right() + 4., bar.top()), vec2(plus_width, tall));
         let new = self.lang.text("Novo projeto");
         let r = self.spot("new-tab", rect, new).add(ui, hits);
         let p = ui.painter();
@@ -70,6 +83,35 @@ impl Tabs<'_> {
         let plus = Ink::new(regular(20.), rgb(188, 217, 237)).centred();
         plus.faded(super::fade(self.enabled)).line(p, rect, "+");
         choice
+    }
+
+    /// `#web-version` of the tablet bar. Returns its width.
+    fn version(&self, ui: &mut Ui, bar: Rect, hits: &mut Hits) -> f32 {
+        let text = format!("v{}", super::header::version());
+        let ink = Ink::new(super::medium(12.), rgb(167, 214, 250)).centred();
+        let width = ink.width(ui.painter(), &text) + 21.;
+        let rect = Rect::from_min_size(bar.min + vec2(8., 0.5), vec2(width, 42.));
+        let tip = format!(
+            "{} · {}",
+            self.lang.text("Versão web"),
+            super::header::version()
+        );
+        let spot = Spot {
+            id: "version",
+            rect,
+            enabled: false,
+            name: &tip,
+            tip: &tip,
+        };
+        spot.add(ui, hits);
+        let p = ui.painter();
+        ink.line(p, rect, &text);
+        p.vline(
+            rect.right() - 0.5,
+            rect.y_range(),
+            Stroke::new(1., rgb(72, 86, 105)),
+        );
+        width
     }
 
     fn title<'a>(&self, tab: &'a Tab) -> &'a str {
@@ -129,7 +171,8 @@ impl Tabs<'_> {
                 Stroke::new(1., fill),
             );
         }
-        let close = Rect::from_min_max(pos2(rect.right() - 26.64, rect.top() + 2.), rect.max);
+        let cross = if self.touch { 45. } else { 26.64 };
+        let close = Rect::from_min_max(pos2(rect.right() - cross, rect.top() + 2.), rect.max);
         let select = Rect::from_min_max(
             pos2(rect.left() + 1., rect.top() + 2.),
             pos2(close.left(), rect.bottom()),

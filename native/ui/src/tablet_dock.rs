@@ -103,6 +103,10 @@ fn tab(ui: &mut Ui, r: Rect, id: &str, label: &str, left: bool) -> Response {
     response
 }
 
+pub fn restore_tab(ui: &mut Ui, r: Rect, label: &str) -> Response {
+    tab(ui, r, "touch-restore", label, false)
+}
+
 pub fn project_tab(ui: &mut Ui, r: Rect, label: &str) -> Response {
     tab(ui, r, "touch-project", label, true)
 }

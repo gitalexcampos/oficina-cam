@@ -89,18 +89,31 @@ pub struct Inspector<'a> {
     /// The result on display came from this edit.
     pub calculated: bool,
     pub note: Note<'a>,
+    /// Sizes of tablet.css: 44 px controls and 16 px field text.
+    pub touch: bool,
 }
 
 /// Title and close button, also used by the settings panel.
-pub fn heading(ui: &mut Ui, area: Rect, title: &str, close: (&str, bool), hits: &mut Hits) -> Rect {
+pub fn heading(
+    ui: &mut Ui,
+    area: Rect,
+    title: &str,
+    close: (&str, bool),
+    touch: bool,
+    hits: &mut Hits,
+) -> Rect {
     let p = ui.painter().with_clip_rect(area);
     p.rect_filled(area, 0., rgb(48, 56, 68));
-    let bar = Rect::from_min_size(area.min, vec2(area.width(), HEADING));
+    let height = if touch { 44. } else { HEADING };
+    let bar = Rect::from_min_size(area.min, vec2(area.width(), height));
     p.rect_filled(bar, 0., rgb(67, 79, 96));
     let text = Rect::from_min_max(bar.min + vec2(12., 0.), bar.max - vec2(40., 0.));
     Ink::new(bold(13.), TEXT).line(&p, text, title);
-    let at = pos2(bar.right() - 37., bar.top() + 10.5);
-    let rect = Rect::from_min_size(at, vec2(25., 22.));
+    let rect = if touch {
+        Rect::from_min_size(pos2(bar.right() - 44., bar.top()), vec2(44., 44.))
+    } else {
+        Rect::from_min_size(pos2(bar.right() - 37., bar.top() + 10.5), vec2(25., 22.))
+    };
     let spot = Spot {
         id: "inspector-close",
         rect,
@@ -129,14 +142,30 @@ impl Inspector<'_> {
             l.text("Fechar painel de opções"),
             self.idle && !self.touched,
         );
-        let rest = heading(ui, area, l.text("Operação de usinagem"), close, hits);
+        let title = l.text("Operação de usinagem");
+        let rest = heading(ui, area, title, close, self.touch, hits);
+        if self.touch {
+            let rect = Rect::from_min_size(pos2(area.right() - 88., area.top()), vec2(44., 44.));
+            let name = l.text("Recolher painel");
+            let spot = Spot {
+                id: "collapse",
+                rect,
+                enabled: self.idle,
+                name,
+                tip: "",
+            };
+            spot.add(ui, hits);
+            let ink = Ink::new(regular(23.), rgb(185, 222, 248)).centred();
+            ink.line(ui.painter(), rect, "›");
+        }
         let next = self.tabs(ui, rest, hits);
-        // `.operation-footer{max-height:44%}` of the work area.
+        // `.operation-footer{max-height:44%}` of the work area, 45% on tablets.
         let (_, tall) = self.footer_rows(ui, area.width());
-        let height = tall.min(area.height() * 0.44);
+        let share = if self.touch { 0.45 } else { 0.44 };
+        let height = tall.min(area.height() * share);
         let foot = area.with_min_y(area.bottom() - height);
         let body = Rect::from_min_max(
-            pos2(rest.left(), rest.top() + TABS),
+            pos2(rest.left(), rest.top() + self.tab_height()),
             pos2(rest.right(), foot.top()),
         );
         let mut child = ui.new_child(UiBuilder::new().id_salt("inspector-body").max_rect(body));
@@ -162,19 +191,29 @@ impl Inspector<'_> {
         (next, row.map(|row| (row, body)))
     }
 
+    fn tab_height(&self) -> f32 {
+        if self.touch {
+            45.
+        } else {
+            TABS
+        }
+    }
+
     fn tabs(&self, ui: &mut Ui, area: Rect, hits: &mut Hits) -> Option<Tab> {
         let l = self.lang;
         let p = ui.painter().with_clip_rect(area);
         p.hline(
             area.x_range(),
-            area.top() + TABS - 0.5,
+            area.top() + self.tab_height() - 0.5,
             Stroke::new(1., rgb(86, 97, 113)),
         );
-        let width = (area.width() - 14.) / 4.;
+        let (edge, size) = if self.touch { (0., 11.) } else { (7., 12.) };
+        let left = if self.touch { 1. } else { edge };
+        let width = (area.width() - 2. * edge - left + edge) / 4.;
         let mut next = None;
         for (i, (tab, id, key)) in Tab::ALL.into_iter().enumerate() {
-            let at = area.min + vec2(7. + width * i as f32, 0.);
-            let rect = Rect::from_min_size(at, vec2(width, TABS - 1.));
+            let at = area.min + vec2(left + width * i as f32, 0.);
+            let rect = Rect::from_min_size(at, vec2(width, self.tab_height() - 1.));
             let on = tab == self.tab;
             let name = l.text(key);
             let spot = Spot {
@@ -194,8 +233,8 @@ impl Inspector<'_> {
                 let line = rect.with_min_y(rect.bottom() - 2.);
                 p.rect_filled(line, 0., rgb(136, 206, 255));
             }
-            Ink::new(regular(12.), color)
-                .lines(14.4)
+            Ink::new(regular(size), color)
+                .lines(size * 1.2)
                 .centred()
                 .block(&p, label, name);
             if r.has_focus() && self.idle {
@@ -225,7 +264,7 @@ impl Inspector<'_> {
         editor: &mut FacingEditor,
         hits: &mut Hits,
     ) -> Option<RowResponse> {
-        let mut page = Page::new(ui, hits, self.lang);
+        let mut page = Page::new(ui, hits, self.lang, self.touch);
         match self.tab {
             Tab::Strategy => self.strategy(&mut page),
             Tab::Tool => return Some(self.cutter(&mut page, editor)),
@@ -239,7 +278,7 @@ impl Inspector<'_> {
     fn footer_rows(&self, ui: &Ui, width: f32) -> (f32, f32) {
         let p = ui.painter();
         let ink = small();
-        let wide = width - 21.;
+        let wide = width - if self.touch { 17. } else { 21. };
         let name = ink.height(
             p,
             self.lang.text("Nome da operação"),
@@ -247,7 +286,7 @@ impl Inspector<'_> {
         );
         let number = ink.height(p, self.lang.text("Ferramenta nº"), 82. + super::SLACK);
         let labels = name.max(number);
-        let mut total = 193.6 + labels;
+        let mut total = if self.touch { 231.6 } else { 193.6 } + labels;
         if self.running || self.touched || self.editing {
             total += 34.;
         }
@@ -262,8 +301,15 @@ impl Inspector<'_> {
         let area = ui.max_rect();
         let (labels, total) = self.footer_rows(ui, area.width());
         let p = ui.painter().clone();
-        let at = area.min + vec2(10., -1.);
-        let wide = area.width() - 21.;
+        let touch = self.touch;
+        let at = area.min + vec2(if touch { 8. } else { 10. }, if touch { -2. } else { -1. });
+        let wide = area.width() - if touch { 16. } else { 21. };
+        // Title, label, field and button positions of each stylesheet.
+        let (top, field_y, tall, coolant, commands) = if touch {
+            (6., 24., 44., 79., 142.)
+        } else {
+            (8., 28., 28., 67., 114.)
+        };
         let rect =
             |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(at + vec2(x, y), vec2(w, h));
         ui.expand_to_include_rect(Rect::from_min_size(area.min, vec2(1., total - 1.)));
@@ -273,7 +319,7 @@ impl Inspector<'_> {
             "Operação atual · nova"
         };
         let ink = Ink::new(medium(11.), rgb(177, 213, 239));
-        ink.line(&p, rect(0., 8., wide, 15.), l.text(title));
+        ink.line(&p, rect(0., top + 2., wide, 15.), l.text(title));
         // Name, number and coolant wait for commands of the client.
         let fields = [
             (
@@ -294,22 +340,24 @@ impl Inspector<'_> {
         for (id, key, x, w, value) in fields {
             let name = l.text(key);
             let high = small().height(&p, name, w + super::SLACK);
-            small().block(&p, rect(x, 26., w, high), name);
-            let field = rect(x, 28. + labels, w, 28.);
+            small().block(&p, rect(x, field_y - 2., w, high), name);
+            let field = rect(x, field_y + labels, w, tall);
             page::entry(ui, hits, id, field, name, value);
-            let ink = Ink::new(regular(12.), FIELD_TEXT);
-            let text = field.shrink2(vec2(7., 0.));
+            let size = if touch { 16. } else { 12. };
+            let ink = Ink::new(regular(size), FIELD_TEXT);
+            let text = field.shrink2(vec2(if touch { 9. } else { 7. }, 0.));
             if value.is_empty() && id == "operation-name" {
-                let hint = Ink::new(regular(12.), rgb(117, 117, 117));
+                let hint = Ink::new(regular(size), rgb(117, 117, 117));
                 hint.line(&p, text, l.text("Ex.: Acabamento final"));
             } else {
                 ink.faded(page::WAITING).line(&p, text, value);
             }
         }
-        let y = 67. + labels;
+        let y = coolant + labels;
         let name = l.text("Refrigeração");
-        let width = small().line(&p, rect(0., y + 10., 150., 14.), name).width();
-        let field = rect(width + 8., y, wide - width - 8., 28.);
+        let middle = y + tall / 2. - 7.;
+        let width = small().line(&p, rect(0., middle, 150., 14.), name).width();
+        let field = rect(width + 8., y, wide - width - 8., tall);
         let text = format!("○ {}", l.text("Desligada"));
         let spot = Spot {
             id: "operation-coolant",
@@ -324,7 +372,11 @@ impl Inspector<'_> {
         let ink = Ink::new(regular(12.), rgb(226, 232, 231)).faded(page::WAITING);
         ink.line(&p, field.shrink2(vec2(11., 0.)), &text);
         super::chevron(&p, field, ink.color);
-        self.commands(ui, rect(0., 114. + labels, wide, 32.), hits);
+        self.commands(
+            ui,
+            rect(0., commands + labels, wide, if touch { 44. } else { 32. }),
+            hits,
+        );
     }
 
     // Order of the page: calculate, save, cancel and discard, in two columns.
@@ -348,7 +400,8 @@ impl Inspector<'_> {
         };
         let blue = Skin::flat(rgb(128, 197, 244), NONE, 3.);
         let ink = Ink::new(bold(12.), rgb(20, 45, 64));
-        let rect = cell(0, 0., 32.);
+        let high = first.height();
+        let rect = cell(0, 0., high);
         push(
             ui,
             hits,
@@ -359,7 +412,7 @@ impl Inspector<'_> {
         );
         let add = Skin::flat(rgb(61, 89, 112), rgb(117, 178, 220), 3.);
         let ink = Ink::new(regular(12.), rgb(212, 238, 255));
-        let rect = cell(1, 0., 32.);
+        let rect = cell(1, 0., high);
         push(
             ui,
             hits,
@@ -372,18 +425,18 @@ impl Inspector<'_> {
         let ink = Ink::new(regular(12.), TEXT);
         if self.running {
             let skin = Skin::flat(DARK.fill, rgb(155, 124, 85), 3.);
-            let rect = cell(0, 38., 28.);
+            let rect = cell(0, high + 6., 28.);
             let text = l.text("Cancelar cálculo");
             push(ui, hits, ("cancel", rect, true), text, skin, ink.clone());
             column = 1;
         }
         let discard = self.touched || self.editing;
         if discard {
-            let rect = cell(column, 38., 28.);
+            let rect = cell(column, high + 6., 28.);
             let text = l.text("Descartar edição");
             push(ui, hits, ("discard", rect, self.idle), text, DARK, ink);
         }
-        let y = if discard || self.running { 72. } else { 38. };
+        let y = high + if discard || self.running { 40. } else { 6. };
         let note = Rect::from_min_size(first.min + vec2(0., y), vec2(first.width(), 33.6));
         let ink = |color| Ink::new(regular(12.), color).lines(16.8);
         match self.note {

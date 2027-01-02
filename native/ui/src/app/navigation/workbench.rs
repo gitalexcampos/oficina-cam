@@ -178,6 +178,7 @@ impl Mode {
 
 #[derive(Default)]
 pub(super) struct Switcher {
+    pub(super) touch: bool,
     current: Mode,
     cursor: Mode,
     frame: Option<Rect>,
@@ -214,6 +215,9 @@ impl Switcher {
         };
         let hint = self.current.hint(i);
         let trigger = match classic {
+            Some(rect) if self.touch => {
+                crate::shell::tablet::bench(ui, rect, lang, &caption, hint, self.open())
+            }
             Some(rect) => ribbon::bench(ui, rect, lang, &caption, hint, self.open()),
             None => ui
                 .add(Button::new(caption).min_size(vec2(44., 44.)))

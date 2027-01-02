@@ -1,6 +1,7 @@
 // @ts-check
 // Abre o cliente Rust da web no Edge e registra os mesmos estados de reference.cjs.
 // Uso: node tests/parity/tela/client.cjs <pasta com command_web> <saída> [largura] [altura] [idioma] [estados]
+// Em estados, `touch` abre o cliente com toque e registra os estados do tablet de reference.cjs.
 'use strict';
 const fs=require('node:fs');
 const {join,resolve}=require('node:path');
@@ -11,7 +12,8 @@ const out=resolve(process.argv[3]);
 const width=Number(process.argv[4]||1440);
 const height=Number(process.argv[5]||900);
 const language=process.argv[6]||'pt';
-const only=process.argv[7]?.split(',');
+const touch=process.argv[7]==='touch';
+const only=touch?undefined:process.argv[7]?.split(',');
 const evidence=resolve('artifacts/131');
 const origin='http://127.0.0.1:18462';
 fs.mkdirSync(out,{recursive:true});
@@ -51,7 +53,7 @@ async function start(language){
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
  try{
-  const context=await browser.newContext({viewport:{width,height},offline:true,locale:'pt-BR',deviceScaleFactor:1,serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width,height},hasTouch:touch,offline:true,locale:'pt-BR',deviceScaleFactor:1,serviceWorkers:'block'});
   await context.route('**/*',r=>{
    const url=new URL(r.request().url());
    const found=assets[url.pathname];
@@ -75,12 +77,13 @@ async function start(language){
    await settle();
    const [x,y,w,h,on]=await page.evaluate(id=>Array.from(/** @type {any} */(window).probe.target(id)),id);
    if(!(w>0&&h>0&&on===1))throw Error('sem alvo '+id+' em '+await state());
-   await page.mouse.click(x+(at-0.5)*w,y);
+   if(touch)await page.touchscreen.tap(x+(at-0.5)*w,y);
+   else await page.mouse.click(x+(at-0.5)*w,y);
    await settle();
   };
   const shot=async name=>{
    if(only&&!only.includes(name))return;
-   await page.mouse.move(width/2,height-5);
+   if(!touch)await page.mouse.move(width/2,height-5);
    await settle();
    await page.screenshot({path:join(out,name+'.png')});
    fs.writeFileSync(join(out,name+'.txt'),await state()+'\n');
@@ -106,6 +109,20 @@ async function start(language){
    await click('operations');
   }
   if(language!=='pt'&&!only)return;
+  if(touch){
+   await click('project');
+   await shot('01b-arvore');
+   await click('fold');
+   for(const [id,name] of [['operations','01c-operacoes'],['simulate-menu','01d-simular'],['more','01e-mais']]){
+    await click(id);
+    await shot(name);
+    await page.keyboard.press('Escape');
+   }
+   await click('shortcuts');
+   await shot('01f-atalhos');
+   await click('done-pins');
+   await click('operations');
+  }
   await click('face');
   await shot('02-aberta');
   for(const [id,name] of [['strategy','strategy'],['tool','tool'],['geometry','area'],['heights','heights']]){
@@ -129,7 +146,11 @@ async function start(language){
   await click('commit');
   await until('ready');
   await shot('05-adicionada');
-  await click('edit1');
+  if(touch){
+   await click('project');
+   await shot('06-arvore-operacao');
+   await click('row1');
+  }else await click('edit1');
   await shot('09-editando');
   await click('tool');
   await click('diameter');

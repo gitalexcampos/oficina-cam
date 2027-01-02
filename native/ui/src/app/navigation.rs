@@ -72,6 +72,23 @@ impl Navigation {
         self.workbench.xyz()
     }
 
+    /// Pinned operations, kept while the layout changes.
+    pub fn pins(&self) -> &[&'static str] {
+        self.shortcuts.ids()
+    }
+
+    pub fn pin(&mut self, id: &'static str, pin: bool, before: Option<&'static str>) {
+        self.shortcuts.pin(id, pin, before);
+    }
+
+    /// The selector of the tablet bar: same states, its own closed drawing.
+    pub fn tablet_modes(&mut self, ui: &mut Ui, lang: Language, locked: bool, rect: Rect) -> bool {
+        self.workbench.touch = true;
+        let xyz = self.workbench.show(ui, lang, locked, Some(rect));
+        self.workbench.touch = false;
+        xyz
+    }
+
     /// Hit regions from widgets rendered in this pass, never fixed probe positions.
     pub fn command_rects(&self) -> Vec<(&'static str, Rect)> {
         self.controls.clone()

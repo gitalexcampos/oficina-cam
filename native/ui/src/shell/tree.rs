@@ -4,6 +4,8 @@ use super::{bold, medium, regular, rgb, Hits, Ink, Skin, Spot, NONE, TEXT};
 use crate::localization::Language;
 use egui::{pos2, vec2, Color32, Painter, Rect, Role, ScrollArea, Shape, Stroke, Ui, UiBuilder};
 
+mod touch;
+
 pub const WIDTH: f32 = 260.;
 const HEADING: f32 = 37.;
 const FOOTER: f32 = 64.;
@@ -39,6 +41,8 @@ pub struct Tree<'a> {
     /// A new operation with changes, still out of the sequence.
     pub draft: bool,
     pub footer: &'a str,
+    /// File commands that work now. The tablet keeps them in the drawer.
+    pub files: &'a [&'a str],
 }
 
 /// What the operator folded, and the card last brought into view.

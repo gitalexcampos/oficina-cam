@@ -482,6 +482,9 @@ impl App {
         if !self.tablet {
             return self.classic(ui);
         }
+        if self.landscape {
+            return self.tablet_landscape(ui);
+        }
         let screen = ui.ctx().content_rect();
         let top = screen.top() + if self.tablet { 174. } else { 140. };
         // Keep the validation or progress message below the camera controls.

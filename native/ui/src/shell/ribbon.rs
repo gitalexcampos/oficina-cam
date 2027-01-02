@@ -9,14 +9,14 @@ use egui::{
     pos2, vec2, Area, Color32, Frame, Id, Key, Margin, Order, Rect, Response, Stroke, Ui, UiKind,
 };
 
-struct Command {
-    id: &'static str,
-    label: &'static str,
-    icon: &'static str,
+pub(super) struct Command {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub icon: &'static str,
     /// min-width on top of --ribbon-command-width.
     extra: f32,
     /// Name of the arrow and the commands of its menu.
-    menu: Option<(&'static str, &'static [(&'static str, &'static str)])>,
+    pub menu: Option<(&'static str, &'static [(&'static str, &'static str)])>,
 }
 
 const fn command(id: &'static str, label: &'static str, icon: &'static str, extra: f32) -> Command {
@@ -38,7 +38,7 @@ const fn split(
     base
 }
 
-const GROUPS: [(&str, &[Command]); 6] = [
+pub(super) const GROUPS: [(&str, &[Command]); 6] = [
     (
         "ARQUIVO",
         &[

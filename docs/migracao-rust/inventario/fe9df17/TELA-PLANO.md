@@ -17,7 +17,9 @@ bloqueados.
   Os exemplos ficam só com a partida e a ponte da plataforma.
 - `native/ui/src/shell` desenha o formato clássico. Recebe dados prontos e devolve a ação escolhida.
   Não lê projeto, não calcula e não abre arquivo.
-- Os dois formatos de tablet continuam no desenho atual de `app/panels.rs` até a etapa deles.
+- O tablet em paisagem usa o mesmo estado e os mesmos comandos do clássico. `app/tablet.rs` monta as colunas e
+  `shell/tablet.rs`, `shell/tablet/menus.rs` e `shell/tree/touch.rs` desenham. O retrato continua no desenho de
+  `app/panels.rs` até a etapa 2b.
 
 ## Áreas do formato clássico
 
@@ -38,6 +40,20 @@ bloqueados.
 | Painel da operação | `index.html`, `ui/workspace.js` | `shell/inspector.rs`, `app/form.rs`, `tool_row.rs` | parcial | T1, T3 |
 | Rodapé da operação | `ui/workspace.js`, `index.html` | `shell/inspector.rs` | parcial | T1, T3 |
 | Barra de estado | `ui/workspace.js` | `operation_status.rs` | feita | T1 |
+
+## Áreas do tablet em paisagem
+
+| Área | Origem no JavaScript | Peça em Rust | Situação | Conclui em |
+| --- | --- | --- | --- | --- |
+| Barra de abas de 44 px | `ui/tablet.css` | `shell/tabs.rs` | parcial | T2, T6 |
+| Faixa: Manufatura, Configuração, atalhos, Operações, Simular, Pós e ••• | `ui/tablet.js` | `shell/tablet.rs` | parcial | T3, T6 |
+| Menus de operações, simulação e mais opções | `ui/tablet.js` | `shell/tablet/menus.rs` | parcial | T3, T6, T9 |
+| Edição de atalhos | `ui/tablet-shortcuts.js` | `shell/tablet/menus.rs`, `app/navigation/shortcuts.rs` | feita | T2 |
+| Gaveta do projeto e cartões | `ui/tablet.js`, `ui/tablet.css` | `shell/tree/touch.rs` | parcial | T4 |
+| Cena, Bloco, Legenda, vistas e dica de gestos | `ui/tablet.js` | `shell/tablet.rs`, `app/classic.rs` | feita | T2 |
+| Painel da operação, quatro abas e rodapé | `ui/tablet.css` | `shell/inspector.rs` | parcial | T3 |
+| Abas laterais Projeto e Operação | `ui/tablet.js` | `tablet_dock.rs` | feita | T2 |
+| Barra de estado | `ui/workspace.js` | `operation_status.rs` | feita | T2 |
 
 ## Tudo o que se vê no aplicativo
 
@@ -61,8 +77,8 @@ indicação. **Bancada** é uma peça Rust testada isolada, fora da tela integra
 | Tela | Origem no JavaScript | Em Rust | Fase | Etapa |
 | --- | --- | --- | --- | --- |
 | Editor no clássico | `ui/workspace.js` | esta etapa | F9 | T1 |
-| Editor no tablet, paisagem e retrato | `ui/tablet.js` | cliente, tela crua, e `tablet_dock.rs` | F9 | T2 |
-| Atalhos do tablet e escolha de atalhos | `ui/tablet-shortcuts.js` | `app/navigation/shortcuts.rs` | F9 | T2 |
+| Editor no tablet, paisagem e retrato | `ui/tablet.js` | paisagem em `shell/tablet.rs`; retrato cru | F9 | T2 |
+| Atalhos do tablet e escolha de atalhos | `ui/tablet-shortcuts.js` | paisagem em `shell/tablet/menus.rs` | F9 | T2 |
 | Abas e fechar aba alterada | `projects/project-tabs.js` | cliente, diálogo cru | F9 | T1, T5 |
 | Salvar, salvar como, nome do arquivo e recuperar | `projects/project-files.js` | `save_flow.rs` | F8 | T5 |
 | Projeto aberto só para consulta | `projects/project-tabs.js` | `app/files.rs`, tela crua | F8 | T5 |
@@ -231,7 +247,6 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 | Ver linhas na vista lateral | mostra os limites e a vista, mas mantém o painel aberto, pelo mesmo motivo | pendente | T3 |
 | Resolução por tolerância | a linha do resultado falta no rodapé: o cliente não informa a tolerância usada no cálculo | pendente | T3 |
 | Atualizar operação | só habilita depois de uma alteração, como o cliente decide; na versão antiga já abre habilitado | pendente | T3 |
-| Mensagem ao abrir uma operação nova | a barra de estado fica vazia; a antiga já pede para calcular o percurso | pendente | T2 |
 | Campos durante o cálculo | diâmetro, cortes, adicionar e descartar ficam desabilitados até concluir ou cancelar | pendente | T3 |
 | Recalcular operações | fica visível também com tudo calculado, porque os testes da F3 usam o botão nesse estado | pendente | T3 |
 | Cartão recém-adicionado | a árvore rola até ele quando não cabe; na versão antiga, o operador rola | a confirmar | T1 |
@@ -243,7 +258,13 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 | Configurações | só o formato do editor e a recuperação, no lugar do painel | pendente | T6 |
 | Total da sequência | com duas ou mais operações calculadas, o total não aparece | pendente | T3 |
 | Faixa em 1280×800 | Desbaste 3D cabe em uma linha, sem mudar a altura da faixa | aceita | T1 |
-| Tablets | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T2 |
+| Tablet em retrato | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T2 |
+| Paisagem: menu de operações e atalhos | o que o cliente não executa aparece desabilitado; a antiga esconde o desabilitado no menu | pendente | T3 |
+| Paisagem: painel ••• | GitHub sem o desenho do ícone e engrenagem menor | pendente | T6 |
+| Paisagem: árvore | Modelos mostra a seta de recolher, que a antiga não mostra | a confirmar | T4 |
+| Paisagem: aviso do rodapé | com o painel recolhido o aviso não flutua sobre a cena | pendente | T3 |
+| Paisagem: larguras até 940 px, tela baixa e arrastar atalhos | aproximados pelo CSS, sem captura nem conferência | a confirmar | T2 |
+| Número decimal digitado | o campo mantém a vírgula digitada; a antiga passa a mostrar ponto | pendente | T3 |
 
 ## Conferência da etapa T1
 
@@ -252,3 +273,16 @@ Estados: exemplo aberto, as quatro abas, calculada e adicionada. Calculando, edi
 Os outros nove idiomas foram vistos uma vez em 1280×800, sem corte nem sobreposição nos textos do painel.
 Amostras: [Passadas](evidencia/Oficina-CAM-131-Tela1-Passadas.png) e
 [calculada](evidencia/Oficina-CAM-131-Tela1-Calculada.png).
+
+## Conferência da etapa T2a: tablet em paisagem
+
+Editor inteiro, antigo e novo no mesmo estado, em 1024×768 e 1280×800 com toque, em português.
+Estados: exemplo, árvore, menus de operações, simulação e mais opções, edição de atalhos, as quatro abas,
+calculada e adicionada.
+Testes do cliente (`client::`) e de idiomas aprovados. Em duas rodadas com os testes em paralelo o executável caiu
+com `0xC0000005`; com um teste por vez os quatro passaram.
+`tests/parity/tela/f3.cjs` roda o roteiro web da F3 na paisagem: abre a árvore, o painel ••• e o menu de operações
+quando o controle está recolhido, sem mudar nenhuma verificação. Aprovado na paisagem; o roteiro original aprovado
+no clássico e no retrato.
+Não conferidos: os outros nove idiomas nas telas do tablet, larguras até 940 px, tela baixa, arrastar atalhos,
+aparelho físico e a janela do Windows aberta à mão.

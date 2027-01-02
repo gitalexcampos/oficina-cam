@@ -36,6 +36,14 @@ impl Default for Shortcuts {
 }
 
 impl Shortcuts {
+    pub(super) fn ids(&self) -> &[&'static str] {
+        &self.ids
+    }
+
+    pub(super) fn pin(&mut self, id: &'static str, pin: bool, before: Option<&'static str>) {
+        self.ids = move_tablet_shortcut(&self.ids, id, pin, before);
+    }
+
     pub(super) fn open(&self) -> bool {
         self.editing
     }

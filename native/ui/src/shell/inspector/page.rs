@@ -25,6 +25,7 @@ pub struct Page<'a> {
     pub hits: &'a mut Hits,
     pub lang: Language,
     pub p: Painter,
+    pub touch: bool,
     left: f32,
     pub width: f32,
     pub y: f32,
@@ -46,13 +47,16 @@ pub fn entry(ui: &mut Ui, hits: &mut Hits, id: &str, rect: Rect, label: &str, va
 }
 
 impl<'a> Page<'a> {
-    pub fn new(ui: &'a mut Ui, hits: &'a mut Hits, lang: Language) -> Self {
+    pub fn new(ui: &'a mut Ui, hits: &'a mut Hits, lang: Language, touch: bool) -> Self {
         let area = ui.max_rect();
+        let (pad, edge) = if touch { (13., 25.) } else { (15., 30.) };
+        let top = if touch { 12. } else { 15. };
         Self {
             p: ui.painter().clone(),
-            left: area.left() + 15.,
-            width: area.width() - 30.,
-            y: area.top() + 15.,
+            left: area.left() + pad,
+            width: area.width() - edge,
+            y: area.top() + top,
+            touch,
             ui,
             hits,
             lang,
@@ -84,15 +88,26 @@ impl<'a> Page<'a> {
         let ink = Ink::new(regular(size), LABEL);
         let high = ink.height(&self.p, &label, width + SLACK).round();
         ink.block(&self.p, self.rect(x, 0., width, high), &label);
-        let gap = if size == 12. { 7. } else { 5. };
+        let gap = if self.touch {
+            6.
+        } else if size == 12. {
+            7.
+        } else {
+            5.
+        };
         let (text, list) = match value {
             Value::Text(text) => (text.as_str(), false),
             Value::Choice(text) => (*text, true),
         };
-        let tall = if list && size == 12. { 37. } else { 35. };
+        let tall = match (self.touch, list && size == 12.) {
+            (true, _) => 44.,
+            (false, true) => 37.,
+            (false, false) => 35.,
+        };
         let rect = self.rect(x, high + gap, width, tall);
         entry(self.ui, self.hits, id, rect, &label, text);
-        let ink = Ink::new(regular(13.), FIELD_TEXT).faded(WAITING);
+        let text_size = if self.touch && !list { 16. } else { 13. };
+        let ink = Ink::new(regular(text_size), FIELD_TEXT).faded(WAITING);
         let mut inner = rect.shrink2(vec2(if list { 13. } else { 9. }, 0.));
         if list {
             inner.max.x -= 14.;
@@ -117,8 +132,21 @@ impl<'a> Page<'a> {
     pub fn pair(&mut self, fields: [Field; 2]) {
         let width = (self.width - 10.) / 2.;
         let [a, b] = fields;
-        let a = self.field(0., width, 12., &a);
-        let b = self.field(width + 10., width, 12., &b);
+        // `align-items:end` on tablets: the fields share their bottom line.
+        let mut lift = [0.; 2];
+        if self.touch {
+            let ink = Ink::new(regular(12.), LABEL);
+            let high = [&a, &b].map(|field| {
+                let label = self.lang.translated(field.1);
+                ink.height(&self.p, label, width + SLACK).round()
+            });
+            lift = [(high[1] - high[0]).max(0.), (high[0] - high[1]).max(0.)];
+        }
+        self.y += lift[0];
+        let a = self.field(0., width, 12., &a) + lift[0];
+        self.y += lift[1] - lift[0];
+        let b = self.field(width + 10., width, 12., &b) + lift[1];
+        self.y -= lift[1];
         self.skip(a.max(b));
     }
 
@@ -179,7 +207,8 @@ impl<'a> Page<'a> {
             let text = ink(button.color).height(&self.p, &button.label(), width - 14.);
             high = high.max(text.round());
         }
-        let high = high + pad;
+        let minimum = if self.touch { 44. } else { 0. };
+        let high = (high + pad).max(minimum);
         for (i, button) in list.into_iter().enumerate() {
             let Some(button) = button else { continue };
             let rect = self.rect((width + gap) * i as f32, 0., width, high);

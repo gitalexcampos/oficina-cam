@@ -76,6 +76,7 @@ impl App {
             tabs: &list,
             current: self.number(),
             enabled: free,
+            touch: false,
         }
         .show(ui, bar, hits);
         if let Some(number) = chosen {
@@ -130,7 +131,7 @@ impl App {
         }
     }
 
-    fn navigator(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
+    pub(super) fn navigator(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
         let l = self.language;
         let enabled = !self.locked() && !self.client.active();
         let rows = self.cards();
@@ -156,6 +157,7 @@ impl App {
                 && self.client.editing().is_none()
                 && (self.client.diameter() != 4. || self.client.preview().is_some()),
             footer: self.shelter(),
+            files: &[],
         };
         view.show(ui, area, &mut folds, hits);
         self.folds = folds;
@@ -169,7 +171,7 @@ impl App {
 
     /// The client gives the estimate of one result: the highlighted row, or
     /// the first ready one. Another ready row shows no time of its own.
-    fn cards(&self) -> Vec<Row> {
+    pub(super) fn cards(&self) -> Vec<Row> {
         let l = self.language;
         let rows = self.client.rows();
         let time = self.client.estimate().filter(|_| !self.client.active());
@@ -208,7 +210,7 @@ impl App {
     }
 
     /// Post processor and display unit of the admitted sample.
-    fn machine(&self) -> [&'static str; 2] {
+    pub(super) fn machine(&self) -> [&'static str; 2] {
         let Ok(source) = self.client.source().identification() else {
             return ["", ""];
         };
@@ -221,7 +223,7 @@ impl App {
     }
 
     /// Where the work is kept. A named project came from a file or went to one.
-    fn shelter(&self) -> &'static str {
+    pub(super) fn shelter(&self) -> &'static str {
         if self.document_name().is_empty() {
             return self.language.text(
                 "Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.",
@@ -239,7 +241,7 @@ impl App {
     }
 
     // Title, scene and its controls, in the Tab order of the original page.
-    fn view(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
+    pub(super) fn view(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
         let l = self.language;
         let allowed = !self.chooser && self.saving.is_none();
         let model = self.model_name().unwrap_or_default();
@@ -251,15 +253,25 @@ impl App {
             units,
             enabled: allowed,
         };
-        let bar = Rect::from_min_size(area.min, vec2(area.width(), scene::TITLE));
-        desk.title(ui, bar);
-        let view = area.with_min_y(bar.bottom());
+        let touch = self.tablet;
+        let mut view = area;
+        if !touch {
+            let bar = Rect::from_min_size(area.min, vec2(area.width(), scene::TITLE));
+            desk.title(ui, bar);
+            view = area.with_min_y(bar.bottom());
+        }
         self.viewport(ui, view);
         if let Ok(size) = self.client.source().xyz_dimensions() {
             self.readout.set_language(l);
-            self.readout.show(ui, view, false, size);
+            self.readout.show(ui, view, touch, size);
         }
-        let buttons = desk.views(ui, view, hits);
+        let buttons = if touch {
+            let buttons = crate::view_buttons::show_localized(ui, view, true, l);
+            crate::shell::tablet::scene(ui, view, l, buttons.rects[0], hits);
+            buttons
+        } else {
+            desk.views(ui, view, hits)
+        };
         for (id, rect) in ["iso", "top", "side", "fit"].into_iter().zip(buttons.rects) {
             self.targets.insert(id.into(), (rect, allowed));
         }
@@ -270,15 +282,18 @@ impl App {
             ui.interact(rect, id, Sense::CLICK | Sense::DRAG);
         }
         let mut paths = self.scene.show_paths;
-        let legend = self.legend.show_editor(ui, view, false, &mut paths, l);
+        let legend = self.legend.show_editor(ui, view, touch, &mut paths, l);
         self.legend_rect = legend.panel;
         self.scene.show_paths = paths;
         self.scene.show_limits = self.legend.visible_planes();
-        desk.hint(ui, view);
+        if !touch {
+            desk.hint(ui, view);
+        }
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let free = allowed
             && !self.nav.open()
             && !self.menu.is_open()
+            && !self.touch.is_open()
             && pointer.is_none_or(|at| {
                 let layer = ui.ctx().layer_id_at(at);
                 layer.is_none_or(|layer| layer == ui.layer_id())
@@ -286,7 +301,7 @@ impl App {
         let blocked = [view];
         let covered: &[Rect] = if free { &[] } else { &blocked };
         let rotation = self.scene.rotation();
-        let cube = self.cube.show_below(ui, view, false, rotation, covered);
+        let cube = self.cube.show_below(ui, view, touch, rotation, covered);
         if free && pointer.is_some_and(|at| cube.captures(at)) {
             let id = ui.make_persistent_id("cube-panel");
             ui.interact(cube.rect.union(cube.home), id, Sense::CLICK | Sense::DRAG);
@@ -301,11 +316,12 @@ impl App {
         }
     }
 
-    fn settings(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
+    pub(super) fn settings(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
         let l = self.language;
         let title = l.text("Configurações do aplicativo");
         let close = (l.text("Fechar painel de opções"), !self.locked());
-        let rest = inspector::heading(ui, area, title, close, hits);
+        let touch = self.tablet;
+        let rest = inspector::heading(ui, area, title, close, touch, hits);
         let mut page = panel(ui, "inspector", rest.shrink2(vec2(7., 0.)));
         ScrollArea::vertical().show(&mut page, |ui| {
             ui.add_space(7.);
@@ -321,7 +337,7 @@ impl App {
         self.client.active() && (self.client.can_commit() || fresh || self.client.busy())
     }
 
-    fn operation(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
+    pub(super) fn operation(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
         let l = self.language;
         let running = self.dialog == Some(Dialog::Preview);
         let touched = self.touched();
@@ -344,6 +360,7 @@ impl App {
             limits: self.scene.limits(),
             calculated: touched && !running && self.client.preview().is_some(),
             note,
+            touch: self.tablet,
         };
         let (next, row) = view.show(ui, area, &mut self.editor, hits);
         if let Some((row, clip)) = row {
@@ -358,7 +375,7 @@ impl App {
 
     /// Esc and the close button. An edit with changes stays open: the client
     /// cannot keep it aside, and closing would lose it.
-    fn close_panel(&mut self) {
+    pub(super) fn close_panel(&mut self) {
         if self.ribbon == Ribbon::Settings {
             self.ribbon = Ribbon::None;
             self.restore = "settings".into();
@@ -367,7 +384,7 @@ impl App {
         }
     }
 
-    fn model_name(&self) -> Option<String> {
+    pub(super) fn model_name(&self) -> Option<String> {
         if let Some(state) = self.archived() {
             return state["modelName"].as_str().map(str::to_owned);
         }
@@ -391,7 +408,7 @@ impl App {
 
     // The sequence total joins the moves between operations. The client has
     // the time of one result, so two calculated rows leave the total out.
-    fn total(&self) -> String {
+    pub(super) fn total(&self) -> String {
         if self.archive() {
             return String::new();
         }
@@ -415,7 +432,7 @@ impl App {
         }
     }
 
-    fn dispatch(&mut self, ui: &Ui, hits: Hits) {
+    pub(super) fn dispatch(&mut self, ui: &Ui, hits: Hits) {
         for hit in &hits.0 {
             self.track(&hit.id, &hit.response);
         }

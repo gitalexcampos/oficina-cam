@@ -36,13 +36,14 @@ impl Inspector<'_> {
         };
         page.wide(("cutter-shape", "Geometria", Value::Choice(shape)));
         page.skip(13.);
-        let grid = page.rect(0., 0., page.width, 58.);
+        let touch = page.touch;
+        let grid = page.rect(0., 0., page.width, if touch { 66.2 } else { 58. });
         let names = [l.text("Diâmetro · mm"), l.text("Número de cortes")];
         let idle = self.idle;
         let row = page
             .ui
-            .add_enabled_ui(idle, |ui| crate::tool_row(editor, ui, grid, false, names));
-        page.skip(71.);
+            .add_enabled_ui(idle, |ui| crate::tool_row(editor, ui, grid, touch, names));
+        page.skip(if touch { 80.2 } else { 71. });
         page.pair([
             ("flute", "Corte útil · mm", number("flute")),
             ("reach", "Comprimento livre · mm", number("reach")),

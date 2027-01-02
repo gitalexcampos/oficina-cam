@@ -99,6 +99,33 @@ impl Driver {
         self.pointer(self.target(id, true));
     }
 
+    /// The landscape tablet folds the tree when the editor closes, and the
+    /// foot of the tree may be below the fold.
+    fn reveal(&mut self, id: &str) {
+        if self.profile.mode != "landscape" {
+            return;
+        }
+        if self.app().borrow().target("project").len() == 5 {
+            self.click("project");
+        }
+        let [_, h] = self.profile.size;
+        for _ in 0..12 {
+            if self.app().borrow().target(id).len() == 5 {
+                return;
+            }
+            let events = &mut self.h.input_mut().events;
+            events.push(Event::PointerMoved(pos2(160., h as f32 * 0.6)));
+            events.push(Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0., -200.),
+                phase: TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: Modifiers::NONE,
+            });
+            self.h.run_steps(4);
+        }
+    }
+
     fn pointer(&mut self, pos: egui::Pos2) {
         for pressed in [true, false] {
             let events = &mut self.h.input_mut().events;
@@ -236,9 +263,11 @@ impl Driver {
         self.click("commit");
         self.expect(&["phase=workspace", "rows=1,ready,6.5,true,true"]);
         self.path("draft");
+        self.reveal("up1");
         self.target("up1", false);
         self.target("down1", false);
         self.capture("added");
+        self.reveal("select1");
         self.click("select1");
         self.expect(&["rows=1,ready,6.5,false,true", "segments=0", "passes=73"]);
         self.click("select1");
@@ -271,10 +300,13 @@ impl Driver {
         assert!(app.borrow().preview().is_empty() && app.borrow().bytes() == copy);
         self.capture("opened");
         app.borrow_mut().hold(true);
+        self.reveal("recalc");
         self.click("recalc");
         self.expect(&["phase=recalculating", "rows=1,calculating,6.5,true,false"]);
+        self.reveal("edit1");
         self.target("edit1", false);
         self.target("save", false);
+        self.reveal("remove1");
         self.target("remove1", false);
         self.click("top");
         self.expect(&["phase=recalculating", "moves=1", "rev=1", "dirty=true"]);
@@ -297,6 +329,7 @@ impl Driver {
         assert!(app.borrow().preview().is_empty() && app.borrow().bytes() == rotated);
         self.capture("cancelled");
         self.click("close");
+        self.reveal("recalc");
         self.click("recalc");
         self.expect(&["phase=done", "rows=1,ready,6.5,true,false", "focus=close"]);
         let path = self.path("draft");
@@ -356,19 +389,24 @@ impl Driver {
         self.enter("6,5", "6.5");
         self.click("commit");
         self.expect(&["rows=1,ready,6.35,true,false/2,pending,6.5,true,true"]);
+        self.reveal("up2");
         self.click("up2");
         self.expect(&["rows=2,pending,6.5,true,true/1,ready,6.35,true,false"]);
         self.capture("reordered");
+        self.reveal("row2");
         self.click("row2");
         self.expect(&["phase=editor", "editing=2"]);
         self.target("commit", false);
         self.click("discard");
+        self.reveal("edit2");
         self.click("edit2");
         self.expect(&["phase=editor", "editing=2"]);
         self.target("commit", false);
         self.click("discard");
+        self.reveal("remove1");
         self.click("remove1");
         self.expect(&["rows=2,pending,6.5,true,false", "segments=0"]);
+        self.reveal("recalc");
         self.click("recalc");
         self.expect(&["phase=done", "rows=2,ready,6.5,true,false"]);
         self.click("close");
@@ -502,6 +540,7 @@ fn project_tabs() {
         d.click("recover");
         assert_eq!(d.app().borrow().bytes(), second);
         d.expect(&["tabs=1", "rows=1,pending,6.5,true,false", "segments=0"]);
+        d.reveal("recalc");
         d.click("recalc");
         d.h.run_steps(6);
         d.expect(&["passes=73", "points=146", "phase=done"]);

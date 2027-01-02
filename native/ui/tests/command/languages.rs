@@ -18,6 +18,7 @@ const SOURCES: &[&str] = &[
     include_str!("../../src/app/scene.rs"),
     include_str!("../../src/app/xy.rs"),
     include_str!("../../src/app/xy/plan.rs"),
+    include_str!("../../src/app/tablet.rs"),
     include_str!("../../src/app/navigation.rs"),
     include_str!("../../src/app/navigation/shortcuts.rs"),
     include_str!("../../src/shell/header.rs"),
@@ -26,8 +27,11 @@ const SOURCES: &[&str] = &[
     include_str!("../../src/shell/inspector/passes.rs"),
     include_str!("../../src/shell/ribbon.rs"),
     include_str!("../../src/shell/scene.rs"),
+    include_str!("../../src/shell/tablet.rs"),
+    include_str!("../../src/shell/tablet/menus.rs"),
     include_str!("../../src/shell/tabs.rs"),
     include_str!("../../src/shell/tree.rs"),
+    include_str!("../../src/shell/tree/touch.rs"),
     include_str!("../../../src/cam/face_validation.rs"),
 ];
 
@@ -66,9 +70,11 @@ fn labels() -> BTreeSet<&'static str> {
             if label.contains('{')
                 || label.starts_with("XYZ ")
                 || NAMES.contains(&label)
+                // SVG path data of the drawn icons.
+                || label.strip_prefix('M').is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
                 || matches!(
                     label,
-                    "OFICINA CAM" | "OFICINA" | "CAM" | "G54" | "Mach3" | "LinuxCNC · G33.1" | "XYZ" | "Microsoft JhengHei" | "Viewport bold"
+                    "OFICINA CAM" | "OFICINA" | "CAM" | "G54" | "Mach3" | "GitHub" | "LinuxCNC · G33.1" | "XYZ" | "Microsoft JhengHei" | "Viewport bold"
                 )
             {
                 continue;
