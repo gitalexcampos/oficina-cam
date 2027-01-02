@@ -200,6 +200,10 @@ sem tocar em `parallel.rs`, `parallel/grid.rs` e `vertical.rs`. Em `circle.rs` e
 Os itens 1 e 5 valem agora só para o que ficou fora deles, como
 o paralelo adaptativo de P32.
 
+No mesmo dia, outro agente aprovou a [ponte](F5-PONTE.md#revisão-independente) em `46fd29e6`. Os itens 1, 2 e 3 ficam
+encerrados quanto ao acesso, à exposição e ao compartilhamento. Nenhum percurso foi liberado por isso. Cada cálculo
+ainda precisa da própria comparação e revisão. Os itens 4 e 5 continuam como estão.
+
 1. Acesso a contatos e certificados em `cam-core/src/parallel.rs` e `parallel/grid.rs`.
    As doze reaberturas exigem confrontar a faixa inteira e a trajetória arredondada.
 2. Escopo de `ProjectedRegion` em `cam-core/src/planar.rs`, `planar/intersections.rs`,

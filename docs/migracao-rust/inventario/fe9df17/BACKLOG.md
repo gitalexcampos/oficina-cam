@@ -99,9 +99,8 @@ Nenhum altera os 22 resultados. Avaliar depois, sem mudar a lógica neste porte.
 
 - **B37 · Fechado em `d8b0028a`.** A malha da crista usava os limites da seleção em vez dos vértices recortados.
   Um bit de diferença movia pontos em 0,001 mm.
-- **B38 · Média no porte, antes de F7.** O JavaScript devolve alturas de entrada e recuo também no faceamento
-  (413 de 433 casos) e em `contours2d` (19 de 19), e só a entrada em quatro casos de `adaptive2d`. O Rust não devolve,
-  e as comparações `setup`, `planar` e `pockets` não conferem. Portar e ampliar os testes como em B26.
+- **B38 · Fechado em `ff764cc1`.** Faltavam as alturas de entrada e recuo no faceamento e em `contours2d`.
+  [Prova](F5-PONTE.md#alturas-do-faceamento-e-do-2d-b38). Em `adaptive2d` a altura de entrada já saía igual.
 - **B39 · Baixa no porte.** O Rust não devolve as estatísticas `links` e `parallelOptimization` da grade fixa.
   Conferir em F7 se alguma tela as mostra.
 - **B40 · Baixa no porte.** Ainda usam funções do sistema `surface/tones.rs` (`exp`, sem porte), `planar/pocket.rs`,
@@ -110,6 +109,19 @@ Nenhum altera os 22 resultados. Avaliar depois, sem mudar a lógica neste porte.
 - **B41 · Baixa no porte, casos raros.** A regra antiga de empate continua em `native/ui/src/placement/rotary/notice.rs`
   e só erra 0,0195 mm de aperto. `surface/rows.rs` junta -0 e 0 na chave da costura, que o JavaScript separa.
   `atan2` difere em 1 ulp com x negativo e razão logo acima de 2⁶⁰. A regra de B24 falha acima de 4.500 km.
+
+## Achados na etapa A
+
+- **B42 · Baixa no porte.** `drawing_topology` soma comprimentos com o arredondamento exato do WASM compilado pelo Rust
+  1.101. Quando o JavaScript calcula por conta própria, usa o `Math.hypot` do navegador, que pode diferir no último bit.
+  O resultado do WASM também depende da versão do compilador. O efeito em percurso não foi medido.
+- **B43 · Fechado em `ff764cc1`.** O Rust não encurtava a troca de camada de `contours2d` como o JavaScript e devolvia
+  outro percurso sem avisar. Em 420 retângulos, 36 saíam diferentes. Os 15 casos da bancada não mostravam.
+- **B44 · Fechado em `ff764cc1`.** `contours2d` aceitava diâmetro de haste inválido, que o JavaScript recusa.
+  Traçado, perfil, chanfro, entalhe em V e desbaste 2D aceitavam `leads` nulo. Agora recusam.
+- **B45 · Lacuna do porte, antes de montagem e G-code.** O Rust não devolve `links`, `area`, `restStock` nem
+  `stockEnvelope` no 2D. O JavaScript usa `links.transferProof` para bloquear percurso alterado ou Z seguro reduzido
+  (`engine.js`, `assembly-machining.js`). Portar junto com quem consome. Completa B39.
 
 ## Achados na sequência 3+1
 

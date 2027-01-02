@@ -5,7 +5,8 @@ Posição de 02/01/2027. Esta tabela complementa [Fases](FASES.md) e
 Um resultado de painel, isoladamente, não certifica uma família. Os
 [22 casos](BACKLOG.md#f5-22) foram [resolvidos no editor](F5-LIBERADOS.md) em
 02/01/2027 e saem desta lista. As [cinco decisões técnicas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
-continuam registradas para o que ficou fora deles. Não estender a solução dos 22 a
+continuam registradas para o que ficou fora deles. A 1, a 2 e a 3 estão encerradas quanto ao acesso ao núcleo pela
+[ponte](F5-PONTE.md#revisão-independente), e cada cálculo que as usa ainda precisa da própria comparação. Não estender a solução dos 22 a
 outras divergências. O [plano](F5-PLANO.md) define a ordem das etapas a partir do [mapa](F5-MAPA.md) do que falta.
 
 | Rotas | Prova utilizável | Próxima comparação e restrição |
@@ -20,7 +21,7 @@ outras divergências. O [plano](F5-PLANO.md) define a ordem das etapas a partir 
 | P26 | [Rasgos, gravação e perfis laterais](F5-OPERACOES.md). | Exercitar preparação por segunda ferramenta, folga na entrada e incompatibilidades. Conferir separadamente a geometria do encaixe. |
 | P27–29 | [Centros STEP](F5-FUROS-STEP.md), [ciclos](F5-PAINEIS.md), [programa, ferramentas e pós](F5-PROGRAMA-T.md). | Ligar as escolhas ao programa e à biblioteca do cliente, comparar cada controlador e provar limites de diâmetro, aproximação e retirada. Manter a autorização individual e a revisão 4. |
 | P30 | [Peças, furos e linhas na montagem](F5-PAINEIS.md). | [Troca de cópias](F5-MONTAGEM-COPIAS.md) conferida em cinco operações de furo. [Linhas e perfis de chanfro](F5-MONTAGEM-LADOS.md) conferidos em deslocamento, giro e perda parcial. Faltam zero por instância, demais operações, cálculo e persistência no cliente. |
-| P31 | [Desbaste](F5-OPERACOES.md) e [hélices](F5-HELICES-EDITOR.md). | [Doze desbastes resolvidos](F5-LIBERADOS.md). [Alturas e ligações da grade fixa](F5-GRADE-FIXA.md) devolvidas. Faltam as do faceamento e do 2D (B38). Os dois casos de hélice conferidos não liberam resíduos, obstáculos, múltiplas regiões ou cálculo geral. |
+| P31 | [Desbaste](F5-OPERACOES.md) e [hélices](F5-HELICES-EDITOR.md). | [Doze desbastes resolvidos](F5-LIBERADOS.md). [Alturas e ligações da grade fixa](F5-GRADE-FIXA.md) devolvidas, também no [faceamento e no 2D](F5-PONTE.md#alturas-do-faceamento-e-do-2d-b38). Os dois casos de hélice conferidos não liberam resíduos, obstáculos, múltiplas regiões ou cálculo geral. |
 | P32 | [Ângulos de passe e reabertura](F5-PASSES.md). | Dez reaberturas do paralelo têm quatro referências distintas e dependem do cálculo adaptativo. Registrar B23 e preservar revisão 1 sobre contatos. Faltam também complementos, ilhas, acabamento multicamada e curvatura geral. |
 | P33 | [Poses A/B](F5-EDITOR.md), [3+1](F5-PAINEIS.md) e [posições salvas](F5-POSICOES.md). | Sequência, máquina, fixação, reorientação e resposta atrasada conferidas no painel com furação manual. Faltam as demais operações nas posições, ordem e edição das linhas e o encaixe no cliente, com B34 e B36. Cálculo com placa, castanhas ou contraponto depende de P19. Verificação do programa inteiro em F6 (B35). |
 | P34 | [Rotativo contínuo](F5-OPERACOES.md), [B20](BACKLOG.md). | Conferir costura, sincronismo, limites e avanço inverso nas variantes suportadas. O exemplo isolado com coordenadas não finitas do JS continua bloqueado. |

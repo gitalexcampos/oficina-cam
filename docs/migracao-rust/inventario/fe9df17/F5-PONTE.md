@@ -77,6 +77,28 @@ feitas. Também foram atendidas as falhas de cobertura que apontou no comparador
 A aprovação cobre o acesso. Não libera percurso, margem, recusa, exportação nem G-code. Cada operação ainda precisa da
 própria comparação com a referência. As revisões 4 e 5 não mudaram.
 
+## Alturas do faceamento e do 2D (B38)
+
+Em `ff764cc1`. `surface/links.rs::planar` repete `local-links.js` para o faceamento com fresa reta e `contours2d`.
+Fresas especiais continuam sem alturas, como no JavaScript. `pockets/transfer.rs` é o porte de
+`contour-transfer-proof.js`, que baixa alturas e encurta a troca de camada quando isso reduz o tempo estimado.
+
+- `contourHeight` e `contourPreviousZ`: a regra está em `pockets/height.rs`. O desenho DXF traz a própria altura
+  e não a lê, como no JavaScript. Hoje só a sonda `height` da comparação usa a função.
+- `leads` com `enabled: false` sai dos parâmetros em `Work::run`. Ativo, nulo ou malformado é recusado.
+- Com escolha de mergulho, os parâmetros não mudam. `PlungeChoices` ficou como estava.
+
+`setup.mjs` e `pockets.mjs` comparam `pathEntryHeights`, `pathRetractHeights`, `pathDirectLinks` e `pathSmoothLinks`,
+inclusive a ausência. `planar.mjs` já comparava. `leads.mjs` confere 35 combinações de operação, ferramenta e área.
+Três varreduras aleatórias de 700 casos no Windows não mostraram diferença, e a revisão independente fez outras
+sem achar percurso diferente. Ela apontou a aceitação de haste inválida, já corrigida. Cerca de 15% dos casos
+aleatórios de 2D são recusados pelo Rust por falta do cálculo geral.
+
+```bash
+OFICINA_F5_WASM=<machining_web.js> node tests/parity/f5/compare.mjs setup planar pockets surface holes
+OFICINA_F5_WASM=<machining_web.js> node tests/parity/f5/leads.mjs
+```
+
 ## Reprodução
 
 Na raiz, com o ambiente de [F5-EDITOR](F5-EDITOR.md#reprodução). `T` é uma pasta local para compilação e gravações.

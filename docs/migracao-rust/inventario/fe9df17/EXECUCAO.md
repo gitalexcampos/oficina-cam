@@ -2,6 +2,25 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · Etapa A, ponte para `cam-core` e alturas do 2D · 02/01/2027
+
+Em `46fd29e6`, a [ponte](F5-PONTE.md) dá ao porte as funções do núcleo que o JavaScript chama por WASM. 1.404.700
+chamadas gravadas do aplicativo antigo saem iguais no Windows e em WASM. O WASM do `cam-core` conserva os bytes.
+Revisões 1, 2 e 3 encerradas quanto ao acesso.
+
+Em `ff764cc1979721fcca7e3a887dbc894270c15036`, o faceamento e `contours2d` devolvem as
+[alturas da referência](F5-PONTE.md#alturas-do-faceamento-e-do-2d-b38), e `leads` desligado é aceito. Foi corrigida uma
+troca de camada que saía diferente sem aviso. Iguais nos dois alvos: `setup` 486, `pockets` 129, `planar` 215,
+`surface` 225, `holes` 370 e 245 pedidos de `leads`. Passaram 42 testes dirigidos da biblioteca. Uma revisão
+independente por entrega, com as condições atendidas.
+
+Depois da recusa de haste inválida em `contours2d`, último ajuste, só `pockets` e `leads` foram repetidos. `setup` é
+anterior também à recusa de `leads` nulo nos módulos 2D, que não atende o faceamento. Também não foram repetidos os painéis, o roteiro do editor, os grupos `selection`, `step`, `assembly`,
+`indexed` e `rotary`, nem as provas longas. Achados de B42 a B45 no [backlog](BACKLOG.md#achados-na-etapa-a).
+Sem mudança em margens, simulação de sequência, pós ou saída NC.
+
+Próximas etapas B e C do [plano](F5-PLANO.md). F5 aberta com as [pendências](F5-PENDENCIAS.md).
+
 ## F5 · B26, B24 e B25, grade fixa e números · 02/01/2027
 
 Em `28304686b217e65fdc5cdd460bce3591980ed872`, [provas, medição e limites](F5-GRADE-FIXA.md). A grade fixa devolve
