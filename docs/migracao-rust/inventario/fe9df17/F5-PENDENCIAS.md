@@ -6,7 +6,7 @@ Um resultado de painel, isoladamente, não certifica uma família. Os
 [22 casos](BACKLOG.md#f5-22) foram [resolvidos no editor](F5-LIBERADOS.md) em
 02/01/2027 e saem desta lista. As [cinco decisões técnicas](F5-REVISAO.md#cinco-decisões-de-revisão-pendentes)
 continuam registradas para o que ficou fora deles. Não estender a solução dos 22 a
-outras divergências.
+outras divergências. O [plano](F5-PLANO.md) define a ordem das etapas a partir do [mapa](F5-MAPA.md) do que falta.
 
 | Rotas | Prova utilizável | Próxima comparação e restrição |
 | --- | --- | --- |

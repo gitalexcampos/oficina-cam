@@ -12,7 +12,7 @@ biblioteca após os últimos ajustes. Achados de B37 a B41 no [backlog](BACKLOG.
 em margens, simulação de sequência, pós ou saída NC.
 
 Próximo teste com as alturas do faceamento e do 2D (B38), necessárias antes de F7. F5 aberta com as
-[pendências](F5-PENDENCIAS.md).
+[pendências](F5-PENDENCIAS.md). A ordem das próximas etapas está no [plano](F5-PLANO.md), com 35 sessões previstas.
 
 ## F5 · P33, posições salvas no painel 3+1 · 02/01/2027
 

@@ -146,6 +146,8 @@ Estas regras complementam as anteriores na `experiment/131-rust-paridade`. Aplic
 
 ### Delegação por complexidade
 
+- Alex autorizou em 02/01/2027 o uso de subagentes, com modelo e esforço conforme a dificuldade, na coordenação e
+  nas sessões de etapa. Cada um recebe arquivos exclusivos. Só a sessão da etapa compila, testa, integra e faz commits.
 - Se uma dificuldade técnica complexa persistir após tentativas razoáveis, consulte outro modelo ou agente,
   quando disponível, como segunda opinião independente. Prefira perguntas conceituais e limite a leitura ao
   estritamente necessário. Não permita escrita concorrente, gastos extras ou contornos de aprovações ou proteções.
