@@ -33,6 +33,13 @@ fn at(session: &Session<'_>, p: &Value, angle: f64, stop: &dyn Fn() -> bool) -> 
 fn add_angles(session: &Session<'_>, input: &Value, count: usize) -> Checked<Vec<f64>> {
     let state = &input["state"];
     let mut angles = vec![session.angle];
+    // The panel compared each extra angle with the pose shown at that moment.
+    // The navigator can turn the part later without a new comparison (B32).
+    let mut compared = if input["toggled"] == true {
+        vec![]
+    } else {
+        angles.clone()
+    };
     let key = |angle: f64| ((angle * 1000.).round() as i64).rem_euclid(360000);
     for v in input["extra"].as_array().ok_or("chooseAngles")? {
         if state["busy"] == true || state["pendingRotation"] == true {
@@ -43,13 +50,14 @@ fn add_angles(session: &Session<'_>, input: &Value, count: usize) -> Checked<Vec
             return Err("badAngle".into());
         }
         session.check_angle(a)?;
-        if angles.iter().any(|&existing| key(existing) == key(a)) {
+        if compared.iter().any(|&existing| key(existing) == key(a)) {
             return Err("sameAngle".into());
         }
         if count + angles.len() + 1 > 20 {
             return Err("batchLimit".into());
         }
         angles.push(a);
+        compared.push(a);
     }
     Ok(angles)
 }

@@ -31,11 +31,11 @@ for(const id of ['operation_web','machining_web']){
 const worker=readFileSync('native/ui/examples/operation_worker.js','utf8');
 // A deterministic observation point inside cancellation polling. The real
 // worker remains blocked here until the panel terminates it or timeout fails.
-const barrier=`
+const barrierAt=point=>`
 const emit=postMessage.bind(self);
 self.postMessage=value=>{
  emit(value);
- if(value===80){
+ if(value===${point}){
   const flag=new Int32Array(new SharedArrayBuffer(4));
   Atomics.wait(flag,0,0,15000);
   emit('!TIMEOUT');
@@ -43,6 +43,8 @@ self.postMessage=value=>{
 };
 `;
 let blocks=0;
+let free=0;
+let pollPoint=80;
 let unexpectedFaceReply=false;
 let changedOrigin='';
 const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
@@ -74,8 +76,10 @@ self.postMessage=value=>{
 };\n`+worker;
     return route.fulfill({body,headers,contentType:'text/javascript'});
    }
-   const body=blocks>0?barrier+worker:worker;
-   if(blocks>0)blocks--;
+   const held=free===0&&blocks>0;
+   const body=held?barrierAt(pollPoint)+worker:worker;
+   if(free>0)free--;
+   else if(held)blocks--;
    return route.fulfill({body,headers,contentType:'text/javascript'});
   }
   const asset=assets.get(url.pathname);
@@ -125,12 +129,12 @@ self.postMessage=value=>{
   await settle();
  };
  const output=async()=>JSON.parse(await page.evaluate(()=>new TextDecoder().decode(globalThis.app.output())));
- const deep=(a,b,at)=>{
+ const deep=(a,b,at,within=0)=>{
   if(a!==null&&b!==null&&typeof a==='object'&&typeof b==='object'){
    assert.equal(Array.isArray(a),Array.isArray(b),at);
    assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort(),at);
-   for(const k of Object.keys(b))deep(a[k],b[k],at+'.'+k);
-  }else assert.equal(a,b,at);
+   for(const k of Object.keys(b))deep(a[k],b[k],at+'.'+k,within);
+  }else if(!(within>0&&typeof a==='number'&&typeof b==='number'&&Math.abs(a-b)<=within))assert.equal(a,b,at);
  };
  const modules=process.argv.slice(2);
  for(const name of modules.length?modules:['interrupt','assembly','rotary','centers','cycles']){
@@ -163,7 +167,7 @@ self.postMessage=value=>{
    'tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked',
    'step-edges','step-edge-links','step-sides','step-zero','step-mesh','step-turn','step-mark','step-faces','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
-   'assembly-targets','assembly-copies','assembly-links','assembly-pick','rotary'];
+   'assembly-targets','assembly-copies','assembly-links','assembly-pick','rotary','rotary-sequence'];
   assert([...placements,...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
@@ -230,9 +234,9 @@ self.postMessage=value=>{
       if(editors.includes(name)&&s.click==='calculate'){
        await page.waitForFunction(()=>globalThis.app.action('save').length||globalThis.app.error(),null,{timeout:5000});
       }
-      if(name==='rotary'&&s.click==='calculate'){
-       await page.waitForFunction(()=>globalThis.app.action('calculate').length>0&&!globalThis.app.action('cancel-calculation').length,
-        null,{timeout:5000});
+      if(name.startsWith('rotary')&&['calculate','recalculate'].includes(s.click)){
+       await page.waitForFunction(()=>globalThis.app.action('calculate').length>0&&!globalThis.app.action('cancel-calculation').length&&
+        !globalThis.app.action('cancel-recalculation').length,null,{timeout:s.click==='recalculate'?20000:5000});
        await settle();
       }
       counts.clicks++;
@@ -277,6 +281,32 @@ self.postMessage=value=>{
      }else if('error' in s){
       assert.equal(await page.evaluate(()=>globalThis.app.error()),s.error,at);
       counts.refusals++;
+     }else if(s.interrupted){
+      // The saved position stays blocked in its worker until Cancel drops it.
+      const {after,disabled,machine,refusal,label,status}=s.interrupted;
+      const before=await page.evaluate(()=>globalThis.app.cancelled());
+      free=after;
+      blocks=1;
+      pollPoint=2;
+      await action('recalculate');
+      const limit=Date.now()+8000;
+      while(blocks>0&&Date.now()<limit)await settle();
+      assert.equal(blocks,0,at);
+      await page.waitForFunction(()=>globalThis.app.polls()===2,null,{timeout:5000});
+      assert.equal((await output()).rows.filter(row=>row.result).length,after,at);
+      for(const key of disabled)assert.equal(await page.evaluate(key=>globalThis.app.action(key).length,key),0,at+'.'+key);
+      assert.equal(await page.evaluate(command=>globalThis.app.host(command),JSON.stringify({machine})),true,at);
+      assert.equal(await page.evaluate(()=>globalThis.app.text('message')),refusal,at);
+      assert.equal(await page.evaluate(()=>globalThis.app.text('label.ui.cancelRecalculation')),label,at);
+      await action('cancel-recalculation');
+      await page.waitForFunction(n=>globalThis.app.cancelled()===n,before+1,{timeout:3000});
+      assert.equal(await page.evaluate(()=>globalThis.app.text('status')),status,at);
+      pollPoint=80;
+      counts.interruptions++;
+     }else if(s.host){
+      const refused=await page.evaluate(command=>globalThis.app.host(command),JSON.stringify(s.host));
+      assert.equal(refused,s.refusal===true,at);
+      await settle();
      }else if(s.enabled){
       const coords=await page.evaluate(key=>Array.from(globalThis.app.action(key)),s.enabled);
       assert.equal(coords.length,2,at+'.'+s.enabled);
@@ -301,7 +331,7 @@ self.postMessage=value=>{
       for(const [key,want] of Object.entries(s.result))deep(value[key],want,at+'.'+key);
       counts.outputs++;
      }else{
-      deep(JSON.parse(JSON.stringify(await output())),s.expected,at);
+      deep(JSON.parse(JSON.stringify(await output())),s.expected,at,s.within);
       counts.outputs++;
      }
     }
@@ -339,6 +369,7 @@ self.postMessage=value=>{
   }
   assert.equal(languages.size,10);
   if(name==='rotary')assert.equal(counts.interruptions,2);
+  if(name==='rotary-sequence')assert.equal(counts.interruptions,4);
   const sha256=createHash('sha256').update(JSON.stringify(rows)).digest('hex');
   console.log(JSON.stringify({name,...counts,languages:Array.from(languages),sha256}));
  }

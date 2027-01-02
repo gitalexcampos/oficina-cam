@@ -2,6 +2,7 @@
 //! the domain's checked calculation. No widget, file handles, NC or plugin execution.
 mod dependencies;
 mod edit;
+mod indexed;
 mod jobs;
 mod tools;
 pub(crate) use tools::drill_kind;

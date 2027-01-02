@@ -80,6 +80,8 @@ impl Drop for InputGuard {
 #[wasm_bindgen]
 pub struct BrowserOperation {
     runner: eframe::WebRunner,
+    /// Commands from the page need a new frame, as no pointer moved.
+    view: Rc<RefCell<Option<egui::Context>>>,
     panel: Shared,
     input: RefCell<Option<InputGuard>>,
     stats: Rc<Stats>,
@@ -134,6 +136,7 @@ impl BrowserOperation {
         };
         Ok(Self {
             runner: eframe::WebRunner::new(),
+            view: Rc::default(),
             input: RefCell::default(),
             panel: Rc::new(RefCell::new(screen)),
             stats: Rc::default(),
@@ -147,6 +150,7 @@ impl BrowserOperation {
         let input = InputGuard::attach(canvas.clone())?;
         let panel = self.panel.clone();
         let stats = self.stats.clone();
+        let view = self.view.clone();
         let mut options = eframe::WebOptions::default();
         let eframe::egui_wgpu::WgpuSetup::CreateNew(cfg) = &mut options.wgpu_options.wgpu_setup
         else {
@@ -158,6 +162,7 @@ impl BrowserOperation {
                 canvas,
                 options,
                 Box::new(move |cc| {
+                    view.replace(Some(cc.egui_ctx.clone()));
                     let renderer = cc.wgpu_render_state.as_ref().ok_or("no render state")?;
                     match &mut *panel.borrow_mut() {
                         Screen::Operation(p) => {
@@ -202,6 +207,17 @@ impl BrowserOperation {
         match &*self.panel.borrow() {
             Screen::Operation(p) => p.text(key).unwrap_or_default().to_owned(),
             Screen::Placement(p) => p.text(key),
+        }
+    }
+    /// Machine form or operation editor of the host. True when refused.
+    pub fn host(&self, command: &str) -> Result<bool, JsValue> {
+        let command = read_input(command.as_bytes())?;
+        if let Some(view) = &*self.view.borrow() {
+            view.request_repaint();
+        }
+        match &mut *self.panel.borrow_mut() {
+            Screen::Placement(p) => Ok(p.host(&command).is_err()),
+            Screen::Operation(_) => Err("INVALID_ARGUMENT".into()),
         }
     }
     pub fn error(&self) -> String {

@@ -3,22 +3,27 @@ use oficina_project_probe::machining::{read_input, Value};
 use oficina_ui::placement::Placement;
 
 pub(super) fn equal(actual: &Value, expected: &Value, at: &str) {
+    near(actual, expected, 0., at);
+}
+
+fn near(actual: &Value, expected: &Value, within: f64, at: &str) {
     match (actual, expected) {
         (Value::Array(a), Value::Array(b)) => {
             assert_eq!(a.len(), b.len(), "{at}");
             for (i, (x, y)) in a.iter().zip(b).enumerate() {
-                equal(x, y, &format!("{at}.{i}"))
+                near(x, y, within, &format!("{at}.{i}"))
             }
         }
         (Value::Object(a), Value::Object(b)) => {
             assert_eq!(a.len(), b.len(), "{at} keys {:?} {:?}", a.keys(), b.keys());
             for (k, v) in b {
                 let x = a.get(k).unwrap_or_else(|| panic!("{at}.{k}: missing"));
-                equal(x, v, &format!("{at}.{k}"));
+                near(x, v, within, &format!("{at}.{k}"));
             }
         }
         (Value::Number(_), Value::Number(_)) => {
-            assert_eq!(actual.as_f64(), expected.as_f64(), "{at}")
+            let (a, b) = (actual.as_f64().unwrap(), expected.as_f64().unwrap());
+            assert!(a == b || (a - b).abs() <= within, "{at}: {a} != {b}")
         }
         _ => assert_eq!(actual, expected, "{at}"),
     }
@@ -164,10 +169,19 @@ fn replay(group: &str) {
                     (0.0..1180.).contains(&point.x) && (0.0..820.).contains(&point.y),
                     "{at}.{key}"
                 );
+            } else if step["interrupted"].is_object() {
+                // Windows calculates within the click. Edge cancels for real.
+                break;
+            } else if step["host"].is_object() {
+                // The machine form and the operation editor live outside.
+                let refused = h.state_mut().host(&step["host"]).is_err();
+                assert_eq!(refused, step["refusal"] == true, "{at}");
+                h.run_steps(3);
             } else if let Some(key) = step["disabled"].as_str() {
                 assert!(h.state().target(key).is_none(), "{at}.{key}");
             } else {
-                equal(&h.state().output(), step.get("expected").unwrap(), &at);
+                let within = step["within"].as_f64().unwrap_or(0.);
+                near(&h.state().output(), &step["expected"], within, &at);
             }
         }
     }
@@ -215,4 +229,8 @@ fn assembly_targets() {
 #[test]
 fn rotary_controls() {
     replay("rotary")
+}
+#[test]
+fn rotary_sequence() {
+    replay("rotary-sequence")
 }

@@ -33,7 +33,7 @@ function noteFor(machine,config,tr){
 
 // Read the actual panel translations, including frame-dependent substitutions.
 // Only mount-time DOM calls are needed here. No clicks run against this stub.
-function labels(lang){
+export function labels(lang,extra=[]){
  const old=Object.getOwnPropertyDescriptor(globalThis,'document');
  const make=()=>({
   options:[],dataset:{},parentElement:{},previousElementSibling:{},firstChild:{},
@@ -51,7 +51,7 @@ function labels(lang){
    const keys=['angle','length','width','offsetY','speed','reverse','centre','invalid','travel','badAngle','manual','outside',
     'gap','grip','envelope','hardware','limited','exampleNotice','safetyMargin','chuck','jaws','tip','tailstock',
     'batch','batchHint','extraAngle','addAngle','removeAngle','sameAngle','batchLimit','batchArea','chooseAngles',
-    'repeat','count','pitch','only','pending','review'];
+    'repeat','count','pitch','only','pending','review',...extra];
    result[orientation]=Object.fromEntries(keys.map(k=>[k,panel.tr(k)]));
   }
   return result;

@@ -6,7 +6,7 @@ pub mod editor;
 pub mod holes;
 mod indexed;
 pub use indexed::hypot as indexed_hypot;
-pub use indexed::indexed_stock;
+pub use indexed::{indexed_access, indexed_stock, machine_differs, Position, Progress, Sequence};
 mod planar;
 #[cfg(feature = "geometry-review")]
 pub use planar::selection_rings::review_rings;

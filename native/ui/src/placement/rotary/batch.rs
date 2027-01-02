@@ -6,7 +6,7 @@ use egui::Ui;
 #[derive(Default)]
 pub(super) struct Batch {
     enabled: bool,
-    review: bool,
+    pub(super) review: bool,
     pub(super) multiple: bool,
     extras: Vec<f64>,
     calculation: Option<Value>,
@@ -24,22 +24,67 @@ fn angle_key(angle: f64) -> i64 {
 
 impl Batch {
     pub(super) fn new(input: &Value) -> Self {
-        let p = &input["p"];
-        let axis = &input["machine"]["rotaryA"];
         let state = &input["state"];
-        let enabled = input["action"] == "preview"
-            && p["operation"] == "drill"
-            && p["tool"] == "drill"
-            && axis["chuck"].is_null()
-            && axis["tailstock"].is_null()
-            && state["editing"] != true
+        let mut batch = Self {
+            review: input["needsAreaReview"] == true,
+            ..Self::default()
+        };
+        batch.machine(input);
+        batch.enabled &= input["action"] == "preview"
             && state["busy"] != true
             && state["pendingRotation"] != true
             && state["stockEdited"] != true;
-        Self {
-            enabled,
-            review: input["needsAreaReview"] == true,
-            ..Self::default()
+        batch
+    }
+
+    /// Solid workholding still needs its physical verification (F6/P19).
+    pub(super) fn machine(&mut self, input: &Value) {
+        let p = &input["p"];
+        let axis = &input["machine"]["rotaryA"];
+        self.enabled = input["state"]["editing"] != true
+            && p["operation"] == "drill"
+            && p["tool"] == "drill"
+            && axis["chuck"].is_null()
+            && axis["tailstock"].is_null();
+    }
+
+    pub(super) fn busy(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        return self.busy;
+        #[cfg(not(target_arch = "wasm32"))]
+        false
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn send(&mut self, request: Value) {
+        self.queued = Some(request);
+        self.busy = true;
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn stop(&mut self) {
+        self.queued = None;
+        self.busy = false;
+    }
+
+    pub(super) fn results(&self) -> Option<&[Value]> {
+        self.calculation.as_ref()?["results"]
+            .as_array()
+            .map(Vec::as_slice)
+    }
+
+    /// The preview survives a renamed machine, but the other positions of a
+    /// batch leave together with their selection.
+    pub(super) fn keep_first(&mut self) {
+        self.copies = None;
+        let Some(calculation) = &mut self.calculation else {
+            return;
+        };
+        if let Some(results) = calculation["results"].as_array_mut() {
+            results.truncate(1);
+        }
+        if let Some(fields) = calculation.as_object_mut() {
+            fields.remove("ids");
         }
     }
 
@@ -53,10 +98,7 @@ impl Batch {
 
     pub(super) fn invalidate(&mut self) {
         #[cfg(target_arch = "wasm32")]
-        {
-            self.queued = None;
-            self.busy = false;
-        }
+        self.stop();
         self.calculation = None;
         self.copies = None;
         self.expanded = false;
@@ -73,29 +115,40 @@ impl Batch {
 
 impl Rotary {
     fn available(&self) -> bool {
-        self.batch.enabled && (self.locked.is_empty() || self.locked == "locked")
+        self.batch.enabled
+            && (self.saved.is_some() || self.locked.is_empty() || self.locked == "locked")
     }
 
-    fn reset_batch(&mut self) {
-        self.batch.invalidate();
+    /// resetBatch. Extra angles never outlive their mounting or their draft.
+    pub(super) fn reset_extras(&mut self) {
+        self.batch.multiple = false;
         self.batch.extras.clear();
         self.fields.insert("extra-angle", String::new());
-        self.failure.clear();
     }
 
-    pub(super) fn changed_geometry(&mut self) {
-        self.reset_batch();
-        self.batch.multiple = false;
-        // The manual holes belong to the original pose. Reopen from a newly
-        // resolved selection after changing the angle, mounting or stock.
-        self.batch.review = true;
+    /// setIndexedPosition. Manual holes belong to the pose where they were
+    /// chosen. Turning once more, without holes, has nothing left to review.
+    pub(super) fn turned(&mut self) {
+        self.batch.invalidate();
+        let p = &mut self.request["p"];
+        let chosen = p["drillHoles"].as_array().is_some_and(|h| !h.is_empty());
+        if chosen {
+            p["drillHoles"] = json!([]);
+            p["areaMode"] = json!("stock");
+            self.failure = "GEOMETRY_REVIEW_REQUIRED".into();
+        }
+        self.batch.review = chosen;
+        self.status = self.label("ui.changed").into();
     }
 
-    fn pending(&self) -> bool {
+    pub(super) fn pending(&self) -> bool {
         number(&self.fields["angle"]) != self.applied["view"]["angle"].as_f64()
     }
 
     pub(super) fn extra(&mut self, value: Option<f64>, toggle: bool) -> Result<(), String> {
+        if self.working() || self.request["state"]["pendingRotation"] == true {
+            return Err("busy".into());
+        }
         let a = value.ok_or("badAngle")?;
         if a.abs() > 360. || ((a * 1000.).round() - a * 1000.).abs() > 1e-7 {
             return Err("badAngle".into());
@@ -130,31 +183,75 @@ impl Rotary {
 
     fn calculate(&mut self) -> Result<(), String> {
         self.batch.invalidate();
-        if self.pending() {
-            return Err("pending".into());
+        if self.saved.is_some() {
+            // A refused calculation also starts the draft, as in the old app.
+            self.request["state"]["draft"] = json!(true);
+            self.refresh_access();
         }
         if self.batch.review {
-            return Err("GEOMETRY_REVIEW_REQUIRED".into());
+            return Err(if self.saved.is_some() {
+                self.label("ui.reviewArea").into()
+            } else {
+                "GEOMETRY_REVIEW_REQUIRED".into()
+            });
+        }
+        if self.request["state"]["pendingRotation"] == true {
+            return Err(self.label("ui.calculateRotation").into());
+        }
+        if self.pending() {
+            return Err("pending".into());
         }
         let mut request = self.request.clone();
         if self.batch.multiple {
             request["action"] = json!("batch");
             request["extra"] = json!(self.batch.extras);
             request["unapplied"] = json!(!self.fields["extra-angle"].is_empty());
+            request["toggled"] = json!(true);
+            if let Some(saved) = &self.saved {
+                request["nextId"] = json!(saved.list.next_id()?);
+            }
         } else {
             request["action"] = json!("drill");
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.batch.calculation = Some(compare(request, || false)?);
+            self.calculated();
         }
         #[cfg(target_arch = "wasm32")]
-        {
-            self.batch.queued = Some(request);
-            self.batch.busy = true;
-        }
+        self.batch.send(request);
         self.failure.clear();
         Ok(())
+    }
+
+    /// The classic editor names the operation before the reason.
+    fn refuse(&mut self, reason: &str) {
+        self.failure = if self.saved.is_some() {
+            let text = self.label("ui.calculationFailed");
+            text.replace("{detail}", &self.describe(reason))
+        } else {
+            reason.into()
+        };
+    }
+
+    fn calculated(&mut self) {
+        let results = self.batch.results().unwrap_or_default();
+        let count = results.len();
+        let paths = || {
+            results
+                .iter()
+                .filter_map(|r| r["paths"].as_array())
+                .flatten()
+        };
+        let points: usize = paths().filter_map(Value::as_array).map(Vec::len).sum();
+        let passes = paths().count();
+        self.status = if self.batch.multiple {
+            self.label("batchReady").replace("{n}", &count.to_string())
+        } else {
+            self.label("ui.calculated")
+                .replace("{count}", &passes.to_string())
+                .replace("{points}", &points.to_string())
+        };
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -173,13 +270,20 @@ impl Rotary {
             return;
         }
         self.batch.busy = false;
+        if self.recalculating() {
+            if let Err(reason) = self.finish_row(result) {
+                self.failure = reason;
+            }
+            return;
+        }
         match result {
             Ok(value) if value["results"].as_array().is_some_and(|v| !v.is_empty()) => {
                 self.batch.calculation = Some(value);
+                self.calculated();
                 self.failure.clear();
             }
-            Ok(_) => self.failure = "invalid".into(),
-            Err(e) => self.failure = e,
+            Ok(_) => self.refuse("invalid"),
+            Err(e) => self.refuse(&e),
         }
     }
 
@@ -230,18 +334,22 @@ impl Rotary {
     }
 
     pub(super) fn multi_control(&mut self, ui: &mut Ui) {
-        if !self.available() || self.batch.review {
+        if !self.available() || self.batch.review && self.saved.is_none() {
             return;
         }
         let mut selected = self.batch.multiple;
-        let response = ui.checkbox(&mut selected, self.label("batch"));
+        let free = !self.working() && self.request["state"]["pendingRotation"] != true;
+        let choice = egui::Checkbox::new(&mut selected, self.label("batch"));
+        let response = ui.add_enabled(free, choice);
         self.track("multiple", &response);
         if response.changed() {
             if self.pending() {
                 self.failure = "pending".into();
             } else {
-                self.reset_batch();
+                self.batch.invalidate();
+                self.reset_extras();
                 self.batch.multiple = selected;
+                self.failure.clear();
             }
         }
     }
@@ -280,13 +388,19 @@ impl Rotary {
         }
         if self.batch.review {
             ui.small(self.label("review"));
-            return;
+            if self.saved.is_none() {
+                return;
+            }
         }
         if self.batch.multiple {
-            self.extra_controls(ui);
+            let free = !self.working() && self.request["state"]["pendingRotation"] != true;
+            ui.add_enabled_ui(free, |ui| self.extra_controls(ui));
         }
         #[cfg(target_arch = "wasm32")]
         if self.batch.busy {
+            if self.recalculating() {
+                return;
+            }
             let cancel = ui.button(self.lang.text("Cancelar"));
             if self.track("cancel-calculation", &cancel) {
                 self.batch.invalidate();
@@ -300,10 +414,12 @@ impl Rotary {
             );
             if self.track("calculate", &run) {
                 if let Err(message) = self.calculate() {
-                    self.failure = message;
+                    self.refuse(&message);
                 }
             }
-            if !self.batch.multiple && self.batch.calculation.is_some() {
+            if self.saved.is_some() {
+                self.add_control(ui);
+            } else if !self.batch.multiple && self.batch.calculation.is_some() {
                 let open = ui.selectable_label(self.batch.expanded, self.label("repeat"));
                 if self.track("repeats", &open) {
                     self.batch.expanded = !self.batch.expanded;
@@ -323,7 +439,7 @@ impl Rotary {
             });
             ui.small(self.label("only"));
         }
-        if self.batch.output().is_some() {
+        if self.batch.output().is_some() && self.saved.is_none() {
             ui.strong(self.positions());
         }
     }

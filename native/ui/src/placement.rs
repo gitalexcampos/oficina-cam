@@ -40,6 +40,13 @@ impl Placement {
             Self::Rotary(r) => r.target(id),
         }
     }
+    /// Changes made outside this panel: {"machine":…} or {"operation":…}.
+    pub fn host(&mut self, command: &Value) -> Result<(), String> {
+        match self {
+            Self::Assembly(_) => Err("INVALID_ARGUMENT".into()),
+            Self::Rotary(r) => r.host(command),
+        }
+    }
     pub fn output(&self) -> Value {
         match self {
             Self::Assembly(a) => a.output(),

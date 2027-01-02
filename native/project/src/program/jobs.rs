@@ -67,6 +67,10 @@ impl Job {
         }
         Ok(&self.input)
     }
+    /// The dispatched row, even when its region still waits for review.
+    pub(crate) fn row(&self) -> &Value {
+        &self.input
+    }
     pub fn needs_review(&self) -> bool {
         self.input["needsAreaReview"] == true
     }

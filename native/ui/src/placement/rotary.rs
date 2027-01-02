@@ -4,10 +4,15 @@ mod batch;
 mod controls;
 mod labels;
 mod notice;
+mod orientation;
+mod sequence;
+mod sequence_labels;
 
 use crate::localization::Language;
 use egui::Pos2;
-use oficina_project_probe::machining::{compare, indexed_hypot, json, Value};
+use oficina_project_probe::machining::{
+    compare, indexed_access, indexed_hypot, json, machine_differs, Value,
+};
 use std::collections::BTreeMap;
 
 const STOCK: [&str; 8] = [
@@ -34,6 +39,9 @@ pub struct Rotary {
     locked: String,
     failure: String,
     notice: String,
+    status: String,
+    side: Option<Value>,
+    saved: Option<sequence::Saved>,
 }
 
 fn number(text: &str) -> Option<f64> {
@@ -57,6 +65,7 @@ impl Rotary {
         }
         let applied = compare(request.clone(), || false)?;
         let batch = batch::Batch::new(&request);
+        let saved = sequence::Saved::open(&mut request)?;
         request["action"] = json!("preview");
         request["config"] = applied["config"].clone();
         request["angle"] = applied["view"]["angle"].clone();
@@ -83,7 +92,12 @@ impl Rotary {
             locked,
             failure: String::new(),
             notice: String::new(),
+            status: String::new(),
+            side: None,
+            saved,
         };
+        panel.load_rotation();
+        panel.posed();
         panel.load_stock();
         panel.reset_angle();
         Ok(panel)
@@ -103,14 +117,20 @@ impl Rotary {
             "axis" => self.axis().into(),
             "message" => self.message(),
             "note" => self.notice.clone(),
+            "status" => self.status.clone(),
+            "save" => self.add_label(),
             "multiple" => self.batch.multiple.to_string(),
             "order" => self.order(),
             "positions" => self.positions(),
+            _ if key.starts_with("row-") => self.row_text(key),
             _ => self.fields.get(key).cloned().unwrap_or_default(),
         }
     }
 
     pub fn output(&self) -> Value {
+        if let Some(saved) = &self.saved {
+            return saved.output(self);
+        }
         self.batch.output().unwrap_or(&self.applied).clone()
     }
 
@@ -135,15 +155,21 @@ impl Rotary {
     }
 
     fn message(&self) -> String {
-        let error = self.error();
-        let (key, detail) = error.split_once(" · ").unwrap_or((&error, ""));
+        self.describe(&self.error())
+    }
+
+    fn describe(&self, error: &str) -> String {
+        let (key, detail) = error.split_once(" · ").unwrap_or((error, ""));
         let label = self.label(match key {
             "GEOMETRY_REVIEW_REQUIRED" => "review",
             "UNSUPPORTED_OPERATION" => "unsupported",
+            "Recálculo pendente" => "ui.queued",
+            "Revise e confirme a região na aba Geometria." => "ui.reviewRegion",
+            "Selecione de 1 a 1000 centros para furar." => "ui.chooseHoles",
             key => key,
         });
         if label.is_empty() {
-            error
+            error.into()
         } else if detail.is_empty() {
             label.into()
         } else {
@@ -221,41 +247,92 @@ impl Rotary {
         edit["action"] = json!("edit");
         edit["fields"] = fields;
         self.applied = compare(edit, || false)?;
-        self.changed_geometry();
-        self.request["config"] = self.applied["config"].clone();
-        self.load_stock();
-        self.reset_angle();
+        self.request["fitOnOrientation"] = json!(false);
+        self.replaced();
         Ok(())
     }
 
-    fn mount(&mut self, axis: &str) -> Result<(), String> {
-        let mut change = self.request.clone();
-        let mut machine = change["machine"].clone();
-        machine["rotaryA"]["orientation"] = json!(axis);
-        change["nextMachine"] = machine.clone();
-        change["action"] = json!("change");
-        self.applied = compare(change, || false)?;
-        self.changed_geometry();
-        self.request["machine"] = machine;
+    /// toggleIndexed after a new stock or orientation. The draft starts over.
+    fn replaced(&mut self) {
+        self.request["config"] = self.applied["config"].clone();
+        self.clear_draft();
+        self.posed();
         self.load_stock();
         self.reset_angle();
+        self.status = self.label("next").into();
+    }
+
+    fn mount(&mut self, axis: &str) -> Result<(), String> {
+        let mut machine = self.request["machine"].clone();
+        machine["rotaryA"]["orientation"] = json!(axis);
+        self.change_machine(machine)
+    }
+
+    /// applyProjectMachine. Every saved angle must fit the new axis before
+    /// anything changes. Holes stay, because the part keeps its own frame.
+    fn change_machine(&mut self, machine: Value) -> Result<(), String> {
+        if self.working() {
+            return Err("busy".into());
+        }
+        let mut change = self.request.clone();
+        change["nextMachine"] = machine.clone();
+        change["action"] = json!("change");
+        let applied = compare(change, || false)?;
+        let before = &self.request["machine"];
+        let changed = machine_differs(before, &machine);
+        if let Some(saved) = &mut self.saved {
+            saved.list.machine(before, &machine)?;
+        }
+        self.applied = applied;
+        self.request["machine"] = machine;
+        self.request["fitOnOrientation"] = json!(false);
+        self.batch.machine(&self.request);
+        self.reset_extras();
+        if changed {
+            self.batch.invalidate();
+            self.status = self.label("ui.changed").into();
+        } else {
+            self.batch.keep_first();
+        }
+        self.posed();
+        self.load_stock();
+        self.reset_angle();
+        self.refresh_access();
         Ok(())
+    }
+
+    /// indexedFields. A pose can only raise the saved safe height. The side
+    /// limits start over when the free length at the ends changes.
+    fn posed(&mut self) {
+        let minimum = self.applied["view"]["minSafe"].as_f64();
+        let side = self.applied["minimumSide"].clone();
+        let p = &mut self.request["p"];
+        if let (Some(minimum), Some(safe)) = (minimum, p["safe"].as_f64()) {
+            p["safe"] = json!(safe.max(minimum));
+        }
+        if self.side.as_ref().is_some_and(|old| *old != side) {
+            if let Some(p) = p.as_object_mut() {
+                p.remove("rotarySides");
+            }
+        }
+        self.side = Some(side);
     }
 
     fn turn(&mut self, angle: Option<f64>) -> Result<(), String> {
         let state = &self.request["state"];
-        if state["busy"] == true || state["pendingRotation"] == true {
+        if self.working() || state["busy"] == true || state["pendingRotation"] == true {
             return Err("busy".into());
         }
         let mut pose = self.request.clone();
         pose["angle"] = json!(angle.ok_or("badAngle")?);
         self.applied = compare(pose, || false)?;
+        self.failure.clear();
         if self.request["angle"].as_f64() != angle {
-            self.changed_geometry();
+            self.turned();
         }
         self.request["angle"] = self.applied["view"]["angle"].clone();
+        self.posed();
         self.reset_angle();
-        self.failure.clear();
         Ok(())
     }
 }

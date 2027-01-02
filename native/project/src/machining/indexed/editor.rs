@@ -68,6 +68,12 @@ fn rotation(v: &Value) -> Checked<Point> {
     serde_json::from_value(v.clone()).map_err(|_| "invalid".into())
 }
 
+/// updateAccess. The same refusal as Apply, without resolving the geometry.
+pub fn indexed_access(input: &Value) -> Checked<()> {
+    let entries = input["entries"].as_array().map_or(&[][..], Vec::as_slice);
+    access(input, entries)
+}
+
 pub(in crate::machining) fn poses(input: &Value, stop: &dyn Fn() -> bool) -> Checked<Value> {
     poll(stop)?;
     let state = &input["state"];

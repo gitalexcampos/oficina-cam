@@ -4,7 +4,8 @@ use crate::localization::Language;
 
 impl Language {
     pub(super) fn indexed_label(self, axis: &str, key: &str) -> &'static str {
-        let lookup = |a| ROWS.iter().find(|(mount, k, _)| *mount == a && *k == key);
+        let rows = || ROWS.iter().chain(super::sequence_labels::ROWS);
+        let lookup = |a| rows().find(|(mount, k, _)| *mount == a && *k == key);
         lookup(axis)
             .or_else(|| lookup("A"))
             .map_or("", |row| row.2[self as usize])

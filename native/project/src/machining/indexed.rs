@@ -5,8 +5,11 @@ use std::f64::consts::PI;
 pub(super) mod angle;
 mod batch;
 mod editor;
+mod sequence;
 mod session;
+pub use editor::indexed_access;
 pub(super) use editor::poses;
+pub use sequence::{machine_differs, Position, Progress, Sequence};
 pub use session::indexed_stock;
 
 type Checked<T> = Result<T, String>;
