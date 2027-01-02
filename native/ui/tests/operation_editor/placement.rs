@@ -201,6 +201,10 @@ fn assembly_pick() {
     replay("assembly-pick")
 }
 #[test]
+fn assembly_copies() {
+    replay("assembly-copies")
+}
+#[test]
 fn assembly_targets() {
     replay("assembly-targets")
 }
