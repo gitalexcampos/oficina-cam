@@ -67,7 +67,7 @@ fn add_angles(session: &Session<'_>, input: &Value, count: usize) -> Checked<Vec
 fn clean(value: f64) -> f64 {
     let a = value.abs();
     let low = (a * 100000.).floor();
-    let up = a.mul_add(100000., -low) >= 0.5;
+    let up = a.mul_add(100000., -(low + 0.5)) >= 0.;
     ((low + f64::from(u8::from(up))) / 100000.).copysign(value)
 }
 fn repeat(
@@ -196,4 +196,16 @@ pub(super) fn plan(
         reply["ids"] = json!(ids);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean;
+
+    #[test]
+    fn an_angle_rounds_as_to_fixed_just_below_a_tie() {
+        assert_eq!(clean(0.000155), 0.00015);
+        assert_eq!(clean(-0.000155), -0.00015);
+        assert_eq!(clean(0.000145), 0.00015);
+    }
 }

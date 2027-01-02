@@ -10,7 +10,8 @@ type Key = [i64; 3];
 fn key(point: Point, scale: f64) -> Key {
     point.map(|v| {
         let lower = (v.abs() * scale).floor();
-        let rounded = lower + f64::from(u8::from(v.abs().mul_add(scale, -lower) >= 0.5));
+        let up = v.abs().mul_add(scale, -(lower + 0.5)) >= 0.;
+        let rounded = lower + f64::from(u8::from(up));
         rounded.copysign(v) as i64
     })
 }
@@ -128,5 +129,15 @@ impl Plane {
             }
         }
         rows
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::key;
+
+    #[test]
+    fn a_key_rounds_as_to_fixed_just_below_a_tie() {
+        assert_eq!(key([5e-7, -0.0000775, 0.0000125], 1e6), [0, -77, 13]);
     }
 }

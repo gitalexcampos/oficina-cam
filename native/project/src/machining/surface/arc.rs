@@ -43,7 +43,7 @@ pub(super) struct Arc {
 
 pub(super) fn round6(v: f64) -> f64 {
     let lower = (v.abs() * 1e6).floor();
-    let up = v.abs().mul_add(1e6, -lower) >= 0.5;
+    let up = v.abs().mul_add(1e6, -(lower + 0.5)) >= 0.;
     ((lower + f64::from(u8::from(up))) / 1e6).copysign(v)
 }
 
@@ -195,5 +195,17 @@ impl Arc {
             "clockwise":self.clockwise,"radius":self.radius,"sweep":self.sweep,"z":self.first[2],
             "startPoint":self.first,"endPoint":self.last,"tolerance":self.tolerance,
             "maxDeviation":self.deviation})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::round6;
+
+    #[test]
+    fn a_coordinate_rounds_as_to_fixed_just_below_a_tie() {
+        assert_eq!(round6(5e-7), 0.);
+        assert_eq!(round6(-0.0000775), -0.000077);
+        assert_eq!(round6(0.0000125), 0.000013);
     }
 }

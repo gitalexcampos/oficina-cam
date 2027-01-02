@@ -40,8 +40,8 @@ fn rounded(x: f64) -> f64 {
 }
 fn to_fixed(x: f64, scale: f64) -> f64 {
     let lo = (x.abs() * scale).floor();
-    let delta = x.abs().mul_add(scale, -lo);
-    ((lo + if delta >= 0.5 { 1. } else { 0. }) / scale).copysign(x)
+    let delta = x.abs().mul_add(scale, -(lo + 0.5));
+    ((lo + if delta >= 0. { 1. } else { 0. }) / scale).copysign(x)
 }
 fn snapped(origin: &Origin, v: Pose) -> Pose {
     origin.from_work(origin.to_work(v).map(rounded))
@@ -342,4 +342,16 @@ pub fn calculate(input: &Value, cancelled: &dyn Fn() -> bool) -> Plan<Value> {
     }?;
     super::planar::check_reach(p, &result, cancelled)?;
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_fixed;
+
+    #[test]
+    fn a_distance_rounds_as_to_fixed_just_below_a_tie() {
+        assert_eq!(to_fixed(0.0195, 1000.), 0.019);
+        assert_eq!(to_fixed(-0.0195, 1000.), -0.019);
+        assert_eq!(to_fixed(0.0205, 1000.), 0.021);
+    }
 }

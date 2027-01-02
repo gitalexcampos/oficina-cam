@@ -241,10 +241,8 @@ impl StepEdges {
                 return Err(INVALID.into());
             }
             // Number((z-stockTop).toFixed(6)), including exact half cases.
-            let lower = (delta.abs() * 1e6).floor();
-            let up = delta.abs().mul_add(1e6, -lower) >= 0.5;
             p["limitTopRef"] = json!("stock-top");
-            p["limitTopOffset"] = json!(((lower + f64::from(u8::from(up))) / 1e6).copysign(delta));
+            p["limitTopOffset"] = json!(fixed6(delta));
         }
         if let Some(sides) = p.get_mut("chamferSides").and_then(Value::as_array_mut) {
             sides.retain(|choice| next.iter().any(|line| line["id"] == choice["id"]));
@@ -263,5 +261,23 @@ impl StepEdges {
             leads.shift_remove("precleared");
         }
         editor.change(p, None)
+    }
+}
+
+fn fixed6(v: f64) -> f64 {
+    let lower = (v.abs() * 1e6).floor();
+    let up = v.abs().mul_add(1e6, -(lower + 0.5)) >= 0.;
+    ((lower + f64::from(u8::from(up))) / 1e6).copysign(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fixed6;
+
+    #[test]
+    fn an_offset_rounds_as_to_fixed_just_below_a_tie() {
+        assert_eq!(fixed6(5e-7), 0.);
+        assert_eq!(fixed6(-0.0000775), -0.000077);
+        assert_eq!(fixed6(0.0000125), 0.000013);
     }
 }
