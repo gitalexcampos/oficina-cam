@@ -2,6 +2,17 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P17, referências geométricas do zero STEP · 02/01/2027
+
+Em `decdef09c44ab55ee37b2a7021cb408733cacd6b`, [cinco tipos de ponto](F5-ZERO-PONTOS.md)
+e [dados](F5-ZERO-PONTOS-DADOS.json). Passaram os 11 testes nativos.
+No Windows e no Edge, dez reaberturas com dois cálculos cada e dez
+recusas adicionais. Com os 79 cenários anteriores são 99 por alvo,
+45 válidos e 54 bloqueados como previsto. O Edge recusou também oito
+respostas adulteradas. Próximo teste de montagem em P30 com mudança
+de instância. Permanecem as [pendências da F5](F5-PENDENCIAS.md)
+e os [22 adiados](BACKLOG.md#f5-22). Sem passagem a F6.
+
 ## F5 · P17, reabertura de furação após giro STEP · 02/01/2027
 
 Em `0f335f5996c5097b51e4c736d139ab15b3569b98`, [provas do giro em Z](F5-ZERO-GIRO.md)

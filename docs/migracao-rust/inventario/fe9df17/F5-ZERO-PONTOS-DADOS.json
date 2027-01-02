@@ -1,0 +1,151 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "decdef09c44ab55ee37b2a7021cb408733cacd6b",
+  "browser": "159.0.4402.78",
+  "files": {
+    "edge-24.log": "faf1e58261698c317bf559cf88a47e73c3ff2d8a64d06ad048067d3f5919a3de",
+    "native39.out": "6b254298463b67f4d0ca8f74424f8b4635ac7b265a56c4a02826ed1ad5a2ad4e",
+    "native39.log": "b3e3fcaf61a3b23764e00660c2a5e87e25938bdff0b63302414b492a5ee376ce",
+    "native39.resources": "0bca34034422703bc94b72c156e06953c62f8190d155a2befaeb798e1bc3f574",
+    "operation20.log": "6c6e083651111f852471a91cd4f871a355cec9f2d3893512adde922091c27e06",
+    "operation20.resources": "ec030cc5392f576462f85ce4228360ff435bdcafca001ed79e9b4f91b54c3ca0",
+    "panel20/operation_web_bg.wasm": "d9abcad0d52bb208b7a692994d4b1cd282a489ae58ff0cb181bbfd34ce0f6196",
+    "panel20/operation_web.js": "3a93b7c24c737f00ac323abcc90dac5b95ef1f902471535d1320fa54b5c2584d",
+    "panel20/machining_web_bg.wasm": "dc60674031002481494082592e8b1ea5d62a791ad484373d8861beaae4e0a67f",
+    "panel20/machining_web.js": "505b92810d6ac68e7f23a972da3c2e8beeae5e3bdfb5ad5d8395b871a77f73e1"
+  },
+  "edge": [
+    {
+      "negative": "step-mark-position",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "negative": "step-mark-parameters",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "name": "step-mark",
+      "cases": 20,
+      "clicks": 50,
+      "edits": 0,
+      "fields": 80,
+      "refusals": 10,
+      "outputs": 20,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "8af2e2a0902e0f80d8fc372e81e9ea274ef30020a51e52705d7489d026eee298"
+    },
+    {
+      "negative": "step-turn-position",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "negative": "step-turn-parameters",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "name": "step-turn",
+      "cases": 20,
+      "clicks": 50,
+      "edits": 0,
+      "fields": 80,
+      "refusals": 10,
+      "outputs": 20,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "1044f95bfa3405bc8ea5fb8dddba5456f86093a95486a2d789528c947ba2af32"
+    },
+    {
+      "negative": "step-zero-position",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "negative": "step-zero-parameters",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "name": "step-zero",
+      "cases": 24,
+      "clicks": 57,
+      "edits": 0,
+      "fields": 96,
+      "refusals": 13,
+      "outputs": 22,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "dcc0a5f46e5166039c0b541a72e64e7179d9cad1529cdd1efad67519e805b725"
+    },
+    {
+      "negative": "step-mesh-position",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "negative": "step-mesh-parameters",
+      "error": "INVALID_PATH",
+      "outputs": 0
+    },
+    {
+      "name": "step-mesh",
+      "cases": 35,
+      "clicks": 77,
+      "edits": 0,
+      "fields": 140,
+      "refusals": 21,
+      "outputs": 28,
+      "interruptions": 0,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "b80229bf8e815eeb04909ee0117aca010e8ec4361af6dc9f889889f95d4cdcd1"
+    }
+  ]
+}
