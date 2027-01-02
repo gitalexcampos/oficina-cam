@@ -83,6 +83,10 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   trocas de família de broca e alojamento cônico com cinco linhas, em Windows e Edge.
 - [x] [T manual e catálogo do painel](F5-PROGRAMA-T.md#edição-manual-e-catálogo-do-painel--02012027).
   Em `58b110c3` e `5e4c23cf`, dez idiomas no Windows e no Edge, com aviso conforme o pós.
+- [x] [Origem de furos XYZ e controlador de macho](F5-PROGRAMA-T.md#origem-g54-no-editor-de-furos)
+  em `0cc245b2` e `d4ae90a0`. [Revogação por margem](F5-PROGRAMA-T.md#autorizações-de-acabamento-e-margem)
+  em `c4392152`, incluindo a linha desmarcada. Prova nos dois alvos com dez idiomas.
+
 - [ ] Ligar o retrato do setup ativo ao cliente completo, com revisão, armazenamento da
   biblioteca e mudança de pós durante a edição. A prova do componente não habilita
   persistência ou homologação da sequência.

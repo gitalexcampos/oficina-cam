@@ -2,6 +2,21 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · Origem, margem e controlador de macho · 02/01/2027
+
+[Provas de P17 e P27–29](F5-PROGRAMA-T.md#origem-g54-no-editor-de-furos) em
+`0cc245b2`, `d4ae90a0` e `c4392152`. Por alvo, dez cenários novos de G54
+com cinco linhas, vinte de controlador de macho e dez de confirmação de
+desbaste nas operações vizinhas. Windows egui e Edge/WASM conferiram os
+resultados e as recusas sem usar a saída de máquina. O seletor de controlador
+se limita ao rascunho de macho em programas de furos XYZ. A integração com
+o host, a biblioteca persistente e a seleção geral de pós ainda faltam.
+
+Próximo lote independente de F5, controles de Faceamento P22 no painel XYZ.
+Conservar a referência JS, o manifesto das seis fontes locais e a
+[lista dos 22 adiamentos](BACKLOG.md#f5-22). Sem aceite desses casos ou mudança
+das revisões técnicas. F5 aberta, F6 fechada para execução.
+
 ## F5 · T manual e biblioteca ativa do painel · 02/01/2027
 
 Testados `58b110c3` e `5e4c23cf`. [Provas, comandos e limites](F5-PROGRAMA-T.md).
