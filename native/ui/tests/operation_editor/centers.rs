@@ -169,6 +169,38 @@ fn editing_a_saved_fixed_parallel_must_drop_the_old_preview() -> Result<(), Stri
 }
 
 #[test]
+fn chamfer_side_is_bound_to_the_selected_edge_and_frame() -> Result<(), String> {
+    let rows = placement::scenarios("step-edges");
+    let arc = rows.as_array().unwrap().iter().find(|row| row["id"] == "edges-reopen-real").unwrap();
+    let open = || Editor::open(
+        arc["request"].clone(), Target {project: "A".into(), setup: "1".into(), revision:3},
+        None, 3, Language::parse("pt").unwrap()
+    );
+    let mut editor = open()?;
+    let edges = editor.step_edges()?;
+    let mut other = open()?;
+    let rev = editor.step_revision();
+    assert!(edges.side(&mut other, rev, Some("left")).is_err());
+    assert!(edges.side(&mut editor, rev, Some("outside")).is_err());
+    editor.set_number("feed", 710.)?;
+    assert!(edges.side(&mut editor, rev, Some("left")).is_err());
+    assert_eq!(editor.parameters().unwrap()["chamferSides"][0]["side"], "right");
+    let rev = editor.step_revision();
+    edges.side(&mut editor, rev, Some("left"))?;
+    let p = editor.parameters().unwrap();
+    assert_eq!(p["chamferSides"][0]["side"], "left");
+    assert_eq!(p["chamferSides"][0]["id"], p["profileLines"][0]["id"]);
+    assert_eq!(p["blankConfirmed"], false);
+    assert!(editor.result().is_none() && editor.commit().is_err());
+    Ok(())
+}
+
+#[test]
+fn chamfer_edges_and_chains_from_single_step_source() {
+    replay("step-edges");
+}
+
+#[test]
 fn whole_step_face_on_a_parallel_draft() {
     replay("step-faces");
 }
@@ -410,6 +442,9 @@ fn replay(group: &str) {
                 assert_eq!(h.state().panel.failure(), Some(error), "{at}");
             } else if let Some(field) = step["disabled"].as_str() {
                 assert!(h.state().panel.target(field).is_none(), "{at}.{field}");
+            } else if step["edgeSelection"].is_object() {
+                let got = h.state().panel.edge_selection().unwrap();
+                placement::equal(&got, &step["edgeSelection"], &at);
             } else if step["faceSelection"].is_object() {
                 let got = h.state().panel.mapped_selection().unwrap();
                 placement::equal(&got, &step["faceSelection"], &at);
@@ -463,6 +498,10 @@ fn replay(group: &str) {
             assert_eq!(panel.editor().tool_number(), Some(31));
             assert_eq!(panel.editor().setup_rows().count(), 5);
             assert!(panel.editor().preview().is_none() && panel.target("save").is_none());
+        } else if group == "step-edges" {
+            let panel = &h.state().panel;
+            assert!(!panel.editor().busy() && panel.editor().result().is_none());
+            assert!(panel.target("edit").is_none() && panel.target("save").is_none());
         } else if group == "pass-angle" {
             // Reopening changes the resolution. Preserve this JS success as an
             // unresolved calculation, never an accepted re-save of the fixed result.

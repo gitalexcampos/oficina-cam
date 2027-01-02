@@ -11,6 +11,7 @@ pub(crate) use centers::center_label;
 #[cfg(test)]
 mod labels;
 mod origin;
+mod edges;
 mod mapped;
 pub(crate) mod visible;
 mod pitch;
@@ -35,6 +36,7 @@ pub struct OperationPanel {
     editor: Editor,
     canvas: Option<canvas::Canvas>,
     mapped: Option<mapped::Mapped>,
+    edges: Option<edges::Edges>,
     fields: Vec<Field>,
     targets: BTreeMap<String, Pos2>,
     xy: [String; 2],
@@ -88,6 +90,7 @@ impl OperationPanel {
             editor,
             canvas: None,
             mapped: None,
+            edges: None,
             fields: vec![],
             targets: BTreeMap::new(),
             xy: Default::default(),
@@ -403,6 +406,18 @@ impl OperationPanel {
         self.targets.clear();
         self.centers.clear();
         let lang = Language::from(self.editor.language());
+        if self.edges.is_some() && self.editor.edge_area() {
+            return ui.columns(2, |cols| {
+                self.edge_controls(&mut cols[0], lang);
+                let job = self.form(&mut cols[0], lang);
+                if job.is_none() {
+                    if let Err(error) = self.edge_canvas(&mut cols[1], lang) {
+                        self.failure = Some(error);
+                    }
+                }
+                job
+            });
+        }
         if self.mapped.is_some() && self.editor.mapped_area() {
             return ui.columns(2, |cols| {
                 self.mapped_controls(&mut cols[0]);

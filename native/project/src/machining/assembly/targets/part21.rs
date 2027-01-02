@@ -150,8 +150,16 @@ pub(super) fn loop_edges<'a>(records: &Table<'a>, id: &str) -> Option<Vec<(&'a s
 }
 
 pub(super) fn curves<'a>(records: &Table<'a>) -> HashSet<&'a str> {
-    let mut ids = HashSet::new();
-    for face in records.values().filter(|f| f.tag == "ADVANCED_FACE") {
+    ordered_curves(records).into_iter().collect()
+}
+
+// STEP uses the first occurrence on a face, in document and boundary order.
+// Keeping the order matters for the hit test when projected distances tie.
+pub(super) fn ordered_curves<'a>(records: &Table<'a>) -> Vec<&'a str> {
+    let mut ids = Vec::new();
+    let mut seen = HashSet::new();
+    for key in ordered(records, "ADVANCED_FACE") {
+        let face = &records[key];
         let Some(bounds) = face.args.get(1) else {
             continue;
         };
@@ -163,7 +171,11 @@ pub(super) fn curves<'a>(records: &Table<'a>) -> HashSet<&'a str> {
                 continue;
             }
             if let Some(edges) = bound.args.get(1).and_then(|v| loop_edges(records, v)) {
-                ids.extend(edges.into_iter().map(|(id, _)| id));
+                for (id, _) in edges {
+                    if seen.insert(id) {
+                        ids.push(id);
+                    }
+                }
             }
         }
     }

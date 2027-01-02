@@ -3,6 +3,8 @@
 //! Reopening the same bytes issues a different session ticket.
 use super::*;
 use centers::xy;
+mod edges;
+pub use edges::StepEdges;
 mod pick;
 pub use pick::StepRims;
 mod view;

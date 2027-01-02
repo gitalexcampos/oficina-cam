@@ -14,7 +14,7 @@ mod switch;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod profile_note;
 mod step;
-pub use step::{StepList, StepReview, StepRims, StepRow, StepView};
+pub use step::{StepEdges, StepList, StepReview, StepRims, StepRow, StepView};
 mod tools;
 pub use tools::ToolOption;
 mod variants;
@@ -82,6 +82,10 @@ impl OrdinaryJob {
                 // surface/raster.rs can only refuse adaptive roughing. A worker
                 // success cannot substitute for a verified adaptive result.
                 if p["operation"] == "rough" && p["meshMode"] == "adaptive" {
+                    return Err("INVALID_PATH".into());
+                }
+                // Only the vector branch is implemented in planar/chamfer.rs.
+                if p["operation"] == "chamfer" && p["areaMode"] == "model-lines" {
                     return Err("INVALID_PATH".into());
                 }
                 // Adaptive and projected parallel paths have no verified calculator.

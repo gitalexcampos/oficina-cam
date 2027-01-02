@@ -144,7 +144,7 @@ try{
   }
   const editors=['pass-angle','face-limits','stock-face','setup-clearance','setup-post','setup-centers','setup-library','setup-number','setup-paths','setup-tools',
    'tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked',
-   'step-faces','step-holes','step-matching','step-canvas'];
+   'step-edges','step-faces','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
@@ -266,6 +266,9 @@ try{
       assert(coords[0]>=0&&coords[0]<viewport.width&&coords[1]>=0&&coords[1]<viewport.height,at+'.'+s.enabled);
      }else if(s.disabled){
       assert.equal(await page.evaluate(key=>globalThis.app.action(key).length,s.disabled),0,at+'.'+s.disabled);
+     }else if(s.edgeSelection){
+      deep(await page.evaluate(()=>JSON.parse(globalThis.app.edge_selection())),s.edgeSelection,at+'.edges')
+      counts.fields++
      }else if(s.faceSelection){
       deep(await page.evaluate(()=>JSON.parse(globalThis.app.face_selection())),s.faceSelection,at+'.cad')
       counts.fields++
@@ -285,7 +288,7 @@ try{
       counts.outputs++;
      }
     }
-    if((name==='step-faces'||name==='pass-angle')&&id===rows[0].id){
+    if(['step-faces','pass-angle','step-edges'].includes(name)&&id===rows[0].id){
      // Negative control after the genuine worker refusal. A plausible but
      // unsupported success must never enable a preview.
      unexpectedFaceReply=true;
@@ -294,7 +297,8 @@ try{
      assert.equal(unexpectedFaceReply,false);
      assert.equal(await page.evaluate(()=>globalThis.app.action('save').length),0,id);
      assert.equal(await page.evaluate(()=>globalThis.app.output().length),0,id);
-     const negative=name==='step-faces'?'parallel-cad-unexpected-success':'parallel-adaptive-unexpected-success';
+     const negative=name==='step-edges'?'chamfer-step-unexpected-success':
+       name==='step-faces'?'parallel-cad-unexpected-success':'parallel-adaptive-unexpected-success';
      console.log(JSON.stringify({negative,error:'INVALID_PATH',outputs:0}));
     }
     if(name==='flat-cycles')assert.equal(await page.evaluate(()=>globalThis.app.polls()),0,id);

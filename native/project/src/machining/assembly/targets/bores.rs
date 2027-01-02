@@ -266,6 +266,21 @@ fn read_part<T>(
     step::read_source(&source["step"], original, &item, rows, size, collect)
 }
 
+/// modelContourLines and the circular fallback of chamferPickTargets. Both
+/// pools use the same topology and transform, never saved wire coordinates.
+pub(in crate::machining) fn chamfer_targets(
+    source: &Value,
+    original: &Value,
+    model: &Value,
+) -> Check<(Vec<Value>, Vec<Value>)> {
+    read_part(source, original, model, |reader| {
+        let lines = reader.horizontal_lines();
+        let circles = wires::profiles(reader).into_iter()
+            .filter(|p| p["circle"].is_object()).collect();
+        (lines, circles)
+    })
+}
+
 /// stepProfilesForModel for manual picks. A circular profile may have no
 /// cylindrical wall or depth. It must never stand in for stepHolesForModel.
 pub(in crate::machining) fn step_profiles_for_model(

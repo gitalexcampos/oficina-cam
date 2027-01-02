@@ -313,6 +313,13 @@ impl<'a> Reader<'a> {
         });
         Some(segment)
     }
+    pub(super) fn horizontal_lines(&self) -> Vec<Value> {
+        part21::ordered_curves(&self.records)
+            .into_iter()
+            .filter_map(|id| self.edge(id, &format!("step-{}", id.strip_prefix('#')?)))
+            .collect()
+    }
+
     fn edge(&self, id: &str, key: &str) -> Option<Value> {
         let Segment {
             mut points, circle, ..

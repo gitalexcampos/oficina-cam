@@ -16,9 +16,9 @@ struct Hit {
     point: P,
     distance: f64,
 }
-fn occluded(triangles: &[[f64; 9]], view: &View, [x, y, z]: P) -> bool {
+fn occluded(triangles: &[[f64; 9]], draw: &dyn Fn(P) -> P, [x, y, z]: P) -> bool {
     triangles.iter().any(|t| {
-        let [a, b, c] = [0, 3, 6].map(|i| project(view, [t[i], t[i + 1], t[i + 2]]));
+        let [a, b, c] = [0, 3, 6].map(|i| draw([t[i], t[i + 1], t[i + 2]]));
         if a[2].max(b[2]).max(c[2]) <= z + EPS {
             return false;
         }
@@ -35,10 +35,10 @@ fn occluded(triangles: &[[f64; 9]], view: &View, [x, y, z]: P) -> bool {
     })
 }
 
-fn hits(lines: &[Value], view: &View, [x, y]: Point) -> Result<Vec<Hit>, String> {
+fn hits(lines: &[Value], draw: &dyn Fn(P) -> P, [x, y]: Point) -> Result<Vec<Hit>, String> {
     let mut candidates = vec![];
     for (index, line) in lines.iter().enumerate() {
-        let mut a = project(view, point(&line["a"])?);
+        let mut a = draw(point(&line["a"])?);
         let mut best: Option<Hit> = None;
         let mut length = 0.;
         let tail = match line["points"].as_array() {
@@ -46,7 +46,7 @@ fn hits(lines: &[Value], view: &View, [x, y]: Point) -> Result<Vec<Hit>, String>
             None => std::slice::from_ref(&line["b"]),
         };
         for q in tail {
-            let b = project(view, point(q)?);
+            let b = draw(point(q)?);
             let dx = b[0] - a[0];
             let dy = b[1] - a[1];
             let square = dx * dx + dy * dy;
@@ -114,15 +114,26 @@ fn select(input: &Value, triangles: &[[f64; 9]], query: &Value) -> Result<Value,
     let kind = input["kind"].as_str().ok_or(INVALID)?;
     let lines = input["lines"].as_array().ok_or(INVALID)?;
     let loops = input["loops"].as_array().ok_or(INVALID)?;
+    projected(triangles, &|p| project(&view, p), click, kind, lines, loops)
+}
+
+pub(in crate::machining) fn projected(
+    triangles: &[[f64; 9]],
+    draw: &dyn Fn(P) -> P,
+    click: Point,
+    kind: &str,
+    lines: &[Value],
+    loops: &[Value],
+) -> Result<Value, String> {
     let groups = if kind == "loop" {
-        vec![[lines.as_slice(), loops.as_slice()].concat()]
+        vec![[lines, loops].concat()]
     } else {
-        vec![lines.clone(), loops.clone()]
+        vec![lines.to_vec(), loops.to_vec()]
     };
     for pool in groups {
         let mut hit: Option<Hit> = None;
         let mut connected = None;
-        for (i, item) in hits(&pool, &view, click)?.into_iter().enumerate() {
+        for (i, item) in hits(&pool, draw, click)?.into_iter().enumerate() {
             if hit
                 .as_ref()
                 .is_some_and(|h| item.distance > h.distance + 0.75)
@@ -133,7 +144,7 @@ fn select(input: &Value, triangles: &[[f64; 9]], query: &Value) -> Result<Value,
                 hit = None;
                 break;
             }
-            if occluded(triangles, &view, item.point) {
+            if occluded(triangles, draw, item.point) {
                 continue;
             }
             if let Some(h) = &hit {
@@ -183,7 +194,7 @@ fn select(input: &Value, triangles: &[[f64; 9]], query: &Value) -> Result<Value,
 fn close(a: P, b: P) -> bool {
     (0..3).all(|j| (a[j] - b[j]).abs() <= EPS)
 }
-fn restored(saved: &Value, current: &Value) -> bool {
+pub(in crate::machining) fn restored(saved: &Value, current: &Value) -> bool {
     let same = |s: &Value, t: &Value| {
         point(s)
             .ok()

@@ -22,6 +22,7 @@ pub(crate) struct Canvas {
     active: bool,
     pub(crate) rims: Option<StepRims>,
     outlines: Vec<Vec<[f64; 3]>>,
+    pub(super) edge_strokes: Vec<(Vec<[f64; 3]>, bool)>,
     pressed: Option<(Rect, Camera, u64)>,
 }
 
@@ -34,6 +35,18 @@ impl OperationPanel {
         trig: fn(f64) -> (f64, f64),
         exp: fn(f64) -> f64,
     ) -> Result<(), String> {
+        if self.editor.edge_area() {
+            match self.editor.step_edges() {
+                Ok(set) => {
+                    let model = SimulationModel::new(state, set.vertices())?;
+                    let angle = set.view(&self.editor)?.axis_angle;
+                    self.canvas = Some(Canvas::new(model, angle, trig, exp));
+                    self.edges = Some(edges::Edges::new(set));
+                }
+                Err(error) => self.failure = Some(error),
+            }
+            return Ok(());
+        }
         if let Some(map) = self.editor.mapped_faces() {
             let model = SimulationModel::new(state, map.vertices())?;
             let angle = map.view(&self.editor)?.axis_angle;
@@ -74,6 +87,7 @@ impl Canvas {
             active: false,
             rims: None,
             outlines: Vec::new(),
+            edge_strokes: Vec::new(),
             pressed: None,
         }
     }
@@ -253,6 +267,14 @@ impl Canvas {
             }
         }
         let mark = Color32::from_rgb(255, 182, 242);
+        for (path, selected) in &canvas.edge_strokes {
+            if canvas.active || *selected {
+                let style = if *selected { Stroke::new(3., mark) } else {
+                    Stroke::new(1., Color32::from_rgb(121, 185, 230))
+                };
+                paint.add(Shape::line(path.iter().copied().map(screen).collect(), style));
+            }
+        }
         for (i, xyz) in view.markers.into_iter().enumerate() {
             let p = screen(xyz);
             for d in [vec2(5., 0.), vec2(0., 5.)] {

@@ -211,6 +211,13 @@ impl BrowserOperation {
         }
     }
     // Read the saved inputs in the test harness. No results or worker authority.
+    pub fn edge_selection(&self) -> String {
+        match &*self.panel.borrow() {
+            Screen::Operation(p) => p.edge_selection().map(|v| v.to_string()).unwrap_or_default(),
+            Screen::Placement(_) => String::new(),
+        }
+    }
+
     pub fn face_selection(&self) -> String {
         match &*self.panel.borrow() {
             Screen::Operation(p) => p.mapped_selection().map(|v|v.to_string()).unwrap_or_default(),

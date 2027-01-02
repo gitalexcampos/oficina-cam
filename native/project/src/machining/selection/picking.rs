@@ -84,8 +84,17 @@ pub(in crate::machining) fn pick(input: &Value) -> Result<Value, String> {
             );
         }
     }
-    let mut selected = input["selected"].as_array().cloned().unwrap_or_default();
+    let selected = input["selected"].as_array().cloned().unwrap_or_default();
     let picked: Vec<_> = queue.iter().map(|&i| &lines[i]).collect();
+    let selected = toggle(selected, &picked, input["referenceZ"].as_f64())?;
+    Ok(json!({"picked":picked,"selected":selected}))
+}
+
+pub(in crate::machining) fn toggle(
+    mut selected: Vec<Value>,
+    picked: &[&Value],
+    reference_z: Option<f64>,
+) -> Result<Vec<Value>, String> {
     let ids: HashSet<_> = picked.iter().map(|v| &v["id"]).collect();
     let before: HashSet<_> = selected.iter().map(|v| v["id"].clone()).collect();
     let extra: Vec<_> = picked
@@ -99,7 +108,7 @@ pub(in crate::machining) fn pick(input: &Value) -> Result<Value, String> {
         if extra.len() + selected.len() > 2000 {
             return Err(LIMIT.into());
         }
-        if let Some(z) = input["referenceZ"].as_f64() {
+        if let Some(z) = reference_z {
             for v in &extra {
                 if (endpoint(v, "a")?[2] - z).abs() > 0.001001 {
                     return Err(INVALID.into());
@@ -108,5 +117,5 @@ pub(in crate::machining) fn pick(input: &Value) -> Result<Value, String> {
         }
         selected.extend(extra.into_iter().cloned());
     }
-    Ok(json!({"picked":picked,"selected":selected}))
+    Ok(selected)
 }
