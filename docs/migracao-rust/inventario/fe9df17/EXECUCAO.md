@@ -2,6 +2,19 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 retomada com escopo reduzido · 01/01/2027 às 23h52 BRT
+
+A partir de `e387a258`, Alex autorizou continuar o restante do porte. A pausa anterior
+permanece para os [22 casos individuais](BACKLOG.md#f5-22). Os dez pares P24 e os doze
+desbastes P31 continuam recusados, sem integração das propostas. São 11 de 33 comprovados
+no histórico, com [nove diagnósticos](F5-DIAGNOSTICO-P24.md) e [duas hélices](F5-HELICES-EDITOR.md)
+no editor. Nenhum dos 22 ganhou aceite. A [triagem das dependências](FASES.md)
+mantém F5 aberta. Próximo lote independente em programa, biblioteca e número de ferramenta.
+
+Conferir com `node tests/parity/f5-scope.mjs`. O teste cruza a lista com as observações
+congeladas, sem executar cálculos, selecionar testes de produto ou conceder autorização.
+Preservar o JS `fe9df17`, os seis arquivos locais de P24 e todas as provas anteriores.
+
 ## F5 pausada por solicitação de Alex · 01/01/2027 · duas comparações experimentais
 
 Alex, responsável pelo projeto, autorizou as duas comparações experimentais

@@ -17,6 +17,53 @@ Aplicar a regra literal do guia. O backlog a seguir documenta achados e hipótes
 
 Novos registros recebem ID, data, revisão, host, versão, descrição, gravidade, roteiro, evidência reduzida, impacto, responsável e decisão. Registrar a divergência no candidato em separado do problema de origem. Quando a referência mudar por uma correção aprovada, revisar as fichas afetadas e manter ambas as revisões.
 
+## F5-22
+
+**Adiados por Alex em 01/01/2027 às 23h52 BRT.** Risco alto se liberados. São lacunas do porte.
+Preservar cada teste, resultado e recusa. Rust sem percurso utilizável para esses pedidos.
+Não substituir por prévia salva, saída de outra operação ou valores do JS. Sem simulação
+da sequência afetada, pós, exportação ou comando de máquina. Retomada só por nova decisão,
+com revisão técnica, testes de segurança e prova de paridade pelos dois editores.
+
+- P24, revisão 5. O [oráculo](F5-PARES-DADOS.json) aceita os dez pares de círculos.
+  O Rust responde `unsupported planar context`. Em 2A a igualdade experimental de campos
+  não resolveu as 2.327 visitas acima do limite bruto de 4 µm, rampas e guias. Em 2B falta
+  garantir a margem em toda a aresta contra a geometria nominal própria e vizinha.
+  Preservar B22 e a margem adicional de 1,5 µm, inclusive em `oblique-above`.
+  A coluna de posição arredonda só para leitura. Parâmetros exatos no oráculo.
+- P31, revisão 1. As doze [edições de desbaste](F5-PAINEIS-DADOS.json) restauram resolução
+  adaptativa e movimento contínuo. Rust responde `UNSUPPORTED_OPERATION`. A altura sobre
+  linhas do JS não comprova geração, contato, cobertura da faixa e percurso arredondado.
+  A resposta do trabalhador e a restauração de prévia continuam sujeitas às guardas.
+- A [matriz](F5-TRANSFERENCIA.md) e os [ensaios](EXECUCAO.md) permanecem históricos.
+  Na referência, 72 caminhos e 12.152 pontos em P24, 888 e 7.026 em P31.
+  Os nove diagnósticos de recusa e as duas hélices no editor ficam fora desta lista.
+
+| Grupo | Caso | Condição | Estado |
+|---|---|---|---|
+| P24-2A | `profile-extra-multiple` | 17°, centros a 10,0054 mm | adiado |
+| P24-2A | `profile-extra-single` | 17°, centros a 10,0054 mm | adiado |
+| P24-2A | `profile-extra-steep` | 17°, centros a 10,0054 mm | adiado |
+| P24-2A | `profile-extra-directed` | 17°, centros a 10,0054 mm | adiado |
+| P24-2A | `profile-extra-continuous` | 17°, centros a 10,0054 mm | adiado |
+| P24-2A | `profile-extra-tabs` | 17°, centros a 10,0054 mm | adiado |
+| P24-2B | `profile-extra-boundary` | 0°, 10,0055 mm | adiado |
+| P24-2B | `profile-extra-diagonal-above` | 45°, 10,005 mm | adiado |
+| P24-2B | `profile-extra-oblique-above` | 17°, 10,0045 mm | adiado |
+| P24-2B | `profile-extra-y-axis` | 90°, 10,0045 mm | adiado |
+| P31 | `surface-rough-x+flat` | reabrir X+, flat | adiado |
+| P31 | `surface-rough-x+ball` | reabrir X+, ball | adiado |
+| P31 | `surface-rough-x+tapered-ball` | reabrir X+, tapered-ball | adiado |
+| P31 | `surface-rough-y+flat` | reabrir Y+, flat | adiado |
+| P31 | `surface-rough-y+ball` | reabrir Y+, ball | adiado |
+| P31 | `surface-rough-y+tapered-ball` | reabrir Y+, tapered-ball | adiado |
+| P31 | `surface-rough-x-flat` | reabrir X-, flat | adiado |
+| P31 | `surface-rough-x-ball` | reabrir X-, ball | adiado |
+| P31 | `surface-rough-x-tapered-ball` | reabrir X-, tapered-ball | adiado |
+| P31 | `surface-rough-y-flat` | reabrir Y-, flat | adiado |
+| P31 | `surface-rough-y-ball` | reabrir Y-, ball | adiado |
+| P31 | `surface-rough-y-tapered-ball` | reabrir Y-, tapered-ball | adiado |
+
 ## Observações do controle real em fe9df17
 
 - B06 · Média, a investigar. Nas três execuções de referência, 1/4 in vira 6,35 mm e, após Tab, o campo numérico no Edge informa que os valores válidos mais próximos são 6,3 e 6,4. Ver ref-classic/05-tab-1.json, UI-609C20AA0ED1. Ensaio complementar medido nos três tamanhos confirma que o CAM aceita 6,35 apesar de stepMismatch e recusa o vazio, que o HTML considera válido. Conservar os dois resultados. Decisão de produto em separado.

@@ -4,6 +4,22 @@
 
 Este plano substitui a ordem de cobrança dos antigos G0.1–G0.7. As exigências de produto continuam no aceite das fases e em F11. Ver [execução e revisão testada](EXECUCAO.md), [autoridades de plataforma](ALVOS.md), [engenharia](ENGENHARIA.md) e [ficha de prova](REGISTRO.md). Não há autorização para alterar a main, enviar commits, abrir PR de integração, mesclar, publicar ou retirar produtos.
 
+## Recorte de 01/01/2027 às 23h52 BRT
+
+Alex adiou os [22 pedidos identificados por condição e motivo](BACKLOG.md#f5-22).
+Seguem indisponíveis no Rust. As tarefas históricas relativas a esses dez círculos e doze
+desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloqueio de saída.
+
+- F5 continua com o programa do setup, biblioteca e aviso de T, famílias de broca e sede,
+  variantes de operação, seleção e verificação das integrações pendentes. Acompanhar as
+  cinco [decisões técnicas](F5-REVISAO.md) por dependência. Não estender a dispensa a outros casos.
+- F6 só para sequências inteiras com operações comprovadas após F5. Uma operação indisponível
+  impede qualificar a sequência toda. F7 só consome resultados verificados. Em F8 manter
+  leitura nos domínios incompletos, sem recuperação de prévias como cálculo.
+- F9 e F10 dependem dos hosts e contratos definidos abaixo. Conservar as restrições nos
+  controles e nas extensões. F11 integral segue pendente enquanto houver lacunas.
+  F12 depende de F11 e decisão expressa. Sem distribuição ou alteração do legado.
+
 ## F0 · Marco de referência e viabilidade concluído
 
 - [x] Identificar revisão e isolar trabalho. Remoto `fe9df17bdc9875d3366f924650b79fb10d4da0c5` reconferido em 01/01, árvore `b247fbc2412982829aac6b6c11b4ecfbd233cd3a`. Preservar árvore, locks, [dependências](DEPENDENCIAS.md), hashes de entradas, edições e controles. O portátil é derivado da main. A publicação e as PRs externas não a substituem.
