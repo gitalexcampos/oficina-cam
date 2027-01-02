@@ -193,6 +193,8 @@ e bloqueio de saída. Alex autorizou seguir as fases planejadas até o final, s�
   silhueta, faces, cavidade, perfil CAD e fresas especiais.
 - [x] Etapa E do [plano](F5-PLANO.md). [Entradas e saídas](F5-ENTRADAS-SAIDAS.md) em `30d1f9e9`, na gravação, nas
   linhas, nos encaixes, no perfil fechado e no bolsão retangular. Superfícies e adaptativos seguem recusados.
+- [ ] Etapa F do [plano](F5-PLANO.md). Primeira entrega concluída, [Desbaste 2D geral](F5-DESBASTE-2D.md) em `cb87b4e2`.
+  Faltam parede ativa, pontas abertas e entrada lateral por faces.
 - [x] P33. [Posições salvas no painel 3+1](F5-POSICOES.md) após mudança de máquina, fixação,
   bloco e orientação. 28 cenários por alvo, com furação manual. Demais operações e cliente pendentes.
 - [x] P25 e P30. [Reposicionar linhas e perfis de chanfro](F5-MONTAGEM-LADOS.md)

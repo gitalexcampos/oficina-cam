@@ -22,7 +22,7 @@ Cada frente tem a sua cópia do repositório e arquivos exclusivos. Compila uma 
 
 | Frente | Branch | Execução | Situação |
 |---|---|---|---|
-| F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A a E concluídas |
+| F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A a E e F1 concluídas |
 | Tela igual à antiga | `experiment/131-tela`, só local | Claude Code, Sonnet 5.6, esforço médio | Clássico junto, tablet em andamento |
 | Começo da F6 | `experiment/131-f6`, só local | Codex, `gpt-6.3-astra`, esforço alto | Primeiro pacote em revisão, movimentos em andamento |
 
@@ -46,6 +46,20 @@ Levantamentos só de leitura sobre `19ac43ac`, sem código e sem testes. Uma ses
   hoje. A escolha dele fica na etapa 20 da F6, com a licença conferida.
 - **Falha gráfica.** Não foi encontrado no porte tratamento de perda do dispositivo ou da superfície. O aplicativo
   antigo restaura a cena ou desenha em 2D. Fica na F7.
+
+## F5 · Etapa F, primeira entrega, Desbaste 2D geral · 02/01/2027
+
+[Arquivos, limites, recusas, uso pela F2 e prova](F5-DESBASTE-2D.md).
+
+Em `cb87b4e2`, `contours2d` com polígonos, arcos, ilhas, camadas, silhueta externa, fundo CAD e entradas e saídas. O
+planejador restrito ao bolsão retangular foi apagado. O grupo novo `contours` tem 103 casos iguais no Windows e em
+WASM, e os grupos ligados aos arquivos alterados também. Uma revisão independente aprovou, com dois ajustes conferidos
+antes do commit.
+
+Parede ativa, pontas abertas e entrada lateral seguem recusadas até a F2. Sem mudança em margens, `PlungeChoices`,
+simulação de sequência, pós ou saída NC. Achados B57 e B58 no [backlog](BACKLOG.md#achados-na-etapa-f).
+
+Próxima entrega F2 do [plano](F5-PLANO.md), em contexto novo. F5 aberta com as [pendências](F5-PENDENCIAS.md).
 
 ## F5 · Etapa E, entradas e saídas · 02/01/2027
 

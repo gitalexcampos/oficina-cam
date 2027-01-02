@@ -162,6 +162,14 @@ Diferenças do porte em pedidos que a tela não monta, salvo indicação. Nenhum
 - **B56 · Baixa no porte.** Na descida vertical autorizada, `leads` malformado recebe a recusa da descida. O JavaScript
   responde antes que as posições e medidas precisam ser conferidas. Os dois recusam. Falta igualar só a mensagem.
 
+## Achados na etapa F
+
+- **B57 · Baixa no porte.** No Desbaste 2D, outras mensagens trocadas quando o pedido já é inválido: ferramenta nula ou
+  desconhecida, `adaptiveEngagement` com fresa especial, `restMachining` ou `smoothPath` junto de outro erro, lista de
+  perfis vazia, e ordem ou direção inválida junto de origem inválida. Os dois lados recusam.
+- **B58 · Baixa no JavaScript.** Um só fundo salvo em `cadPockets`, sem `cadPocket`, quebra com `TypeError`. A tela não
+  grava esse projeto. O porte responde `UNSUPPORTED_OPERATION`.
+
 ## Achados na sequência 3+1
 
 Encontrados no app antigo ao conferir [P33](F5-POSICOES.md). O Rust repete B32 e B33. Avaliar depois.

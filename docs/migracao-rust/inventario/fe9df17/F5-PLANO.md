@@ -38,7 +38,7 @@ Cada linha é uma etapa. A coordenação pode juntar na mesma sessão etapas de 
 | C | Concluída. [Regiões](F5-REGIOES.md): área, cavidade, silhueta e faces, com o faceamento por área | A | 1 |
 | D | Concluída. [Perfil fechado](F5-PERFIL-FECHADO.md) não circular, silhueta, perfil CAD e rampas | A, C | 1 |
 | E | Concluída. [Entradas e saídas](F5-ENTRADAS-SAIDAS.md) nas famílias que o porte já calcula. Superfícies, Adaptativo 3D e 2D com estratégia seguem com G, H, I e L | B, D | 1 |
-| F | `contours2d` geral: polígonos, arcos, ilhas, camadas, paredes e pontas abertas | C | 2 |
+| F | F1 concluída. [`contours2d` geral](F5-DESBASTE-2D.md): polígonos, arcos, ilhas e camadas. Falta a F2: parede ativa com histórico, pontas abertas e entrada lateral por faces | C | 2 |
 | G | Paralelo adaptativo, arcos, multicamada e suavização | A | 2 |
 | H | Curvas de nível e crista em malha geral, com reforço | C | 2 |
 | I | `adaptive2d` geral: domínios, onda, estratégias, ligações e acabamento | F | 3 |
@@ -61,8 +61,7 @@ Placa, castanhas, contraponto e fixadores fecham na F6, com P19. A troca de docu
 
 - No JavaScript, o traçado no cilindro e o rotativo só aceitam o resultado depois de montar o programa. Portar só o
   cálculo aceitaria o que o JavaScript recusa. Manter a recusa nesses pontos até a F6.
-- `contourHeight` e `contourPreviousZ` não têm efeito em desenho DXF, único caso de `contours2d` hoje no Rust. A escolha
-  de altura está portada em `pockets/height.rs`. Ligar às seleções por malha na etapa F.
+- `contourHeight` e `contourPreviousZ` não têm efeito em desenho DXF. Nas seleções por malha já valem no Rust.
 - A crista não devolve o bloco `scallop`, e o comparador não lê `parallelOptimization`, `links` e `mesh`.
   Ampliar o comparador junto com o porte.
 - O JavaScript abandona o núcleo e usa a própria conta quando a grade passa do limite. Portar também essa decisão.
