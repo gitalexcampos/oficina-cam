@@ -76,6 +76,36 @@ fn portable_unchecked_is_not_a_transient_path_or_permission() {
 }
 
 #[test]
+fn cancelling_a_parallel_edit_preserves_only_the_original_fixed_result() {
+    let mut p = open(&[]);
+    let mut initial = row(1, "parallel");
+    initial["parameters"]["meshMode"] = json!("fixed");
+    initial["parameters"]["parallelAngle"] = json!(-22.5);
+    p.start(initial).unwrap();
+    let old = p.calculate().unwrap();
+    p.finish(&old, ok(42), None).unwrap();
+    let id = p.save(|_| true).unwrap();
+    let saved = p.operation(id).unwrap().clone();
+    assert_eq!(saved["parameters"]["meshMode"], "fixed");
+    p.edit(id).unwrap();
+    assert!(p.preview().is_none());
+    let mut changed = p.active().unwrap()["parameters"].clone();
+    changed["parallelAngle"] = json!(37.);
+    p.change(changed, None).unwrap();
+    let pending = p.calculate().unwrap();
+    assert!(p.cancel());
+    assert!(p.finish(&pending, ok(43), None).is_err());
+    assert!(p.preview().is_none());
+    p.discard().unwrap();
+    assert_eq!(p.operation(id), Some(&saved));
+    assert_eq!(p.result(id), Some(&42));
+    p.edit(id).unwrap();
+    assert_eq!(p.active().unwrap()["parameters"]["meshMode"], "adaptive");
+    assert_eq!(p.active().unwrap()["parameters"]["parallelAngle"], -22.5);
+    assert!(p.preview().is_none());
+}
+
+#[test]
 fn add_park_resume_discard_update_identity() {
     let mut p = open(&[]);
     p.start(row(1, "face")).unwrap();

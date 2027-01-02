@@ -114,6 +114,7 @@ impl OperationPanel {
             && self.editor.setting("areaMode") != Some("model-lines");
         for (key, label) in [
             (ANGLE, "Ângulo da rampa · °"),
+            ("parallelAngle", "Ângulo dos passes · °"),
             ("profileRampStep", "Descida máxima por volta · mm"),
             ("profileRampFeed", "Avanço da rampa · mm/min"),
             ("profileFinishTurns", "Voltas de acabamento"),
@@ -191,7 +192,11 @@ impl OperationPanel {
             {
                 continue;
             }
-            let mut value = self.editor.field(key);
+            let mut value = if key == "parallelAngle" {
+                self.editor.stock_pass_angle()
+            } else {
+                self.editor.field(key)
+            };
             if !ramp
                 && matches!(
                     key,

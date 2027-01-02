@@ -84,9 +84,10 @@ impl OrdinaryJob {
                 if p["operation"] == "rough" && p["meshMode"] == "adaptive" {
                     return Err("INVALID_PATH".into());
                 }
-                // The current raster accepts only stock. A positive reply cannot
-                // stand in for the missing projected face region.
-                if p["operation"] == "parallel" && p["areaMode"] == "faces" {
+                // Adaptive and projected parallel paths have no verified calculator.
+                if p["operation"] == "parallel"
+                    && (p["areaMode"] == "faces" || p["meshMode"] == "adaptive")
+                {
                     return Err("INVALID_PATH".into());
                 }
                 serde_json::from_str(&v).map_err(|_| "INVALID_PATH".to_string())
@@ -226,7 +227,37 @@ impl Editor {
             "marginX" | "marginY" | "top" | "bottomMargin" | "originX" | "originY" | "originZValue"
         )
     }
+    /// app.js restores the old direction only if no angle was saved.
+    /// Validation of signed turns stays with the surface calculator.
+    pub fn stock_pass_angle(&self) -> Option<f64> {
+        let p = self.parameters()?;
+        if !self.setup_available()
+            || p["operation"] != "parallel"
+            || p["areaMode"] != "stock"
+            || !matches!(p["meshMode"].as_str(), Some("fixed" | "adaptive"))
+            || p.get("workbench").is_some_and(|v| v != "xyz")
+            || p.get("parallelMultiLayer").is_some_and(|v| v != false)
+            || p.get("smoothPath").is_some_and(|v| v != false)
+            || p.get("cadFaces").is_some()
+            || p.get("cadParallelFaces").is_some()
+        {
+            return None;
+        }
+        match p.get("parallelAngle") {
+            Some(v) => v.as_f64(),
+            None => Some(if p["direction"] == "y" { 90. } else { 0. }),
+        }
+    }
+
     pub fn set_number(&mut self, key: &str, value: f64) -> Result<(), String> {
+        if key == "parallelAngle" && value.is_finite() && self.stock_pass_angle().is_some() {
+            let mut p = self.parameters().ok_or("INVALID_ARGUMENT")?.clone();
+            p[key] = json!(value);
+            if let Some(leads) = p.get_mut("leads").and_then(Value::as_object_mut) {
+                leads.shift_remove("precleared");
+            }
+            return self.change(p, None);
+        }
         if value.is_finite() && Self::setup_number(key) {
             return self.update_setup(&json!({(key):value}));
         }

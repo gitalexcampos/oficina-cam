@@ -102,6 +102,73 @@ fn stock_face_limits_and_refusals() {
     replay("face-limits");
 }
 #[test]
+fn signed_pass_angles_on_fixed_stock() {
+    replay("pass-angle");
+}
+
+#[test]
+fn pass_angle_discards_old_answers_and_does_not_add_leads() -> Result<(), String> {
+    use oficina_project_probe::machining::json;
+    let cases = placement::scenarios("pass-angle");
+    let target = Target { project: "A".into(), setup: "1".into(), revision: 3 };
+    let open = |data| Editor::open(data, target.clone(), None, 3, Language::parse("pt").unwrap());
+    let mut data = cases[1]["request"].clone();
+    let mut editor = open(data.clone())?;
+    assert_eq!(editor.stock_pass_angle(), Some(90.));
+    let pending = editor.begin()?.run(|| false);
+    editor.set_number("parallelAngle", -22.5)?;
+    editor.set_number("parallelAngle", 90.)?;
+    assert!(editor.finish(pending).is_err());
+    assert!(editor.preview().is_none());
+    assert!(editor.parameters().unwrap().get("leads").is_none());
+    assert!(editor.commit().is_err());
+    let current = editor.begin()?.run(|| false);
+    editor.finish(current)?;
+    assert!(editor.preview().is_some());
+    data["p"]["leads"] = json!({"enabled":false, "precleared":true});
+    let mut protected = open(data.clone())?;
+    protected.set_number("parallelAngle", 37.)?;
+    assert_eq!(protected.parameters().unwrap()["leads"], json!({"enabled":false}));
+    for (key, value) in [("areaMode", json!("faces")), ("meshMode", json!("invalid")),
+        ("parallelMultiLayer", json!(true)), ("smoothPath", json!(true))]
+    {
+        let mut other = data.clone();
+        other["p"][key] = value;
+        let mut outside = open(other)?;
+        assert!(outside.stock_pass_angle().is_none());
+        assert!(outside.set_number("parallelAngle", 37.).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn editing_a_saved_fixed_parallel_must_drop_the_old_preview() -> Result<(), String> {
+    let rows = placement::scenarios("pass-angle");
+    let mut editor = Editor::open(
+        rows[0]["request"].clone(),
+        Target { project: "A".into(), setup: "1".into(), revision: 3 },
+        None,
+        3,
+        Language::parse("pt").unwrap(),
+    )?;
+    let answer = editor.begin()?.run(|| false);
+    editor.finish(answer)?;
+    assert!(editor.preview().is_some());
+    editor.commit()?;
+    editor.edit()?;
+    assert_eq!(editor.setting("meshMode"), Some("adaptive"));
+    assert_eq!(editor.stock_pass_angle(), Some(0.));
+    assert!(editor.preview().is_none(), "fixed preview present in adaptive draft");
+    assert!(editor.result().is_none());
+    assert_eq!(editor.commit(), Err("CALCULATION_REQUIRED".into()));
+    let unsupported = editor.begin()?.run(|| false);
+    assert_eq!(editor.finish(unsupported), Err("UNSUPPORTED_OPERATION".into()));
+    assert!(editor.result().is_none());
+    assert_eq!(editor.commit(), Err("CALCULATION_REQUIRED".into()));
+    Ok(())
+}
+
+#[test]
 fn whole_step_face_on_a_parallel_draft() {
     replay("step-faces");
 }
@@ -111,6 +178,13 @@ fn mapped_faces_are_bound_to_the_session_and_frame() {
 
     let cases = placement::scenarios("step-faces");
     let mut data = cases[0]["request"].clone();
+    let mut plain = Editor::open(
+        data.clone(), Target { project: "A".into(), setup: "1".into(), revision: 3 },
+        None, 3, Language::parse("pt").unwrap(),
+    ).unwrap();
+    let frame = plain.step_revision();
+    plain.mapped_faces().unwrap().toggle(&mut plain, frame, Some(0)).unwrap();
+    assert!(plain.parameters().unwrap().get("leads").is_none());
     data["p"]["leads"] = json!({"enabled":false, "precleared":true});
     let open = || {
         Editor::open(
@@ -389,6 +463,16 @@ fn replay(group: &str) {
             assert_eq!(panel.editor().tool_number(), Some(31));
             assert_eq!(panel.editor().setup_rows().count(), 5);
             assert!(panel.editor().preview().is_none() && panel.target("save").is_none());
+        } else if group == "pass-angle" {
+            // Reopening changes the resolution. Preserve this JS success as an
+            // unresolved calculation, never an accepted re-save of the fixed result.
+            let panel = &h.state().panel;
+            assert!(row["adaptiveReference"]["paths"].as_array().is_some_and(|v| !v.is_empty()));
+            assert_eq!(panel.editor().setting("meshMode"), Some("adaptive"));
+            assert_eq!(panel.failure(), Some("UNSUPPORTED_OPERATION"), "{id}");
+            assert!(!panel.editor().busy() && panel.editor().result().is_none());
+            assert!(panel.target("edit").is_none() && panel.target("save").is_none());
+            assert!(panel.target("calculate").is_some());
         } else if row["blocked"] == true {
             assert!(matches!(group, "floor" | "blocked" | "profile-note" | "setup-post"));
             let panel = &h.state().panel;

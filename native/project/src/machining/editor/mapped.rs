@@ -129,7 +129,7 @@ impl MappedFaces {
             next["cadFaces"] = Value::Array(ids);
         }
         self.resolve(editor, &next)?;
-        if let Some(leads) = next["leads"].as_object_mut() {
+        if let Some(leads) = next.get_mut("leads").and_then(Value::as_object_mut) {
             leads.shift_remove("precleared");
         }
         editor.change(next, None)

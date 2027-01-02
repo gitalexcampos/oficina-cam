@@ -11,10 +11,11 @@ fn restore<T>(
         input.as_object_mut().unwrap().shift_remove(key);
     }
     if id.is_some() || parked {
-        // A saved roughing may have been calculated on a fixed grid. Only
-        // carry its result into the draft if restoring it preserves the input.
+        // Both raster operations can carry results from a fixed grid. Only
+        // restore a preview when opening the draft preserves the input.
         let p = &input["parameters"];
-        let prior = (preview.is_some() && p["operation"] == "rough").then(|| p.clone());
+        let prior = (preview.is_some() && matches!(p["operation"].as_str(), Some("rough" | "parallel")))
+            .then(|| p.clone());
         effective(&mut input);
         if prior.is_some_and(|p| p != input["parameters"]) {
             preview = None;
