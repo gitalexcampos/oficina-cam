@@ -1,0 +1,68 @@
+{
+  "base": "fe9df17bdc9875d3366f924650b79fb10d4da0c5",
+  "revision": "26de22059521ca833fd3b85ae91eac786920b57c",
+  "reference": {
+    "html": "39e525bd1a78416901a07609ec672aab43c4a3d38dc052c4bd66b210e4e03d49",
+    "scenarios": 28,
+    "steps": 1000
+  },
+  "windows": {
+    "rotary_sequence": "ok",
+    "rotary_controls": "ok",
+    "library_indexed": 9,
+    "calculations": 192
+  },
+  "edge": [
+    {
+      "name": "rotary-sequence",
+      "cases": 28,
+      "clicks": 236,
+      "edits": 28,
+      "fields": 466,
+      "refusals": 0,
+      "outputs": 148,
+      "interruptions": 4,
+      "languages": [
+        "pt",
+        "en",
+        "de",
+        "es",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "6fa9b7fe2eeaad3d0396e842bd3f3a8b03c118be19ecccf3c2dbb337fe712058"
+    },
+    {
+      "name": "rotary",
+      "cases": 80,
+      "clicks": 314,
+      "edits": 214,
+      "fields": 382,
+      "refusals": 92,
+      "outputs": 184,
+      "interruptions": 2,
+      "languages": [
+        "pt",
+        "en",
+        "es",
+        "de",
+        "it",
+        "fr",
+        "ru",
+        "tr",
+        "pl",
+        "zh-TW"
+      ],
+      "sha256": "f6003239625d0c5b045245a2d6b2e1e0e7e982424657b4101f372e1cada85319"
+    }
+  ],
+  "notRepeated": [
+    "80 cenários anteriores após o ajuste final de posição do botão de remover",
+    "comparação do cálculo indexado em WASM",
+    "demais painéis, biblioteca inteira e suíte JavaScript"
+  ]
+}

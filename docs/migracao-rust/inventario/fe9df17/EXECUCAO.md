@@ -2,6 +2,18 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P33, posições salvas no painel 3+1 · 02/01/2027
+
+Em `26de22059521ca833fd3b85ae91eac786920b57c`, [provas e limites](F5-POSICOES.md) e [dados](F5-POSICOES-DADOS.json).
+Mudança de máquina, fixação, bloco e orientação trata as posições A e B como no app antigo. Por alvo, 28 roteiros
+novos com 148 estados e os 80 anteriores do painel. Quatro cancelamentos reais no Edge. A revisão independente
+apontou quatro defeitos do porte, já corrigidos. Não foram repetidos os 80 anteriores após o último ajuste de
+posição de um botão, a comparação do cálculo em WASM nem as demais baterias. Quatro achados no
+[backlog](BACKLOG.md#achados-na-sequência-31), de B32 a B35. Sem mudança em margens, simulação ou saída NC.
+
+Próximo teste de P31 com as alturas de entrada e retração da grade fixa (B26) e, depois, B25. F5 aberta com as
+[pendências](F5-PENDENCIAS.md).
+
 ## F5 · P24 e P31, os 22 pedidos resolvidos no editor · 02/01/2027
 
 Em `72cd8ec296a1ae59a88b4b35a1927fd9abfde149`, [decisões, regras, provas e limites](F5-LIBERADOS.md)

@@ -99,6 +99,19 @@ Nenhum altera os 22 resultados. Avaliar depois, sem mudar a lógica neste porte.
 - **B31 · Alta na referência.** No par `tabs` o JavaScript corta a guia da peça vizinha, porque cada perfil só
   conhece as próprias guias. O Rust sobe a volta ou recusa. Não corrigir o legado neste porte.
 
+## Achados na sequência 3+1
+
+Encontrados no app antigo ao conferir [P33](F5-POSICOES.md). O Rust repete B32 e B33. Avaliar depois.
+
+- **B32 · Média na referência.** Com várias posições marcadas, girar a peça pelo navegador não compara de novo os
+  ângulos extras. A 90°, com 90° já marcado, o cálculo devolve duas operações iguais no mesmo ângulo.
+- **B33 · Média na referência.** Calcular com ângulos de orientação digitados e não aplicados é recusado, mas abre o
+  rascunho. Com isso, Aplicar e Restaurar orientação ficam desabilitados.
+- **B34 · Baixa na referência.** O motivo da linha desatualizada é gravado no idioma da hora. Depois de trocar o
+  idioma ele aparece meio traduzido. No Rust o texto acompanha o idioma.
+- **B35 · Lacuna do porte, para F6.** Ao mostrar um lote ou salvar com todas as linhas calculadas, o JavaScript monta o
+  programa 3+1 inteiro e pode recusar. O Rust ainda não tem esse programa. A exportação segue bloqueada.
+
 ## Observações do controle real em fe9df17
 
 - B06 · Média, a investigar. Nas três execuções de referência, 1/4 in vira 6,35 mm e, após Tab, o campo numérico no Edge informa que os valores válidos mais próximos são 6,3 e 6,4. Ver ref-classic/05-tab-1.json, UI-609C20AA0ED1. Ensaio complementar medido nos três tamanhos confirma que o CAM aceita 6,35 apesar de stepMismatch e recusa o vazio, que o HTML considera válido. Conservar os dois resultados. Decisão de produto em separado.
