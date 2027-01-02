@@ -2,6 +2,7 @@
 //! document. Calculation reads only the bounded luminance/alpha grid.
 use super::*;
 use crate::imports::{decode_base64, trig};
+use crate::machining::holes::tan;
 #[path = "tones.rs"]
 mod tones;
 
@@ -62,7 +63,7 @@ fn groove(p: &Value, available: f64) -> Checked<Value> {
         number(&p["diameter"]),
         number(&p["flute"]),
     );
-    let slope = 2. * (number(&p["vAngle"]) * std::f64::consts::PI / 360.).tan();
+    let slope = 2. * tan(number(&p["vAngle"]) * std::f64::consts::PI / 360.);
     let max = if f.get("finish").is_some() {
         2000.
     } else {

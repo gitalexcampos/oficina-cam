@@ -1,6 +1,7 @@
 //! Generalization of command_support/xy/plan.rs for STL regions. The native
 //! mesh sections and cutter/holder sweeps use independent Rust readers.
 use super::*;
+use crate::machining::indexed::angle::atan2;
 use oficina_parity::{MeshSections, SweepReader};
 #[path = "rows.rs"]
 mod rows;
@@ -85,8 +86,8 @@ fn select(
         if norm < 1e-13 {
             continue;
         }
-        let slope =
-            length([cross[0], cross[1]]).atan2(cross[2].abs()) * 180. / std::f64::consts::PI;
+        let steep = length([cross[0], cross[1]]);
+        let slope = atan2(steep, cross[2].abs()) * 180. / std::f64::consts::PI;
         if slope < min - 1e-7 || slope > max + 1e-7 {
             continue;
         }

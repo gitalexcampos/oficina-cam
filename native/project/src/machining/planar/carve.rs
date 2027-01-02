@@ -3,6 +3,7 @@
 use super::*;
 use crate::document::rings::catalogue;
 use crate::imports::trig;
+use crate::machining::indexed::angle::{acos, atan2};
 use std::f64::consts::TAU;
 
 const PICK: &str = "Selecione uma região fechada do desenho.";
@@ -240,7 +241,7 @@ impl Sweep<'_> {
             let n = if r < EPS {
                 1
             } else {
-                24.max((PI / (-1_f64).max(1. - 0.0005 / r).acos()).ceil() as usize)
+                24.max((PI / acos((-1_f64).max(1. - 0.0005 / r))).ceil() as usize)
             };
             if n as u64 * self.edges.len() as u64 > WORK {
                 return Err(COMPLEX.into());
@@ -318,7 +319,7 @@ impl Sweep<'_> {
                     .collect::<Vec<_>>();
                 let n = (e.len / spacing).ceil() as usize;
                 let ([px, py], [nx, ny]) = (prev.normal, e.normal);
-                let turn = (px * ny - py * nx).atan2(px * nx + py * ny);
+                let turn = atan2(px * ny - py * nx, px * nx + py * ny);
                 let fan = if turn < 0. {
                     (-turn * cap / spacing).ceil() as usize
                 } else {
@@ -332,7 +333,7 @@ impl Sweep<'_> {
                     if j % 128 == 0 {
                         check(self.cancelled)?;
                     }
-                    let (s, c) = trig(py.atan2(px) + turn * j as f64 / fan as f64);
+                    let (s, c) = trig(atan2(py, px) + turn * j as f64 / fan as f64);
                     samples.push(self.sample(&near, e.a, [c, s], &mut stats.tip_limited));
                 }
                 let mut along = |t: f64| {

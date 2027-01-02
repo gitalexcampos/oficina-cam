@@ -1,6 +1,7 @@
 //! rotary.js::fit/create and rotary-guards.js::guardRotarySetup. The panel
 //! entries use machine axes. Geometry, G54 and hole XY use the part frame.
 use super::*;
+use crate::machining::holes::tan;
 
 pub(super) fn offset(axis: &Value, y: f64) -> f64 {
     if axis["orientation"] == "B" && y != 0. {
@@ -61,7 +62,7 @@ fn effective(config: &Value, axis: &Value) -> Checked<(Value, Value)> {
                     opening = opening.max(w * cos.abs() + h * sin.abs());
                 }
             }
-            adjusted["jaws"]["gripDiameter"] = json!(opening.max(width / (PI / count).tan()));
+            adjusted["jaws"]["gripDiameter"] = json!(opening.max(width / tan(PI / count)));
         }
         let outer = number(&adjusted["jaws"]["gripDiameter"])? / 2. + number(&j["height"])?;
         radius = radius.max(hypot(outer, width / 2.));

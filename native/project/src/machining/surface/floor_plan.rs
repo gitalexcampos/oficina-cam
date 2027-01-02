@@ -5,7 +5,8 @@ use super::corridor::{Budget, Corridor};
 use super::selection::Selection;
 use super::*;
 use crate::imports::trig;
-use crate::machining::indexed::angle::atan2;
+use crate::machining::holes::tan;
+use crate::machining::indexed::angle::{acos, atan2};
 use crate::machining::surface::arc::{XY, cross, dist, dot, sub, xy};
 use std::f64::consts::{PI, SQRT_2, TAU};
 
@@ -164,10 +165,10 @@ impl Level<'_> {
         if self.clearance(seed)? < min {
             return Err(OUTSIDE.into());
         }
-        let steps = (PI / (1. - self.tol * 0.5 / self.orbit).max(-1.).acos())
+        let steps = (PI / acos((1. - self.tol * 0.5 / self.orbit).max(-1.)))
             .ceil()
             .max(32.);
-        let turns = ((top - self.z) / (TAU * self.orbit * (angle * PI / 180.).tan()))
+        let turns = ((top - self.z) / (TAU * self.orbit * tan(angle * PI / 180.)))
             .ceil()
             .max(1.);
         if !((turns + 1.) * steps <= 4096. && top > self.z) {
@@ -450,7 +451,7 @@ pub(in super::super) fn run(
                 }
                 let pilot = level.pilot(seed, entry, number(&p["adaptiveRampAngle"]))?;
                 let anchor = xy(*pilot.last().ok_or(OUTSIDE)?);
-                let steps = (PI / (1. - tol * 0.5 / orbit).max(-1.).acos())
+                let steps = (PI / acos((1. - tol * 0.5 / orbit).max(-1.)))
                     .ceil()
                     .max(32.) as usize;
                 ramps.extend([pilot.len() - steps - 1, 0]);

@@ -124,3 +124,26 @@ pub(in crate::machining) fn acos(v: f64) -> f64 {
     let c = (z - head * head) / (s + head);
     2. * (head + (ratio(z) * s + c))
 }
+
+#[cfg(test)]
+mod tests {
+    // Bits of Math.acos in the reference engine, V8 13.6.
+    #[test]
+    fn the_arc_cosine_keeps_the_bits_of_the_reference() {
+        for (v, bits) in [
+            (-1., 0x400921fb54442d18_u64),
+            (-0.9, 0x400586476251e745),
+            (-0.3, 0x3ffe0200bbc96ad8),
+            (0., 0x3ff921fb54442d18),
+            (1e-20, 0x3ff921fb54442d18),
+            (0.3, 0x3ff441f5ecbeef59),
+            (0.5, 0x3ff0c152382d7366),
+            (0.95, 0x3fd452e8fa93e43c),
+            (0.99999, 0x3f725160dad27316),
+            (1., 0),
+        ] {
+            assert_eq!(super::acos(v).to_bits(), bits, "{v}");
+        }
+        assert!(super::acos(1.0000000000000002).is_nan());
+    }
+}

@@ -2,6 +2,7 @@
 //! count against both angular and radial limits for the complete interval.
 use super::*;
 use crate::imports::trig;
+use crate::machining::indexed::angle::{acos, atan2};
 use std::f64::consts::PI;
 
 struct Trial<'a> {
@@ -71,13 +72,13 @@ pub(super) fn verify(
     let step = PI / 180.;
     let widths =
         std::array::from_fn(|i| trig((i as f64 - 89.) * step).0 - trig((i as f64 - 90.) * step).0);
-    let target = (1. - radial / radius).acos() * 180. / PI;
+    let target = acos(1. - radial / radius) * 180. / PI;
     let limit = (target + 1e-8).floor() as usize;
     for pair in points.windows(2) {
         check(cancelled)?;
         let line = Segment::new(pair[0], pair[1]);
         let distance = length(line.d);
-        let heading = line.d[1].atan2(line.d[0]);
+        let heading = atan2(line.d[1], line.d[0]);
         let count = (distance / 0.027).ceil().max(1.) as usize;
         if distance == 0. || !distance.is_finite() || count > 0x7ffffff0 {
             return Err(OUTSIDE.into());

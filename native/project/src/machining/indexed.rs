@@ -267,7 +267,7 @@ fn jaws(c: &Value, a: &Value) -> Checked<Value> {
     let w = j["width"].as_f64().ok_or("invalid")? / 2.;
     let phase = j["phase"].as_f64().ok_or("invalid")?;
     if j["depth"].as_f64().ok_or("invalid")? > c["length"].as_f64().ok_or("invalid")?
-        || w > r * (PI / n as f64).tan() + 1e-7
+        || w > r * super::holes::tan(PI / n as f64) + 1e-7
     {
         return Err("grip".into());
     }

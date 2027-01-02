@@ -9,16 +9,22 @@ pub(super) fn hypot(a: f64, b: f64) -> f64 {
     (x * x + y * y).sqrt() * scale
 }
 
-// Tangent of half an included tool angle, in (0, pi/2). The reduction
-// needs at most one quadrant. Adapted from Sun fdlibm and libm 0.2.16,
+/// Tangent of half an included tool angle in degrees.
+pub(crate) fn slope(degrees: f64) -> f64 {
+    tan(degrees * std::f64::consts::PI / 360.)
+}
+
+// Tangent in (0, 3 pi/4), where the reduction needs at most one quadrant.
+// Only a chuck with a single jaw asks for more, tan(pi), and
+// keeps the system function. Adapted from Sun fdlibm and libm 0.2.16,
 // src/math/k_tan.rs. Avoid mixing Windows CRT and WASM rounding.
 // Copyright 2004 Sun Microsystems, Inc. All Rights Reserved.
 //
 // Permission to use, copy, modify, and distribute this
 // software is freely granted, provided that this notice
 // is preserved.
-pub(crate) fn slope(degrees: f64) -> f64 {
-    use std::f64::consts::{FRAC_PI_4, PI};
+pub(crate) fn tan(a: f64) -> f64 {
+    use std::f64::consts::FRAC_PI_4;
     const T: [f64; 13] = [
         3.33333333333334091986e-01,
         1.33333333333201242699e-01,
@@ -34,7 +40,9 @@ pub(crate) fn slope(degrees: f64) -> f64 {
         -1.85586374855275456654e-05,
         2.59073051863633712884e-05,
     ];
-    let a = degrees * PI / 360.;
+    if !(a > 0. && a < 3. * FRAC_PI_4) {
+        return a.tan();
+    }
     let hi = a.to_bits() >> 32;
     let odd = hi > 0x3fe921fb;
     let (mut x, mut y) = if odd {
@@ -81,4 +89,23 @@ pub(crate) fn slope(degrees: f64) -> f64 {
     let a = -1. / w;
     let a0 = high(a);
     a0 + a * (1. + a0 * w0 + a0 * v)
+}
+
+#[cfg(test)]
+mod tests {
+    // Bits of Math.tan in the reference engine, V8 13.6.
+    #[test]
+    fn the_tangent_keeps_the_bits_of_the_reference() {
+        for (a, bits) in [
+            (0.031415926535897934, 0x3fa0171a81c87e4a_u64),
+            (0.5235987755982988, 0x3fe279a74590331c),
+            (0.7853981633974483, 0x3fefffffffffffff),
+            (0.9, 0x3ff4299ba9c2a138),
+            (1.0471975511965976, 0x3ffbb67ae8584ca8),
+            (1.4, 0x401731086dc00a35),
+            (2.2, 0xbff5fb2de2b500ec),
+        ] {
+            assert_eq!(super::tan(a).to_bits(), bits, "{a}");
+        }
+    }
 }

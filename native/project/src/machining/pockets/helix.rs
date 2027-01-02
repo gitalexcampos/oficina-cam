@@ -3,6 +3,7 @@
 use super::super::holes::slope_for_angle;
 use super::*;
 use crate::imports::trig;
+use crate::machining::indexed::angle::acos;
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
 const STEPS: usize = 64;
@@ -414,7 +415,7 @@ pub(super) fn plan(scope: &Pocket) -> Plan<Value> {
     output["pathControl"] = json!("exact");
     let mut info = json!({"experimental":true,"layers":layers,"clearedLinks":[],"cuttingTransfers":0,
         "circularCuts":0,"circularLength":0,"frontCuts":0,"frontLength":0,"flowCuts":0,"flowLength":0,
-        "engagementTargetDegrees":(1.-step/r).acos()*180./PI,"entryCenter":e.center,"relocatedEntry":e.relocated,
+        "engagementTargetDegrees":acos(1.-step/r)*180./PI,"entryCenter":e.center,"relocatedEntry":e.relocated,
         "smallerEntry":e.disk<r*1.95,"entryOrbitDiameter":2.*e.orbit,"floorZ":null,"effectiveBottom":bottom,"geometrySource":"dxf"});
     if tolerance < requested {
         info["planningTolerance"] = json!(tolerance);

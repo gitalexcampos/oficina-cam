@@ -2,6 +2,7 @@
 //! collision checks beyond the two-dimensional edge sweep.
 use super::*;
 use crate::imports::trig;
+use crate::machining::indexed::angle::{acos, atan2};
 use std::f64::consts::TAU;
 #[path = "chamfer_clearance.rs"]
 mod clearance;
@@ -169,8 +170,8 @@ fn area(row: &[Point]) -> f64 {
 }
 
 fn arc_steps(radius: f64, sweep: f64, tolerance: f64) -> usize {
-    (sweep.abs() / (PI / 12.).min(2. * (-1_f64).max(1. - tolerance / radius).acos())).ceil()
-        as usize
+    let step = 2. * acos((-1_f64).max(1. - tolerance / radius));
+    (sweep.abs() / (PI / 12.).min(step)).ceil() as usize
 }
 
 fn circle_xy([x, y]: Point, r: f64, tolerance: f64) -> Plan<Vec<Point>> {
@@ -236,7 +237,7 @@ fn shift_edge(
         }
         let start = out.len();
         if sin * shift < 0. {
-            let sweep = sin.atan2(cos);
+            let sweep = atan2(sin, cos);
             let steps = arc_steps(shift.abs(), sweep, tol);
             if steps == 0 || start + steps > 160000 {
                 return Err(SIZE.into());

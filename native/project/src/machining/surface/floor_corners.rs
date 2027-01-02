@@ -1,5 +1,7 @@
 //! Rounded corner certification and the arc-length feed window.
 use super::*;
+use crate::machining::holes::tan;
+use crate::machining::indexed::angle::acos;
 impl Level<'_> {
     pub(super) fn corners(&mut self, row: &[XY]) -> Checked<(Vec<XY>, Vec<f64>)> {
         let deviation = 0.08_f64
@@ -26,7 +28,7 @@ impl Level<'_> {
                 result.push(b);
                 continue;
             }
-            let tangent = (turn / 2.).tan();
+            let tangent = tan(turn / 2.);
             let scale = 1. / trig(turn / 2.).1 - 1.;
             let radius = (budget / scale)
                 .min(before.min(after) * 0.24 / tangent)
@@ -45,7 +47,7 @@ impl Level<'_> {
                 first[1] + u[0] * sign * radius,
             ];
             let start = atan2(first[1] - center[1], first[0] - center[0]);
-            let step = 2. * (1. - sagitta / radius).clamp(-1., 1.).acos();
+            let step = 2. * acos((1. - sagitta / radius).clamp(-1., 1.));
             let count = (turn / step).ceil().clamp(3., 64.) as usize;
             let mut curve = vec![a, first];
             for i in 1..count {
@@ -88,11 +90,8 @@ impl Level<'_> {
             directions[prefix[1..].partition_point(|&v| v <= d)]
         };
         let factor = |s: f64| {
-            let angle = dot(tangent(s - half), tangent(s + half))
-                .clamp(-1., 1.)
-                .acos()
-                * 180.
-                / PI;
+            let cosine = dot(tangent(s - half), tangent(s + half)).clamp(-1., 1.);
+            let angle = acos(cosine) * 180. / PI;
             if angle < 25. {
                 1_f64
             } else if angle < 45. {
