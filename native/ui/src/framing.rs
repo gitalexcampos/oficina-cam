@@ -74,6 +74,11 @@ impl Setup {
     }
 
     #[cfg(feature = "client")]
+    pub fn rotation(&self) -> Rotation {
+        self.rotation
+    }
+
+    #[cfg(feature = "client")]
     pub fn navigate(&mut self, camera: oficina_parity::editor::view_preset::Camera) {
         let [yaw, pitch, roll] = camera.angles;
         self.rotation = Rotation::from_angles(yaw, pitch, roll, host_trig);

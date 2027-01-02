@@ -8,7 +8,14 @@ mod panels;
 mod scene;
 mod xy;
 pub use crate::host_fonts::fallback;
-use crate::{framing::Setup, save_flow::SaveFlow, shell::ribbon::Menu};
+use crate::{
+    framing::Setup,
+    legend::Legend,
+    save_flow::SaveFlow,
+    shell::{ribbon::Menu, tree::Folds},
+    view_cube::Orientation,
+    workspace::dimensions::Readout,
+};
 use crate::{localization::Language, FacingEditor};
 use egui::{pos2, vec2, Key, Rect, Ui, UiBuilder};
 use navigation::Navigation;
@@ -59,6 +66,11 @@ pub struct App {
     page: Page,
     ribbon: Ribbon,
     menu: Menu,
+    folds: Folds,
+    legend: Legend,
+    legend_rect: Option<Rect>,
+    readout: Readout,
+    cube: Orientation,
     tool: bool,
     ctx: Option<egui::Context>,
     editor: FacingEditor,
@@ -120,6 +132,11 @@ impl App {
             page: Page::Start,
             ribbon: Ribbon::None,
             menu: Default::default(),
+            folds: Default::default(),
+            legend: Default::default(),
+            legend_rect: None,
+            readout: Default::default(),
+            cube: Default::default(),
             tool: false,
             ctx: None,
             editor: fields(4.),
@@ -195,6 +212,16 @@ impl App {
         self.nav.panel(Request::ShowProject, false);
         self.restore = "model".into();
         self.wake();
+    }
+
+    fn discard(&mut self) {
+        match self.client.discard() {
+            Ok(()) => {
+                self.close_editor();
+                self.message.clear();
+            }
+            Err(e) => self.refuse(e, "discard"),
+        }
     }
 
     fn commit(&mut self) {
@@ -363,6 +390,10 @@ impl App {
     pub fn show(&mut self, ui: &mut Ui) -> bool {
         if self.ctx.is_none() {
             ui.ctx().set_theme(egui::Theme::Dark);
+            // The measured positions are not whole pixels. This is not an error.
+            #[cfg(debug_assertions)]
+            ui.ctx()
+                .all_styles_mut(|style| style.debug.show_unaligned = false);
         }
         self.ctx.get_or_insert_with(|| ui.ctx().clone());
         self.receipt();

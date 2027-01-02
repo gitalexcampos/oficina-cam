@@ -96,7 +96,12 @@ pub fn labels(lang: Language) -> [[&'static str; 2]; 4] {
     KEYS.map(|(_, name, title, _)| [lang.text(name), lang.text(title)])
 }
 
-pub fn show_localized(ui: &mut Ui, view: Rect, tablet: bool, lang: Language) -> Buttons {
+/// Boxes of the classic layout in the chosen language.
+pub fn localized_layout(ui: &Ui, view: Rect, lang: Language) -> [Rect; 4] {
+    measured(ui, view, false, lang)
+}
+
+fn measured(ui: &Ui, view: Rect, tablet: bool, lang: Language) -> [Rect; 4] {
     let font = FontId::proportional(if tablet { 11. } else { 10. });
     let widths = labels(lang).map(|[name, _]| {
         ui.painter()
@@ -104,11 +109,16 @@ pub fn show_localized(ui: &mut Ui, view: Rect, tablet: bool, lang: Language) -> 
             .size()
             .x
     });
-    let rects = if tablet {
+    if tablet {
         row(view, widths, 10., 2., 6., 44., 44.)
     } else {
         row(view, widths, 12., 4., 9., 0., 30.)
-    };
+    }
+}
+
+pub fn show_localized(ui: &mut Ui, view: Rect, tablet: bool, lang: Language) -> Buttons {
+    let font = FontId::proportional(if tablet { 11. } else { 10. });
+    let rects = measured(ui, view, tablet, lang);
     draw(ui, rects, font, lang)
 }
 

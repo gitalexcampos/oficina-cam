@@ -18,7 +18,7 @@ use oficina_parity::{
         touch_navigation::{Input, Navigation, Phase, Target},
         view_preset::{Camera, Preset},
     },
-    render::path_preview::Preview,
+    render::{guides::Rotation, path_preview::Preview},
 };
 
 pub struct Scene {
@@ -29,6 +29,9 @@ pub struct Scene {
     paths: Option<SimulationPaths>,
     background: Option<([u32; 2], TextureHandle)>,
     touch: Navigation,
+    /// Legend checkboxes. They hide drawings and change no result.
+    pub show_paths: bool,
+    pub show_limits: bool,
     pub changes: u64,
     pub painted: usize,
 }
@@ -45,6 +48,8 @@ impl Scene {
             paths: None,
             background: None,
             touch: Navigation::default(),
+            show_paths: true,
+            show_limits: true,
             changes: 0,
             painted: 0,
         })
@@ -68,6 +73,16 @@ impl Scene {
 
     pub fn preset(&mut self, action: Preset) {
         self.camera = self.camera.apply(action, 0.);
+        self.changes += 1;
+    }
+
+    pub fn rotation(&self) -> Rotation {
+        self.setup.rotation()
+    }
+
+    /// A face of the cube or its home button.
+    pub fn turn(&mut self, [yaw, pitch]: [f64; 2]) {
+        self.camera.angles = [yaw, pitch, 0.];
         self.changes += 1;
     }
 
@@ -188,7 +203,7 @@ impl Scene {
         for edge in guides.edges {
             edge.paint(&paint, rect.min);
         }
-        if let Some(preview) = result {
+        if let Some(preview) = result.filter(|_| self.show_paths) {
             let packed = oficina_parity::render::path_preview::pack(preview)?;
             if self
                 .paths
@@ -216,15 +231,19 @@ impl Scene {
             heights: names.each_ref().map(String::as_str),
             origin: language.text("G54 · ZERO"),
         };
-        Annotations::xyz(
+        let scene = Annotations::xyz(
             &paint,
             &frame,
             &self.setup.stock,
             self.setup.viewport,
             heights,
             labels,
-        )
-        .paint(&paint, rect.min);
+        );
+        if self.show_limits {
+            scene.paint(&paint, rect.min);
+        } else {
+            scene.paint_axes(&paint, rect.min);
+        }
         Ok(())
     }
 }

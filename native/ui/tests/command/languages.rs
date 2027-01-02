@@ -22,7 +22,9 @@ const SOURCES: &[&str] = &[
     include_str!("../../src/app/navigation/shortcuts.rs"),
     include_str!("../../src/shell/header.rs"),
     include_str!("../../src/shell/ribbon.rs"),
+    include_str!("../../src/shell/scene.rs"),
     include_str!("../../src/shell/tabs.rs"),
+    include_str!("../../src/shell/tree.rs"),
     include_str!("../../../src/cam/face_validation.rs"),
 ];
 
@@ -58,7 +60,7 @@ fn labels() -> BTreeSet<&'static str> {
                 || NAMES.contains(&label)
                 || matches!(
                     label,
-                    "OFICINA CAM" | "OFICINA" | "CAM" | "G54" | "Microsoft JhengHei" | "Viewport bold"
+                    "OFICINA CAM" | "OFICINA" | "CAM" | "G54" | "Mach3" | "XYZ" | "Microsoft JhengHei" | "Viewport bold"
                 )
             {
                 continue;

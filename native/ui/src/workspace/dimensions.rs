@@ -14,6 +14,7 @@ pub struct Readout {
     expanded: Option<bool>,
     by_keyboard: bool,
     description: String,
+    lang: crate::localization::Language,
     unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
 }
 
@@ -38,6 +39,9 @@ impl Readout {
         unit: oficina_parity::editor::detail_readout::display_unit::DisplayUnit,
     ) {
         self.unit = unit;
+    }
+    pub fn set_language(&mut self, lang: crate::localization::Language) {
+        self.lang = lang;
     }
     /// Host focus returns through the last tab stop in the tablet picker.
     pub fn restore_button_focus(&mut self, ui: &Ui) {
@@ -88,7 +92,7 @@ impl Readout {
                 r.request_focus();
                 self.expanded = Some(!self.expanded.unwrap_or(false));
             }
-            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Bloco"));
+            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, self.lang.text("Bloco")));
             if let Some(open) = self.expanded {
                 ui.ctx()
                     .accesskit_node_builder(id, |n| n.set_expanded(open));
@@ -109,7 +113,7 @@ impl Readout {
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                "Bloco",
+                self.lang.text("Bloco"),
                 FontId::proportional(12.),
                 TEXT,
             );
@@ -148,11 +152,11 @@ impl Readout {
             WidgetInfo::labeled(
                 Role::Group,
                 true,
-                if inch {
+                self.lang.text(if inch {
                     "Dimensões em polegadas, na ordem X, Y e Z"
                 } else {
                     ARIA
-                },
+                }),
             )
         });
         state.group = Some(rect);
@@ -192,9 +196,10 @@ impl Readout {
             0.,
         );
         let text = &mut self.description;
-        for (row, (name, dimensions)) in [("STL", dims.model), ("Bloco", dims.stock)]
-            .into_iter()
-            .enumerate()
+        for (row, (name, dimensions)) in
+            [("STL", dims.model), (self.lang.text("Bloco"), dims.stock)]
+                .into_iter()
+                .enumerate()
         {
             let at = if tablet {
                 p + vec2(62.984375 + row as f32 * 156.359375, 8.25)

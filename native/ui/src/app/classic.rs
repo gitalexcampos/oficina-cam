@@ -7,15 +7,15 @@ use crate::{
     shell::{
         header::{self, Header},
         ribbon::Ribbon as Commands,
+        scene::{self, Scene as Desk},
         tabs::{self, Tabs},
+        tree::{self, Row, Tree},
         Hits,
     },
-    view_buttons,
 };
-use egui::{OpenUrl, ScrollArea};
-use oficina_parity::editor::preferences::Language as Locale;
+use egui::{OpenUrl, ScrollArea, Sense};
+use oficina_parity::editor::{preferences::Language as Locale, view_preset::Preset};
 
-const TREE: f32 = 260.;
 const INSPECTOR: f32 = 360.;
 const STATUS: f32 = 29.;
 
@@ -36,7 +36,7 @@ impl App {
             let mut page = panel(ui, "archive", body);
             self.archive_body(&mut page);
         } else {
-            self.body(ui, body);
+            self.body(ui, body, &mut hits);
         }
         operation_status::show(ui, false, &self.message, &self.total());
         self.dispatch(ui, hits);
@@ -103,15 +103,13 @@ impl App {
         plan.bar.bottom()
     }
 
-    fn body(&mut self, ui: &mut Ui, body: Rect) {
+    fn body(&mut self, ui: &mut Ui, body: Rect, hits: &mut Hits) {
         let active = self.client.active() || self.ribbon == Ribbon::Settings;
-        let left = body.left() + TREE;
+        let left = body.left() + tree::WIDTH;
         let right = body.right() - if active { INSPECTOR } else { 0. };
-        let mut tree = panel(ui, "tree", body.with_max_x(left));
-        ScrollArea::vertical().show(&mut tree, |ui| self.tree(ui));
-        let view = Rect::from_min_max(pos2(left, body.top()), pos2(right, body.bottom()));
-        self.viewport(ui, view);
-        self.views(ui, view);
+        self.navigator(ui, body.with_max_x(left), hits);
+        let center = Rect::from_min_max(pos2(left, body.top()), pos2(right, body.bottom()));
+        self.view(ui, center, hits);
         if active {
             let mut page = panel(ui, "inspector", body.with_min_x(right));
             ScrollArea::vertical().show(&mut page, |ui| {
@@ -121,23 +119,180 @@ impl App {
                     self.inspector(ui);
                 }
             });
+            Desk::edge(ui, right, body);
         }
         self.menus(ui);
-        self.progress(ui, view);
+        self.progress(ui, center.with_min_y(center.top() + scene::TITLE));
     }
 
-    fn views(&mut self, ui: &mut Ui, view: Rect) {
-        let allowed = !self.chooser && self.saving.is_none();
-        let mut child = ui.new_child(UiBuilder::new().max_rect(view));
-        if !allowed {
-            child.disable();
+    fn navigator(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
+        let l = self.language;
+        let enabled = !self.locked() && !self.client.active();
+        let rows = self.cards();
+        let mut folds = std::mem::take(&mut self.folds);
+        let project = self.document_name();
+        let project = if project.is_empty() {
+            l.text("Projeto CAM")
+        } else {
+            project
+        };
+        let model = self.model_name().unwrap_or_default();
+        let [processor, units] = self.machine();
+        let view = Tree {
+            lang: l,
+            project,
+            units,
+            processor,
+            model: &model,
+            enabled,
+            idle: !self.locked(),
+            rows: &rows,
+            draft: self.client.active()
+                && self.client.editing().is_none()
+                && (self.client.diameter() != 4. || self.client.preview().is_some()),
+            footer: self.shelter(),
+        };
+        view.show(ui, area, &mut folds, hits);
+        self.folds = folds;
+        for row in &rows {
+            let key = format!("row{}", row.id);
+            if let Some(hit) = hits.0.iter().find(|h| h.id == key) {
+                self.nav.row(&hit.response, row.id, enabled, false);
+            }
         }
-        let buttons = view_buttons::show_localized(&mut child, view, false, self.language);
+    }
+
+    /// The client gives the estimate of one result: the highlighted row, or
+    /// the first ready one. Another ready row shows no time of its own.
+    fn cards(&self) -> Vec<Row> {
+        let l = self.language;
+        let rows = self.client.rows();
+        let time = self.client.estimate().filter(|_| !self.client.active());
+        let owner = rows
+            .iter()
+            .find(|r| r.highlighted && r.state == "ready")
+            .or_else(|| rows.iter().find(|r| r.state == "ready"))
+            .map(|r| r.id);
+        rows.iter()
+            .enumerate()
+            .map(|(index, row)| {
+                let ready = row.state == "ready";
+                let known = time.filter(|_| owner == Some(row.id));
+                let size = row.diameter.to_string();
+                let passes = ready.then(|| known.map_or(0, |t| t.passes as u32));
+                let mut detail = l.face_reopen_detail(1, &size, passes);
+                if ready && known.is_none() {
+                    detail = detail.rsplit_once(" · ").map_or("", |d| d.0).to_owned();
+                }
+                let time = match known {
+                    Some(t) => Some(l.face_reopen_timing(Some(t.seconds))),
+                    None if ready => None,
+                    None => Some(l.face_reopen_timing(None)),
+                };
+                Row {
+                    id: row.id,
+                    title: l.face_reopen_title(index as u32 + 1),
+                    detail,
+                    time,
+                    state: row.state,
+                    selected: row.selected,
+                    highlighted: row.highlighted,
+                }
+            })
+            .collect()
+    }
+
+    /// Post processor and display unit of the admitted sample.
+    fn machine(&self) -> [&'static str; 2] {
+        let Ok(source) = self.client.source().identification() else {
+            return ["", ""];
+        };
+        let processor = if source.processor == "mach3" {
+            "Mach3"
+        } else {
+            ""
+        };
+        [processor, if source.units == "in" { "in" } else { "mm" }]
+    }
+
+    /// Where the work is kept. A named project came from a file or went to one.
+    fn shelter(&self) -> &'static str {
+        if self.document_name().is_empty() {
+            return self.language.text(
+                "Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.",
+            );
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let text =
+                "Projeto aberto. Recuperação local automática ativa; este navegador atualiza o arquivo somente ao usar Salvar projeto.";
+            self.language.text(text)
+        }
+        // The desktop text names an automatic save that does not exist here.
+        #[cfg(not(target_arch = "wasm32"))]
+        ""
+    }
+
+    // Title, scene and its controls, in the Tab order of the original page.
+    fn view(&mut self, ui: &mut Ui, area: Rect, hits: &mut Hits) {
+        let l = self.language;
+        let allowed = !self.chooser && self.saving.is_none();
+        let model = self.model_name().unwrap_or_default();
+        let [processor, units] = self.machine();
+        let desk = Desk {
+            lang: l,
+            model: &model,
+            processor,
+            units,
+            enabled: allowed,
+        };
+        let bar = Rect::from_min_size(area.min, vec2(area.width(), scene::TITLE));
+        desk.title(ui, bar);
+        let view = area.with_min_y(bar.bottom());
+        self.viewport(ui, view);
+        if let Ok(size) = self.client.source().xyz_dimensions() {
+            self.readout.set_language(l);
+            self.readout.show(ui, view, false, size);
+        }
+        let buttons = desk.views(ui, view, hits);
         for (id, rect) in ["iso", "top", "side", "fit"].into_iter().zip(buttons.rects) {
             self.targets.insert(id.into(), (rect, allowed));
         }
-        if let Some(preset) = buttons.action {
+        let mut camera = buttons.action;
+        // A press on the panel must not turn the scene below it.
+        if let Some(rect) = self.legend_rect {
+            let id = ui.make_persistent_id("legend-panel");
+            ui.interact(rect, id, Sense::CLICK | Sense::DRAG);
+        }
+        let mut paths = self.scene.show_paths;
+        let legend = self.legend.show_editor(ui, view, false, &mut paths, l);
+        self.legend_rect = legend.panel;
+        self.scene.show_paths = paths;
+        self.scene.show_limits = self.legend.visible_planes();
+        desk.hint(ui, view);
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        let free = allowed
+            && !self.nav.open()
+            && !self.menu.is_open()
+            && pointer.is_none_or(|at| {
+                let layer = ui.ctx().layer_id_at(at);
+                layer.is_none_or(|layer| layer == ui.layer_id())
+            });
+        let blocked = [view];
+        let covered: &[Rect] = if free { &[] } else { &blocked };
+        let rotation = self.scene.rotation();
+        let cube = self.cube.show_below(ui, view, false, rotation, covered);
+        if free && pointer.is_some_and(|at| cube.captures(at)) {
+            let id = ui.make_persistent_id("cube-panel");
+            ui.interact(cube.rect.union(cube.home), id, Sense::CLICK | Sense::DRAG);
+        }
+        if let Some(angles) = cube.selected {
+            self.scene.turn(angles);
+            ui.ctx().request_repaint();
+        }
+        if let Some(preset) = camera.take() {
             self.scene.preset(preset);
+            ui.ctx().request_repaint();
         }
     }
 
@@ -208,14 +363,45 @@ impl App {
         let settings = self.ribbon == Ribbon::Settings;
         match id {
             "open" => self.choose(),
+            "model" => self.scene.preset(Preset::Fit),
+            "recalc" => self.begin(true, None),
+            "draft-discard" => self.discard(),
             "save" => self.prompt(),
             "face" => self.choose_operation("face"),
             "zlevel" => self.choose_operation("zContour"),
             "settings" if !settings => self.ribbon = Ribbon::Settings,
             "settings" | "operations" => self.ribbon = Ribbon::None,
             _ if id.contains("tab") => self.tab_command(id),
-            _ => {}
+            _ => self.row_command(id),
         }
         self.wake();
+    }
+
+    /// Controls of a card: `select`, `row`, `up`, `down`, `edit` and `remove`.
+    fn row_command(&mut self, key: &str) {
+        let digits = key.trim_start_matches(|c: char| c.is_ascii_lowercase());
+        let Ok(id) = digits.parse::<u64>() else {
+            return;
+        };
+        let result = match key.strip_suffix(digits) {
+            Some("select") => {
+                let rows = self.client.rows();
+                let Some(row) = rows.iter().find(|r| r.id == id) else {
+                    return;
+                };
+                self.client.select(id, !row.selected)
+            }
+            Some("row" | "edit") => return self.edit(Some(id)),
+            Some("up") => self.client.reorder(id, -1),
+            Some("down") => self.client.reorder(id, 1),
+            Some("remove") => {
+                self.message.clear();
+                self.client.remove(id)
+            }
+            _ => return,
+        };
+        if let Err(e) = result {
+            self.refuse(e, "model");
+        }
     }
 }

@@ -205,7 +205,6 @@ impl App {
         let count = rows.len();
         let enabled = !self.locked() && !self.client.active();
         let l = self.language;
-        // The classic ribbon and settings already hold these three.
         if self.tablet {
             if self.button(ui, "open", "Abrir projeto", enabled) {
                 self.choose();
@@ -401,13 +400,7 @@ impl App {
             self.commit();
         }
         if self.button(ui, "discard", "Descartar edição", idle) {
-            match self.client.discard() {
-                Ok(()) => {
-                    self.close_editor();
-                    self.message.clear();
-                }
-                Err(e) => self.refuse(e, "discard"),
-            }
+            self.discard();
         }
     }
 

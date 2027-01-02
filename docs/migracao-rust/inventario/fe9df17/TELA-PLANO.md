@@ -29,12 +29,12 @@ bloqueados.
 | Abas de projeto | `projects/project-tabs.js` | `shell/tabs.rs`, `app/files.rs` | feita | T1 |
 | Faixa de comandos | `ui/workspace.js` | `shell/ribbon.rs`, `shell/icons.rs` | parcial | T1, T3, T6 |
 | Seletor Manufatura | `ui/workspace.js` | `app/navigation/workbench.rs` | feita | T1 |
-| Navegador | `ui/workspace.js`, `ui/configuration-tree.js` | `shell/tree.rs` | a fazer | T1, T4 |
-| Cartões de operação | `app/app.js`, `renderProgram` | `shell/tree.rs`, `app/navigation.rs` | a fazer | T1 |
-| Título, dimensões e vistas | `index.html`, `ui/workspace.css` | `shell/scene.rs`, `view_buttons.rs` | a fazer | T1 |
-| Cubo | `ui/view-cube.js` | `view_cube.rs` | a fazer | T1 |
-| Definir zero | `index.html`, `app/app.js` | `placement.rs` | a fazer | T4 |
-| Legenda, percurso e limites | `index.html`, `app/app.js` | `legend.rs` | a fazer | T1 |
+| Navegador | `ui/workspace.js`, `ui/configuration-tree.js` | `shell/tree.rs` | parcial | T1, T4 |
+| Cartões de operação | `app/app.js`, `renderProgram` | `shell/tree.rs`, `app/navigation.rs` | feita | T1 |
+| Título, dimensões e vistas | `index.html`, `ui/workspace.css` | `shell/scene.rs`, `view_buttons.rs` | feita | T1 |
+| Cubo | `ui/view-cube.js` | `view_cube.rs` | feita | T1 |
+| Definir zero | `index.html`, `app/app.js` | `placement.rs` | parcial | T4 |
+| Legenda, percurso e limites | `index.html`, `app/app.js` | `legend.rs` | feita | T1 |
 | Painel da operação | `index.html`, `ui/workspace.js` | `shell/inspector.rs`, `tool_row.rs` | a fazer | T1, T3 |
 | Rodapé da operação | `ui/workspace.js`, `index.html` | `generate.rs`, `add_operation.rs` | a fazer | T1, T3 |
 | Barra de estado | `ui/workspace.js` | `operation_status.rs` | feita | T1 |
@@ -224,7 +224,13 @@ Aparecem com o texto e o ícone antigos e não executam nada. O campo mostra o v
 
 | Área | O que difere | Situação | Etapa |
 | --- | --- | --- | --- |
-| Navegador, cena e painel do clássico | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T1 |
+| Painel do clássico | cliente da F3 mostra uma bancada, sem a organização antiga | pendente | T1 |
+| Recalcular operações | fica visível também com tudo calculado, porque os testes da F3 usam o botão nesse estado | pendente | T3 |
+| Cartão recém-adicionado | a árvore rola até ele quando não cabe; na versão antiga, o operador rola | a confirmar | T1 |
+| Cartão calculado sem destaque | sem estimativa nem número de passes próprios, que o cliente não informa por linha | pendente | T3 |
+| Faixa com operação aberta | comandos desabilitados, porque o cliente ainda não guarda rascunho estacionado | pendente | T3 |
+| Clique no modelo da árvore | ajusta a vista em vez de abrir o painel do modelo | pendente | T4 |
+| Salvamento no desktop | o rodapé da árvore fica vazio com projeto nomeado: falta o salvamento automático no arquivo | pendente | T5 |
 | Salvar | desabilitado enquanto o projeto não tem uma operação calculada | pendente | T5 |
 | Configurações | só o formato do editor e a recuperação, no lugar do painel | pendente | T6 |
 | Total da sequência | com duas ou mais operações calculadas, o total não aparece | pendente | T3 |

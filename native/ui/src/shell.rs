@@ -8,8 +8,10 @@
 pub mod header;
 pub mod icons;
 pub mod ribbon;
+pub mod scene;
 pub mod svg;
 pub mod tabs;
+pub mod tree;
 
 use crate::generate::BUTTON_FACE;
 use egui::{
@@ -266,6 +268,13 @@ pub fn fade(enabled: bool) -> f32 {
     } else {
         DISABLED
     }
+}
+
+/// Arrow of a closed select.
+pub fn chevron(p: &Painter, rect: Rect, color: Color32) {
+    let arrow = Rect::from_center_size(rect.right_center() - vec2(12., 0.), vec2(10., 10.));
+    let stroke = Stroke::new(2.4, color);
+    svg::paint(p, arrow, vec2(16., 16.), icons::CHEVRON, stroke, NONE);
 }
 
 /// A closed select and its list. Arrows change the value without opening it.
