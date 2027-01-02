@@ -89,6 +89,10 @@ fn g54_holes_change_the_whole_setup_without_moving_a_center() {
 fn tapping_controller_tracks_the_active_setup() {
     replay("setup-post");
 }
+#[test]
+fn stock_edit_revokes_finishing_clearance_in_the_other_rows() {
+    replay("setup-clearance");
+}
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(
@@ -110,7 +114,10 @@ fn replay(group: &str) {
     for row in rows {
         let id = row["id"].as_str().unwrap();
         let step_review = row["stepReview"] == true;
-        let target = if matches!(group, "setup-paths" | "setup-number" | "setup-library" | "setup-centers" | "setup-post") {
+        let target = if matches!(
+            group,
+            "setup-paths" | "setup-number" | "setup-library" | "setup-centers" | "setup-post" | "setup-clearance"
+        ) {
             Target {project: "example".into(), setup: "1".into(), revision: 1}
         } else {
             Target {project: "A".into(), setup: "1".into(), revision: 3}
