@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {INTERFACE_LANGUAGES} from '../../src/i18n/i18n.js'
+import {scenarios as matchingCases} from './f5/step-matching-panel.mjs'
 import {scenarios as originCases} from './f5/step-zero-panel.mjs'
 import {scenarios as sideCases} from './f5/step-sides-panel.mjs'
 
@@ -104,7 +105,21 @@ const regressions=[
   edges.negative,edges.edge,read('F5-VINCULOS-DADOS.json').edge
 ]
 assert.deepEqual(rec.regressions,regressions)
-assert.deepEqual(rec.logs,['edge-19.log','edge-20.log'])
+assert.deepEqual(rec.logs,['edge-19.log','edge-20.log','edge-21.log'])
+const matching=JSON.parse(JSON.stringify(await matchingCases()))
+compare('step-matching',matching,rec.matching)
+assert.equal(rec.matching.cases,10)
+assert.equal(rec.matching.refusals,2)
+assert.equal(rec.matching.outputs,0)
+for(const {expected,expectedFailure,steps} of matching){
+  assert.equal(expected.length,4)
+  assert(steps.some(s=>s.invalidated))
+  assert(!steps.some(s=>s.click==='step-drill-apply'||s.click==='calculate'||s.click==='save'))
+  if(expectedFailure){
+    assert(steps.some(s=>s.error===expectedFailure))
+    assert(steps.some(s=>s.disabled==='step-drill-apply'))
+  }
+}
 if(local){
   const raw=name=>readFileSync(join(dir,name))
   const text=name=>raw(name).toString()
@@ -113,7 +128,14 @@ if(local){
   for(const key of [...rec.logs,'windows-30.log','windows-31.log','windows-32.log','operation16.log','operation17.log']){
     assert(rec.files[key])
   }
-  assert.deepEqual(groups,[...rec.negative,rec.zero,rec.sides,...rec.regressions])
+  assert.deepEqual(groups,[...rec.negative,rec.zero,rec.sides,...rec.regressions,rec.matching])
+  const repeated=text('native35.out')
+  assert(rec.files['native35.out'])
+  assert.match(repeated,/test result: ok\. 5 passed; 0 failed;/)
+  for(const test of ['chamfer_edges_and_chains_from_single_step_source','chamfer_edge_links_and_height_conflicts',
+    'chamfer_side_is_bound_to_the_selected_edge_and_frame','xyz_step_holes','xyz_step_matching']){
+    assert(repeated.includes('::'+test+' ... ok'))
+  }
   for(const worker of ['machining_web.js','machining_web_bg.wasm']){
     assert.equal(rec.files[rec.panel+'/'+worker],edges.files['panel14/'+worker])
   }

@@ -64,6 +64,7 @@ cargo test @ui --test operation_editor -- manual_sides_stay_with_the_marked_step
   stock_edit_revokes_finishing_clearance_in_the_other_rows --test-threads=1
 node tests/parity/f5/panels.mjs step-zero step-sides
 node tests/parity/f5/panels.mjs step-holes setup-centers setup-clearance step-edges step-edge-links
+node tests/parity/f5/panels.mjs step-matching
 node --test --test-reporter=tap --test-name-pattern="^(one exact top entrance|mesh fitting needs)" tests/auto/geometry/origin-holes.test.mjs
 node tests/parity/f5-zero-lados-check.mjs
 node tests/parity/f5-arestas-check.mjs
@@ -97,6 +98,28 @@ O verificador lê os dados versionados. Com `--local`, ele confere também
 os arquivos originais de teste, módulos e registros de execução.
 Persistência pelo cliente completo, tablet físico e homologação continuam
 pendentes. Preservar o bloqueio do chanfro STEP e os [22 adiados](BACKLOG.md#f5-22).
+
+## Conferência adicional na versão final do painel
+
+Após o aviso de revisão do lado, foram repetidos no Windows os dois
+grupos de arestas, o teste do vínculo à sessão e o grupo de
+furos STEP. O quinto teste do executável confere a seleção por diâmetro.
+Os cinco passaram em `native35.out`. Usar o mesmo `operation_editor` de
+`native34.log` com o filtro abaixo. O SHA-256 do binário conferido antes da
+execução foi `e4b4e1c6bcf0c53ce2990e0b4a9b818fe1a326f6aa794eb315eac117b29a9889`.
+
+```powershell
+& $exe --exact centers::chamfer_edges_and_chains_from_single_step_source `
+  centers::chamfer_edge_links_and_height_conflicts centers::chamfer_side_is_bound_to_the_selected_edge_and_frame `
+  centers::xyz_step_holes centers::xyz_step_matching --test-threads=1
+```
+
+Em `step-matching`, dez cenários por alvo compararam quatro centros de
+mesmo diâmetro em peça original ou girada 90°. Em dois faltava prova
+de profundidade e o painel recusou aplicar a altura. O registro do Edge
+em `edge-21.log` contém 38 cliques, 78 verificações de campo e duas
+recusas. Nenhum cálculo ou gravação. O grupo é uma regressão de seleção,
+sem prova de reabertura do zero após rotação.
 
 ### SHA-256 dos registros nativos
 

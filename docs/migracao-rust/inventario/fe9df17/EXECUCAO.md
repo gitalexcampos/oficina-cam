@@ -2,6 +2,16 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · Regressão do painel final · 02/01/2027
+
+Com o código de `6704cac1`, após as provas de `e0705090`, o executável de
+`native34.log` passou nos cinco testes dirigidos de seleção em
+`native35.out`. O painel `panel17` passou nos dez roteiros de seleção por
+diâmetro de `edge-21.log`. Duas recusas de altura e nenhuma trajetória.
+[Provas e reprodução](F5-LADOS-STEP.md#conferência-adicional-na-versão-final-do-painel).
+Resultados de regressão sem novo aceite de operação. Não somar repetições
+ao lote anterior. F5 segue aberta. Ver [próximos testes](F5-PENDENCIAS.md).
+
 ## F5 · P17 e P25, painel no Edge · 02/01/2027
 
 Painel de `6704cac10de2fd4fcb802e5ea254f01ad48639ab`, cálculo já compilado de
