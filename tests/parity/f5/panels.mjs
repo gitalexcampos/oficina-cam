@@ -139,7 +139,9 @@ self.postMessage=value=>{
  const modules=process.argv.slice(2);
  for(const name of modules.length?modules:['interrupt','assembly','rotary','centers','cycles']){
   if(name==='interrupt'){
-   const {input:request,expected}=setup().find(c=>!c.input.probe&&c.expected?.paths?.length);
+   // A field absent in the reference is undefined there and has no JSON.
+   const sample=setup().find(c=>!c.input.probe&&c.expected?.paths?.length);
+   const {input:request,expected}=JSON.parse(JSON.stringify(sample));
    await start(request,'pt');
    try{
     blocks=2;

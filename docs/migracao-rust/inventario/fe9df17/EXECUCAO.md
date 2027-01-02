@@ -15,8 +15,10 @@ troca de camada que saía diferente sem aviso. Iguais nos dois alvos: `setup` 48
 independente por entrega, com as condições atendidas.
 
 Depois da recusa de haste inválida em `contours2d`, último ajuste, só `pockets` e `leads` foram repetidos. `setup` é
-anterior também à recusa de `leads` nulo nos módulos 2D, que não atende o faceamento. Também não foram repetidos os painéis, o roteiro do editor, os grupos `selection`, `step`, `assembly`,
-`indexed` e `rotary`, nem as provas longas. Achados de B42 a B45 no [backlog](BACKLOG.md#achados-na-etapa-a).
+anterior também à recusa de `leads` nulo nos módulos 2D, que não atende o faceamento. Na integração a coordenação
+rodou no Edge, com o código final, os painéis `interrupt`, `face-limits` e `stock-face`, e corrigiu em `panels.mjs` a
+leitura de campos ausentes. Não foram repetidos os demais painéis, o roteiro do editor, os grupos `selection`, `step`,
+`assembly`, `indexed` e `rotary`, nem as provas longas. Achados de B42 a B45 no [backlog](BACKLOG.md#achados-na-etapa-a).
 Sem mudança em margens, simulação de sequência, pós ou saída NC.
 
 Próximas etapas B e C do [plano](F5-PLANO.md). F5 aberta com as [pendências](F5-PENDENCIAS.md).
