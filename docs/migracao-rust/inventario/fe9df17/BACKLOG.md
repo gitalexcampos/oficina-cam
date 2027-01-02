@@ -77,16 +77,12 @@ simulação da sequência, pós, exportação ou comando de máquina. Preservar 
 
 Nenhum altera os 22 resultados. Avaliar depois, sem mudar a lógica neste porte.
 
-- **B24 · Baixa no porte.** Cinco cópias do arredondamento usam `mul_add(s, -inteiro) >= 0,5`, que erra um empate
-  raro. Com três casas só 0,0195 mm, com cinco só 0,000155, com seis 5e-7 e mais um valor. Ficam em
-  `indexed/batch.rs`, `editor/step/edges.rs`, `surface/floor_arcs.rs`, `surface/rows.rs` e `pockets.rs`.
-  `surface.rs` já usa o produto exato. Repetir ali `mul_add(s, -(inteiro + 0,5)) >= 0`.
-- **B25 · Média no porte, a medir.** No Windows, `tan`, `atan2`, `acos`, `hypot` e `exp` do sistema podem diferir do
-  navegador no último bit. A tangente do cone do desbaste foi trocada pela portada. Restam `indexed.rs`,
-  `indexed/session.rs`, `surface/floor_corners.rs`, `surface/floor_plan.rs`, `surface/photo.rs`, `planar/carve.rs`,
-  `planar/chamfer.rs`, `surface/contact.rs` e `surface/finish.rs`. Comparar com o JavaScript antes de trocar.
-- **B26 · Média no porte.** No desbaste de grade fixa o Rust não devolve `pathEntryHeights` e `pathRetractHeights`,
-  e o JavaScript devolve. `tests/parity/f5/surface.mjs` não compara esses campos. Fechar antes de F7.
+- **B24 · Fechado em `3e98343e`.** As cinco cópias do arredondamento usam o produto exato.
+  [Prova nos empates](F5-GRADE-FIXA.md#empates-b24-3e98343e). Sobrou uma sexta cópia, em B41.
+- **B25 · Fechado em `28304686`.** [Medição](F5-GRADE-FIXA.md#funções-b25-28304686) contra Node e Edge. Trocadas `tan`,
+  `acos` e `atan2` nos nove módulos da lista e em `pockets/helix.rs`. O restante está em B40.
+- **B26 · Fechado em `078bf150`.** A grade fixa devolve [alturas e ligações](F5-GRADE-FIXA.md) onde o JavaScript
+  devolve, e a comparação confere também a ausência.
 - **B27 · Melhoria, decisão de Alex.** O desbaste adaptativo recusa topos comuns, como 0,1, 0,2 e 0,4 mm com zero no
   topo do modelo. A entrada do JavaScript fica a 0,5 mm menos 2,8e-17 mm do topo, e a regra exige 0,5 mm inteiros.
   Aceitar pede uma tolerância de representação na folga, que hoje não existe.
@@ -98,6 +94,22 @@ Nenhum altera os 22 resultados. Avaliar depois, sem mudar a lógica neste porte.
   1,0014999999999992 contra 1,0015. O Rust usa a conta exata e aceita com a folga provada.
 - **B31 · Alta na referência.** No par `tabs` o JavaScript corta a guia da peça vizinha, porque cada perfil só
   conhece as próprias guias. O Rust sobe a volta ou recusa. Não corrigir o legado neste porte.
+
+## Achados na grade fixa
+
+- **B37 · Fechado em `d8b0028a`.** A malha da crista usava os limites da seleção em vez dos vértices recortados.
+  Um bit de diferença movia pontos em 0,001 mm.
+- **B38 · Média no porte, antes de F7.** O JavaScript devolve alturas de entrada e recuo também no faceamento
+  (413 de 433 casos) e em `contours2d` (19 de 19), e só a entrada em quatro casos de `adaptive2d`. O Rust não devolve,
+  e as comparações `setup`, `planar` e `pockets` não conferem. Portar e ampliar os testes como em B26.
+- **B39 · Baixa no porte.** O Rust não devolve as estatísticas `links` e `parallelOptimization` da grade fixa.
+  Conferir em F7 se alguma tela as mostra.
+- **B40 · Baixa no porte.** Ainda usam funções do sistema `surface/tones.rs` (`exp`, sem porte), `planar/pocket.rs`,
+  `assembly/targets/step.rs`, `surface/level_front.rs` e o editor STEP (`view.rs`, `zero/mesh.rs`, `zero/mesh/rim.rs`).
+  Sem efeito medido em percurso em `tones.rs`, `pocket.rs` e `level_front.rs`. Os demais não foram medidos.
+- **B41 · Baixa no porte, casos raros.** A regra antiga de empate continua em `native/ui/src/placement/rotary/notice.rs`
+  e só erra 0,0195 mm de aperto. `surface/rows.rs` junta -0 e 0 na chave da costura, que o JavaScript separa.
+  `atan2` difere em 1 ulp com x negativo e razão logo acima de 2⁶⁰. A regra de B24 falha acima de 4.500 km.
 
 ## Achados na sequência 3+1
 

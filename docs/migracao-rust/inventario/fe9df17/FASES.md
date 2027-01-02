@@ -181,6 +181,8 @@ e bloqueio de saída. Alex autorizou seguir as fases planejadas até o final, s�
 - [x] [Grade das duas edições de P31](F5-GRADE-HELICES.md) em `411aabcc380ff4dc36a79e0d6e09d0a48ca4f0cd`.
   Quatro camadas e oito isolinhas comparadas por alvo. A solução posterior do editor
   preserva a negativa 2 sobre a exposição de `ProjectedRegion`.
+- [x] P31. [Alturas e ligações da grade fixa](F5-GRADE-FIXA.md), com o arredondamento e as funções
+  iguais à referência. 1.571 casos por alvo. Alturas do faceamento e do 2D pendentes em B38.
 - [x] P33. [Posições salvas no painel 3+1](F5-POSICOES.md) após mudança de máquina, fixação,
   bloco e orientação. 28 cenários por alvo, com furação manual. Demais operações e cliente pendentes.
 - [x] P25 e P30. [Reposicionar linhas e perfis de chanfro](F5-MONTAGEM-LADOS.md)

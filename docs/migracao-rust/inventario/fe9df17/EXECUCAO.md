@@ -2,6 +2,18 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · B26, B24 e B25, grade fixa e números · 02/01/2027
+
+Em `28304686b217e65fdc5cdd460bce3591980ed872`, [provas, medição e limites](F5-GRADE-FIXA.md). A grade fixa devolve
+alturas e ligações como o JavaScript, os empates raros arredondam igual e `tan`, `acos` e `atan2` têm os mesmos bits
+nos dois alvos. Uma varredura aleatória achou e fechou B37, na crista. Passaram 1.571 comparações por alvo, Windows
+e WASM, com duas revisões independentes. Não foram repetidos os painéis, o editor completo nem as provas longas da
+biblioteca após os últimos ajustes. Achados de B37 a B41 no [backlog](BACKLOG.md#achados-na-grade-fixa). Sem mudança
+em margens, simulação de sequência, pós ou saída NC.
+
+Próximo teste com as alturas do faceamento e do 2D (B38), necessárias antes de F7. F5 aberta com as
+[pendências](F5-PENDENCIAS.md).
+
 ## F5 · P33, posições salvas no painel 3+1 · 02/01/2027
 
 Em `26de22059521ca833fd3b85ae91eac786920b57c`, [provas e limites](F5-POSICOES.md) e [dados](F5-POSICOES-DADOS.json).
