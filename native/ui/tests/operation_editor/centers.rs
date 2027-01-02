@@ -238,6 +238,42 @@ fn step_zero_after_source_or_xy_change() -> Result<(), String> {
 }
 
 #[test]
+fn manual_sides_stay_with_the_marked_step_ids() -> Result<(), String> {
+    let cases = placement::scenarios("step-sides");
+    let row = &cases[0];
+    let open = || Editor::open(
+        row["request"].clone(),
+        Target { project: "A".into(), setup: "1".into(), revision: 3 },
+        None, 3, Language::parse("pt").unwrap(),
+    );
+    let mut draft = open()?;
+    let set = draft.step_edges()?;
+    let rev = draft.step_revision();
+    let mut other = open()?;
+    assert!(set.assign_side(&mut other, rev, "step-70", Some("right")).is_err());
+    assert!(set.side_mode(&mut other, rev, true, None).is_err());
+    assert!(set.clear_sides(&mut other, rev).is_err());
+    assert!(set.assign_side(&mut draft, rev, "step-31", Some("left")).is_err());
+    assert!(set.assign_side(&mut draft, rev, "step-70", Some("outside")).is_err());
+    set.assign_side(&mut draft, rev, "step-70", Some("right"))?;
+    assert!(set.clear_sides(&mut draft, rev).is_err());
+    let rev = draft.step_revision();
+    set.side_mode(&mut draft, rev, true, None)?;
+    assert!(set.assign_side(&mut draft, rev, "step-70", None).is_err());
+    let rev = draft.step_revision();
+    assert!(set.side_mode(&mut draft, rev, false, Some("right")).is_err());
+    assert_eq!(draft.parameters().unwrap()["chamferSides"][0]["side"], "right");
+    assert_eq!(draft.parameters().unwrap()["blankConfirmed"], false);
+    assert!(draft.result().is_none() && draft.commit().is_err());
+    Ok(())
+}
+
+#[test]
+fn explicit_sides_when_changing_step_mode() {
+    replay("step-sides");
+}
+
+#[test]
 fn step_zero_on_reopening() {
     replay("step-zero");
 }
@@ -553,7 +589,7 @@ fn replay(group: &str) {
             assert_eq!(panel.editor().tool_number(), Some(31));
             assert_eq!(panel.editor().setup_rows().count(), 5);
             assert!(panel.editor().preview().is_none() && panel.target("save").is_none());
-        } else if matches!(group, "step-edges" | "step-edge-links") {
+        } else if matches!(group, "step-edges" | "step-edge-links" | "step-sides") {
             let panel = &h.state().panel;
             assert!(!panel.editor().busy() && panel.editor().result().is_none());
             assert!(panel.target("edit").is_none() && panel.target("save").is_none());

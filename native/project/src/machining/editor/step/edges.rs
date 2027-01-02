@@ -136,17 +136,75 @@ impl StepEdges {
         let [edge] = selected.as_slice() else {
             return Err(INVALID.into());
         };
-        let mut p = self.current(editor)?.clone();
+        let id = edge["id"].as_str().ok_or(INVALID)?;
+        self.assign_side(editor, revision, id, side)
+    }
+
+    fn checked_sides(&self, editor: &Editor, revision: u64) -> Result<Value, String> {
+        if revision != editor.step_revision() {
+            return Err(EXPIRED.into());
+        }
+        self.selected(editor)?;
+        Ok(self.current(editor)?.clone())
+    }
+
+    /// Manual choices belong to the original oriented edge, never the row index.
+    pub fn assign_side(
+        &self,
+        editor: &mut Editor,
+        revision: u64,
+        id: &str,
+        side: Option<&str>,
+    ) -> Result<(), String> {
+        let mut p = self.checked_sides(editor, revision)?;
+        if !p["profileLines"].as_array().is_some_and(|v| v.iter().any(|line| line["id"] == id)) {
+            return Err(INVALID.into());
+        }
+        let mut choices = p["chamferSides"].as_array().cloned().unwrap_or_default();
         match side {
             Some(which @ ("left" | "right")) => {
-                p["chamferSides"] = json!([{"id":edge["id"],"side":which}]);
+                if let Some(item) = choices.iter_mut().find(|q| q["id"] == id) {
+                    item["side"] = json!(which);
+                } else {
+                    choices.push(json!({"id":id, "side":which}));
+                }
             }
-            None => {
-                p.as_object_mut()
-                    .ok_or(INVALID)?
-                    .shift_remove("chamferSides");
-            }
+            None => choices.retain(|q| q["id"] != id),
             _ => return Err(INVALID.into()),
+        }
+        if choices.is_empty() {
+            p.as_object_mut().ok_or(INVALID)?.shift_remove("chamferSides");
+        } else {
+            p["chamferSides"] = Value::Array(choices);
+        }
+        Self::apply(editor, p)
+    }
+
+    pub fn clear_sides(&self, editor: &mut Editor, revision: u64) -> Result<(), String> {
+        let mut p = self.checked_sides(editor, revision)?;
+        p.as_object_mut().ok_or(INVALID)?.shift_remove("chamferSides");
+        Self::apply(editor, p)
+    }
+
+    /// Form state only. No inference of a free side or clearance for a cut.
+    pub fn side_mode(
+        &self,
+        editor: &mut Editor,
+        revision: u64,
+        automatic: bool,
+        fallback: Option<&str>,
+    ) -> Result<(), String> {
+        let mut p = self.checked_sides(editor, revision)?;
+        if let Some(side) = fallback {
+            if automatic || p["chamferAutoSide"] == true || !matches!(side, "left" | "right") {
+                return Err(INVALID.into());
+            }
+            p["profileLineSide"] = json!(side);
+        }
+        if automatic {
+            p["chamferAutoSide"] = json!(true);
+        } else {
+            p.as_object_mut().ok_or(INVALID)?.shift_remove("chamferAutoSide");
         }
         Self::apply(editor, p)
     }

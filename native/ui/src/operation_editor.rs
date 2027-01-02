@@ -258,6 +258,9 @@ impl OperationPanel {
         self.targets.get(key).copied()
     }
     pub fn text(&self, key: &str) -> Option<&str> {
+        if matches!(key, "chamferAutoSide" | "chamferLineSide") {
+            return self.chamfer_text(key);
+        }
         if key == "operation-error" {
             return Some(Language::from(self.editor.language()).translated(self.failure()?));
         }

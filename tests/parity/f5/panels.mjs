@@ -161,7 +161,7 @@ self.postMessage=value=>{
   }
   const editors=['pass-angle','face-limits','stock-face','setup-clearance','setup-post','setup-centers','setup-library','setup-number','setup-paths','setup-tools',
    'tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked',
-   'step-edges','step-edge-links','step-zero','step-faces','step-holes','step-matching','step-canvas'];
+   'step-edges','step-edge-links','step-sides','step-zero','step-faces','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
    'assembly-targets','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
