@@ -2,7 +2,7 @@
 //! Intent selection and all calculations stay inside Rust.
 #![cfg(target_arch = "wasm32")]
 use oficina_parity::editor::{calculation::Target, preferences::Language};
-use oficina_project_probe::machining::editor::{Editor, Pending};
+use oficina_project_probe::machining::editor::Pending;
 use oficina_project_probe::machining::read_input;
 use oficina_ui::{operation_editor::OperationPanel, placement::Placement};
 #[path = "operation_web/dispatch.rs"]
@@ -129,8 +129,8 @@ impl BrowserOperation {
         let screen = if matches!(request["probe"].as_str(), Some("instances" | "poses")) {
             Screen::Placement(Box::new(Placement::new(request, lang.into())?))
         } else {
-            let editor = Editor::open(request, target, id.map(u64::from), number.into(), lang)?;
-            Screen::Operation(Box::new(OperationPanel::new(editor)))
+            let panel = OperationPanel::open(request, target, id.map(u64::from), number.into(), lang)?;
+            Screen::Operation(Box::new(panel))
         };
         Ok(Self {
             runner: eframe::WebRunner::new(),

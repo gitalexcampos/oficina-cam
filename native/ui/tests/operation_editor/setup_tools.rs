@@ -26,6 +26,38 @@ fn same_fields(got: &Value, wanted: &Value, at: &str) {
 }
 
 #[test]
+fn damaged_catalog_cannot_silently_change_the_default() {
+    use oficina_project_probe::{machining::json, tooling::Library};
+    let data = read_input(include_bytes!(
+        "../../../project/tests/editor/setup_tools.json"
+    ))
+    .unwrap();
+    let mut request = data[0]["request"].clone();
+    let target = Target {
+        project: "example".into(),
+        setup: "1".into(),
+        revision: 1,
+    };
+    let backup = Library::factory().unwrap().backup();
+    let original =
+        json!({"tools":backup.tools,"presets":backup.presets,"migrated":backup.migrated});
+    request["editorLibrary"] = original.clone();
+    assert!(Editor::open(request.clone(), target.clone(), None, 4, Language::En).is_err());
+    assert!(OperationPanel::open(request.clone(), target.clone(), None, 4, Language::En).is_ok());
+    for key in ["tools", "presets", "migrated", "flatDrillAuthorized"] {
+        request["editorLibrary"] = original.clone();
+        request["editorLibrary"][key] = json!("{");
+        assert!(
+            OperationPanel::open(request.clone(), target.clone(), None, 4, Language::En).is_err(),
+            "{key}"
+        );
+    }
+    request["editorLibrary"] = original;
+    request.as_object_mut().unwrap().shift_remove("editorSetup");
+    assert!(OperationPanel::open(request, target, None, 4, Language::En).is_err());
+}
+
+#[test]
 fn cycle_and_seat_in_a_five_row_program() {
     let data = read_input(include_bytes!(
         "../../../project/tests/editor/setup_tools.json"

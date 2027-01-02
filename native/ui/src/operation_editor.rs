@@ -39,6 +39,35 @@ pub struct OperationPanel {
 }
 
 impl OperationPanel {
+    /// Resolve the active host catalog before opening the editor. This is a
+    /// snapshot, never a command to import, seed, apply or write the library.
+    pub fn open(
+        mut request: oficina_project_probe::machining::Value,
+        target: oficina_parity::editor::calculation::Target,
+        id: Option<u64>,
+        number: u64,
+        language: oficina_parity::editor::preferences::Language,
+    ) -> Result<Self, String> {
+        const INVALID: &str = "INVALID_ARGUMENT";
+        let raw = request.as_object_mut().ok_or(INVALID)?.shift_remove("editorLibrary");
+        let library = match raw {
+            Some(data) => {
+                if !request["editorSetup"].is_object() || data.as_object().is_none_or(|m| m.len() != 3) {
+                    return Err(INVALID.into());
+                }
+                let lib = oficina_project_probe::tooling::Library::open(
+                    data["tools"].as_str().ok_or(INVALID)?,
+                    data["presets"].as_str().ok_or(INVALID)?,
+                    data["migrated"].as_str().ok_or(INVALID)?,
+                ).map_err(|err| language.text(&err).to_owned())?;
+                std::sync::Arc::new(lib)
+            }
+            None => tools::factory(),
+        };
+        let editor = Editor::open(request, target, id, number, language)?;
+        Ok(Self::with_library(editor, library))
+    }
+
     pub fn new(editor: Editor) -> Self {
         Self::with_library(editor, tools::factory())
     }

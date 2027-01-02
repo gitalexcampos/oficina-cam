@@ -371,6 +371,7 @@ impl Editor {
                 "trajectory",
                 "flatDrillAuthorized",
                 "verticalProfileAuthorized",
+                "editorLibrary",
                 "probe",
             ]
             .iter()

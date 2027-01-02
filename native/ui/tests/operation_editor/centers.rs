@@ -77,6 +77,10 @@ fn calculate_after_automatic_changes() {
 fn manual_number_and_post_warning() {
     replay("setup-number");
 }
+#[test]
+fn active_library_owns_defaults_and_example_numbers() {
+    replay("setup-library");
+}
 fn replay(group: &str) {
     let renderer = group.starts_with("step-").then(|| {
         pollster::block_on(egui_wgpu::RenderState::create(
@@ -98,14 +102,14 @@ fn replay(group: &str) {
     for row in rows {
         let id = row["id"].as_str().unwrap();
         let step_review = row["stepReview"] == true;
-        let target = if matches!(group, "setup-paths" | "setup-number") {
+        let target = if matches!(group, "setup-paths" | "setup-number" | "setup-library") {
             Target {project: "example".into(), setup: "1".into(), revision: 1}
         } else {
             Target {project: "A".into(), setup: "1".into(), revision: 3}
         };
         let lang = Language::parse(row["locale"].as_str().unwrap()).unwrap();
         let reopen = row["reopen"].is_object();
-        let editor = Editor::open(
+        let mut panel = OperationPanel::open(
             if reopen {
                 row["reopen"]["request"].clone()
             } else {
@@ -117,7 +121,6 @@ fn replay(group: &str) {
             lang,
         )
         .unwrap();
-        let mut panel = OperationPanel::new(editor);
         if let Some(state) = &renderer {
             panel
                 .bind_step_canvas(state, f64::sin_cos, f64::exp)
@@ -293,6 +296,12 @@ fn replay(group: &str) {
                 panel.editor().result().is_none() && panel.target("save").is_none(),
                 "{id}"
             );
+        } else if group == "setup-library" {
+            let panel = &h.state().panel;
+            let original = row["request"]["editorSetup"]["rows"].as_array().unwrap();
+            assert!(panel.editor().setup_rows().eq(original.iter()), "{id}");
+            assert!(panel.failure().is_none() && !panel.editor().busy(), "{id}");
+            assert!(panel.editor().preview().is_none() && panel.target("save").is_none(), "{id}");
         } else if group == "setup-number" {
             let panel = &h.state().panel;
             assert!(panel.failure().is_none() && !panel.editor().busy());
