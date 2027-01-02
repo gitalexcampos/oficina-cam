@@ -2,6 +2,16 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## F5 · P17, reabertura de furação após giro STEP · 02/01/2027
+
+Em `0f335f5996c5097b51e4c736d139ab15b3569b98`, [provas do giro em Z](F5-ZERO-GIRO.md)
+e [dados](F5-ZERO-GIRO-DADOS.json). Vinte cenários por alvo, dez
+recusas e 20 resultados comparados nos demais. Passaram os nove
+testes nativos e as regressões de zero no Edge. A peça importada e
+a peça orientada continuam distintas. Próximo teste de P17 por tipo
+de ponto geométrico no STEP. [Pendências](F5-PENDENCIAS.md) e
+[22 adiados](BACKLOG.md#f5-22) preservados. F5 permanece aberta.
+
 ## F5 · P17, reabertura com zero em malha · 02/01/2027
 
 Em `ca8cc0f8286fa13c3689ffeb0c798c35e7305bce`, [provas](F5-ZERO-MALHA.md)

@@ -91,8 +91,10 @@ desbastes ficam suspensas. Preservar testes, limites, revisões, B20, B22 e bloq
   `7b98a195`. Prova do painel em Windows e Edge.
 - [x] [Zero de furação em malha, peça única](F5-ZERO-MALHA.md) em `ca8cc0f8`.
   Conferidos a abertura completa, os limites e o descarte nos dois alvos.
-- [ ] P17. Conferir STEP transformado, outras referências, montagens
-  e o fluxo de alteração de origem no cliente.
+- [x] [Reabertura com giro em Z de peça STEP](F5-ZERO-GIRO.md)
+  em `0f335f59`, furação XYZ nos dois alvos.
+- [ ] P17. Conferir outras referências, montagens e o fluxo de alteração
+  de origem no cliente.
 
 - [x] [Faceamento de bloco XYZ](F5-XYZ.md) com direção, padrão, extensão, passagens,
   margens e referências de altura em `448d9ecd` e `18da7532`. Em cada alvo,
