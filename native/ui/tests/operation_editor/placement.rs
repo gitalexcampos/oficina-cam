@@ -201,6 +201,10 @@ fn assembly_pick() {
     replay("assembly-pick")
 }
 #[test]
+fn assembly_links() {
+    replay("assembly-links")
+}
+#[test]
 fn assembly_copies() {
     replay("assembly-copies")
 }

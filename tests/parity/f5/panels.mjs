@@ -163,7 +163,7 @@ self.postMessage=value=>{
    'tool-pilot','flat-cycles','tools','tool-entry','centers','cycles','choices','threads','compact','origins','ramps','blocked',
    'step-edges','step-edge-links','step-sides','step-zero','step-mesh','step-turn','step-mark','step-faces','step-holes','step-matching','step-canvas'];
   const placements=['assembly','assembly-step','assembly-matching','assembly-centers','assembly-heights','assembly-canvas',
-   'assembly-targets','assembly-copies','assembly-pick','rotary'];
+   'assembly-targets','assembly-copies','assembly-links','assembly-pick','rotary'];
   assert([...placements,...editors].includes(name));
   const rows=JSON.parse(JSON.stringify(await (await import('./'+name+'-panel.mjs')).scenarios()));
   const counts={cases:rows.length,clicks:0,edits:0,fields:0,refusals:0,outputs:0,interruptions:0};
