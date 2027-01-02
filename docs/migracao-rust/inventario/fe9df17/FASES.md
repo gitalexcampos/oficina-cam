@@ -19,6 +19,8 @@ e bloqueio de saída. Alex autorizou seguir as fases planejadas até o final, s�
 - F9 e F10 dependem dos hosts e contratos definidos abaixo. Conservar as restrições nos
   controles e nas extensões. F11 integral segue pendente enquanto houver lacunas.
   F12 depende de F11 e decisão expressa. Sem distribuição ou alteração do legado.
+- A [tela e o começo da F6](EXECUCAO.md) correm em paralelo com a F5, por decisão de Alex em 02/01/2027.
+  Levantamentos de leitura de [F7](F7-LEVANTAMENTO.md) e [F10](F10-LEVANTAMENTO.md). Nenhuma dessas fases está qualificada.
 
 ## F0 · Marco de referência e viabilidade concluído
 

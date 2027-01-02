@@ -2,6 +2,37 @@
 
 [Arquitetura compartilhada desktop e web/PWA](ALVOS.md) · [Issue](https://github.com/gitalexcampos/oficina-cam/issues/131) · [Histórico da matriz](README.md) · [Arquivos](ARQUIVOS-F0.md) · [Controles](CONTROLES-F0.md) · [DOM](DOM-F0.md) · [Capturas do portátil](CAPTURAS-F0.md) · [Plugins na web](PLUGINS-F0.md) · [Backlog](BACKLOG.md)
 
+## Frentes em paralelo e levantamentos de F6, F7 e F10 · 02/01/2027
+
+Cada frente tem a sua cópia do repositório e arquivos exclusivos. Compila uma por vez, com uma trava comum.
+
+| Frente | Branch | Execução | Situação |
+|---|---|---|---|
+| F5, operações | `experiment/131-rust-paridade` | Claude Code, Opus 5.6, esforço alto | A, B e C concluídas |
+| Tela igual à antiga | `experiment/131-tela`, só local | Claude Code, Opus 5.6, esforço alto | Clássico em andamento |
+| Começo da F6 | `experiment/131-f6`, só local | Codex, `gpt-6.3-astra`, esforço alto | Primeiro pacote em andamento |
+
+Alex autorizou as duas frentes novas no mesmo dia. A coordenação confere cada entrega, pede a revisão independente,
+faz os commits da F6 e junta tudo nesta branch.
+
+Levantamentos só de leitura sobre `19ac43ac`, sem código e sem testes. Uma sessão leva de 1 a 2 h.
+
+| Fase | Etapas | Sessões estimadas | Pode começar antes do fim da F5 |
+|---|---:|---:|---|
+| F6 | 22 | 34 | 1 a 15, com percursos gravados do aplicativo antigo |
+| [F7](F7-LEVANTAMENTO.md) | 16 | 20 a 25 | 1 a 11 |
+| [F10](F10-LEVANTAMENTO.md) | 13 | 20 ou mais | 1 a 8 |
+| F8, F9 sem a tela e F11 | — | não medidas | — |
+
+- **Saída de G-code.** O bloqueio geral é não existir emissor em Rust. `indexed/sequence.rs`, `face_host/client.rs` e
+  `face_host/session.rs` informam `true` para porta-ferramenta e fixadores sem conferir. `eligible()` não serve como
+  autorização. O escritor de NC fica restrito às provas até a matriz fechar.
+- **CPS.** Os arquivos `.cps` são JavaScript, e o aplicativo antigo os executa em QuickJS. A regra de só WebAssembly vale
+  para plugins. Para manter a paridade, a coordenação decidiu conservar um interpretador só para CPS, isolado como
+  hoje. A escolha dele fica na etapa 20 da F6, com a licença conferida.
+- **Falha gráfica.** Não foi encontrado no porte tratamento de perda do dispositivo ou da superfície. O aplicativo
+  antigo restaura a cena ou desenha em 2D. Fica na F7.
+
 ## F5 · Etapas B e C, 2D curtos e regiões de usinagem · 02/01/2027
 
 [Arquivos, uso pelas próximas etapas e prova](F5-REGIOES.md).
@@ -10,13 +41,14 @@ Em `1d462b28`, gravação e contorno por linhas com fresa toroidal, cônica, bol
 andorinha em dois programas e lateral de forma. Em `6bb0d04d`, área por faces, silhueta e cavidade no faceamento e na
 grade fixa do desbaste e do paralelo, com o campo `area`.
 
-Com o código final da C, `area` 1.025, `setup` 486 e `surface` 225 saem iguais no Windows e em WASM, e `planar` 215 e
-`lines` 226 no Windows. Passaram 112 testes do módulo de usinagem, 30 de cliente, editor e faceamento e 11 de
-`native/tests/face.rs`. Uma revisão independente por entrega, as duas aprovadas. A da C repetiu `holes` 370 e
-`pockets` 129 no Windows e trocou campos em 14.500 pedidos, sem aceitação a mais nem percurso diferente.
+Com o código final da C, `area` 1.025, `setup` 486, `surface` 225, `planar` 215, `lines` 226, `holes` 370 e `pockets`
+129 saem iguais no Windows e em WASM. Os quatro últimos foram repetidos nos dois alvos pela coordenação, na
+integração. Passaram 112 testes do módulo de usinagem, 30 de cliente, editor e faceamento e 11 de
+`native/tests/face.rs`. Uma revisão independente por entrega, as duas aprovadas. A da C trocou campos em 14.500
+pedidos, sem aceitação a mais nem percurso diferente.
 
-Não foram repetidos `holes` e `pockets` em WASM, `planar` e `lines` em WASM depois da C, os painéis, os grupos
-`selection`, `step`, `assembly`, `indexed`, `rotary` e `leads`, nem as provas longas. Achados de B46 em diante no
+Não foram repetidos os painéis, os grupos `selection`, `step`, `assembly`, `indexed`, `rotary` e `leads`, nem as
+provas longas. Achados de B46 em diante no
 [backlog](BACKLOG.md#achados-nas-etapas-b-e-c). Sem mudança em margens, simulação de sequência, pós ou saída NC.
 
 Próxima etapa D do [plano](F5-PLANO.md). F5 aberta com as [pendências](F5-PENDENCIAS.md).

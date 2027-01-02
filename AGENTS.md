@@ -164,6 +164,8 @@ Determinada por Alex em 02/01/2027. Prevalece sobre as demais regras visuais des
 - Por decisão de Alex em 02/01/2027, a tela tem frente própria em paralelo com a F5, em cópia separada e na branch
   local `experiment/131-tela`. Cada frente altera só os seus arquivos. Uma compilação por vez na máquina.
   Entre etapas, a coordenação confere e junta a tela na `experiment/131-rust-paridade`.
+- No mesmo dia Alex passou o começo da F6 ao Codex, com `gpt-6.3-astra` e esforço alto, em uma terceira cópia e na
+  branch local `experiment/131-f6`. O G-code continua bloqueado. A coordenação confere, faz os commits e junta.
 - Alex autorizou em 02/01/2027 uma cópia de segurança no GitHub. Ao fim de cada etapa conferida, a coordenação envia
   somente esta branch ao repositório oficial, sem forçar e sem tags. Antes, procura dados privados nos commits novos.
 
